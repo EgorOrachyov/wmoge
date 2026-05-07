@@ -630,8 +630,9 @@ namespace wmoge {
     using Vec3b = TVecN<bool, 3>;
     using Vec4b = TVecN<bool, 4>;
 
-    using Color3f = Vec3f;
-    using Color4f = Vec4f;
+    using Color3f  = Vec3f;
+    using Color4f  = Vec4f;
+    using Color4u8 = TVecN<std::uint8_t, 4>;
 
     using Point2i = TVecN<int, 2>;
     using Point2f = TVecN<float, 2>;

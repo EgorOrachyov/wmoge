@@ -42,7 +42,7 @@ namespace wmoge {
     class UiMarkupParser {
     public:
     public:
-        UiMarkupParser(std::string name, UiMarkupDecs& desc, array_view<const std::uint8_t> xml_buffer, RttiTypeStorage* type_storage);
+        UiMarkupParser(std::string name, UiMarkupDesc& desc, array_view<const std::uint8_t> xml_buffer, RttiTypeStorage* type_storage);
 
         [[nodiscard]] Status parse();
 
@@ -53,7 +53,7 @@ namespace wmoge {
 
     private:
         std::string                    m_name;
-        UiMarkupDecs&                  m_desc;
+        UiMarkupDesc&                  m_desc;
         tinyxml2::XMLDocument          m_document;
         array_view<const std::uint8_t> m_xml_buffer;
         RttiTypeStorage*               m_type_storage;

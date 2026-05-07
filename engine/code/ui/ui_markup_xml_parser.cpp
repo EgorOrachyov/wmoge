@@ -59,7 +59,7 @@ namespace wmoge {
         }
     };
 
-    UiMarkupParser::UiMarkupParser(std::string name, UiMarkupDecs& desc, array_view<const std::uint8_t> xml_buffer, RttiTypeStorage* type_storage)
+    UiMarkupParser::UiMarkupParser(std::string name, UiMarkupDesc& desc, array_view<const std::uint8_t> xml_buffer, RttiTypeStorage* type_storage)
         : m_name(std::move(name)), m_desc(desc), m_xml_buffer(xml_buffer), m_type_storage(type_storage) {
     }
 
@@ -234,7 +234,33 @@ namespace wmoge {
 
         Status status;
 
-        if (field_type == type_bool) {
+        if (field_type->archetype_is(RttiArchetype::Mask)) {
+            const RttiTypeMask*      type_mask  = static_cast<const RttiTypeMask*>(field_type);
+            const RttiEnum*          value_type = static_cast<const RttiEnum*>(type_mask->get_value_type());
+            std::vector<std::string> flags;
+            StringUtils::split(xml_attribute->Value(), ",", flags);
+
+            auto flag_to_bit = [&](const std::string& f) -> std::optional<int> {
+                const int n = value_type->get_num_values();
+                for (int i = 0; i < n; i++) {
+                    if (value_type->get_strs()[i] == f) {
+                        return value_type->get_values()[i];
+                    }
+                }
+                return std::nullopt;
+            };
+
+            std::size_t   offset = field->get_byte_offset();
+            std::uint8_t* dst    = reinterpret_cast<std::uint8_t*>(out.get()) + offset;
+
+            for (const std::string& flag : flags) {
+                if (auto bit_idx = flag_to_bit(flag)) {
+                    type_mask->set_bit(dst, *bit_idx, true);
+                }
+            }
+
+            status = WG_OK;
+        } else if (field_type == type_bool) {
             status = UiMarkupValueParser<bool>(out, field).parse([&](bool& value) {
                 return xml_attribute->QueryBoolValue(&value);
             });

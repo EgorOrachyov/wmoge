@@ -30,9 +30,9 @@
 #include "asset/asset.hpp"
 #include "asset/asset_ref.hpp"
 #include "core/flat_map.hpp"
-#include "grc/font.hpp"
 #include "math/color.hpp"
 #include "math/vec.hpp"
+#include "render/font/font.hpp"
 #include "rtti/traits.hpp"
 #include "ui/ui_defs.hpp"
 

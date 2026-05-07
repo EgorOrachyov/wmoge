@@ -112,6 +112,12 @@ namespace wmoge {
         if (flags.get(UiWindowFlag::NoScrollbar)) {
             window_flags |= ImGuiWindowFlags_NoScrollbar;
         }
+        if (flags.get(UiWindowFlag::NoResize)) {
+            window_flags |= ImGuiWindowFlags_NoResize;
+        }
+        if (flags.get(UiWindowFlag::NoDocking)) {
+            window_flags |= ImGuiWindowFlags_NoDocking;
+        }
 
         if (flags.get(UiWindowFlag::NoPadding)) {
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));

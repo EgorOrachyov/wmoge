@@ -67,7 +67,7 @@ namespace wmoge {
 
         RttiTypeStorage* type_storage = context.get_ioc_container()->resolve_value<RttiTypeStorage>();
 
-        UiMarkupDecs desc;
+        UiMarkupDesc desc;
 
         UiMarkupParser parser(path, desc, file_content, type_storage);
         if (!parser.parse()) {

@@ -27,12 +27,12 @@
 
 #include "stbimage_texture_importer.hpp"
 
-#include "grc/image.hpp"
-#include "grc/texture_builder.hpp"
-#include "grc/texture_import_settings.hpp"
-#include "grc/texture_loader.hpp"
 #include "io/tree_yaml.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/image/image.hpp"
+#include "render/texture/texture_builder.hpp"
+#include "render/texture/texture_import_settings.hpp"
+#include "render/texture/texture_loader.hpp"
 
 namespace wmoge {
 

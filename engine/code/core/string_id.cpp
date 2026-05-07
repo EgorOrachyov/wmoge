@@ -25,14 +25,15 @@
 /* SOFTWARE.                                                                      */
 /**********************************************************************************/
 
+#include "string_id.hpp"
+
 #include "core/string_id.hpp"
-#include "core/flat_map.hpp"
 #include "core/synchronization.hpp"
 
-#include "string_id.hpp"
 #include <cassert>
 #include <memory>
 #include <mutex>
+#include <unordered_set>
 
 namespace wmoge {
 
@@ -51,22 +52,15 @@ namespace wmoge {
         };
 
     private:
-        flat_map<std::string, std::unique_ptr<Entry>> m_entries;
-        mutable SpinMutex                             m_mutex;
+        std::unordered_set<std::string> m_entries;
+        mutable SpinMutex               m_mutex;
     };
 
     void StringStorage::get_or_create(const std::string& key, const std::string*& str) {
         assert(!key.empty());
 
         std::lock_guard guard(m_mutex);
-        auto&           entry = m_entries[key];
-
-        if (entry == nullptr) {
-            entry      = std::make_unique<Entry>();
-            entry->str = key;
-        }
-
-        str = &entry->str;
+        str = &(m_entries.insert(key).first.operator*());
     }
 
     StringStorage& StringStorage::instance(StridPool pool) {
@@ -79,15 +73,25 @@ namespace wmoge {
         m_string = &g_empty;
     }
 
-    Strid::Strid(const char* string) : Strid(std::string(string), StridPool::Release) {
+    Strid::Strid(const char* string) : Strid(std::string_view(string), StridPool::Release) {
     }
-    Strid::Strid(const std::string& string) : Strid(string, StridPool::Release) {
+    Strid::Strid(const char* string, StridPool pool) : Strid(std::string_view(string), pool) {
     }
 
+    Strid::Strid(const std::string& string) : Strid(string, StridPool::Release) {
+    }
     Strid::Strid(const std::string& string, StridPool pool) : Strid() {
         if (string.empty())
             return;
         StringStorage::instance(pool).get_or_create(string, m_string);
+    }
+
+    Strid::Strid(const std::string_view& string_view) : Strid(string_view, StridPool::Release) {
+    }
+    Strid::Strid(const std::string_view& string_view, StridPool pool) : Strid() {
+        if (string_view.empty())
+            return;
+        StringStorage::instance(pool).get_or_create(std::string(string_view), m_string);
     }
 
     bool Strid::operator==(const Strid& other) const {

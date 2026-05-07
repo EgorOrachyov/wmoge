@@ -29,8 +29,8 @@
 
 #include "core/ref.hpp"
 #include "core/string_id.hpp"
-#include "grc/image.hpp"
 #include "math/vec.hpp"
+#include "render/image/image.hpp"
 
 #include <optional>
 #include <string>
@@ -49,6 +49,7 @@ namespace wmoge {
         std::optional<bool> maximized;
         std::optional<bool> iconified;
         std::optional<bool> decoration;
+        std::optional<bool> fullscreen;
         Ref<Image>          icons[2];
     };
 
@@ -58,19 +59,27 @@ namespace wmoge {
      */
     class Window : public RefCnt {
     public:
-        ~Window() override                            = default;
-        virtual void               close()            = 0;
-        virtual int                width() const      = 0;
-        virtual int                height() const     = 0;
-        virtual Size2i             size() const       = 0;
-        virtual int                fbo_width() const  = 0;
-        virtual int                fbo_height() const = 0;
-        virtual Size2i             fbo_size() const   = 0;
-        virtual float              scale_x() const    = 0;
-        virtual float              scale_y() const    = 0;
-        virtual bool               in_focus() const   = 0;
-        virtual const Strid&       id() const         = 0;
-        virtual const std::string& title() const      = 0;
+        ~Window() override = default;
+
+        virtual void               maximize()                    = 0;
+        virtual void               iconify()                     = 0;
+        virtual void               restore()                     = 0;
+        virtual void               fullscreen()                  = 0;
+        virtual void               resize(Size2i new_size)       = 0;
+        virtual void               decorate(bool use_decoration) = 0;
+        virtual void               rename(std::string new_title) = 0;
+        virtual void               close()                       = 0;
+        virtual int                width() const                 = 0;
+        virtual int                height() const                = 0;
+        virtual Size2i             size() const                  = 0;
+        virtual int                fbo_width() const             = 0;
+        virtual int                fbo_height() const            = 0;
+        virtual Size2i             fbo_size() const              = 0;
+        virtual float              scale_x() const               = 0;
+        virtual float              scale_y() const               = 0;
+        virtual bool               in_focus() const              = 0;
+        virtual const Strid&       id() const                    = 0;
+        virtual const std::string& title() const                 = 0;
     };
 
 }// namespace wmoge

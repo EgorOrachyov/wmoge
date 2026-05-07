@@ -28,6 +28,7 @@
 #include "_rtti.hpp"
 
 #include "asset_native_importer.hpp"
+#include "icon_atlas_importer.hpp"
 #include "shader_importer.hpp"
 #include "ui_markup_importer.hpp"
 
@@ -35,6 +36,7 @@ namespace wmoge {
 
     void rtti_importers() {
         rtti_type<AssetNativeImporter>();
+        rtti_type<IconAtlasImporter>();
         rtti_type<ShaderImporter>();
         rtti_type<UiMarkupImporter>();
     }

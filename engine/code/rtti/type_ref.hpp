@@ -46,6 +46,9 @@ namespace wmoge {
 
         RttiRef() = default;
         RttiRef(T* ref) : m_ref(ref) {}
+        RttiRef(const RttiRef&) = default;
+
+        RttiRef& operator=(const RttiRef&) = default;
 
         [[nodiscard]] bool operator==(const RttiRef& other) const { return m_ref == other.m_ref; }
         [[nodiscard]] bool operator!=(const RttiRef& other) const { return m_ref != other.m_ref; }
@@ -155,6 +158,8 @@ namespace wmoge {
 
         RttiSubclass(RttiRefClass rtti) : RttiSubclass(rtti.get()) {
         }
+
+        RttiSubclass& operator=(const RttiSubclass&) = default;
 
         template<typename G>
         operator RttiSubclass<G>() const {

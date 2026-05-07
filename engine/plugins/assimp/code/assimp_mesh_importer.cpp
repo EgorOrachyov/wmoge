@@ -28,11 +28,11 @@
 #include "assimp_mesh_importer.hpp"
 
 #include "assimp_processor.hpp"
-#include "mesh/mesh.hpp"
-#include "mesh/mesh_import_settings.hpp"
-#include "mesh/mesh_loader.hpp"
 #include "platform/file_system.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/mesh/mesh.hpp"
+#include "render/mesh/mesh_import_settings.hpp"
+#include "render/mesh/mesh_loader.hpp"
 
 namespace wmoge {
 

@@ -27,7 +27,7 @@
 
 #pragma once
 
-#include "system/plugin.hpp"
+#include "plugin/plugin.hpp"
 
 namespace wmoge {
 
@@ -40,6 +40,6 @@ namespace wmoge {
         Status on_register(IocContainer* ioc) override;
     };
 
-    WG_PLUGIN_DECL(FreetypePlugin)
+    WG_PLUGIN_DECL(FreetypePlugin, "engine/plugins/freetype")
 
 }// namespace wmoge

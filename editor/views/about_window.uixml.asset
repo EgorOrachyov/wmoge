@@ -1,0 +1,13 @@
+uuid: 6838280762722714940
+flags:
+  - Resolvable
+importer: UiMarkupImporter
+import_env:
+  file_to_id:
+    - key: editor/views/about_window.uixml
+      value: 6838280762722714940
+  deps: []
+  errors: []
+import_settings:
+  rtti: AssetImportSettings
+  user_data: ''

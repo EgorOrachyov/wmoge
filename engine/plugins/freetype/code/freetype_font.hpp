@@ -31,9 +31,9 @@
 #include "core/status.hpp"
 #include "core/string_utils.hpp"
 #include "gfx/gfx_driver.hpp"
-#include "grc/font.hpp"
-#include "grc/texture_manager.hpp"
 #include "platform/file_system.hpp"
+#include "render/font/font.hpp"
+#include "render/texture/texture_manager.hpp"
 
 namespace wmoge {
 

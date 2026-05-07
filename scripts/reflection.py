@@ -30,11 +30,9 @@ import argparse
 
 header = "// auto generated file\n\n#pragma once\n"
 
-includes_hpp = '#include "grc/shader.hpp"\n#include "grc/shader_param_block.hpp"\n#include "rdg/rdg_resources.hpp"\n'
+includes_hpp = '#include "render/shader/shader.hpp"\n#include "render/shader/shader_param_block.hpp"\n#include "render/rdg/rdg_resources.hpp"\n'
 
-includes_cpp = (
-    '#include "grc/shader_manager.hpp"\n#include "grc/shader_reflection.hpp"\n'
-)
+includes_cpp = '#include "render/shader/shader_manager.hpp"\n#include "render/shader/shader_reflection.hpp"\n'
 
 namespace = "wmoge"
 

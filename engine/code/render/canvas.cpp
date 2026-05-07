@@ -30,9 +30,9 @@
 #include "core/string_utils.hpp"
 #include "gfx/gfx_cmd_list.hpp"
 #include "gfx/gfx_driver.hpp"
-#include "grc/texture_manager.hpp"
 #include "profiler/profiler_cpu.hpp"
 #include "render/shader_table.hpp"
+#include "render/texture/texture_manager.hpp"
 
 #include <cassert>
 

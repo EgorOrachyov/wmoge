@@ -30,15 +30,15 @@
 #include "core/array_view.hpp"
 #include "core/synchronization.hpp"
 #include "gfx/gfx_vert_format.hpp"
-#include "grc/font.hpp"
-#include "grc/texture_manager.hpp"
 #include "math/mat.hpp"
 #include "math/quat.hpp"
 #include "math/vec.hpp"
 #include "platform/window.hpp"
-#include "rdg/rdg_graph.hpp"
+#include "render/font/font.hpp"
 #include "render/gpu_buffer.hpp"
 #include "render/interop.hpp"
+#include "render/rdg/rdg_graph.hpp"
+#include "render/texture/texture_manager.hpp"
 
 #include <deque>
 #include <memory>

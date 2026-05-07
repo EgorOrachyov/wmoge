@@ -51,7 +51,8 @@ namespace wmoge {
         static Color3f BLUE3f;
         static Color3f YELLOW3f;
 
-        static Color4f from_hex4(unsigned int rgba);
+        static Color4f  from_hex4(unsigned int rgba);
+        static Color4u8 to_u8(Color4f rgba);
     };
 
 }// namespace wmoge

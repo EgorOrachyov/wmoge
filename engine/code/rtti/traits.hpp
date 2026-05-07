@@ -218,6 +218,16 @@ namespace wmoge {
             s << *((const MaskT*) src);
             return WG_OK;
         }
+        Status set_bit(void* dst, int bit_idx, bool value) const {
+            MaskT& self = *((MaskT*) dst);
+            self.bits.set(bit_idx, value);
+            return WG_OK;
+        }
+        Status get_bit(const void* src, int bit_idx, bool& value) const {
+            const MaskT& self = *((const MaskT*) src);
+            value             = self.bits.test(bit_idx);
+            return WG_OK;
+        }
     };
 
     template<typename BitsetT, int N>

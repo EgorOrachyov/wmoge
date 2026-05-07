@@ -28,8 +28,8 @@
 #pragma once
 
 #include "core/string_id.hpp"
-#include "grc/shader_compiler.hpp"
-#include "grc/shader_reflection.hpp"
+#include "render/shader/shader_compiler.hpp"
+#include "render/shader/shader_reflection.hpp"
 
 #include <sstream>
 #include <string>

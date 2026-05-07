@@ -30,9 +30,9 @@
 #include "asset/asset.hpp"
 #include "asset/asset_ref.hpp"
 #include "core/buffered_vector.hpp"
-#include "material/material.hpp"
 #include "math/aabb.hpp"
-#include "mesh/mesh.hpp"
+#include "render/material/material.hpp"
+#include "render/mesh/mesh.hpp"
 
 #include <cinttypes>
 #include <optional>

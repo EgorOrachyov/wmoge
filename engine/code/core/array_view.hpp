@@ -83,4 +83,7 @@ namespace wmoge {
         std::size_t m_size = 0;
     };
 
+    template<typename T>
+    using array_cview = array_view<const T>;
+
 }// namespace wmoge

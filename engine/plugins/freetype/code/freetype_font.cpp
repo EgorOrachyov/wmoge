@@ -27,10 +27,10 @@
 
 #include "freetype_font.hpp"
 
-#include "grc/image.hpp"
-#include "grc/texture.hpp"
-#include "grc/texture_builder.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/image/image.hpp"
+#include "render/texture/texture.hpp"
+#include "render/texture/texture_builder.hpp"
 
 #include <freetype/freetype.h>
 

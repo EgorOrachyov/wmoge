@@ -54,7 +54,7 @@ namespace wmoge {
         Signal(const Signal&)     = delete;
         Signal(Signal&&) noexcept = delete;
 
-        void         emit(TArgs&&... args);
+        void         emit(TArgs... args);
         SignalBindId bind(Callback&& callback);
         bool         unbind(SignalBindId id);
         void         clear();
@@ -70,7 +70,7 @@ namespace wmoge {
     };
 
     template<typename... TArgs>
-    inline void Signal<TArgs...>::emit(TArgs&&... args) {
+    inline void Signal<TArgs...>::emit(TArgs... args) {
         for (const auto& client : m_callbacks) {
             client.callback(std::forward<TArgs>(args)...);
         }

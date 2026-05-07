@@ -100,4 +100,18 @@ namespace wmoge {
         std::vector<Node> m_stack;
     };
 
+    template<typename DescType>
+    Status io_yaml_tree_read_desc(IoContext ctx, class FileSystem* fs, const std::string& path, DescType& desc) {
+        IoYamlTree tree;
+        if (!tree.parse_file(fs, path)) {
+            WG_LOG_ERROR("failed parse file " << path);
+            return StatusCode::FailedParse;
+        }
+        if (!tree_read(ctx, tree, desc)) {
+            WG_LOG_ERROR("failed decode file " << path);
+            return StatusCode::FailedParse;
+        }
+        return WG_OK;
+    }
+
 }// namespace wmoge

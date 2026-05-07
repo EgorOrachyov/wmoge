@@ -27,7 +27,7 @@
 
 #pragma once
 
-#include "grc/icon.hpp"
+#include "render/icon/icon.hpp"
 #include "ui/ui_element.hpp"
 
 namespace wmoge {

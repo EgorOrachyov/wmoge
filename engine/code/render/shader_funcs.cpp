@@ -27,7 +27,7 @@
 
 #include "shader_funcs.hpp"
 
-#include "rdg/rdg_profiling.hpp"
+#include "render/rdg/rdg_profiling.hpp"
 
 namespace wmoge {
 

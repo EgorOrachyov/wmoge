@@ -33,7 +33,7 @@
 #include "gfx/vulkan/vk_sampler.hpp"
 #include "gfx/vulkan/vk_texture.hpp"
 #include "gfx/vulkan/vk_window.hpp"
-#include "rdg/rdg_profiling.hpp"
+#include "render/rdg/rdg_profiling.hpp"
 
 #include "backends/imgui_impl_vulkan.h"
 

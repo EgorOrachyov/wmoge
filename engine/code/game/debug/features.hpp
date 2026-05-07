@@ -29,10 +29,10 @@
 
 #include "core/uuid.hpp"
 #include "game/debug/components.hpp"
-#include "material/material.hpp"
 #include "math/color.hpp"
 #include "math/transform.hpp"
-#include "mesh/mesh.hpp"
+#include "render/material/material.hpp"
+#include "render/mesh/mesh.hpp"
 #include "scene/scene_feature_adapter.hpp"
 
 #include <optional>

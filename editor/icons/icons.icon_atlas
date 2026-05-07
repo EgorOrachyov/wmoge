@@ -1,0 +1,30 @@
+channels: 4
+format: RGBA8
+srgb: true
+transparent: true
+background: "1 1 1 1"
+compression:
+  format: BC7
+icons:
+  - image: "sources/null.png"
+    name: "null"
+  - image: "sources/settings.png"
+    name: "settings"
+  - image: "sources/fullscreen.png"
+    name: fullscreen
+  - image: "sources/exit.png"
+    name: exit
+  - image: "sources/remove.png"
+    name: remove
+  - image: "sources/rename.png"
+    name: rename
+  - image: "sources/duplicate.png"
+    name: duplicate
+  - image: "sources/cut.png"
+    name: cut
+  - image: "sources/copy.png"
+    name: copy
+  - image: "sources/paste.png"
+    name: paste
+  - image: "sources/about.png"
+    name: about

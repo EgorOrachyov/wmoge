@@ -28,7 +28,7 @@
 #pragma once
 
 #include "platform/window.hpp"
-#include "rdg/rdg_graph.hpp"
+#include "render/rdg/rdg_graph.hpp"
 #include "render/shader_table.hpp"
 
 #include <optional>

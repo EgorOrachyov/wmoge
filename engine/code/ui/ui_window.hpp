@@ -79,7 +79,7 @@ namespace wmoge {
 
     /**
      * @class UiDockWindow
-     * @brief Ui dockable window which may be draw separatly or in docked state
+     * @brief Ui dockable window which may be drawn separatly or in docked state
      */
     class UiDockWindow : public UiWindow {
     public:

@@ -37,13 +37,13 @@
 namespace wmoge {
 
     /** @brief Ui layout desc, which describes template ui eleement */
-    struct UiMarkupDecs {
-        WG_RTTI_STRUCT(UiMarkupDecs);
+    struct UiMarkupDesc {
+        WG_RTTI_STRUCT(UiMarkupDesc);
 
         Ref<UiElement> root;
     };
 
-    WG_RTTI_STRUCT_BEGIN(UiMarkupDecs) {
+    WG_RTTI_STRUCT_BEGIN(UiMarkupDesc) {
         WG_RTTI_FIELD(root, {});
     }
     WG_RTTI_END;
@@ -56,13 +56,13 @@ namespace wmoge {
     public:
         WG_RTTI_CLASS(UiMarkup, Asset);
 
-        void           set_desc(UiMarkupDecs desc) { m_desc = std::move(desc); }
+        void           set_desc(UiMarkupDesc desc) { m_desc = std::move(desc); }
         Ref<UiElement> make_elements() const { return m_desc.root->duplicate().cast<UiElement>(); }
 
-        [[nodiscard]] const UiMarkupDecs& get_desc() const { return m_desc; }
+        [[nodiscard]] const UiMarkupDesc& get_desc() const { return m_desc; }
 
     private:
-        UiMarkupDecs m_desc;
+        UiMarkupDesc m_desc;
     };
 
     WG_RTTI_CLASS_BEGIN(UiMarkup) {

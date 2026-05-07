@@ -1,0 +1,7 @@
+<UiMainWindow tag="main_window" title="Wmoge Editor">
+    <menu_bar>
+        <UiMenuBar tag="main_menu_bar"/>
+    </menu_bar>
+
+    <UiDockSpace name="main_dock_space"/>
+</UiMainWindow>

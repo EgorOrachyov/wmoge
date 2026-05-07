@@ -54,4 +54,15 @@ namespace wmoge {
         return Color4f(float(r) * r255, float(g) * r255, float(b) * r255, float(a) * r255);
     }
 
+    Color4u8 Color::to_u8(Color4f rgba) {
+        const float m255 = 255.0f;
+
+        unsigned char r = static_cast<std::uint8_t>(rgba[0] * m255);
+        unsigned char g = static_cast<std::uint8_t>(rgba[1] * m255);
+        unsigned char b = static_cast<std::uint8_t>(rgba[2] * m255);
+        unsigned char a = static_cast<std::uint8_t>(rgba[3] * m255);
+
+        return Color4u8(r, g, b, a);
+    }
+
 }// namespace wmoge

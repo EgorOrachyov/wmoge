@@ -32,7 +32,7 @@
 #include "core/string_id.hpp"
 #include "gfx/gfx_defs.hpp"
 #include "glsl/glsl_builder.hpp"
-#include "grc/shader_compiler.hpp"
+#include "render/shader/shader_compiler.hpp"
 
 #include <vector>
 

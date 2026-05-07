@@ -75,6 +75,13 @@ namespace wmoge {
         return get_extension_static();
     }
 
+    bool RttiObject::is_type_of(RttiClass* cls) const {
+        return get_class() == cls;
+    }
+    bool RttiObject::is_subtype_of(RttiClass* cls) const {
+        return get_class()->is_subtype_of(cls);
+    }
+
     Strid RttiObject::get_class_name_static() {
         static Strid g_class_name("RttiObject");
         return g_class_name;

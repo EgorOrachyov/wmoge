@@ -29,12 +29,12 @@
 
 #include "asset/asset_native_loader.hpp"
 #include "freetype_font.hpp"
-#include "grc/font.hpp"
-#include "grc/font_import_settings.hpp"
-#include "grc/texture.hpp"
-#include "grc/texture_builder.hpp"
-#include "grc/texture_loader.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/font/font.hpp"
+#include "render/font/font_import_settings.hpp"
+#include "render/texture/texture.hpp"
+#include "render/texture/texture_builder.hpp"
+#include "render/texture/texture_loader.hpp"
 
 namespace wmoge {
 

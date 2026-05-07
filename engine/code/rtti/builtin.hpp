@@ -61,6 +61,9 @@ namespace wmoge {
     public:
         RttiTypeMask(Strid name, std::size_t byte_size) : RttiType(name, byte_size, static_archetype()) {}
 
+        virtual Status set_bit(void* dst, int bit_idx, bool value) const { return StatusCode::NotImplemented; }
+        virtual Status get_bit(const void* src, int bit_idx, bool& value) const { return StatusCode::NotImplemented; }
+
         [[nodiscard]] const RttiType* get_value_type() const { return m_value_type; }
         [[nodiscard]] int             get_dimension() const { return m_dimension; }
 

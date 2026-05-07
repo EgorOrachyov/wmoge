@@ -76,7 +76,7 @@ namespace wmoge {
 
         Strid                         tag;
         Strid                         sub_style;
-        std::optional<UiCursorType>   cursor;
+        UiCursorType                  cursor = UiCursorType::Default;
         Ref<RefCnt>                   user_data;
         RttiRefClass                  data_source_type;
         Ref<RttiObject>               data_source;
@@ -87,13 +87,13 @@ namespace wmoge {
     };
 
     WG_RTTI_CLASS_BEGIN(UiElement) {
-        WG_RTTI_FIELD(tag, {});
-        WG_RTTI_FIELD(sub_style, {});
-        WG_RTTI_FIELD(cursor, {});
-        WG_RTTI_FIELD(data_source_type, {});
+        WG_RTTI_FIELD(tag, {RttiOptional});
+        WG_RTTI_FIELD(sub_style, {RttiOptional});
+        WG_RTTI_FIELD(cursor, {RttiOptional});
+        WG_RTTI_FIELD(data_source_type, {RttiOptional});
         WG_RTTI_FIELD(data_source, {RttiNoSaveLoad});
-        WG_RTTI_FIELD(children, {});
-        WG_RTTI_FIELD(bindings, {});
+        WG_RTTI_FIELD(children, {RttiOptional});
+        WG_RTTI_FIELD(bindings, {RttiOptional});
         WG_RTTI_FIELD(type, {});
     }
     WG_RTTI_END;

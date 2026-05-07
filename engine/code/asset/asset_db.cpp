@@ -286,7 +286,7 @@ namespace wmoge {
         }
 
         for (const auto& artifact : self.artifacts) {
-            WG_CHECKED(m_artifact_cache->remove(artifact.uuid));
+            m_artifact_cache->remove(artifact.uuid);
         }
 
         m_asset_resolver->remove(self.path);
@@ -481,15 +481,20 @@ namespace wmoge {
         WG_PROFILE_CPU_ASSET("AssetDb::load_manifest");
 
         AssetManifest manifest;
-        {
-            IoContext  context;
-            IoYamlTree tree;
-            WG_CHECKED(tree.parse_file(m_file_system, manifest_path));
-            WG_TREE_READ(context, tree, manifest);
-        }
+        WG_CHECKED(io_yaml_tree_read_desc(IoContext{}, m_file_system, manifest_path, manifest));
 
         const std::string folder_path = std::filesystem::path(manifest_path).parent_path().string();
         std::size_t       counter     = 0;
+
+        for (std::string folder : manifest.folders) {
+            if (StringUtils::is_starts_with(folder, "./")) {
+                folder = folder.substr(2);
+            }
+            std::string folder_manifest_path = folder_path + "/" + folder;
+            if (!load_manifest(folder_manifest_path)) {
+                WG_LOG_ERROR("failed to load sub-folder manifest " << folder_manifest_path);
+            }
+        }
 
         for (std::string asset : manifest.assets) {
             if (StringUtils::is_starts_with(asset, "./")) {

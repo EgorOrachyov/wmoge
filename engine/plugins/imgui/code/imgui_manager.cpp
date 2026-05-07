@@ -30,13 +30,19 @@
 #include "imgui.h"
 #include "imgui_driver_vulkan.hpp"
 #include "imgui_platform_glfw.hpp"
+#include "io/cfg_val_manager.hpp"
+#include "platform/window_manager.hpp"
 #include "profiler/profiler_cpu.hpp"
 
 #include <cstdio>
 
 namespace wmoge {
 
-    ImguiManager::ImguiManager(WindowManager* window_manager, GfxDriver* driver) {
+    ImguiManager::ImguiManager(WindowManager* window_manager, CfgValManager* cfg_manager, GfxDriver* driver) {
+        WG_CFG_BIND_VAL(cfg_manager, m_docking_enable, "");
+        WG_CFG_BIND_VAL(cfg_manager, m_viewports_enable, "");
+        WG_CFG_BIND_VAL(cfg_manager, m_show_demo_window, "");
+
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO();
 
@@ -93,7 +99,7 @@ namespace wmoge {
             dispatch_actions();
         }
         if (m_show_demo_window) {
-            ImGui::ShowDemoWindow(&m_show_demo_window);
+            ImGui::ShowDemoWindow();
         }
     }
 

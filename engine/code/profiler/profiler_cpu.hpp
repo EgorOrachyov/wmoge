@@ -135,4 +135,5 @@ namespace wmoge {
 #define WG_PROFILE_CPU_OPENAL(label)         WG_PROFILE_CPU_SCOPE(openal, label)
 #define WG_PROFILE_CPU_SYSTEM(label)         WG_PROFILE_CPU_SCOPE(system, label)
 #define WG_PROFILE_CPU_PLUGIN(label)         WG_PROFILE_CPU_SCOPE(plugin, label)
+#define WG_PROFILE_CPU_EDITOR(label)         WG_PROFILE_CPU_SCOPE(editor, label)
 #define WG_PROFILE_CPU_GPU(label)            WG_PROFILE_CPU_SCOPE(gpu, label)

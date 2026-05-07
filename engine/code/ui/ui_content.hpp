@@ -27,7 +27,9 @@
 
 #pragma once
 
+#include "asset/asset_ref.hpp"
 #include "math/color.hpp"
+#include "render/texture/texture.hpp"
 #include "ui/ui_element.hpp"
 
 namespace wmoge {
@@ -148,6 +150,27 @@ namespace wmoge {
         WG_RTTI_FACTORY();
         WG_RTTI_FIELD(label, {});
         WG_RTTI_FIELD(progress, {});
+    }
+    WG_RTTI_END;
+
+    /**
+     * @class UiImage
+     * @brief Ui image element
+     */
+    class UiImage : public UiElement {
+    public:
+        WG_RTTI_CLASS(UiImage, UiElement);
+
+        UiImage() : UiElement(UiElementType::Image) {}
+
+        AssetRef<Texture2d> image;
+        Vec2f               size{1.f, 1.f};
+    };
+
+    WG_RTTI_CLASS_BEGIN(UiImage) {
+        WG_RTTI_FACTORY();
+        WG_RTTI_FIELD(image, {RttiOptional});
+        WG_RTTI_FIELD(size, {RttiOptional});
     }
     WG_RTTI_END;
 

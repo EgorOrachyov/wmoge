@@ -2,9 +2,9 @@
 
 #pragma once
 
-#include "grc/shader.hpp"
-#include "grc/shader_param_block.hpp"
-#include "rdg/rdg_resources.hpp"
+#include "render/rdg/rdg_resources.hpp"
+#include "render/shader/shader.hpp"
+#include "render/shader/shader_param_block.hpp"
 
 namespace wmoge {
 

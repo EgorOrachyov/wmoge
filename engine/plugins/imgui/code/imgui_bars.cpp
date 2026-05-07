@@ -27,6 +27,8 @@
 
 #include "imgui_bars.hpp"
 
+#include "imgui_internal.h"
+
 namespace wmoge {
 
     void imgui_process_menu_bar(ImguiProcessor& processor, UiMenuBar& bar) {

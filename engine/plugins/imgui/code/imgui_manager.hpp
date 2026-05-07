@@ -29,17 +29,20 @@
 
 #include "gfx/gfx_driver.hpp"
 #include "gfx/gfx_texture.hpp"
-#include "grc/texture.hpp"
 #include "imgui_driver.hpp"
 #include "imgui_platform.hpp"
 #include "imgui_process.hpp"
 #include "imgui_style.hpp"
-#include "platform/window_manager.hpp"
+#include "io/cfg_val.hpp"
+#include "render/texture/texture.hpp"
 #include "ui/ui_manager.hpp"
 
 #include <memory>
 
 namespace wmoge {
+
+    class WindowManager;
+    class CfgValManager;
 
     /**
      * @class ImguiManager
@@ -47,7 +50,7 @@ namespace wmoge {
      */
     class ImguiManager : public UiManager {
     public:
-        ImguiManager(WindowManager* window_manager, GfxDriver* driver);
+        ImguiManager(WindowManager* window_manager, CfgValManager* cfg_manager, GfxDriver* driver);
         ~ImguiManager() override;
 
         void                set_main_window(Ref<UiMainWindow> window) override;
@@ -83,9 +86,9 @@ namespace wmoge {
         flat_map<Strid, int>            m_fonts_tags;
         flat_map<Ref<Font>, ImFont*>    m_fonts_loaded;
 
-        bool m_docking_enable   = true;
-        bool m_viewports_enable = true;
-        bool m_show_demo_window = true;
+        CfgValBool m_docking_enable{"ui.imgui.docking_enable", true};
+        CfgValBool m_viewports_enable{"ui.imgui.viewports_enable", true};
+        CfgValBool m_show_demo_window{"ui.imgui.show_demo_window", true};
     };
 
 }// namespace wmoge

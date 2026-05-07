@@ -45,14 +45,22 @@
 #endif
 
 int main(int argc, const char* const* argv) {
+    EngineWindowConfig window;
+
 #ifdef WMOGE_BUILD_TYPE_GAME
     const std::string app_name = "template";
     const std::string app_desc = "wmoge template game app for testing";
+
+    window.title     = "Wmoge Game";
+    window.maximized = true;
 #endif
 
 #ifdef WMOGE_BUILD_TYPE_EDITOR
     const std::string app_name = "template";
     const std::string app_desc = "wmoge template game editor app for testing";
+
+    window.title     = "Wmoge Editor";
+    window.maximized = true;
 #endif
 
     IocContainer    ioc_containter;
@@ -63,10 +71,24 @@ int main(int argc, const char* const* argv) {
 
     EngineHooks::uuid_gen(options, hooks);
     EngineHooks::root_remap(options, hooks, &ioc_containter);
-    EngineHooks::engine(options, hooks, &ioc_containter);
+
+    EngineHooks::mount_volumes(options, hooks, &ioc_containter);
 #ifdef WMOGE_BUILD_TYPE_EDITOR
-    EditorHooks::editor(options, hooks, &ioc_containter);
+    EditorHooks::mount_volumes(options, hooks, &ioc_containter);
 #endif
+
+    EngineHooks::load_config("engine.cfg", "engine/config/", hooks, &ioc_containter);
+    EngineHooks::load_config("game.cfg", "engine/config/", hooks, &ioc_containter);
+    EngineHooks::load_config("vulkan.cfg", "engine/config/", hooks, &ioc_containter);
+#ifdef WMOGE_BUILD_TYPE_EDITOR
+    EngineHooks::load_config("editor.cfg", "editor/config/", hooks, &ioc_containter);
+#endif
+
+    EngineHooks::bind_config(hooks, &ioc_containter);
+#ifdef WMOGE_BUILD_TYPE_EDITOR
+    EditorHooks::bind_config(hooks, &ioc_containter);
+#endif
+
     EngineHooks::logs(options, hooks, &ioc_containter);
     EngineHooks::profiler(options, hooks, &ioc_containter, &app_signlas);
 
@@ -86,14 +108,15 @@ int main(int argc, const char* const* argv) {
 
     EngineApplicationConfig engine_app_config;
     engine_app_config.app_config = &app_config;
+    engine_app_config.window     = &window;
     engine_app_config.signals    = &engine_signals;
     engine_app_config.plugins    = {
-            std::make_shared<RuntimePlugin>(),
-            std::make_shared<ImportersPlugin>(),
-            std::make_shared<AssimpPlugin>(),
-            std::make_shared<FreetypePlugin>(),
-            std::make_shared<StbimagePlugin>(),
-            std::make_shared<ImguiPlugin>()};
+            WG_PLUGIN_REF(RuntimePlugin),
+            WG_PLUGIN_REF(ImportersPlugin),
+            WG_PLUGIN_REF(AssimpPlugin),
+            WG_PLUGIN_REF(FreetypePlugin),
+            WG_PLUGIN_REF(StbimagePlugin),
+            WG_PLUGIN_REF(ImguiPlugin)};
 
 #ifdef WMOGE_BUILD_TYPE_GAME
     GameApplicationConfig game_app_config;
@@ -107,8 +130,8 @@ int main(int argc, const char* const* argv) {
 #ifdef WMOGE_BUILD_TYPE_EDITOR
     EdtApplicationConfig edt_app_config;
     edt_app_config.app_config  = &engine_app_config;
-    edt_app_config.plugins     = {};
     edt_app_config.game_plugin = std::make_shared<TemplateGame>();
+    edt_app_config.plugins     = {};
 
     EdtApplication app(edt_app_config);
 #endif

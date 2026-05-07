@@ -41,11 +41,13 @@ namespace wmoge {
     struct AssetManifest {
         WG_RTTI_STRUCT(AssetManifest)
 
+        std::vector<std::string> folders;
         std::vector<std::string> assets;
     };
 
     WG_RTTI_STRUCT_BEGIN(AssetManifest) {
         WG_RTTI_EXTENSION(".manifest");
+        WG_RTTI_FIELD(folders, {RttiOptional});
         WG_RTTI_FIELD(assets, {RttiOptional});
     }
     WG_RTTI_END;

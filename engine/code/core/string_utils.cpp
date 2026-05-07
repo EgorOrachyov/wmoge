@@ -116,8 +116,15 @@ namespace wmoge {
 
         while (pos < what.length()) {
             std::size_t token = what.find_first_of(splitters, pos);
-            std::string word  = what.substr(pos, token);
-            pos               = token != std::string::npos ? token + 1 : what.length();
+            std::string word;
+
+            if (token != std::string::npos) {
+                word = what.substr(pos, token - pos);
+                pos  = token + 1;
+            } else {
+                word = what.substr(pos, std::string::npos);
+                pos  = what.length();
+            }
 
             if (!word.empty()) {
                 result.push_back(std::move(word));

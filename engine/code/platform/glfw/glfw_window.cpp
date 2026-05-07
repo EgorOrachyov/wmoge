@@ -76,6 +76,55 @@ namespace wmoge {
         }
     }
 
+    void GlfwWindow::maximize() {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::maximize");
+        glfwMaximizeWindow(m_hnd);
+    }
+
+    void GlfwWindow::iconify() {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::iconify");
+        glfwIconifyWindow(m_hnd);
+    }
+
+    void GlfwWindow::restore() {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::restore");
+        glfwRestoreWindow(m_hnd);
+    }
+
+    void GlfwWindow::fullscreen() {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::fullscreen");
+
+        if (glfwGetWindowMonitor(m_hnd)) {
+            glfwSetWindowMonitor(m_hnd, nullptr, m_windowed_x, m_windowed_x, m_windowed_width, m_windowed_height, 0);
+            return;
+        }
+
+        glfwGetWindowPos(m_hnd, &m_windowed_x, &m_windowed_x);
+        glfwGetWindowSize(m_hnd, &m_windowed_width, &m_windowed_height);
+
+        GLFWmonitor*       monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode    = glfwGetVideoMode(monitor);
+
+        if (mode) {
+            glfwSetWindowMonitor(m_hnd, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+        }
+    }
+
+    void GlfwWindow::resize(Size2i new_size) {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::resize");
+        glfwSetWindowSize(m_hnd, new_size.x(), new_size.y());
+    }
+
+    void GlfwWindow::decorate(bool use_decoration) {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::decorate");
+    }
+
+    void GlfwWindow::rename(std::string new_title) {
+        WG_PROFILE_CPU_GLFW("GlfwWindow::rename");
+        m_title = std::move(new_title);
+        glfwSetWindowTitle(m_hnd, m_title.c_str());
+    }
+
     void GlfwWindow::close() {
         WG_PROFILE_CPU_GLFW("GlfwWindow::close");
 

@@ -27,12 +27,26 @@
 
 #include "_rtti.hpp"
 
+#include "render/font/_rtti.hpp"
+#include "render/icon/_rtti.hpp"
+#include "render/image/_rtti.hpp"
+#include "render/mesh/_rtti.hpp"
 #include "render/model.hpp"
+#include "render/pso/_rtti.hpp"
+#include "render/shader/_rtti.hpp"
+#include "render/texture/_rtti.hpp"
 
 namespace wmoge {
 
     void rtti_render() {
         rtti_type<Model>();
+        rtti_render_mesh();
+        rtti_render_image();
+        rtti_render_shader();
+        rtti_render_pso();
+        rtti_render_texture();
+        rtti_render_icon();
+        rtti_render_font();
     }
 
 }// namespace wmoge

@@ -28,8 +28,8 @@
 #include "shader_table.hpp"
 
 #include "asset/asset_manager.hpp"
-#include "grc/shader_manager.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/shader/shader_manager.hpp"
 
 namespace wmoge {
 

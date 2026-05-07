@@ -2,6 +2,7 @@
     "cmake.configureOnOpen": true,
     "editor.formatOnSave": true,
     "editor.formatOnPaste": false,
+    "editor.rename.enablePreview": false,
     "files.associations": {
         "vector": "cpp",
         "cinttypes": "cpp",
@@ -103,6 +104,7 @@
         "**/*.shader": "yaml",
         "**/*.scene": "yaml",
         "**/*.style": "yaml",
+        "**/*.icon_atlas": "yaml",
         "**/*.uixml": "xml",
         "*.moc": "cpp",
         "coroutine": "cpp",

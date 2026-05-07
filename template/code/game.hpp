@@ -33,44 +33,17 @@
 #include "io/tree_yaml.hpp"
 #include "render/shader_funcs.hpp"
 
-namespace wmoge {
-
-    class TestWindowMain : public RttiObject {
-    public:
-        WG_RTTI_CLASS(TestWindowMain, RttiObject);
-
-        void on_event() {
-            WG_LOG_INFO("on event");
-        }
-
-    protected:
-        std::string m_text  = "Do some work";
-        int         m_value = 0;
-    };
-
-    WG_RTTI_CLASS_BEGIN(TestWindowMain) {
-        WG_RTTI_FACTORY();
-        WG_RTTI_FIELD(m_text, {});
-        WG_RTTI_FIELD(m_value, {});
-        WG_RTTI_METHOD(on_event, {}, {});
-    }
-    WG_RTTI_END;
-
-}// namespace wmoge
-
 using namespace wmoge;
 
 class TemplateGame : public GamePlugin {
 public:
-    IocContainer* m_ioc;
-
     TemplateGame() {
     }
 
-    Status on_register(IocContainer* ioc) {
-        WG_CHECKED(GamePlugin::on_register(ioc));
-        rtti_type<TestWindowMain>();
-        m_ioc = ioc;
+    Status on_register(IocContainer* ioc) override {
+        engine = ioc->resolve_value<Engine>();
+
+        WG_LOG_INFO("register");
         return WG_OK;
     }
 
@@ -79,46 +52,18 @@ public:
 
         WG_CHECKED(GamePlugin::on_init());
 
-        // auto async_font = m_engine->asset_manager()->load("assets/fonts/consolas.font");
-        // auto async_mesh  = m_engine->asset_manager()->load_async(SID("assets/mesh/suzanne"));
-        // auto async_tex2d = m_engine->asset_manager()->load_async(SID("assets/textures/dirt_mask"));
-        // auto async_texCube = m_engine->asset_manager()->load_async(SID("assets/textures/skybox"));
-
-        // async_font.wait_completed();
-        // async_mesh.wait_completed();
-        // async_tex2d.wait_completed();
-        // async_texCube.wait_completed();
-
-        // font = async_font.result().cast<Font>();
-        // mesh  = async_mesh.result().cast<Mesh>();
-        // tex2d = async_tex2d.result().cast<Texture2d>();
-        // texCube = async_texCube.result().cast<TextureCube>();
-
-        // auto scene_data = m_engine->asset_manager()->load(SID("assets/scenes/test_scene")).cast<SceneDataAsset>();
-
-        scene = m_engine->game_manager()->make_scene(SID("test_scene"));
-        // m_engine->scene_manager()->build_scene(scene, scene_data->get_data());
-
-        Engine* engine = m_engine;
+        scene = engine->game_manager()->make_scene(SID("test_scene"));
 
         aux_draw  = std::make_unique<AuxDrawManager>();
         rdg_pool  = std::make_unique<RdgPool>(engine->gfx_driver());
         rdg_graph = std::make_unique<RdgGraph>(rdg_pool.get(), engine->gfx_driver(), engine->shader_manager(), engine->texture_manager());
 
-        // auto atlas = m_engine->asset_manager()->load(SID("editor/icons/atlas")).cast<IconAtlas>();
-        // auto icon  = atlas->try_find_icon(SID("general_redo")).value();
+        auto style = engine->asset_manager()->load_wait("editor/styles/dark.style").cast<UiStyle>();
+        engine->ui_manager()->set_style(style);
 
-        auto style  = m_engine->asset_manager()->load_wait("editor/styles/dark.style").cast<UiStyle>();
-        auto markup = m_engine->asset_manager()->load_wait("editor/views/window_main.uixml").cast<UiMarkup>();
-
-        Ref<UiElement>      window   = markup->make_elements();
-        Ref<TestWindowMain> bindable = make_ref<TestWindowMain>();
-
-        UiBinder binder(window, bindable);
-        WG_CHECKED(binder.bind());
-
-        m_engine->ui_manager()->set_main_window(window.cast<UiMainWindow>());
-        m_engine->ui_manager()->set_style(style);
+        engine->engine_signals()->debug_draw.bind([this]() {
+            on_debug_draw();
+        });
 
         WG_LOG_INFO("init");
         return WG_OK;
@@ -126,8 +71,6 @@ public:
 
     void on_debug_draw() override {
         WG_PROFILE_CPU_SCOPE(app, "TemplateGame::on_debug_draw");
-
-        Engine* engine = m_engine;
 
         Ref<Window> window = engine->window_manager()->get_primary_window();
         auto        size   = window->fbo_size();
@@ -183,6 +126,7 @@ public:
         return WG_OK;
     }
 
+    Engine*                         engine = nullptr;
     Ref<Scene>                      scene;
     Ref<Texture2d>                  tex2d;
     Ref<TextureCube>                texCube;

@@ -42,6 +42,13 @@ namespace wmoge {
         explicit GlfwWindow(const WindowInfo& window_info, class GlfwWindowManager& manager);
         ~GlfwWindow() override;
 
+        void               maximize() override;
+        void               iconify() override;
+        void               restore() override;
+        void               fullscreen() override;
+        void               resize(Size2i new_size) override;
+        void               decorate(bool use_decoration) override;
+        void               rename(std::string new_title) override;
         void               close() override;
         int                width() const override;
         int                height() const override;
@@ -62,7 +69,11 @@ namespace wmoge {
 
         Strid                    m_id;
         std::string              m_title;
-        GLFWwindow*              m_hnd = nullptr;
+        GLFWwindow*              m_hnd             = nullptr;
+        int                      m_windowed_x      = 0;
+        int                      m_windowed_y      = 0;
+        int                      m_windowed_width  = 0;
+        int                      m_windowed_height = 0;
         class GlfwWindowManager& m_manager;
     };
 

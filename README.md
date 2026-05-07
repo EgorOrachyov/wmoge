@@ -8,8 +8,7 @@
 ![language](https://img.shields.io/badge/language-C++17-_)
 ![license](https://img.shields.io/badge/license-MIT-_)
 
-**"Write my own game engine (wmoge)"** is a modern high-performance 3d graphics game engine with Vulkan and
-OpenGL backends. The idea of the project is to implement a self-sufficient, small, but featured engine and a number of
+**"Write my own game engine (wmoge)"** is a modern high-performance 3d graphics game engine with Vulkan backend. The idea of the project is to implement a self-sufficient, small, but featured engine and a number of
 2d and 3d games using it. Primary focus is the core architecture of the engine, reliability, clean and performant code.
 Currently, the work is focused on a minor refactoring, new runtime scene representation, building a high-level rendering
 system, refactoring audio, scripting systems, and bringing physics support. The engine is a personal learning/hobby
@@ -39,7 +38,6 @@ project for educational purposes only.
 * 🎥 Modern graphics (gfx) device interface for GPU driver communication.
 * 🎥 Explicit command list and resource bariers management in gfx api.
 * 🎥 Vulkan-based gfx device backend.
-* 🎥 (future) OpenGL-based gfx device backend.
 * 🎥 (future) DX12-based gfx device backend.
 * 🎨 Custom shader files syntax support to write any shaders with rich features.
 * 🎨 Automated fast runtime shaders reflection generatiom.

@@ -4,8 +4,8 @@
 
 #include "interop.hpp"
 
-#include "grc/shader_manager.hpp"
-#include "grc/shader_reflection.hpp"
+#include "render/shader/shader_manager.hpp"
+#include "render/shader/shader_reflection.hpp"
 
 namespace wmoge {
 

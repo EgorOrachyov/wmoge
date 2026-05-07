@@ -1,0 +1,5 @@
+assets:
+  - "./aux_draw.shader"
+  - "./blit.shader"
+  - "./canvas.shader"
+  - "./fill.shader"

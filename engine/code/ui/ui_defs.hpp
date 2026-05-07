@@ -43,7 +43,8 @@ namespace wmoge {
 
     /** @brief Cursor shown over ui element */
     enum class UiCursorType {
-        Arrow = 0,
+        Default = 0,
+        Arrow,
         TextInput,
         ResizeAll,
         ResizeNS,
@@ -82,7 +83,9 @@ namespace wmoge {
         NoPadding,
         NoTitleBar,
         NoCollapse,
-        NoScrollbar
+        NoScrollbar,
+        NoResize,
+        NoDocking
     };
 
     /** @brief Window element flags */
@@ -292,6 +295,7 @@ namespace wmoge {
         ComboBox,
         ListBox,
         ProgressBar,
+        Image,
         TableColumn,
         TableTreeRow,
         TableTree,

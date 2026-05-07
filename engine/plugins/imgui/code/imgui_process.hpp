@@ -28,7 +28,7 @@
 #pragma once
 
 #include "core/array_view.hpp"
-#include "grc/icon.hpp"
+#include "render/icon/icon.hpp"
 #include "ui/ui_element.hpp"
 #include "ui/ui_style.hpp"
 

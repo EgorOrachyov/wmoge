@@ -28,14 +28,14 @@
 #include "shader_importer.hpp"
 
 #include "core/ioc_container.hpp"
-#include "grc/shader.hpp"
-#include "grc/shader_file.hpp"
-#include "grc/shader_loader.hpp"
-#include "grc/shader_manager.hpp"
-#include "grc/shader_reflection.hpp"
 #include "io/tree_yaml.hpp"
 #include "platform/file_system.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/shader/shader.hpp"
+#include "render/shader/shader_file.hpp"
+#include "render/shader/shader_loader.hpp"
+#include "render/shader/shader_manager.hpp"
+#include "render/shader/shader_reflection.hpp"
 
 namespace wmoge {
 

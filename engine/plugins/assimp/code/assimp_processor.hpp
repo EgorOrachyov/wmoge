@@ -29,9 +29,9 @@
 
 #include "core/array_view.hpp"
 #include "core/string_id.hpp"
-#include "mesh/mesh.hpp"
-#include "mesh/mesh_builder.hpp"
-#include "mesh/mesh_import_settings.hpp"
+#include "render/mesh/mesh.hpp"
+#include "render/mesh/mesh_builder.hpp"
+#include "render/mesh/mesh_import_settings.hpp"
 
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>

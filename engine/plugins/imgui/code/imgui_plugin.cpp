@@ -30,6 +30,7 @@
 #include "_rtti.hpp"
 #include "gfx/gfx_driver.hpp"
 #include "imgui_manager.hpp"
+#include "io/cfg_val_manager.hpp"
 #include "platform/window_manager.hpp"
 
 namespace wmoge {
@@ -41,8 +42,9 @@ namespace wmoge {
 
         ioc->bind_by_factory<ImguiManager>([ioc]() {
             WindowManager* window_manager = ioc->resolve_value<WindowManager>();
+            CfgValManager* cfg_manager    = ioc->resolve_value<CfgValManager>();
             GfxDriver*     driver         = ioc->resolve_value<GfxDriver>();
-            return std::make_shared<ImguiManager>(window_manager, driver);
+            return std::make_shared<ImguiManager>(window_manager, cfg_manager, driver);
         });
 
         ioc->bind_by_factory<UiManager>([ioc]() {

@@ -28,7 +28,7 @@
 #pragma once
 
 #include "gfx/gfx_cmd_list.hpp"
-#include "rdg/rdg_graph.hpp"
+#include "render/rdg/rdg_graph.hpp"
 #include "ui/ui_style.hpp"
 #include "ui/ui_window.hpp"
 

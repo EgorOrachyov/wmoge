@@ -29,11 +29,10 @@
 
 #include "ecs/ecs_component.hpp"
 #include "ecs/ecs_entity.hpp"
-#include "material/material.hpp"
 #include "math/mat.hpp"
 #include "math/transform.hpp"
 #include "math/vec.hpp"
-#include "mesh/mesh.hpp"
+#include "render/mesh/mesh.hpp"
 
 #include <string>
 

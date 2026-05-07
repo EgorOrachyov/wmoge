@@ -27,7 +27,7 @@
 
 #pragma once
 
-#include "system/plugin.hpp"
+#include "plugin/plugin.hpp"
 
 namespace wmoge {
 
@@ -44,6 +44,6 @@ namespace wmoge {
         IocContainer* m_ioc = nullptr;
     };
 
-    WG_PLUGIN_DECL(ImguiPlugin)
+    WG_PLUGIN_DECL(ImguiPlugin, "engine/plugins/imgui")
 
 }// namespace wmoge

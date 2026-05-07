@@ -28,10 +28,10 @@
 #include "stbimage_image_importer.hpp"
 
 #include "asset/asset_native_loader.hpp"
-#include "grc/image.hpp"
-#include "grc/image_import_settings.hpp"
 #include "platform/file_system.hpp"
 #include "profiler/profiler_cpu.hpp"
+#include "render/image/image.hpp"
+#include "render/image/image_import_settings.hpp"
 
 namespace wmoge {
 

@@ -27,6 +27,27 @@
 
 #pragma once
 
-#include "system/edt_app.hpp"
-#include "system/edt_editor.hpp"
-#include "system/edt_hooks.hpp"
+#include "action/edt_action.hpp"
+#include "action/edt_action_manager.hpp"
+#include "action/edt_actions.hpp"
+
+#include "control/edt_menu_manager.hpp"
+
+#include "icon/edt_icon_manager.hpp"
+
+#include "notifications/edt_notification.hpp"
+#include "notifications/edt_notification_manager.hpp"
+
+#include "panel/edt_panel.hpp"
+#include "panel/edt_panel_manager.hpp"
+#include "panel/edt_panel_type.hpp"
+
+#include "undo/edt_undo.hpp"
+#include "undo/edt_undo_stack.hpp"
+
+#include "style/edt_style_manager.hpp"
+
+#include "app/edt_app.hpp"
+#include "app/edt_cfg.hpp"
+#include "app/edt_editor.hpp"
+#include "app/edt_hooks.hpp"

@@ -50,8 +50,11 @@ namespace wmoge {
     public:
         Strid();
         Strid(const char* string);
+        Strid(const char* string, StridPool pool);
         Strid(const std::string& string);
         Strid(const std::string& string, StridPool pool);
+        Strid(const std::string_view& string_view);
+        Strid(const std::string_view& string_view, StridPool pool);
 
         bool operator==(const Strid& other) const;
         bool operator!=(const Strid& other) const;
