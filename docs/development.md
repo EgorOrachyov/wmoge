@@ -2,7 +2,7 @@
 
 [Engineering handbook](engineering.md) · [C++ style](coding-style.md) · [Contributing](../CONTRIBUTING.md)
 
-These are the approved build and automation conventions for the rewrite. Introduce presets and workflows incrementally as their targets become available.
+These are the approved build and automation conventions for the rewrite. See the [build system design](design/build-system.md) for target composition, generation and SDK contracts. Introduce presets and workflows incrementally as their targets become available.
 
 ## Build
 
@@ -41,7 +41,7 @@ Register modules and list sources explicitly. Avoid globbing and directory disco
 | `WG_ENABLE_UNITY_BUILD`, `WG_ENABLE_PCH` | Opt into unity builds or per-module precompiled headers. Both default to off. |
 | `WG_ENABLE_LTO`, `WG_ENABLE_SANITIZERS` | Optional Shipping link-time optimization or development sanitizer presets. |
 
-Under `build/<preset>/`, use `bin/` for executables and runtime DLLs, `lib/` for libraries and import libraries, `generated/` for generated code, `intermediate/` for project-managed intermediates and `install/` for the staged installation.
+Keep [build outputs](design/build-system.md#09-presets-and-outputs) under `build/<preset>/`. Ordinary builds use committed portable generated C++ without running the corresponding generators. Regeneration and CI drift checks require matching host tools. When inputs change, run the planned `wmoge_generate` target and commit the regenerated files with their inputs. Keep build-specific artifacts out of Git.
 
 Keep all operations accessible directly through CMake. Provide lightweight Python 3.11+ wrappers under `scripts/` for preset-based builds, cleaning, installation and packaging.
 
@@ -80,7 +80,7 @@ Use the same presets locally and in CI. Apply identical checks to human and AI-a
 
 | Workflow under `.github/workflows/` | Responsibility |
 | --- | --- |
-| `build.yml` | Use repository presets. Validate shared and static Development builds. Run existing unit tests when enabled. Offer Debug and Shipping on demand. |
+| `build.yml` | Automatically validate both Development linkage modes and compile Shipping runtime targets to check retail isolation. Verify generated C++ with host tools once available. Run existing unit tests when enabled. Offer full Debug and Shipping builds on manual dispatch. |
 | `quality.yml` | Enforce [clang-format 23.1.1](coding-style.md#formatting) and run a curated, initially advisory clang-tidy ruleset on handwritten first-party code. |
 | `docs.yml` | Generate Doxygen HTML. Publish to `gh-pages` only from `main`. |
 

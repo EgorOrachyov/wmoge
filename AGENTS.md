@@ -5,15 +5,14 @@ Follow explicit owner instructions and approved project documentation. Use Engli
 ## Task scope
 
 - Discussion and review are read-only unless edits are explicitly requested. For documentation tasks, update the relevant guides and leave implementation to a separate request. Prefer existing files and link to decisions instead of duplicating them.
-- Keep detailed implementation plans, checklists and progress exclusively in GitHub Issues.
-
+- Keep detailed implementation plans, checklists and progress exclusively in GitHub Issues. Follow the [issue sizing rule](CONTRIBUTING.md#issues-and-milestones). Track one substantial, independently deliverable capability per implementation issue and use its checklist for smaller steps.
 - Read the relevant code and [engineering handbook](docs/engineering.md). Follow the [architecture](docs/architecture.md), approved subsystem designs and [C++ style](docs/coding-style.md).
 - Obtain owner approval of documented designs and an implementation issue before substantial development. Small fixes may proceed directly.
 - Never introduce architectural decisions silently. Clarify significant ambiguities, challenge questionable assumptions and recommend a solution with trade-offs. Once the task and design are approved, complete routine implementation and validation independently.
 
 ## During work
 
-- Complete one logical task at a time. Avoid speculative features, unnecessary abstractions or compatibility layers, unrelated refactoring and whole-subsystem changes in one pass. Stop and discuss design flaws or significant deviations with the owner.
+- Implement large issues in focused, verifiable steps. Avoid speculative features, unnecessary abstractions or compatibility layers and unrelated refactoring. Stop and discuss design flaws or significant deviations with the owner.
 - Respect [runtime performance and allocation contracts](docs/engineering.md#runtime-contract) in every implementation. Change schemas or generators instead of editing generated output. Obtain approval before adding dependencies or modifying vendored code.
 - Follow [contribution rules](CONTRIBUTING.md). Preserve unrelated work, uncommitted edits and the Git index. Never stage, unstage, commit, push, switch branches or make destructive changes without explicit authorization.
 - Obtain authorization before changing GitHub issues, pull requests, labels, milestones, releases or repository settings. Omit AI attribution, co-author trailers and AI-generated-by comments unless explicitly requested.

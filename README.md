@@ -45,6 +45,8 @@ The [cross-platform CMake build](docs/development.md#workspace-and-external-game
 | [Architecture](docs/architecture.md) | Layers, plugins, worlds, lifecycle, execution, rendering and content pipelines |
 | [C++ style](docs/coding-style.md) | Naming, API design, formatting, documentation and implementation conventions |
 | [Development](docs/development.md) | Build, unit testing, validation and GitHub Actions |
+| [Build system design](docs/design/build-system.md) | CMake targets, linkage, code generation and SDK distribution |
+| [Milestones](docs/milestones.md) | Integration goals, prerequisites and parallel work |
 | [AI instructions](AGENTS.md) | Scope, approvals and verification for AI-assisted work |
 | [Contributing](CONTRIBUTING.md) | Branches, commits, issues, reviews and releases |
 | [References](docs/references.md) | Talks, articles, books and tutorials that inspired WMOGE |

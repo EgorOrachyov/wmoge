@@ -74,6 +74,9 @@ Use the following optional directories. A content-only game can omit `code/` and
 │       ├── include/wmoge/<module>/
 │       ├── src/
 │       ├── schemas/
+│       ├── generated/
+│       │   ├── include/wmoge/<module>/
+│       │   └── src/
 │       ├── tests/
 │       └── CMakeLists.txt
 ├── config/
@@ -85,11 +88,11 @@ Use the following optional directories. A content-only game can omit `code/` and
 - Keep modules flat within each group regardless of [layer](architecture.md#runtime-layers). Engine and plugin projects group modules under `code/runtime/` or `code/dev/`, e.g. `engine/code/runtime/core/`, `engine/code/dev/cooking/` and `plugins/graphics/rhi_vulkan/code/runtime/rhi_vulkan/`. Other projects use `code/<module>/`, e.g. `editor/code/editor_api/`.
 - Use singular module names with conventional exceptions such as `jobs`. Core can contain `memory/` and `containers/`.
 - Keep public headers flat by default. Introduce subdirectories when useful and mirror them in `src/`. Private headers live with implementations.
-- Each module has one CMake file and one primary target, e.g. `wmoge_core` with alias `wmoge::core`. Optional local test executables use `wmoge_core_tests`.
+- Each module has one CMake file and one primary [internal target](design/build-system.md#02-modules-and-validation), e.g. `wmoge_module_core` with alias `wmoge::core`. Optional local test executables use `wmoge_core_tests`.
 - Split modules for meaningful responsibilities, independent reuse or testing, optional features, substantial dependencies, platform implementations or compilation boundaries. Keep the dependency graph acyclic.
 - Keep original external files in `sources/`, engine-native assets in `assets/` and configuration in `config/`. Place the game's `.wgame` descriptor at its project root. Follow the [content pipeline](architecture.md#content-pipeline) for sidecars and reimport.
 - Keep shader sources and shared CPU/GPU headers in `shaders/` for includes, permutations, reflection and C++ code generation.
-- Keep build outputs under `build/<preset>/`, including generated C++ headers under `generated/include/wmoge/<module>/`. Each project uses `.wmoge/` for local caches, cooked assets, derived data, logs, profiling and temporary files. Ignore both output trees in Git.
+- Commit [portable generated C++](design/build-system.md#07-generated-code-and-retail-isolation) under each owning module's `generated/` directory. Keep build-specific outputs under `build/<preset>/` and project caches, cooked assets, derived data, logs, profiling and temporary files under `.wmoge/`. Ignore these two output trees in Git.
 
 ### Dependencies and plugins
 

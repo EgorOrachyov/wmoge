@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible problem.
+title: "[Area] "
+body:
+  - type: markdown
+    attributes:
+      value: 'Replace `[Area]` with the affected area and use an imperative title, e.g. `[IO] Fix a crash when opening an empty file`.'
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should this issue address?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the OS, compiler, build configuration and commit. For graphics issues, include the GPU and driver.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest sequence of steps that reproduces the problem. Include the sample or scene if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include relevant errors or logs.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Link related issues, designs, papers or examples.

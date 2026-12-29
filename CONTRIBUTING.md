@@ -58,9 +58,11 @@ Closes #101
 
 Use [GitHub Issues](https://github.com/EgorOrachyov/wmoge/issues) for detailed implementation plans, checklists, dependencies and progress. Use milestones for demonstrable outcomes spanning systems, such as **First frame** or **Interactive scene**. No separate project board for now.
 
-Title issues `[Area] Imperative summary`, for example `[RHI] Design resource binding model`. Capitalize the first word, use consistent area names and omit the final period.
+**One implementation issue should cover a substantial, independently deliverable capability.** For example, track the schema parser and generator together, with smaller steps in the issue checklist. Give the asset runtime and derived data cache separate issues because each has its own deliverable and acceptance criteria.
 
-Use the following template content until the three GitHub Issue Forms are installed under `.github/ISSUE_TEMPLATE/`. Include a summary and relevant references in each.
+Title issues `[Area] Imperative summary`, for example `[Schema] Implement the schema parser and generator`. Capitalize the first word, use consistent area names and omit the final period.
+
+Choose the appropriate [GitHub issue form](.github/ISSUE_TEMPLATE/). Include a summary and link relevant references when available.
 
 | Form | Additional sections |
 | --- | --- |
@@ -68,7 +70,7 @@ Use the following template content until the three GitHub Issue Forms are instal
 | `feature.yml` | Motivation, requirements, proposed solution, acceptance criteria |
 | `design.yml` | Feature sections plus alternatives and architectural impact |
 
-Use the feature format or a short free-form issue for maintenance and infrastructure. Keep small tasks brief.
+Use the feature format or a short free-form issue for maintenance and infrastructure.
 
 ### Labels
 
@@ -96,10 +98,6 @@ Use `area:<name>` labels (#BFDADC) for the affected areas.
 | Development | `editor`, `tools`, `build`, `ci`, `docs` |
 
 Additional labels are `blocked` (#B60205), `legacy` (#BFD4F2), `duplicate` (#CFD3D7), `invalid` (#E4E669), `wontfix` (#FFFFFF), `good first issue` (#7057FF) and `help wanted` (#008672).
-
-### Temporary maintainer guidance
-
-During migration, review open and closed legacy issues individually. Normalize titles, descriptions and labels while preserving useful history, discussion and issue numbers. Rewrite relevant requirements, close obsolete items with `legacy` and link duplicates to their canonical issues. Review empty or meaningless issues before removal. Remove this section when migration is complete.
 
 ### Ready and done
 

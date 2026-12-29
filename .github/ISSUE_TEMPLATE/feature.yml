@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose a feature or improvement.
+title: "[Area] "
+body:
+  - type: markdown
+    attributes:
+      value: 'Replace `[Area]` with the affected area and use an imperative title, e.g. `[Core] Add a fixed-capacity array`.'
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should this issue address?
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: What problem does this solve, and who needs it?
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: List the required behavior and constraints.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the approach and affected modules.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable outcomes that would make this work complete.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Link related issues, designs, papers or examples.

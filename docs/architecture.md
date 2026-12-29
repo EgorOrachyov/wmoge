@@ -158,7 +158,7 @@ No universal object, reflection, reference-counting or serialization base, objec
 
 ## Modules and linkage
 
-Keep independent CMake module targets and combine runtime modules into **one engine DLL** in shared builds. Support both profiles from the start through the same public APIs. Select linkage independently of Debug, Development and Shipping. Test both profiles in CI.
+Keep [module targets](design/build-system.md#02-modules-and-validation) internal and combine runtime modules into **one engine DLL** in shared builds. External games link the public SDK targets, including `wmoge::engine` and selected plugins. Support both profiles from the start through the same public APIs. Select linkage independently of Debug, Development and Shipping. Test both profiles in CI.
 
 | Profile | Composition |
 | --- | --- |
@@ -335,7 +335,7 @@ Support fixed-width primitives, mapped values, enums, flags, structs, components
 
 ### Generation and loading
 
-The offline C++20 schema compiler runs on the build host, including during cross-compilation. Bootstrap it from handwritten foundations independent of generated engine code. Produce deterministic, readable plain C++20 types and external helpers or traits. Provide source diagnostics, incremental dependencies, unchanged output timestamps where practical and correct DLL visibility. Keep generated files in the build tree. Shader generation remains separate and can share utilities.
+The offline C++20 schema compiler runs on the build host, including during cross-compilation. Bootstrap it from handwritten foundations independent of generated engine code. Produce deterministic, readable plain C++20 types and external helpers or traits. Provide source diagnostics, incremental dependencies, unchanged output timestamps where practical and correct DLL visibility. Follow the [generated code and retail isolation policy](design/build-system.md#07-generated-code-and-retail-isolation). Shader generation remains separate and can share utilities.
 
 | Representation | Generation and dependencies |
 | --- | --- |
