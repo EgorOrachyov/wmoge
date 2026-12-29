@@ -1,5 +1,0 @@
-assets:
-  - "./main_window.uixml"
-  - "./about_window.uixml"
-  - "./license_window.uixml"
-  - "./docs_window.uixml"
