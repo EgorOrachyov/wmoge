@@ -32,12 +32,13 @@
 #include "core/flat_map.hpp"
 #include "core/synchronization.hpp"
 #include "core/task_manager.hpp"
-#include "ecs/ecs_component.hpp"
-#include "ecs/ecs_core.hpp"
+#include "ecs/ecs_archetype.hpp"
 #include "ecs/ecs_entity.hpp"
+#include "ecs/ecs_limits.hpp"
 #include "ecs/ecs_memory.hpp"
 #include "ecs/ecs_query.hpp"
 #include "ecs/ecs_registry.hpp"
+#include "ecs/ecs_type.hpp"
 
 #include <cassert>
 #include <deque>
@@ -69,13 +70,13 @@ namespace wmoge {
         [[nodiscard]] EcsEntity allocate_entity();
 
         /** @brief Create new entity within world with requested archetype */
-        void make_entity(const EcsEntity& entity, const EcsArch& arch);
+        void make_entity(const EcsEntity& entity, const EcsArchetype& arch);
 
         /** @brief Swap entity components data to other entity */
         void swap_entity(const EcsEntity& dst, const EcsEntity& src);
 
         /** @brief Change existing entity arch to a new archetype */
-        void rearch_entity(const EcsEntity& entity, const EcsArch& new_arch);
+        void rearch_entity(const EcsEntity& entity, const EcsArchetype& new_arch);
 
         /** @brief Destroys entity by a handle */
         void destroy_entity(const EcsEntity& entity);
@@ -84,7 +85,7 @@ namespace wmoge {
         [[nodiscard]] bool is_alive(const EcsEntity& entity) const;
 
         /** @brief Return archetype of given entity by its handle */
-        [[nodiscard]] EcsArch get_arch(const EcsEntity& entity) const;
+        [[nodiscard]] EcsArchetype get_arch(const EcsEntity& entity) const;
 
         /** @brief Returns component existing or new (possibly changes enity arch) */
         template<class Component>
@@ -102,40 +103,30 @@ namespace wmoge {
         template<class Component>
         [[nodiscard]] bool has_component(const EcsEntity& entity) const;
 
-        /** @brief Return queue to schedule async commands to execute on next sync */
-        [[nodiscard]] CallbackQueue* queue();
-
         /** @brief Possibly add new arch to the world allocating space */
-        void register_arch(EcsArch arch);
-
-        /** @brief Reqister query executed on destruction of some entities */
-        void on_destroy(const EcsAccess& access, const EcsQueuryFunction& func);
+        void register_arch(EcsArchetype arch);
 
         /** @brief Exec function for each entity matching query */
-        void execute(const EcsAccess& access, const EcsQueuryFunction& func);
+        void execute(const EcsAccess& access, const EcsQueryFunction& func);
 
         /** @brief Exec function for each entity matching query in async job */
-        Async execute_async(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueuryFunction& func);
+        Async execute_async(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueryFunction& func);
 
         /** @brief Exec function for each entity matching query in async parallel job */
-        Async execute_parallel(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueuryFunction& func);
+        Async execute_parallel(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueryFunction& func);
 
         /** @brief Clear world destroying all entities */
         void clear();
 
-        /** @brief Sync world, flushing all scheduled operations on it */
-        void sync();
-
     private:
-        std::vector<EcsEntityInfo>                           m_entity_info;       // entity info, accessed by entity idx
-        std::deque<EcsEntity>                                m_entity_pool;       // pool with free entities handles
-        flat_map<EcsArch, int>                               m_arch_to_idx;       // arch to unique index
-        std::vector<std::unique_ptr<EcsArchStorage>>         m_arch_storage;      // storage per arch, indexed by arch idx
-        std::vector<EcsArch>                                 m_arch_by_idx;       // arch mask, indexed by arch idx
-        std::vector<std::pair<EcsAccess, EcsQueuryFunction>> m_on_destroy;        // queries executed on destroy of some entities
-        int                                                  m_entity_counter = 0;// total count of created entities
-        CallbackQueue                                        m_queue;             // queue for async world operations, flushed on sync
-        EcsRegistry*                                         m_ecs_registry;      // registry of the ecs world
+        EcsChunkedArray<EcsEntityInfo, EcsLimits::MAX_NUM_CHUNKS> m_entity_info;
+        std::deque<EcsEntity>                                     m_entity_pool;
+        std::atomic_int                                           m_entity_count{0};
+        SpinMutex                                                 m_entity_mutex;
+
+        flat_map<EcsArchetype, int> m_archetype_to_idx;
+        std::vector<EcsArchetype>   m_arch_by_idx;
+        SpinMutex                   m_archetype_mutex;
 
         mutable SpinMutex m_mutex;
     };
@@ -146,10 +137,10 @@ namespace wmoge {
         assert(is_alive(entity));
 
         const EcsEntityInfo& entity_info = m_entity_info[entity.idx];
-        const EcsArch&       enity_arch  = m_arch_by_idx[entity_info.arch];
+        const EcsArchetype&  enity_arch  = m_arch_by_idx[entity_info.arch];
 
         if (!enity_arch.has_component<Component>()) {
-            EcsArch new_arch = enity_arch;
+            EcsArchetype new_arch = enity_arch;
             new_arch.set_component<Component>();
             rearch_entity(entity, new_arch);
         }

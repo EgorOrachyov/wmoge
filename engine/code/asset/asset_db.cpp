@@ -462,6 +462,7 @@ namespace wmoge {
         if (!need_reimport) {
             DateTime timestamp;
             WG_CHECKED(m_file_system->get_file_timestamp(asset_meta_file(asset.path), timestamp));
+            need_reimport = need_reimport || timestamp > asset.timestamp;
         }
 
         if (!need_reimport) {

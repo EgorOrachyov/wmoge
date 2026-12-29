@@ -27,82 +27,24 @@
 
 #pragma once
 
-#include "io/stream.hpp"
-#include "io/tree.hpp"
-
-#include <bitset>
-#include <cinttypes>
-#include <functional>
-#include <initializer_list>
-#include <limits>
-#include <ostream>
-#include <string>
-
 namespace wmoge {
 
     /** @brief Ecs limits */
     struct EcsLimits {
-        /** @brief Max num of unique components in ecs system */
+        /** @brief Max num of unique components types in ecs system */
         static constexpr int MAX_COMPONENTS = 64;
+        /** @brief Max num of unique message types in ecs system */
+        static constexpr int MAX_MESSAGES = 64;
+        /** @brief Max num of unique feature types in ecs system */
+        static constexpr int MAX_FEATURES = 64;
+        /** @brief Max num of unique env members in ecs system */
+        static constexpr int MAX_ENV_MEMBERS = 64;
         /** @brief Max num of unique archetypes */
-        static constexpr int MAX_ARCHS = 2000;
+        static constexpr int MAX_ARCHETYPES = 2048;
         /** @brief Max num of unique entities per giver archetype */
-        static constexpr int MAX_ENTITIES_PER_ARCH = 1u << 24u;
+        static constexpr int MAX_ENTITIES_PER_ARCHETYPE = 1u << 24u;
         /** @brief Max num of generations all entities can live */
-        static constexpr int MAX_GENERATIONS_PER_ARC = 1u << 24u;
-    };
-
-    /**
-     * @class EcsArch
-     * @brief An entity archetype defining its component structure
-     */
-    struct EcsArch final : public std::bitset<EcsLimits::MAX_COMPONENTS> {
-        using Bitset = std::bitset<EcsLimits::MAX_COMPONENTS>;
-
-        EcsArch() = default;
-        EcsArch(const Bitset& b) : Bitset(b) {}
-
-        template<typename Component>
-        void set_component() { set(Component::IDX); }
-
-        template<typename Component>
-        [[nodiscard]] bool has_component() const { return test(Component::IDX); }
-
-        template<typename Func>
-        void for_each_component(Func&& func) const {
-            for (int i = 0; i < EcsLimits::MAX_COMPONENTS; i++) {
-                if (test(i)) {
-                    func(i);
-                }
-            }
-        }
-
-        [[nodiscard]] std::string to_string(class EcsRegistry* ecs_registry) const;
-
-        friend Status tree_read(IoContext& context, IoTree& tree, EcsArch& arch) {
-            return tree_read(context, tree, *((EcsArch::Bitset*) &arch));
-        }
-        friend Status tree_write(IoContext& context, IoTree& tree, const EcsArch& arch) {
-            return tree_write(context, tree, *((const EcsArch::Bitset*) &arch));
-        }
-        friend Status stream_read(IoContext& context, IoStream& stream, EcsArch& arch) {
-            return stream_read(context, stream, *((EcsArch::Bitset*) &arch));
-        }
-        friend Status stream_write(IoContext& context, IoStream& stream, const EcsArch& arch) {
-            return stream_write(context, stream, *((const EcsArch::Bitset*) &arch));
-        }
+        static constexpr int MAX_GENERATIONS_PER_ARCHETYPE = 1u << 24u;
     };
 
 }// namespace wmoge
-
-namespace std {
-
-    template<>
-    struct hash<wmoge::EcsArch> {
-    public:
-        std::size_t operator()(const wmoge::EcsArch& arch) const {
-            return std::hash<std::bitset<wmoge::EcsLimits::MAX_COMPONENTS>>()(arch);
-        }
-    };
-
-}// namespace std

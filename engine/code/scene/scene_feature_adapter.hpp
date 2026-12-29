@@ -49,7 +49,7 @@ namespace wmoge {
     template<typename T, typename FeatureType, typename VectorType>
     class EntitySimpleFeatureTrait : public EntityFeatureTrait {
     public:
-        virtual Status setup_entity_typed(EcsArch& arch, const T& desc, EntitySetupContext& context) { return StatusCode::NotImplemented; }
+        virtual Status setup_entity_typed(EcsArchetype& arch, const T& desc, EntitySetupContext& context) { return StatusCode::NotImplemented; }
         virtual Status build_entity_typed(EcsEntity entity, const T& desc, EntityBuildContext& context) { return StatusCode::NotImplemented; }
 
         RttiSubclass<EntityFeature> get_feature_type() override {
@@ -60,7 +60,7 @@ namespace wmoge {
             return WG_OK;
         }
 
-        Status setup_entity(EcsArch& arch, const EntityFeature& feature, EntitySetupContext& context) override {
+        Status setup_entity(EcsArchetype& arch, const EntityFeature& feature, EntitySetupContext& context) override {
             return setup_entity_typed(arch, dynamic_cast<const FeatureType&>(feature).elem, context);
         }
 

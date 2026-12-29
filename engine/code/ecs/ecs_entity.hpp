@@ -27,7 +27,8 @@
 
 #pragma once
 
-#include "ecs/ecs_core.hpp"
+#include "ecs/ecs_limits.hpp"
+#include "rtti/traits.hpp"
 
 #include <cinttypes>
 #include <functional>
@@ -51,11 +52,16 @@ namespace wmoge {
      * @brief Associated entity info stored in a world
      */
     struct EcsEntityInfo {
+        WG_RTTI_STRUCT(EcsEntityInfo)
+
         EcsEntityState state   = EcsEntityState::Dead;
-        std::uint16_t  arch    = EcsLimits::MAX_ARCHS;
-        std::uint32_t  storage = EcsLimits::MAX_ENTITIES_PER_ARCH;
-        std::uint32_t  gen     = EcsLimits::MAX_GENERATIONS_PER_ARC;
+        std::uint16_t  arch    = EcsLimits::MAX_ARCHETYPES;
+        std::uint32_t  storage = EcsLimits::MAX_ENTITIES_PER_ARCHETYPE;
+        std::uint32_t  gen     = EcsLimits::MAX_GENERATIONS_PER_ARCHETYPE;
     };
+
+    WG_RTTI_STRUCT_BEGIN(EcsEntityInfo) {}
+    WG_RTTI_END;
 
     static_assert(sizeof(EcsEntityInfo) <= 3 * sizeof(std::uint32_t), "Must fit 3 32bit words");
 
@@ -64,6 +70,8 @@ namespace wmoge {
      * @brief Handle for a ecs entity
      */
     struct EcsEntity {
+        WG_RTTI_STRUCT(EcsEntity)
+
         union {
             struct {
                 std::uint32_t idx;
@@ -91,12 +99,15 @@ namespace wmoge {
             std::stringstream stream;
             stream << "\'"
                    << "idx=" << idx
-                   << ",gen=" << gen
+                   << ", gen=" << gen
                    << "\'";
 
             return stream.str();
         }
     };
+
+    WG_RTTI_STRUCT_BEGIN(EcsEntity) {}
+    WG_RTTI_END;
 
     static_assert(sizeof(EcsEntity) == sizeof(std::uint64_t), "Entity handle must fit 64bit-word exactly");
     static_assert(std::is_trivially_destructible_v<EcsEntity>, "Entity handle must be trivial as ptr on int");

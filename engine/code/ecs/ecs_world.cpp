@@ -60,7 +60,7 @@ namespace wmoge {
         return entity;
     }
 
-    void EcsWorld::make_entity(const EcsEntity& entity, const EcsArch& arch) {
+    void EcsWorld::make_entity(const EcsEntity& entity, const EcsArchetype& arch) {
         WG_PROFILE_CPU_ECS("EcsWorld::make_entity");
 
         assert(entity.is_valid());
@@ -94,16 +94,16 @@ namespace wmoge {
         EcsArchStorage* right_storage = m_arch_storage[right_info.arch].get();
         EcsArchStorage* left_storage  = m_arch_storage[left_info.arch].get();
 
-        const EcsArch right_arch = m_arch_by_idx[right_info.arch];
-        const EcsArch left_arch  = m_arch_by_idx[left_info.arch];
+        const EcsArchetype right_arch = m_arch_by_idx[right_info.arch];
+        const EcsArchetype left_arch  = m_arch_by_idx[left_info.arch];
 
-        EcsArch(right_arch & left_arch).for_each_component([&](int idx) {
-            const EcsComponentInfo& info = m_ecs_registry->get_component_info(idx);
-            info.swap(right_storage->get_component(right_info.storage, idx), left_storage->get_component(left_info.storage, idx));
+        EcsArchetype(right_arch & left_arch).for_each_component([&](int idx) {
+            const EcsTypeInfo& info = m_ecs_registry->get_component_info(idx);
+            info.rtti_type->swap(right_storage->get_component(right_info.storage, idx), left_storage->get_component(left_info.storage, idx));
         });
     }
 
-    void EcsWorld::rearch_entity(const EcsEntity& entity, const EcsArch& new_arch) {
+    void EcsWorld::rearch_entity(const EcsEntity& entity, const EcsArchetype& new_arch) {
         WG_PROFILE_CPU_ECS("EcsWorld::rearch_entity");
 
         assert(new_arch.any());
@@ -111,7 +111,7 @@ namespace wmoge {
         assert(entity.idx < m_entity_info.size());
 
         EcsEntityInfo& entity_info = m_entity_info[entity.idx];
-        EcsArch        prev_arch   = m_arch_by_idx[entity_info.arch];
+        EcsArchetype   prev_arch   = m_arch_by_idx[entity_info.arch];
 
         if (prev_arch == new_arch) {
             return;
@@ -135,17 +135,17 @@ namespace wmoge {
         assert(entity.idx < m_entity_info.size());
 
         EcsEntityInfo&  entity_info    = m_entity_info[entity.idx];
-        EcsArch         entity_arch    = m_arch_by_idx[entity_info.arch];
+        EcsArchetype    entity_arch    = m_arch_by_idx[entity_info.arch];
         EcsArchStorage* entity_storage = m_arch_storage[entity_info.arch].get();
 
-        for (auto& iter : m_on_destroy) {
-            const EcsAccess&         query = iter.first;
-            const EcsQueuryFunction& func  = iter.second;
-            if (query.match(entity_arch)) {
-                EcsQueryContext context(*this, *entity_storage, query, entity_info.storage, 1);
-                func(context);
-            }
-        }
+        //for (auto& iter : m_on_destroy) {
+        //    const EcsAccess&         query = iter.first;
+        //    const EcsQueryFunction& func  = iter.second;
+        //    if (query.match(entity_arch)) {
+        //        EcsQueryContext context(*this, *entity_storage, query, entity_info.storage, 1);
+        //        func(context);
+        //    }
+        //}
 
         bool need_swap = false;
         entity_storage->destroy_entity(entity_info.storage, need_swap);
@@ -156,29 +156,23 @@ namespace wmoge {
             m_entity_info[entity_to_swap.idx].storage = entity_info.storage;
         }
 
-        m_entity_pool.emplace_back(entity.idx, (entity.gen + 1) % EcsLimits::MAX_GENERATIONS_PER_ARC);
+        m_entity_pool.emplace_back(entity.idx, (entity.gen + 1) % EcsLimits::MAX_GENERATIONS_PER_ARCHETYPE);
         entity_info = EcsEntityInfo{};
     }
 
     bool EcsWorld::is_alive(const EcsEntity& entity) const {
         assert(entity.is_valid());
         assert(entity.idx < m_entity_info.size());
-
         return m_entity_info[entity.idx].gen <= entity.gen;
     }
 
-    EcsArch EcsWorld::get_arch(const EcsEntity& entity) const {
+    EcsArchetype EcsWorld::get_arch(const EcsEntity& entity) const {
         assert(entity.is_valid());
         assert(entity.idx < m_entity_info.size());
-
         return m_arch_by_idx[m_entity_info[entity.idx].arch];
     }
 
-    CallbackQueue* EcsWorld::queue() {
-        return &m_queue;
-    }
-
-    void EcsWorld::register_arch(EcsArch arch) {
+    void EcsWorld::register_arch(EcsArchetype arch) {
         if (m_arch_to_idx.find(arch) == m_arch_to_idx.end()) {
             const int arch_idx  = int(m_arch_storage.size());
             m_arch_to_idx[arch] = arch_idx;
@@ -187,11 +181,7 @@ namespace wmoge {
         }
     }
 
-    void EcsWorld::on_destroy(const EcsAccess& access, const EcsQueuryFunction& func) {
-        m_on_destroy.emplace_back(access, func);
-    }
-
-    void EcsWorld::execute(const EcsAccess& access, const EcsQueuryFunction& func) {
+    void EcsWorld::execute(const EcsAccess& access, const EcsQueryFunction& func) {
         WG_PROFILE_CPU_ECS("EcsWorld::execute");
 
         for (int arch_idx = 0; arch_idx < m_arch_storage.size(); arch_idx++) {
@@ -208,7 +198,7 @@ namespace wmoge {
         }
     }
 
-    Async EcsWorld::execute_async(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueuryFunction& func) {
+    Async EcsWorld::execute_async(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueryFunction& func) {
         WG_PROFILE_CPU_ECS("EcsWorld::execute_async");
 
         Task task(access.name, [access, func, this](TaskContext&) -> Status {
@@ -231,7 +221,7 @@ namespace wmoge {
         return task.schedule(task_manager, depends_on).as_async();
     }
 
-    Async EcsWorld::execute_parallel(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueuryFunction& func) {
+    Async EcsWorld::execute_parallel(TaskManager* task_manager, Async depends_on, const EcsAccess& access, const EcsQueryFunction& func) {
         WG_PROFILE_CPU_ECS("EcsWorld::execute_parallel");
 
         TaskParallelFor task(access.name, [access, func, this](TaskContext&, int batch_id, int batch_count) -> Status {
@@ -256,8 +246,6 @@ namespace wmoge {
     void EcsWorld::clear() {
         WG_PROFILE_CPU_ECS("EcsWorld::clear");
 
-        m_queue.clear();
-
         for (std::uint32_t idx = 0; idx < std::uint32_t(m_entity_info.size()); idx++) {
             const EcsEntityInfo& enity_info = m_entity_info[idx];
 
@@ -275,12 +263,6 @@ namespace wmoge {
         m_entity_info.clear();
         m_entity_pool.clear();
         m_entity_counter = 0;
-    }
-
-    void EcsWorld::sync() {
-        WG_PROFILE_CPU_ECS("EcsWorld::sync");
-
-        m_queue.flush();
     }
 
 }// namespace wmoge

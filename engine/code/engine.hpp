@@ -77,12 +77,13 @@
 #include "core/var.hpp"
 #include "core/weak_ref.hpp"
 
-#include "ecs/ecs_component.hpp"
 #include "ecs/ecs_core.hpp"
 #include "ecs/ecs_entity.hpp"
 #include "ecs/ecs_memory.hpp"
 #include "ecs/ecs_query.hpp"
 #include "ecs/ecs_registry.hpp"
+#include "ecs/ecs_system.hpp"
+#include "ecs/ecs_type.hpp"
 #include "ecs/ecs_world.hpp"
 
 #include "gfx/gfx_buffers.hpp"
@@ -232,8 +233,6 @@
 #include "ui/ui_tooltip.hpp"
 #include "ui/ui_views.hpp"
 #include "ui/ui_window.hpp"
-
-#include "game/game_manager.hpp"
 
 #include "app/app.hpp"
 #include "app/engine.hpp"

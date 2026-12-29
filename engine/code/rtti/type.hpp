@@ -80,6 +80,7 @@ namespace wmoge {
         virtual Status copy(void* dst, const void* src) const { return StatusCode::NotImplemented; }
         virtual Status clone(void* dst, const void* src) const { return StatusCode::NotImplemented; }
         virtual Status destruct(void* dst) const { return StatusCode::NotImplemented; }
+        virtual Status swap(void* src, void* dst) const { return StatusCode::NotImplemented; }
         virtual Status read_from_tree(void* dst, IoTree& tree, IoContext& context) const { return StatusCode::NotImplemented; }
         virtual Status write_to_tree(const void* src, IoTree& tree, IoContext& context) const { return StatusCode::NotImplemented; }
         virtual Status read_from_stream(void* dst, IoStream& stream, IoContext& context) const { return StatusCode::NotImplemented; }

@@ -27,35 +27,25 @@
 
 #pragma once
 
-#include "ecs/ecs_query.hpp"
-#include "ecs/ecs_world.hpp"
-#include "game/transform/components.hpp"
+#include "ecs/ecs_env.hpp"
 
 namespace wmoge {
 
-    struct GmTransfromHierAccess : EcsAccess {
-        GmTransfromHierAccess() {
-            require<GmParentComponent>();
-            require<GmChildrenComponent>();
-            require<GmTransformComponent>();
-            require<GmTransformFrameComponent>();
-            require<GmMatLocalComponent>();
-            require<GmMatLocalToWorldComponent>();
-            require<GmMatLocalToWorldPrevComponent>();
-        }
+    class EcsRegistry;
+
+    /**
+     * @class EcsStorage
+     */
+    class EcsStorage {
+    public:
+        EcsStorage(EcsRegistry* registry);
+
+        [[nodiscard]] EcsEnv&       get_env();
+        [[nodiscard]] const EcsEnv& get_env() const;
+
+    private:
+        EcsEnv       m_env;
+        EcsRegistry* m_registry;
     };
-
-    struct GmTransfromFlatAccess : EcsAccess {
-        GmTransfromFlatAccess() {
-            require<GmTransformComponent>();
-            require<GmTransformFrameComponent>();
-            require<GmMatLocalToWorldComponent>();
-            require<GmMatLocalToWorldPrevComponent>();
-        }
-    };
-
-    void gm_transform_movable_hier_system(int frame_id, EcsQuery<GmTransfromHierAccess>& query);
-
-    void gm_transform_movable_flat_system(int frame_id, EcsQuery<GmTransfromFlatAccess>& query);
 
 }// namespace wmoge

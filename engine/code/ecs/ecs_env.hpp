@@ -25,23 +25,46 @@
 /* SOFTWARE.                                                                      */
 /**********************************************************************************/
 
-#include "_rtti.hpp"
+#pragma once
 
-#include "game/debug/features.hpp"
-#include "game/transform/features.hpp"
+#include "core/array_view.hpp"
+#include "ecs/ecs_limits.hpp"
+#include "ecs/ecs_type.hpp"
 
 namespace wmoge {
 
-    void rtti_game() {
-        rtti_type<WG_NAME_ENTITY_FEATURE(GmDebugMesh)>();
-        rtti_type<WG_NAME_ENTITY_FEATURE(GmDebugLabel)>();
-        rtti_type<WG_NAME_ENTITY_FEATURE(GmDebugPrimitive)>();
-        rtti_type<WG_NAME_ENTITY_FEATURE(GmTransform)>();
+    /**
+     * @class EcsEnv
+     * @brief Environment for storing global ecs members, like singletons, that can be accessed by systems
+     */
+    class EcsEnv {
+    public:
+        EcsEnv(array_view<EcsTypeInfo> env_info);
+        ~EcsEnv();
 
-        rtti_type<WG_NAME_ENTITY_FEATURE_VECTOR(GmDebugMesh)>();
-        rtti_type<WG_NAME_ENTITY_FEATURE_VECTOR(GmDebugLabel)>();
-        rtti_type<WG_NAME_ENTITY_FEATURE_VECTOR(GmDebugPrimitive)>();
-        rtti_type<WG_NAME_ENTITY_FEATURE_VECTOR(GmTransform)>();
+        template<typename EnvMember>
+        EnvMember& get_member();
+
+        template<typename EnvMember>
+        const EnvMember& get_member() const;
+
+        void*       get_member_raw(int idx);
+        const void* get_member_raw(int idx) const;
+
+    private:
+        std::vector<std::uint8_t>                   m_buffer;
+        std::array<int, EcsLimits::MAX_ENV_MEMBERS> m_offsets{};
+        array_view<EcsTypeInfo>                     m_members_info;
+    };
+
+    template<typename EnvMember>
+    inline EnvMember& EcsEnv::get_member() {
+        return *reinterpret_cast<EnvMember*>(get_member_raw(EnvMember::IDX));
+    }
+
+    template<typename EnvMember>
+    inline const EnvMember& EcsEnv::get_member() const {
+        return *reinterpret_cast<const EnvMember*>(get_member_raw(EnvMember::IDX));
     }
 
 }// namespace wmoge

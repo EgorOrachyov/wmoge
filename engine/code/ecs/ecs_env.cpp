@@ -25,55 +25,34 @@
 /* SOFTWARE.                                                                      */
 /**********************************************************************************/
 
-#pragma once
-
-#include "core/buffered_vector.hpp"
-#include "core/string_id.hpp"
-#include "core/string_utils.hpp"
-#include "ecs/ecs_core.hpp"
-#include "math/mat.hpp"
-
-#include <functional>
-#include <string>
+#include "ecs_env.hpp"
 
 namespace wmoge {
 
-    /**
-     * @class EcsComponent
-     * @brief Base class for any engine ecs component
-     */
-    template<typename Component>
-    struct EcsComponent {
-        static int   IDX;
-        static Strid NAME;
-
-        static bool is(int id) { return id == IDX; }
-        static bool is(const std::string& name) { return name == NAME.str(); }
-        static bool is(const Strid& name) { return name == NAME; }
-
-        static void bind(int id, const Strid& name) {
-            IDX  = id;
-            NAME = name;
+    EcsEnv::EcsEnv(array_view<EcsTypeInfo> env_info) : m_members_info(env_info) {
+        int offset = 0;
+        for (const auto& info : env_info) {
+            m_offsets[info.idx] = offset;
+            offset += info.size;
         }
-    };
+        m_buffer.resize(offset);
+        for (const auto& info : env_info) {
+            info.rtti_type->consturct(m_buffer.data() + m_offsets[info.idx]);
+        }
+    }
 
-    template<typename Component>
-    int EcsComponent<Component>::IDX = -1;
+    EcsEnv::~EcsEnv() {
+        for (const auto& info : m_members_info) {
+            info.rtti_type->destruct(m_buffer.data() + m_offsets[info.idx]);
+        }
+    }
 
-    template<typename Component>
-    Strid EcsComponent<Component>::NAME;
+    void* EcsEnv::get_member_raw(int idx) {
+        return m_buffer.data() + m_offsets[idx];
+    }
 
-    /**
-     * @class EcsComponentInfo
-     * @brief Holds information required to work with components
-     */
-    struct EcsComponentInfo {
-        Strid                             name;
-        int                               idx  = -1;
-        int                               size = -1;
-        std::function<void(void*)>        create;
-        std::function<void(void*)>        destroy;
-        std::function<void(void*, void*)> swap;
-    };
+    const void* EcsEnv::get_member_raw(int idx) const {
+        return m_buffer.data() + m_offsets[idx];
+    }
 
 }// namespace wmoge

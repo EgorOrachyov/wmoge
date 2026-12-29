@@ -38,7 +38,6 @@
 #include "core/log.hpp"
 #include "core/task_manager.hpp"
 #include "ecs/ecs_registry.hpp"
-#include "game/game_manager.hpp"
 #include "gfx/vulkan/vk_driver.hpp"
 #include "glsl/glsl_shader_compiler.hpp"
 #include "io/async_file_system.hpp"
@@ -68,7 +67,6 @@
 #include "app/_rtti.hpp"
 #include "asset/_rtti.hpp"
 #include "audio/_rtti.hpp"
-#include "game/_rtti.hpp"
 #include "glsl/_rtti.hpp"
 #include "pfx/_rtti.hpp"
 #include "plugin/_rtti.hpp"
@@ -97,7 +95,6 @@ namespace wmoge {
         ioc->bind_by_ioc<MeshManager>();
         ioc->bind_by_ioc<RenderEngine>();
         bind_by_ioc_scene_manager(ioc);
-        bind_by_ioc_game_manager(ioc);
         ioc->bind_by_ioc<Engine>();
 
         ioc->bind_by_factory<CfgValManager>([ioc]() {
@@ -156,7 +153,6 @@ namespace wmoge {
     }
 
     static void unbind_globals(IocContainer* ioc) {
-        ioc->unbind<GameManager>();
         ioc->unbind<UiManager>();
         ioc->unbind<ViewManager>();
         ioc->unbind<SceneManager>();
@@ -189,7 +185,6 @@ namespace wmoge {
         rtti_pfx();
         rtti_render();
         rtti_scene();
-        rtti_game();
         rtti_ui();
         rtti_app();
     }

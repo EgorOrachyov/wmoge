@@ -46,7 +46,6 @@
 #include "core/log.hpp"
 #include "core/task_manager.hpp"
 #include "ecs/ecs_registry.hpp"
-#include "game/game_manager.hpp"
 #include "gfx/vulkan/vk_driver.hpp"
 #include "glsl/glsl_shader_compiler.hpp"
 #include "io/cfg_storage.hpp"
@@ -171,7 +170,6 @@ namespace wmoge {
         m_scene_manager   = m_ioc_container->resolve_value<SceneManager>();
         m_view_manager    = m_ioc_container->resolve_value<ViewManager>();
         m_ui_manager      = m_ioc_container->resolve_value<UiManager>();
-        m_game_manager    = m_ioc_container->resolve_value<GameManager>();
 
         m_shader_manager = m_ioc_container->resolve_value<ShaderManager>();
         m_shader_manager->add_compiler(make_ref<GlslShaderCompilerVulkanMacOS>(m_ioc_container));
@@ -277,7 +275,6 @@ namespace wmoge {
     ViewManager*        Engine::view_manager() { return m_view_manager; }
     UiManager*          Engine::ui_manager() { return m_ui_manager; }
     EcsRegistry*        Engine::ecs_registry() { return m_ecs_registry; }
-    GameManager*        Engine::game_manager() { return m_game_manager; }
     EngineSignals*      Engine::engine_signals() { return m_engine_signals; }
     EngineCfg*          Engine::engine_cfg() { return m_engine_cfg; }
 

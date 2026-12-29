@@ -28,13 +28,11 @@
 #pragma once
 
 #include "core/array_view.hpp"
-#include "core/buffered_vector.hpp"
-#include "core/flat_map.hpp"
 #include "core/string_id.hpp"
-#include "ecs/ecs_component.hpp"
-#include "ecs/ecs_core.hpp"
-#include "ecs/ecs_entity.hpp"
-#include "memory/mem_pool.hpp"
+#include "ecs/ecs_limits.hpp"
+#include "ecs/ecs_system.hpp"
+#include "ecs/ecs_type.hpp"
+#include "rtti/type.hpp"
 
 #include <array>
 #include <memory>
@@ -48,64 +46,103 @@ namespace wmoge {
      */
     class EcsRegistry {
     public:
-        EcsRegistry();
+        EcsRegistry() = default;
 
-        [[nodiscard]] int                     get_component_idx(const Strid& name);
-        [[nodiscard]] const EcsComponentInfo& get_component_info(const Strid& name);
-        [[nodiscard]] const EcsComponentInfo& get_component_info(int idx);
-        [[nodiscard]] MemPool&                get_component_pool(int idx);
-        [[nodiscard]] MemPool&                get_entity_pool();
-        [[nodiscard]] int                     get_chunk_size() const { return m_chunk_size; }
-        [[nodiscard]] int                     get_expand_size() const { return m_expand_size; }
+        [[nodiscard]] const EcsTypeInfo&   get_component_info(int idx);
+        [[nodiscard]] const EcsTypeInfo&   get_message_info(int idx);
+        [[nodiscard]] const EcsTypeInfo&   get_feature_info(int idx);
+        [[nodiscard]] const EcsTypeInfo&   get_env_member_info(int idx);
+        [[nodiscard]] const EcsSystemInfo& get_system_info(int idx);
+
+        [[nodiscard]] int get_chunk_size() const { return m_chunk_size; }
+        [[nodiscard]] int get_num_component_types() const { return m_component_types; }
+        [[nodiscard]] int get_num_message_types() const { return m_message_types; }
+        [[nodiscard]] int get_num_feature_types() const { return m_features_types; }
+        [[nodiscard]] int get_num_env_member_types() const { return m_env_types; }
+        [[nodiscard]] int get_num_systems() const { return (int) m_systems_info.size(); }
+
+        [[nodiscard]] array_cview<EcsTypeInfo>   get_components_info() const { return {m_components_info.data(), m_component_types}; }
+        [[nodiscard]] array_cview<EcsTypeInfo>   get_messages_info() const { return {m_messages_info.data(), m_message_types}; }
+        [[nodiscard]] array_cview<EcsTypeInfo>   get_features_info() const { return {m_features_info.data(), m_features_types}; }
+        [[nodiscard]] array_cview<EcsTypeInfo>   get_env_members_info() const { return {m_env_info.data(), m_env_types}; }
+        [[nodiscard]] array_cview<EcsSystemInfo> get_systems_info() const { return m_systems_info; }
 
         template<typename Component>
-        void register_component(const std::string& name);
+        void register_component(const std::string_view& name);
+
+        template<typename Message>
+        void register_message(const std::string_view& name);
+
+        template<typename Feature>
+        void register_feature(const std::string_view& name);
+
+        template<typename EnvMember>
+        void register_env_member(const std::string_view& name);
+
+        template<EcsSystemType SystemType, typename SystemFunc>
+        void register_system(SystemFunc system_func, const std::string_view& name);
 
     private:
-        static const int MAX_CMP = EcsLimits::MAX_COMPONENTS;
+        template<typename IndexedType, int IndexLimit>
+        void register_type(const std::string_view& name, std::array<EcsTypeInfo, IndexLimit>& infos, int& type_index);
 
-        std::array<EcsComponentInfo, MAX_CMP>         m_components_info;       // type info of component, indexed by component id
-        std::array<std::unique_ptr<MemPool>, MAX_CMP> m_components_pool;       // pools to allocate components chunks
-        flat_map<Strid, int>                          m_components_name_to_idx;// resolve component name to its idx
-        std::unique_ptr<MemPool>                      m_entity_pool;           // pool to allocate entities chunks
+        std::array<EcsTypeInfo, EcsLimits::MAX_COMPONENTS>  m_components_info;// type info of component, indexed by component id
+        std::array<EcsTypeInfo, EcsLimits::MAX_MESSAGES>    m_messages_info;  // type info of message, indexed by message id
+        std::array<EcsTypeInfo, EcsLimits::MAX_FEATURES>    m_features_info;  // type info of feature, indexed by feature id
+        std::array<EcsTypeInfo, EcsLimits::MAX_ENV_MEMBERS> m_env_info;       // type info of env member, indexed by env member id
+        std::vector<EcsSystemInfo>                          m_systems_info;   // info of all registered systems, indexed by system id
 
-        int m_chunk_size      = 16;// num of components of a single type sequentially allocate in one chunk
-        int m_expand_size     = 2; // num of chunks in a single pooled allocation in head
-        int m_component_types = 0; // total num of registered components
+        int m_chunk_size      = 16;// num elements in a single chunk for allocation
+        int m_component_types = 0; // total num of registered component types
+        int m_message_types   = 0; // total num of registered message types
+        int m_features_types  = 0; // total num of registered feature types
+        int m_env_types       = 0; // total num of registered env types
     };
 
     template<typename Component>
-    void EcsRegistry::register_component(const std::string& name) {
-        const int component_idx = m_component_types++;
-        assert(component_idx < EcsLimits::MAX_COMPONENTS);
+    void EcsRegistry::register_component(const std::string_view& name) {
+        register_type<Component, EcsLimits::MAX_COMPONENTS>(name, m_components_info, m_component_types);
+    }
 
-        EcsComponentInfo& component_info = m_components_info[component_idx];
-        assert(component_info.name == Strid());
-        assert(component_info.idx == -1);
-        assert(component_info.size == -1);
+    template<typename Message>
+    inline void EcsRegistry::register_message(const std::string_view& name) {
+        register_type<Message, EcsLimits::MAX_MESSAGES>(name, m_messages_info, m_message_types);
+    }
 
-        Component::bind(component_idx, SIDDBG(name));
+    template<typename Feature>
+    inline void EcsRegistry::register_feature(const std::string_view& name) {
+        register_type<Feature, EcsLimits::MAX_FEATURES>(name, m_features_info, m_features_types);
+    }
 
-        component_info.name = Component::NAME;
-        component_info.idx  = Component::IDX;
-        component_info.size = sizeof(Component);
+    template<typename EnvMember>
+    inline void EcsRegistry::register_env_member(const std::string_view& name) {
+        register_type<EnvMember, EcsLimits::MAX_ENV_MEMBERS>(name, m_env_info, m_env_types);
+    }
 
-        component_info.create = [](void* mem) -> void {
-            new (mem) Component();
-        };
+    template<EcsSystemType SystemType, typename SystemFunc>
+    inline void EcsRegistry::register_system(SystemFunc system_func, const std::string_view& name) {
+        EcsSystemInfo info;
+        info.name     = SIDDBG(name);
+        info.type     = SystemType;
+        info.idx      = (int) m_systems_info.size();
+        info.executor = std::move(system_func);
 
-        component_info.destroy = [](void* mem) -> void {
-            static_cast<Component*>(mem)->~Component();
-        };
+        m_systems_info.push_back(std::move(info));
+    }
 
-        component_info.swap = [](void* mem1, void* mem2) -> void {
-            Component& cmp1 = *(static_cast<Component*>(mem1));
-            Component& cmp2 = *(static_cast<Component*>(mem2));
-            std::swap(cmp1, cmp2);
-        };
+    template<typename IndexedType, int IndexLimit>
+    inline void EcsRegistry::register_type(const std::string_view& name, std::array<EcsTypeInfo, IndexLimit>& infos, int& type_index) {
+        const int id = type_index++;
+        assert(id < IndexLimit);
 
-        m_components_name_to_idx[component_info.name] = component_info.idx;
-        m_components_pool[component_info.idx]         = std::make_unique<MemPool>(component_info.size * m_chunk_size, m_expand_size);
+        EcsTypeInfo& info = infos[id];
+        assert(info.idx == -1);
+
+        IndexedType::bind(id, SIDDBG(name));
+        info.name      = IndexedType::NAME;
+        info.idx       = IndexedType::IDX;
+        info.size      = sizeof(IndexedType);
+        info.rtti_type = rtti_type<IndexedType>();
     }
 
 }// namespace wmoge

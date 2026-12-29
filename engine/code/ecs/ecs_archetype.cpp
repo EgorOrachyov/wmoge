@@ -25,10 +25,41 @@
 /* SOFTWARE.                                                                      */
 /**********************************************************************************/
 
-#pragma once
+#include "ecs_archetype.hpp"
 
 namespace wmoge {
 
-    void rtti_game();
+    EcsArchetypeStorage::EcsArchetypeStorage(int num_elements_per_chunk, std::array<RttiRefStruct, EcsLimits::MAX_COMPONENTS> component_types)
+        : m_components(num_elements_per_chunk, std::move(component_types)),
+          m_entities(num_elements_per_chunk) {
+    }
 
-}// namespace wmoge
+    int EcsArchetypeStorage::add_entity_mt(EcsEntity entity) {
+        const const int idx = m_entities.push_back_mt(std::move(entity));
+        m_components.ensure_size_mt(idx + 1);
+        m_components.construct_at(idx);
+        return idx;
+    }
+
+    int EcsArchetypeStorage::add_entity(EcsEntity entity) {
+        const int idx = m_entities.push_back(std::move(entity));
+        m_components.ensure_size(idx + 1);
+        m_components.construct_at(idx);
+        return idx;
+    }
+
+    void* EcsArchetypeStorage::get_component_raw(int entity_idx, int component_idx) const {
+        return m_components.get_element_raw(entity_idx, component_idx);
+    }
+
+    void EcsArchetypeStorage::remove_entity(int entity_idx, bool& was_swapped) {
+        m_components.remove(entity_idx, was_swapped);
+        m_entities.remove(entity_idx, was_swapped);
+    }
+
+    void EcsArchetypeStorage::clear() {
+        m_entities.clear();
+        m_components.clear();
+    }
+
+}//namespace wmoge

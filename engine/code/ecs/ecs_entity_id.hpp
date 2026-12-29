@@ -27,22 +27,29 @@
 
 #pragma once
 
-#include "ecs/ecs_registry.hpp"
-#include "scene/scene_manager.hpp"
+#include "ecs/ecs_limits.hpp"
+
+#include <numeric>
 
 namespace wmoge {
 
-    class GameManager {
-    public:
-        GameManager(EcsRegistry* ecs_registry, SceneManager* scene_manager);
+    /**
+     * @class EcsEntityId
+     * @brief Unique id of an entity in ecs storage
+     */
+    struct EcsEntityId {
+        const std::uint32_t idx = 0;
+        const std::uint32_t gen = 0;
 
-        SceneRef make_scene(const Strid& name);
+        constexpr EcsEntityId() = default;
+        constexpr EcsEntityId(std::uint32_t idx, std::uint32_t gen) : idx(idx), gen(gen) {}
 
-    private:
-        EcsRegistry*  m_ecs_registry  = nullptr;
-        SceneManager* m_scene_manager = nullptr;
+        bool operator==(const EcsEntityId& other) const { return idx == other.idx && gen == other.gen; }
+        bool operator!=(const EcsEntityId& other) const { return !(*this == other); }
     };
 
-    void bind_by_ioc_game_manager(class IocContainer* ioc);
+    static_assert(sizeof(EcsEntityId) == 8, "EcsEntityId must be 8 bytes");
+
+    static constexpr EcsEntityId ECS_ENTITY_ID_INVALID = {std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max()};
 
 }// namespace wmoge

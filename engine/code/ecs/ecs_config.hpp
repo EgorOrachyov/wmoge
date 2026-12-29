@@ -27,29 +27,95 @@
 
 #pragma once
 
-#include "ecs/ecs_component.hpp"
-#include "ecs/ecs_entity.hpp"
-#include "math/mat.hpp"
-#include "math/transform.hpp"
-#include "math/vec.hpp"
-#include "render/camera.hpp"
-#include "render/light.hpp"
-#include "render/model.hpp"
+#include "asset/asset.hpp"
+#include "rtti/traits.hpp"
 
 namespace wmoge {
 
-    struct GmCameraComponent : public EcsComponent<GmCameraComponent> {
-        Camera camera;
+    /** 
+     * @class EcsSection
+     * @brief Base class for ecs config section, which is a part of ecs config file.
+     */
+    class EcsSection : public RttiObject {
+    public:
+        WG_RTTI_CLASS(EcsSection, RttiObject)
     };
 
-    struct GmLightComponent : public EcsComponent<GmLightComponent> {
-        Light light;
+    WG_RTTI_CLASS_BEGIN(EcsSection) {
+        WG_RTTI_FACTORY();
+    }
+    WG_RTTI_END;
+
+    /** 
+     * @class EcsSectionSystem
+     * @brief Configures some system execution by its name.
+     */
+    class EcsSectionSystem : public RttiObject {
+    public:
+        WG_RTTI_CLASS(EcsSectionSystem, RttiObject)
+
+        std::string name;
     };
 
-    struct GmMeshComponent : public EcsComponent<GmMeshComponent> {
+    WG_RTTI_CLASS_BEGIN(EcsSectionSystem) {
+        WG_RTTI_FACTORY();
+        WG_RTTI_FIELD(name, {});
+    }
+    WG_RTTI_END;
+
+    /** 
+     * @class EcsSectionGroup
+     * @brief Configures a group of ecs sections, which can be other sub-groups or systems.
+     */
+    class EcsSectionGroup : public RttiObject {
+    public:
+        WG_RTTI_CLASS(EcsSectionGroup, RttiObject)
+
+        std::vector<Ref<EcsSection>> children;
     };
 
-    struct GmModelComponent : public EcsComponent<GmModelComponent> {
+    WG_RTTI_CLASS_BEGIN(EcsSectionGroup) {
+        WG_RTTI_FACTORY();
+        WG_RTTI_FIELD(children, {RttiOptional});
+    }
+    WG_RTTI_END;
+
+    /** 
+     * @struct EcsConfigDesc
+     * @brief Description of the ecs configuration.
+     */
+    struct EcsConfigDesc {
+        WG_RTTI_STRUCT(EcsConfigDesc)
+
+        std::vector<Ref<EcsSection>> sections;
     };
+
+    WG_RTTI_STRUCT_BEGIN(EcsConfigDesc) {
+        WG_RTTI_FIELD(sections, {RttiOptional});
+    }
+    WG_RTTI_END;
+
+    /**
+     * @class EcsConfig
+     * @brief Asset which contains configuration of ecs systems execution, which can be used to configure game loop.
+     */
+    class EcsConfig : public Asset {
+    public:
+        WG_RTTI_CLASS(EcsConfig, Asset)
+
+        EcsConfig() = default;
+
+        void                               set_desc(EcsConfigDesc desc) { m_desc = std::move(desc); }
+        [[nodiscard]] const EcsConfigDesc& get_desc() const { return m_desc; }
+
+    private:
+        EcsConfigDesc m_desc;
+    };
+
+    WG_RTTI_CLASS_BEGIN(EcsConfig) {
+        WG_RTTI_FACTORY();
+        WG_RTTI_FIELD(m_desc, {RttiOptional});
+    }
+    WG_RTTI_END;
 
 }// namespace wmoge

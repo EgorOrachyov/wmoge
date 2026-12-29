@@ -25,36 +25,83 @@
 /* SOFTWARE.                                                                      */
 /**********************************************************************************/
 
-#include "ecs_core.hpp"
+#pragma once
 
-#include "ecs/ecs_registry.hpp"
+#include "core/string_id.hpp"
+#include "rtti/struct.hpp"
+#include "rtti/type_ref.hpp"
 
-#include <sstream>
+#include <functional>
 #include <string>
 
 namespace wmoge {
 
-    std::string EcsArch::to_string(EcsRegistry* ecs_registry) const {
-        if (!any()) {
-            return "'empty'";
+    /**
+     * @class EcsIndexedTypeBase
+     * @brief Base class for any engine ecs indexed type
+     */
+    template<typename TypeOwner>
+    struct EcsIndexedTypeBase {
+        static int   IDX;
+        static Strid NAME;
+
+        static bool is(int id) { return id == IDX; }
+        static bool is(const std::string& name) { return name == NAME.str(); }
+        static bool is(const Strid& name) { return name == NAME; }
+
+        static void bind(int id, const Strid& name) {
+            IDX  = id;
+            NAME = name;
         }
+    };
 
-        std::stringstream stream;
+    template<typename TypeOwner>
+    int EcsIndexedTypeBase<TypeOwner>::IDX = -1;
 
-        const int total_components = int(count());
+    template<typename TypeOwner>
+    Strid EcsIndexedTypeBase<TypeOwner>::NAME;
 
-        stream << "(";
-        stream << "count=" << total_components << ":";
+    /**
+     * @struct EcsComponent
+     * @brief Represents a component type in the ECS
+     */
+    template<typename TypeOwner>
+    struct EcsComponent : public EcsIndexedTypeBase<TypeOwner> {
+    };
 
-        for (int i = 0; i < EcsLimits::MAX_COMPONENTS; i++) {
-            if (test(i)) {
-                const Strid& name = ecs_registry->get_component_info(i).name;
-                stream << name << ",";
-            }
-        }
+    /**
+     * @struct EcsMessage
+     * @brief Represents a message type in the ECS
+     */
+    template<typename TypeOwner>
+    struct EcsMessage : public EcsIndexedTypeBase<TypeOwner> {
+    };
 
-        stream << ")";
-        return stream.str();
-    }
+    /**
+     * @struct EcsFeature
+     * @brief Represents a feature type in the ECS
+     */
+    template<typename TypeOwner>
+    struct EcsFeature : public EcsIndexedTypeBase<TypeOwner> {
+    };
+
+    /**
+     * @struct EcsEnvMember
+     * @brief Represents an environment member type in the ECS
+     */
+    template<typename TypeOwner>
+    struct EcsEnvMember : public EcsIndexedTypeBase<TypeOwner> {
+    };
+
+    /**
+     * @class EcsTypeInfo
+     * @brief Holds information required to work with ecs type, such as component or message
+     */
+    struct EcsTypeInfo {
+        Strid         name;
+        int           idx  = -1;
+        int           size = -1;
+        RttiRefStruct rtti_type;
+    };
 
 }// namespace wmoge

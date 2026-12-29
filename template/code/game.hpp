@@ -52,7 +52,7 @@ public:
 
         WG_CHECKED(GamePlugin::on_init());
 
-        scene = engine->game_manager()->make_scene(SID("test_scene"));
+        scene = engine->scene_manager()->make_scene(SID("test_scene"));
 
         aux_draw  = std::make_unique<AuxDrawManager>();
         rdg_pool  = std::make_unique<RdgPool>(engine->gfx_driver());

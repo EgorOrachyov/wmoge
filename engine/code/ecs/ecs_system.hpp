@@ -27,43 +27,36 @@
 
 #pragma once
 
-#include "core/uuid.hpp"
-#include "math/transform.hpp"
-#include "scene/scene_feature_adapter.hpp"
+#include "core/string_id.hpp"
+#include "ecs/ecs_access.hpp"
 
-#include <optional>
+#include <functional>
+#include <memory>
 
 namespace wmoge {
 
-    enum class GmTransformType {
-        MovableHierarchical,
-        Movable,
-        NonMovable
+    struct EcsSystemContext {
     };
 
-    struct GmTransform {
-        WG_RTTI_STRUCT(GmTransform)
+    using EcsSystemExecutor = std::function<void(EcsSystemContext&)>;
 
-        TransformEdt        transform;
-        GmTransformType     type = GmTransformType::NonMovable;
-        std::optional<UUID> parent;
-        std::vector<UUID>   children;
+    /** @brief Type of the ecs system */
+    enum EcsSystemType {
+        ForEach,
+        MessageHandler,
+        CleanUp,
     };
 
-    WG_RTTI_STRUCT_BEGIN(GmTransform) {
-        WG_RTTI_FIELD(transform, {RttiOptional});
-        WG_RTTI_FIELD(type, {RttiOptional});
-        WG_RTTI_FIELD(parent, {RttiOptional});
-        WG_RTTI_FIELD(children, {RttiOptional});
-    }
-    WG_RTTI_END;
-
-    WG_DECL_ENTITY_FEATURE_AND_VECTOR(GmTransform);
-
-    class WG_DECL_ENTITY_FEATURE_TRAIT(GmTransform) {
-    public:
-        Status setup_entity_typed(EcsArch& arch, const GmTransform& desc, EntitySetupContext& context) override;
-        Status build_entity_typed(EcsEntity entity, const GmTransform& desc, EntityBuildContext& context) override;
+    /**
+     * @struct EcsSystemInfo
+     * @brief Information about an ecs system stored in registry
+     */
+    struct EcsSystemInfo {
+        Strid             name;
+        EcsSystemType     type;
+        EcsAccessInfo     access_info;
+        int               idx;
+        EcsSystemExecutor executor;
     };
 
 }// namespace wmoge

@@ -76,9 +76,9 @@ namespace wmoge {
 
         EcsWorld* world = scene->get<EcsWorld>();
 
-        SceneUuidMap           uuid_map;
-        std::vector<EcsEntity> entities;
-        std::vector<EcsArch>   archs;
+        SceneUuidMap              uuid_map;
+        std::vector<EcsEntity>    entities;
+        std::vector<EcsArchetype> archs;
 
         EntitySetupContext setup_context;
         setup_context.scene = scene.get();
@@ -91,7 +91,7 @@ namespace wmoge {
 
         archs.reserve(data.entities.size());
         for (const EntityDesc& entity_desc : data.entities) {
-            EcsArch entity_arch;
+            EcsArchetype entity_arch;
 
             for (const Ref<EntityFeature>& feature : entity_desc.features) {
                 EntityFeatureTrait* trait = find_trait(feature->get_class_name()).value_or(nullptr);
@@ -100,7 +100,7 @@ namespace wmoge {
                     return StatusCode::InvalidData;
                 }
 
-                EcsArch arch;
+                EcsArchetype arch;
                 if (!trait->setup_entity(arch, *feature, setup_context)) {
                     WG_LOG_ERROR("failed setup entity " << entity_desc.name << " feature " << feature->get_class_name());
                     return StatusCode::Error;

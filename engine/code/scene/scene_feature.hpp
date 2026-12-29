@@ -88,7 +88,7 @@ namespace wmoge {
     public:
         virtual RttiSubclass<EntityFeature> get_feature_type() { return {}; }
         virtual Status                      fill_requirements(std::vector<RttiSubclass<EntityFeature>>& required_features) { return StatusCode::NotImplemented; }
-        virtual Status                      setup_entity(EcsArch& arch, const EntityFeature& feature, EntitySetupContext& context) { return StatusCode::NotImplemented; }
+        virtual Status                      setup_entity(EcsArchetype& arch, const EntityFeature& feature, EntitySetupContext& context) { return StatusCode::NotImplemented; }
         virtual Status                      build_entity(EcsEntity entity, const EntityFeature& feature, EntityBuildContext& context) { return StatusCode::NotImplemented; }
         virtual Status                      build_entities(array_view<EcsEntity> entities, const EntityFeatureVector& features, EntityBuildContext& context) { return StatusCode::NotImplemented; }
     };

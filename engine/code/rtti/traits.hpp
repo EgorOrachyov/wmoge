@@ -919,6 +919,10 @@ namespace wmoge {
             ((StructT*) dst)->~StructT();
             return WG_OK;
         }
+        Status swap(void* src, void* dst) const override {
+            std::swap(*((StructT*) src), *((StructT*) dst));
+            return WG_OK;
+        }
         template<typename T>
         void add_field(Strid name, std::size_t offset_of, RttiMetaData meta_data) {
             RttiField field(name, rtti_type<T>(), sizeof(T), offset_of);
@@ -1087,21 +1091,22 @@ public:                                                                         
             RttiTypeStorage::instance()->add(t.as<RttiType>());       \
             auto binder = [&]()
 
-#define WG_RTTI_CLASS_BEGIN(class_type)                                   \
-    template<>                                                            \
-    struct RttiTypeOf<class_type> {                                       \
-        using Type = class_type;                                          \
-        static Strid name() {                                             \
-            return SID(#class_type);                                      \
-        }                                                                 \
-        static Ref<RttiType> make() {                                     \
-            Ref<RttiClassT<Type>> t = make_ref<RttiClassT<Type>>();       \
-            return t.as<RttiType>();                                      \
-        }                                                                 \
-        static Ref<RttiType> bind(const Ref<RttiType>& type) {            \
-            RttiMetaData          meta_data;                              \
-            Ref<RttiClassT<Type>> t      = type.cast<RttiClassT<Type>>(); \
-            auto                  binder = [&]()
+#define WG_RTTI_CLASS_BEGIN(class_type)                              \
+    template<>                                                       \
+    struct RttiTypeOf<class_type> {                                  \
+        using Type = class_type;                                     \
+        static Strid name() {                                        \
+            return SID(#class_type);                                 \
+        }                                                            \
+        static Ref<RttiType> make() {                                \
+            Ref<RttiClassT<Type>> t = make_ref<RttiClassT<Type>>();  \
+            return t.as<RttiType>();                                 \
+        }                                                            \
+        static Ref<RttiType> bind(const Ref<RttiType>& type) {       \
+            RttiMetaData          meta_data;                         \
+            Ref<RttiClassT<Type>> t = type.cast<RttiClassT<Type>>(); \
+            RttiTypeStorage::instance()->add(t.as<RttiType>());      \
+            auto binder = [&]()
 
 #define WG_RTTI_END                        \
     ;                                      \

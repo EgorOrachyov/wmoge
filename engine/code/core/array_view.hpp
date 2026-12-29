@@ -29,6 +29,7 @@
 
 #include "svector.hpp"
 
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <vector>
@@ -46,6 +47,10 @@ namespace wmoge {
     public:
         array_view() = default;
         array_view(T* data, std::size_t size) : m_data(data), m_size(size) {}
+        template<std::size_t Capacity>
+        array_view(std::array<T, Capacity>& array) : m_data(array.data()), m_size(Capacity) {}
+        template<std::size_t Capacity>
+        array_view(const std::array<T, Capacity>& array) : m_data(array.data()), m_size(Capacity) {}
         array_view(std::vector<T>& vector) : m_data(vector.data()), m_size(vector.size()) {}
         template<typename M>
         array_view(const std::vector<M>& vector) : m_data(vector.data()), m_size(vector.size()) {}

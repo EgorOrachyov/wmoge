@@ -66,7 +66,6 @@ namespace wmoge {
     class UiManager;
     class EcsRegistry;
     class ProfilerGpu;
-    class GameManager;
     class EngineSignals;
     class EngineCfg;
 }// namespace wmoge
@@ -119,7 +118,6 @@ namespace wmoge {
         [[nodiscard]] ViewManager*        view_manager();
         [[nodiscard]] UiManager*          ui_manager();
         [[nodiscard]] EcsRegistry*        ecs_registry();
-        [[nodiscard]] GameManager*        game_manager();
         [[nodiscard]] EngineSignals*      engine_signals();
         [[nodiscard]] EngineCfg*          engine_cfg();
 
@@ -156,7 +154,6 @@ namespace wmoge {
         UiManager*          m_ui_manager           = nullptr;
         EcsRegistry*        m_ecs_registry         = nullptr;
         ProfilerGpu*        m_profiler_gpu         = nullptr;
-        GameManager*        m_game_manager         = nullptr;
         EngineSignals*      m_engine_signals       = nullptr;
         EngineCfg*          m_engine_cfg           = nullptr;
         IocContainer*       m_ioc_container        = nullptr;
