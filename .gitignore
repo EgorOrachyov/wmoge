@@ -1,25 +1,39 @@
-# IDE files
-/.idea
+# CMake and local build trees
+build/
+cmake-build-*/
+# Existing legacy build tree
+/build-Debug/
+/CMakeFiles/
+/CMakeCache.txt
+/compile_commands.json
+CMakeUserPresets.json
 
-# python cache files
-/**/__pycache__
+# Per-project derived data, cooked assets, logs and profiles
+.wmoge/
 
-# build files
-/build-Debug
-/build-Release
-/build-RelWitdDebInfo
-/cmake-build-debug
-/cmake-build-release
-/cmake-build-relwithdebinfo
+# Local IDE state. Keep shared VS Code configuration in Git.
+.idea/
+.vs/
+.cache/clangd/
+*.user
+*.suo
+.vscode/ipch/
+.vscode/*.db*
 
-# logs, caches and debug data
-template/logs
-template/debug
-template/cache
-template/.wgengine
+# Debugger state, crash dumps and profiler captures
+*.pdb
+*.ilk
+*.dmp
+*.mdmp
+*.core
+*.tracy
+*.rdc
+*.nsys-rep
+*.trace/
 
-# logs, caches and debug data
-games/flappyowl/logs
-games/flappyowl/debug
-games/flappyowl/cache
-games/flappyowl/.wgengine
+# Python tooling and desktop metadata
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db

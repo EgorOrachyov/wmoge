@@ -1,0 +1,6 @@
+deps/**
+**/build/**
+build-Debug/**
+**/cmake-build-*/**
+**/*.generated.hpp
+**/*.generated.cpp

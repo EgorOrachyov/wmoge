@@ -1,0 +1,404 @@
+# WMOGE architecture
+
+[Engineering handbook](engineering.md) · [C++ contracts](coding-style.md) · [Project goals](../README.md)
+
+These decisions define the overall architecture and pipelines for the rewrite. Detailed subsystem designs still require approval.
+
+[Folders](#repository-layout) · [Layers](#runtime-layers) · [Linkage](#modules-and-linkage) · [Composition](#application-composition) · [Lifecycle](#lifecycle) · [Worlds](#worlds-and-scenes) · [Execution](#execution-and-synchronization) · [Frame](#runtime-pipeline) · [Rendering](#rendering-pipeline) · [Handles](#handles-and-pools) · [Schemas](#schemas-and-generated-data) · [Content](#content-pipeline)
+
+## Product structure
+
+| Part | Responsibility |
+| --- | --- |
+| Runtime engine | Reusable C++ technology in L0–L4, from allocation to world streaming, simulation and rendering. |
+| Game framework | C++ gameplay plugins for interaction, inventory, combat, AI, quests or traffic. Share reusable plugins in WMOGE and keep game-specific ones in the game repository. Both follow the [runtime contract](engineering.md#runtime-contract). |
+| Game project | Designer-authored scenes, assets, materials, shaders, cinematics and script libraries. A prebuilt launcher and selected plugins can run a content-only game without CMake or a game class. |
+
+Expose declared plugin components, properties and functions to editors and scripts through explicit, preferably generated bindings. Keep intensive work in C++. Native games can omit scripting or select a placeholder backend.
+
+The planned custom scripting backend compiles to bytecode offline. Share immutable libraries and constants. Isolate each script's execution state logically in bounded, automatically managed storage. Share VM infrastructure and pool instance state to avoid a heavyweight allocation per script. Support cooperative yield, simulation-time sleep, await, spawn and cancellation. Validate scripts, provide development debugging and prevent unsafe native access. Errors, invalid references and exhausted budgets stop the affected script safely.
+
+## Repository layout
+
+Folders group code by ownership and where it runs. [Layers](#runtime-layers) govern module dependencies. These examples show the intended layout with selected modules and plugins. See the [engineering handbook](engineering.md#projects-and-modules) for the contents of each module.
+
+```mermaid
+flowchart LR
+    Game[External game project] -->|selects| Plugins[Runtime plugins]
+    Game -->|opens in| Editor
+    Game -->|cooked by| Tools[Command-line tools]
+    Editor --> Dev[Development modules]
+    Tools --> Dev
+    Dev --> Engine[Runtime engine]
+    Plugins -->|implement or extend| Engine
+    Launcher -->|runs| Game
+    Launcher --> Engine
+```
+
+### Engine repository
+
+```text
+wmoge/
+├── CMakeLists.txt                 Build the workspace and export the engine package
+├── engine/
+│   ├── code/
+│   │   ├── runtime/              core, jobs, ecs, rhi, render, world, app, ...
+│   │   └── dev/                  scene_tools, asset_tools, cooking, ddc, ...
+│   ├── assets/                   Shared engine content
+│   ├── config/                   Engine defaults and execution profiles
+│   └── shaders/                  Engine shaders and shared CPU/GPU declarations
+├── plugins/
+│   ├── graphics/rhi_vulkan/      Implements the engine RHI
+│   ├── gameplay/inventory/       Reusable game systems
+│   ├── importers/mesh_importer/  Import support for editor and CLI
+│   └── editor/ui_imgui/          Implements editor presentation contracts
+├── editor/code/                  editor_api, editor_ui and editor host
+├── tools/                        Headless compilers and content CLI
+├── launcher/                     Generic game executable
+├── samples/                      Runnable projects for validation
+└── templates/                    Starting points for separate game repositories
+```
+
+The editor and command-line tools share `engine/code/dev/` so both can cook the same scene without opening an editor window. The editor also hosts runtime worlds for preview and play. The launcher uses runtime modules and selected runtime plugins. Editor UI, importers and cooking code stay out of retail builds.
+
+### Separate game repository
+
+```text
+night_shift/
+├── night_shift.wgame             Project descriptor and plugin selection
+├── config/                       Game settings and ECS execution profiles
+├── sources/                      Original meshes, textures and audio
+├── assets/                       Scenes, prefabs, materials and script libraries
+├── shaders/                      Game-specific shaders
+├── CMakeLists.txt                Optional native build against installed WMOGE
+├── plugins/gameplay/encounters/  Optional game-specific extension
+│   ├── encounters.wplugin        Identity, modules and dependencies
+│   ├── code/runtime/             Encounter components and systems
+│   └── code/dev/                 Optional encounter authoring tools
+└── .wmoge/                       Local cache and cooked outputs, ignored by Git
+```
+
+1. **Select.** A content-only game uses the prebuilt launcher and plugins, such as inventory. It can omit CMake and local plugins entirely.
+2. **Extend.** For native encounters, the game's [CMake project](development.md#workspace-and-external-games) finds the installed engine and links `wmoge::engine`. Declare any inventory API dependency in both the plugin descriptor and CMake. The engine repository remains independent of the game.
+3. **Author and cook.** Open the same `.wgame` in the editor or process it with the CLI. Load the selected extensions, resolve their content namespaces and [cook](#content-pipeline) the game and its dependencies.
+4. **Run.** The launcher uses the cooked project descriptor, asset manifest and packages. Link or load the selected runtime plugins and their dependencies according to the [build profile](#modules-and-linkage).
+
+## Runtime layers
+
+```mermaid
+flowchart TD
+    L5[L5 Applications and gameplay] --> L4[L4 Runtime]
+    L4 --> L3[L3 Engine systems]
+    L3 --> L2[L2 Data and resources]
+    L2 --> L1[L1 Platform and execution]
+    L1 --> L0[L0 Foundation]
+```
+
+Arrows show permitted dependency direction. The table lists **allowed direct CMake dependencies**. Declare only those used, with explicit public or private visibility. Layers may be skipped. Justify same-layer edges and keep them acyclic. Development modules may depend on runtime modules. Reject the reverse, upward edges, cycles and engine dependencies on concrete plugins at CMake configure time.
+
+[Service dependencies](#dependencies-and-registration) determine which implementations are constructed and in what order at startup. A module can depend on an interface while the application supplies a plugin implementation without a direct build dependency between the two.
+
+| Layer | Module | Responsibility | May depend on |
+| --- | --- | --- | --- |
+| L0 Foundation | `core` | Memory, containers, diagnostics, profiling API, allocation-free helpers, private native primitives | — |
+| L0 | `math` | Engine math, geometry, random, SIMD | core |
+| L0 | `di` | Service registration and construction | core |
+| L1 Platform and execution | `platform` | OS services, windows, raw input, timing, threads, headless support | core |
+| L1 | `io` | Virtual filesystem and native async IO independent of jobs | core, platform |
+| L1 | `jobs` | Workers, scheduling and JobGraph execution | core, platform |
+| L1 | `compression` | Codec adapters | core |
+| L1 | `rhi` | Device contracts, opaque handles and resource creation via `Desc` structs | core |
+| L2 Data and resources | `schema` | Runtime type and layout information | core, math |
+| L2 | `serialization` | Runtime serialization | core, io, schema |
+| L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, io, schema, serialization |
+| L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, io, jobs, compression, schema, serialization |
+| L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core |
+| L3 Engine systems | `rdg` | Render passes and GPU resource dependencies | core, rhi, jobs |
+| L3 | `render` | Rendering, mesh, material, texture and shader definitions | core, math, jobs, asset, rhi, rdg |
+| L3 | `animation` | Animation evaluation | core, math, jobs, asset |
+| L3 | `physics` | Physics contracts | core, math, asset |
+| L3 | `audio` | Audio processing and backend contracts | core, math, io, jobs, asset |
+| L3 | `input` | Input actions and mapping | core, math, platform, config |
+| L3 | `ui` | In-game UI | core, math, asset, input |
+| L3 | `scripting` | Optional script execution contracts | core, schema, asset |
+| L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, math, ecs, jobs, asset, schema, serialization |
+| L4 | `runtime` | Frame coordination and generic world execution | core, jobs, ecs, world, config |
+| L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | runtime, world, ecs and participating L3 systems as needed |
+| L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, config |
+| L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
+
+Keep all L3 systems independent of ECS. Connect animation and rendering through L4. Keep built-in integration in `simulation` and generic `runtime` independent of L3. Add further systems such as navigation when needed.
+
+## Development and editor
+
+Headless development modules serve tools and editor plugins alike. Keep editor UI dependencies out of these modules.
+
+| Modules | Responsibility |
+| --- | --- |
+| `schema_tools`, `reflection`, `serialization_tools` | Compilation, rich metadata and editable formats |
+| `asset_tools`, `ddc`, `cooking`, `scene_tools` | Import, derived data, target processing and editable scenes |
+| `shader_tools`, `script_tools`, `project` | Shader and script compilation, project management |
+| `graph` | Shared node editor model, commands, validation and serialization |
+
+Provide standalone schema, shader and script compilers and a unified content CLI. Start with a local filesystem DDC. Allow later shared caching and separate worker processes for isolation.
+
+Keep `editor/code/` small. Use `editor_api` for extensions, `editor_ui` for presentation contracts and `editor` for the host application. Put inspectors, asset browsers, scene and material editors, importers and baking extensions in plugins. Use an MVVM-style separation. Editor logic exposes data, state and commands through object-oriented presentation contracts. Only the replaceable `plugins/editor/ui_imgui/` backend uses Dear ImGui or immediate-mode calls.
+
+## Object model
+
+| Kind | Representation and ownership |
+| --- | --- |
+| Values | Small independent objects such as vectors, UUIDs and names |
+| Data | Plain descriptors, components and records with explicit layouts |
+| Resources | Owner-managed storage with typed, non-owning handles |
+| Services | Stable application-level objects with constructor-injected dependencies |
+| Interfaces | Coarse-grained backend, plugin, loader, importer and adapter contracts |
+
+No universal object, reflection, reference-counting or serialization base, object registry, per-object metadata, mandatory name or UUID. Disable native C++ RTTI. Use C++ types and concepts for static checks, stable service IDs for composition, generated type information for data and richer metadata for editing.
+
+## Modules and linkage
+
+Keep independent CMake module targets and combine runtime modules into **one engine DLL** in shared builds. Support both profiles from the start through the same public APIs. Select linkage independently of Debug, Development and Shipping. Test both profiles in CI.
+
+| Profile | Composition |
+| --- | --- |
+| Static | Link the game, engine and selected plugins into a standalone executable, including for retail distribution. Tools and tests can link selected modules. |
+| Shared | Combine runtime modules in `wmoge_engine.dll` and development modules in `wmoge_development.dll`. The editor executable uses `wmoge_editor.dll`. Load selected plugin DLLs and an optional game DLL. Tools and tests select required shared dependencies. |
+
+Local C++ interfaces require matching architecture, compiler, toolchain, runtime library, engine/API versions and compatible build flags and layouts. Hide symbols by default where supported. Export deliberate interfaces per binary using `WG_ENGINE_API`, `WG_DEVELOPMENT_API`, `WG_EDITOR_API`, `WG_PLUGIN_API` and `WG_GAME_API`. These expand to nothing for static linkage. Keep required templates visible and avoid mutable global exports.
+
+Expose WMOGE values, interfaces, handles, descriptors, views, results and approved containers. Keep native and third-party types private except approved interop. Use opaque implementations or PImpl selectively. Never transfer allocating STL ownership across DLLs. Destroy resources in their owning implementation and free through the originating allocator. Share one infrastructure instance per intended domain.
+
+### Plugins
+
+- Each YAML `.wplugin` declares a unique qualified `StringId` identity (`PluginId`), version, platforms, dependencies, modules, content namespace and defaults. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends. Allow multiple providers such as importers.
+- Expose plugin APIs only through explicit descriptor and CMake dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
+- Discover a versioned descriptor via a small C-linkage entry point or a generated static table. Use the same lightweight registration callbacks for built-ins and plugins without a mandatory base class. Validate API and build compatibility first.
+- Register services, types, ECS systems and queries, world storage factories and bindings during initialization only. Avoid static constructors. Drain jobs and resources, unregister callbacks and release metadata before unloading code. Defer hot reload. Plugins can contribute ECS systems and RDG passes. Only engine modules and application executables may define or change the static `JobGraph`.
+
+## Application composition
+
+Share platform entry and bootstrap across continuous and one-shot applications. Offer a lightweight abstract `Application` with `GameApplication`, `EditorApplication` and `ToolApplication` alongside the low-level lifecycle. Keep bootstrap infrastructure in `app`, independent of `runtime`. Concrete applications that run frames compose `runtime`, own the loop and call `EngineRuntime::execute_frame`.
+
+Use reusable C++ profiles with overrides. The generic launcher reads a YAML `.wgame` project descriptor in development and its cooked form in retail. Separate persistent editor services from project state. Changing native plugins may require a restart.
+
+Each module owns a reusable registration routine. An application profile selects enabled modules, backend plugins, typed settings and required root services. Resolve module dependencies first, register each provider once, then build the service graph automatically. Games, editors, compilers, headless runs, samples and tests select subsets without copying registrations. Support headless profiles from day one without a window, graphics device or renderer.
+
+```mermaid
+flowchart LR
+    Profile[Application profile] --> Modules[Modules and plugins]
+    Modules --> Registry[ServiceRegistry]
+    Registry --> Graph[Required service graph]
+    Graph --> Container[ServiceContainer]
+    Container --> Init[Lifecycle coordinator]
+    Init --> Runtime[Runtime roots]
+```
+
+**IoC resolution ends at initialization.** Runtime systems have no container, global locator, lazy construction, registration changes or repeated lookups. Create worlds and resources through initialized managers, factories, contexts, pools and arenas. Never build another dependency container during gameplay.
+
+### Dependencies and registration
+
+- Inject required persistent dependencies as references and optional ones as explicitly registered nullable pointers. Keep associations fixed and dependencies alive through consumer destruction. Avoid setter injection and whole-engine shortcuts. Review cohesion at four to six dependencies and reconsider responsibilities above six. Bundle only genuinely related services.
+- Constructors establish basic valid state. Pass validated typed descriptors to fallible `initialize(desc)`. Use explicit typed updates for dynamic settings. Pass frame, job and scratch contexts per operation and resources by handle.
+- `ServiceRegistry` holds temporary registrations. Use fluent bindings such as `registry.bind<rhi::Device>().to<VulkanDevice>().with<SystemAllocator, WindowSystem>()`. Bind concrete services, interfaces, borrowed bootstrap instances or exceptional factories. Defer named bindings. Ordinary classes need no IoC metadata or mandatory service base.
+- Give registered contracts explicit stable `StringId` values across DLLs. Generate size, alignment, construction, interface conversion and destruction operations from typed registrations. Check constructor compatibility at compile time. Validate identities, duplicates, mandatory dependencies and cycles at startup. Report the failing dependency chain.
+- Resolve the union of declared roots and their transitive dependencies once. Order dependencies before consumers, breaking ties by registration order. Register and resolve on one thread. Parallelize initialization only with explicit scheduling and dependency guarantees.
+- `ServiceContainer` owns one instance per reachable binding at a stable address in a dedicated arena sized from the graph. External instances stay externally owned. Keep initialization and shutdown callbacks in a separate lifecycle coordinator. When unit tests are requested, test ordinary services through direct construction. Test graph ordering, missing or duplicate bindings, cycles, optional services, rollback, external ownership, sealing, alignment and leaks independently.
+
+### Lifecycle
+
+Start with one application-owned engine instance and multiple worlds. Initialize shared services once per engine instance. Keep the low-level lifecycle and optional application framework independent of process-wide singletons so separate engine instances remain possible later.
+
+1. **Bootstrap.** Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding.
+2. **Configure and resolve.** Load configuration, register selected modules and plugins, validate settings, budgets and roots, then resolve services and provision storage.
+3. **Construct, then initialize.** Construct every required object before initializing any. Constructors cannot assume dependencies are operational. Initialize in dependency order. Track construction, initialization attempts and completions separately.
+4. **Seal and run.** Publish ready roots and freeze bindings. Release resolution metadata in Shipping except necessary lifecycle records. Development may keep a read-only graph for inspection. Prepare execution graphs, mount the selected asset source and its manifest, create initial worlds and start execution. Game, editor and tool profiles select the applicable steps.
+5. **Stop and unwind.** Stop scheduling new work, coordinate cancellation, drain asynchronous users and retire GPU work. Destroy worlds and release their resources before shutting down services in reverse dependency order. Destroy constructed objects in reverse order. Release storage, unload plugins, report leaks and tear down bootstrap facilities.
+
+On failure, preserve the original error. Roll back individual acquisitions where practical. Include the partially initialized service in cleanup. Shut down only attempted services and destroy only constructed objects. Keep cleanup safe on partial state, with one responsible owner and harmless repeated shutdown where practical. Destructors cannot propagate errors. Unrecoverable errors trigger orderly shutdown when safe. Critical corruption uses the [emergency path](coding-style.md#errors-and-diagnostics).
+
+## Worlds and scenes
+
+`WorldManager` owns multiple live worlds from day one, addressed by `WorldHandle`. Each `world::World` owns an `ecs::World` for entities and components, plus its own clock, pause state, streamed regions, scene instances and system storage. Create that storage with each world. Share devices, workers and assets across worlds. Support independent edit, play, preview, baking and headless worlds. Register per-world storage factories for systems and plugins at initialization. Freeze the mapping from typed tags to dense slots for constant-time access without hashing, RTTI or IoC resolution during execution.
+
+| Form | Contract |
+| --- | --- |
+| Source | `scene_tools` owns `SceneDocument`. YAML `.scene` and `.prefab` assets share a flat node list with parent links. Each node has a stable scene-local `u64` ID, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
+| Composition | Nodes hold components or reference prefab assets. Track nested prefab dependencies and reject cycles. Target field overrides by stable node paths. Defer structural overrides. Authoring chunks for large scenes are independent of streaming regions. |
+| Compiled | One compiler serves offline cooking into compressed packages and on-demand editor conversion. Flatten placed prefabs and hierarchy, keeping required transform relationships. Strip editor data. Group directly loadable component arrays by archetype with a compact component ID table mapped from stable schema IDs. Use indices and fixups without pointers or an authoring tree. |
+| Live | `world` integrates compiled entities in batches. Keep lightweight `SceneInstance` records for unloading. Compile independently spawnable prefabs as assets. |
+
+Edit mode runs transforms and rendering without simulation or game scripts. Keep undo/redo in the source document and map nodes to live entities. Recompile dirty nodes and initially recreate affected entities at safe synchronization points. Allow targeted patches later. Play compiles the current document into a separate world with full simulation.
+
+## Execution and synchronization
+
+The main thread owns platform events, lifecycle and frame coordination. Start with one active CPU simulation frame and allow multiple GPU frames in flight. Keep three execution graphs.
+
+| Graph | Scope and ownership |
+| --- | --- |
+| `JobGraph` | Engine-wide static job dependencies coordinated by `runtime` through `jobs`. Only engine modules and application executables define nodes. |
+| `EcsGraph` | Self-contained system ordering and data access within a world, defined by `ecs` and dispatched through L4. |
+| `RenderGraph` (RDG) | Render passes and GPU resource dependencies in `rdg`. |
+
+### Frame execution
+
+Register C++ jobs with explicit contexts. Select YAML profiles with project overrides and cook configurations for Shipping. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
+
+World execution can fan out over active worlds concurrently where safe, with one completion boundary per world. Plugins supply data to existing jobs, register ECS work or submit independent background work. They cannot add or change JobGraph nodes.
+
+### World execution
+
+Register systems as functions or constructor-injected objects, including plugin contributions. Game YAML selects active systems and explicitly orders them. Require read/write declarations for components and world storage. Derive component access from typed queries. Reject unordered conflicts. Share immutable compiled definitions and keep execution state per world.
+
+Support fixed and variable steps, including multiple simulation ticks before extraction. An L4 adapter schedules chunk batches through `jobs`. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points.
+
+### Background work
+
+Share workers initially across frame and background work with High, Normal and Low priorities. Protect frame work, cap background concurrency and prevent starvation. Budget IO bandwidth, decompression, integration and uploads. Support asynchronous IO completions, dedicated real-time audio where required and an optional render thread. Allow parallel render preparation and command recording in either render mode.
+
+Use typed pooled request handles until consumption or release. Check for leaks. Default to completion queues, with polling, callbacks or continuations where appropriate. Defer futures. Publish at safe points and wait for cancellation acknowledgment before reclaiming storage.
+
+### Synchronization
+
+- Keep dependency ordering deterministic. Independent jobs may run in any order. Enforce deterministic simulation results where required. General jobs may declare resource access for validation. ECS access declarations are mandatory.
+- Document access as thread-affine, externally synchronized, concurrent read, partitioned write or internally thread-safe. Publish immutable read phases, partition writes or merge worker-local results. Batch structural mutations at synchronization points. Prefer job dependencies over locks in element loops.
+- Use standard atomics, mutexes, RAII locks, condition variables, semaphores, latches and barriers. Justify shared locks by measurement. Avoid recursive locks. Establish lock order and release locks before IO, callbacks or job waits. Require dedicated design for custom primitives, specify any requested unit tests in the task and require evidence for lock-free complexity.
+- Default to sequential consistency. Justify weaker ordering, e.g. relaxed independent counters, acquire/release publication or acquire-release updates. Respect atomic reference lifetime and alignment. Never use `volatile` for synchronization.
+- Restrict TLS to worker identity and context, scratch cursors, tracking and profiling buffers. A migrating job cannot rely on its original worker's TLS. Keep borrows valid through completion.
+- Use continuations or dependencies. Never block a worker waiting for dependent jobs. Use explicit completion and cooperative cancellation. Never detach threads. Drain or safely cancel outstanding work before teardown.
+
+## Runtime pipeline
+
+These are logical stages. `JobGraph` dependencies determine ordering and overlap. Profiles may omit stages, including rendering and presentation for headless execution.
+
+| Stage | Work |
+| --- | --- |
+| Begin frame | Update timing, prepare frame resources and begin diagnostics. |
+| Platform | Process events and collect input. |
+| Streaming | Publish completed requests at safe points and schedule more work. Background processing continues across frames. |
+| World update | Apply pending structural changes in batches. |
+| Simulation | Execute each active world's `EcsGraph`. |
+| Extraction | Publish changes to rendering, audio and other consumers. |
+| Rendering | Prepare views, build the RDG, record and submit commands. |
+| Presentation | Present rendered frames. |
+| End frame | Collect statistics, retire completed resources and reclaim scratch only at [safe boundaries](engineering.md#retirement-boundaries). |
+
+Keep real time, application time and per-world simulation time independent. Support variable and fixed steps with configurable catch-up limits. Pausing one world's simulation leaves input, rendering and the application running. Load and unload worlds asynchronously with overlapping lifetimes. Keep the application responsive and able to render loading screens during transitions.
+
+## Rendering pipeline
+
+```mermaid
+flowchart LR
+    ECS[ECS world] --> Extract[Render extraction] --> Scene[Render scene]
+    Scene --> Pipeline[Render pipeline] --> RDG --> RHI --> GPU
+```
+
+- Extraction systems in `simulation` update a persistent render scene per world at explicit synchronization points. Maintain persistent GPU scene data with incremental uploads. Support multiple cameras, viewports and render targets. Reuse the renderer for editor views and previews.
+- Compose a configurable C++ pipeline from rendering features. Plugins may register features and RDG passes without changing the engine `JobGraph`. RDG schedules passes, tracks dependencies and manages barriers and transient resources.
+- Drive rendering from the GPU with bindless textures and buffers, compute shaders, GPU culling and indirect draws. Use a dedicated scratch uploader for asynchronous transfers. Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
+- Compile shaders offline and generate reflection data and C++ bindings. Support data-driven materials authored with graphs. Select the shader language during cross-platform toolchain design and the rendering path during renderer design.
+- Use the low-level RHI with Vulkan first. Accommodate DirectX 12 and Metal as needed. Support quality profiles and hardware capability tiers. Defer optional ray tracing.
+
+Design the RHI for explicit synchronization, capability discovery, descriptor indexing, indirect draws, multithreaded recording, asynchronous transfers and profiling. Evaluate optional mesh shaders, variable rate shading and work graphs separately. Isolate platform assumptions and make resource limits configurable. Exact hardware and API requirements await subsystem design.
+
+## Handles and pools
+
+A handle identifies a resource. Copying it never allocates, changes a reference count, transfers ownership or guarantees residency. Use opaque types at subsystem boundaries, e.g. `struct Buffer;` and `using BufferHandle = Handle<Buffer>;` in `wmoge::rhi`. Internal indices may remain local.
+
+**Handle contract.** Default to an encapsulated 64-bit `Handle<T>` with private `u32` index and generation, controlled construction, cheap equality and hashing, trivial copy/destruction and standard layout where applicable. No embedded pointers or pool dependency. Justify compact alternatives by measurement. Zero generation is null, one is the first live generation and index zero is usable. `is_null()` and explicit boolean conversion test identity presence only.
+
+**Resolution.** The originating pool is implicit. Qualify cross-domain references explicitly, e.g. world plus local entity. `pool.is_valid(h)` checks bounds, occupancy and generation. A different pool can have matching bits. `get` requires a live object and `find` allows absence. Internal fast paths need established safety. Validation alone cannot protect a borrow against concurrent destruction.
+
+**Invalidation.** Advance generation on logical destruction. Distribute reuse where appropriate, detect exhaustion and retire slots where identity reuse would violate guarantees. Never wrap into a live stale identity. `clear()` invalidates every outstanding handle even after reuse. Check double destruction, foreign ownership where supported, pool exhaustion and outstanding resources.
+
+| Pool | Storage and contract |
+| --- | --- |
+| `FixedPool<T, N>` | Embedded bounded stable slots. No fallback. |
+| `Pool<T>` | Paged stable slots with explicit provisioning by default. Allow fixed externally supplied backing. |
+| `DensePool<T>` | Packed iteration via a slot table. Removal can relocate another object. |
+| `RefCountedPool<T>` | Owner-managed explicit retention. Zero-count policy belongs to the owner. |
+
+Prioritize stable pools. Add specialized variants for concrete consumers. Separate metadata from aligned storage where beneficial. Construct only live slots with `emplace` and end lifetime with `destroy`. Support `reserve`, `clear`, `size`, `capacity` and batch operations as needed. Report exhaustion. Only explicitly configured, budgeted pool growth may acquire pages automatically.
+
+- **Borrowing.** Use temporary references, pointers or spans. Document invalidation on mutation and relocation. Resolve once per operation where practical. Prefer direct iteration for bulk work. Pools use external synchronization by default. Publish stable read phases, partition writes or queue changes. Coordinate destruction with readers.
+- **Assets.** `acquire` establishes retained demand, `retain` increments and `release` decrements. Prevent overflow, underflow and destruction with outstanding retains. Track imbalances in development. Use atomics only when needed. Zero demand permits caching until safe eviction. Track residency and pending IO/GPU usage separately. Prefer batch or region retention for ECS streaming.
+- **Backends.** RHI resources have one logical owner and no reference counting. The device owns physical pools. Use `take` and `adopt` for explicit transfer and clear the source. Invalidate handles immediately on destruction, then retire storage after recorded and submitted uses are resolved. Use opaque handles and private implementations for graphics, physics and audio without per-resource inheritance or downcasts.
+- **Other ownership.** Prefer values, typed pools and arenas. Permit a move-only allocator-backed `ScopedPtr<T>` only for justified exclusive ownership such as bootstrap or adapters. Defer implementation until needed. Keep its allocator alive.
+
+## Schemas and generated data
+
+**Schema first for persistent data.** Put `.wgs` files in each owning module's `schemas/`. Define authored assets, serializable gameplay and prefab data, persistent ECS components and appropriate configuration there. Keep algorithms, services, allocators, live resources and transient components in handwritten C++. Map existing math and value types explicitly.
+
+Keep the language small, declarative and easy to parse. Take inspiration from FlatBuffers and use WMOGE C++ type names where practical. Favor modern data declarations over C++ grammar. **Composition only. Schema inheritance is excluded.** Exact grammar and attribute spelling remain open.
+
+Support fixed-width primitives, mapped values, enums, flags, structs, components, assets, strings, arrays, optional fields, typed asset and object references and defaults. Use attributes for validation, versioning, cooking and editor UI (display names, categories, ranges, tooltips and visibility). Keep validation independent of presentation. Exclude executable behavior, arbitrary templates, constructors, destructors, pointers, native references, process-local identities, platform widths and implementation-specific containers.
+
+### Generation and loading
+
+The offline C++20 schema compiler runs on the build host, including during cross-compilation. Bootstrap it from handwritten foundations independent of generated engine code. Produce deterministic, readable plain C++20 types and external helpers or traits. Provide source diagnostics, incremental dependencies, unchanged output timestamps where practical and correct DLL visibility. Keep generated files in the build tree. Shader generation remains separate and can share utilities.
+
+| Representation | Generation and dependencies |
+| --- | --- |
+| Editable source | Generate editable fields, defaults, YAML, JSON and editable binary serialization, validation, dependency discovery, migration support and rich reflection for tools. |
+| Cooked retail | Generate compact target layouts or specialize through processors. **Strip editor-only fields and metadata during cooking** so retail data loads directly. No source parsing, cooking or schema interpreter in Shipping. |
+| Live resource | Handwrite behavior, device objects, handles and residency state. Generate loading, validation and reference resolution as appropriate. |
+
+Separate development serializers, reflection and validators from runtime targets through build dependencies. Shared declarations must agree across editor and runtime DLLs. Combine generated infrastructure with specialized mesh, texture, shader, audio, animation and scene processors. Cache derived data in the DDC (Derived Data Cache).
+
+Resolve cooked payloads through the [asset manifest](#asset-manifest-and-loading). Use bounded temporary compressed storage and decompress into pooled destinations where possible. Prefer immutable base-relative offsets with explicit alignment, count and bounds checks. Permit validated pointer fixups in writable storage, direct loading into ECS chunks or staging buffers, and specialized reconstruction for device objects. Avoid per-field parsing, redundant copies and per-object allocation. Complete backend initialization before publication.
+
+Specify byte order, widths, padding and alignment. Generate checks for size, field offsets, layout and required triviality. Validate external bytes, offset arithmetic and reference bounds before access. Establish C++ object lifetimes correctly. Layout assertions alone cannot make arbitrary bytes safe.
+
+### Metadata, identity and evolution
+
+- Register generated metadata explicitly at module initialization without static constructors. Validate it and freeze the registry before execution. Use UUID-based schema identities where persistence requires rename stability, compact registered or generated runtime type IDs and `StringId` for diagnostic names.
+- Keep only required type, layout, component and dependency metadata in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation and scripting reflection initially.
+- Keep authored identifiers stable across moves and renames. Use named fields with explicit rename and migration support. Version authored schemas, cooked layouts, processors and packages independently of releases. Migrate valuable source data in tools. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. Design player save compatibility separately.
+- Generate asset dependency lists, compact cooked indices and entity remapping data. Never persist runtime handles. Group world data by component composition where useful, acquire region dependencies in batches, load chunks, resolve references and publish. Separate cooked layouts from live ECS storage where access patterns differ. Keep high-volume components simple, trivially destructible and batch-relocatable without implicit ownership.
+
+## Content pipeline
+
+Engine, plugins and games can each own [content](engineering.md#projects-and-modules). Plugins register asset types, development-only importers and processors, and runtime loaders for cooked data.
+
+| Texture | Mesh | Material | Scene | Prefab |
+| --- | --- | --- | --- | --- |
+| `.texture` | `.mesh` | `.material` | `.scene` | `.prefab` |
+
+See [file conventions](coding-style.md#files) for native asset names and metadata sidecars.
+
+```mermaid
+flowchart LR
+    Source[External sources] --> Import[Import] --> Assets[Native assets]
+    Authored[Authored content] --> Assets
+    Assets --> Cook[Validate and cook]
+    Import <--> DDC
+    Cook <--> DDC
+    Cook --> Packages[Retail packages]
+    Packages --> Load[Async loading]
+    DDC --> Adapter[Editor package adapter] --> Load
+    Load --> Live[Live resources]
+```
+
+### Identity and reimport
+
+- Keep schema-defined native assets under version control. Give each external source and native asset its own YAML sidecar containing its UUID, e.g. `character.fbx.meta` and `character.mesh.meta`. Commit and move each pair together. Reference assets by stable UUID through `PersistentId<T>` independently of paths.
+- Store the stable registered importer type ID and schema-defined polymorphic YAML settings in the source sidecar. Reimport from the original source and saved settings. One source can produce many assets. Persist source-to-output mappings to preserve each output UUID on reimport.
+- **Keep imported data immutable.** Store manual overrides separately so reimport preserves edits. Defer override representation and reconciliation to asset system design.
+- The editor creates sidecars for new files and reports missing metadata for previously registered files. Maintain a rebuildable local asset database for discovery, automatic dependency tracking and reverse lookups.
+
+### Cooking and delivery
+
+Cache intermediates and cooked results in the DDC. Rebuild only affected content when sources, settings, dependencies, importer versions or [layout and processor versions](#metadata-identity-and-evolution) change. Use the same target-specific cooking infrastructure for live editor previews and packaging.
+
+Strip sidecars and authoring metadata during cooking. Runtime loaders consume cooked data exclusively.
+
+### Asset manifest and loading
+
+The asset manager uses a manifest covering every asset in the active content set. Keep only the metadata needed to resolve an asset by ID, identify its type and locate its cooked payload. Keep the richer, rebuildable authoring database in development tools.
+
+| Profile | Manifest and storage |
+| --- | --- |
+| Shipping | Ship the manifest and compressed packages. Manifest entries resolve to package locations. Load assets exclusively from packages. |
+| Editor and development | Support loose cooked assets alongside packages. A development-only adapter exposes DDC entries through the same package interface, with one binary file per cooked asset and optional LZ4 compression. Preview changes without building a package. |
+
+Keep DDC access behind the adapter so runtime code stays independent of development modules. Both sources use the same budgeted asynchronous [loading and publication path](#generation-and-loading).

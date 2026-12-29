@@ -1,0 +1,89 @@
+# Development
+
+[Engineering handbook](engineering.md) · [C++ style](coding-style.md) · [Contributing](../CONTRIBUTING.md)
+
+These are the approved build and automation conventions for the rewrite. Introduce presets and workflows incrementally as their targets become available.
+
+## Build
+
+Use CMake 3.28 or newer and C++20 with language extensions disabled. Disable exceptions and native RTTI for first-party C++. Enable strict warnings and treat them as errors. Keep third-party code outside first-party quality policies.
+
+| Platform | Supported compilers | Hosted CI |
+| --- | --- | --- |
+| Windows | MSVC, optional clang-cl | MSVC x64 |
+| Linux | Clang, GCC | Clang x64 |
+| macOS | AppleClang | AppleClang ARM64 |
+
+Target x64 and ARM64. Prefer Ninja and support Visual Studio and Xcode generators. Share presets in `CMakePresets.json`. Keep local overrides in Git-ignored `CMakeUserPresets.json` and outputs in `build/<preset>/`.
+
+### Configurations and linkage
+
+| Configuration | Purpose | Default linkage |
+| --- | --- | --- |
+| Debug | Step through code with minimal optimization, symbols and diagnostics | Shared |
+| Development (default) | Iterate and profile optimized code with symbols, assertions and memory tracking | Shared |
+| Shipping | Deliver optimized retail code with development instrumentation disabled by default | Static |
+
+**Development builds use DLLs** (shared libraries on other platforms). Build the engine, development libraries, editor, selected plugins and optional native game module according to the [binary boundaries](architecture.md#modules-and-linkage). Match architecture, compiler, toolchain, ABI, runtime library and layout-sensitive flags across all binaries.
+
+**The final Shipping game must build as one executable.** Statically link the launcher, game code, engine, selected runtime plugins and required non-system libraries. Use the generated plugin registration table. Exclude development code and require no separately distributed game or engine DLLs. Ship the [asset manifest and packages](architecture.md#asset-manifest-and-loading) alongside the executable.
+
+Keep linkage selectable independently for validation, including static Development builds. Name presets `<platform>-<compiler>-<arch>-<config>`, e.g. `windows-msvc-x64-development`, `linux-clang-x64-debug` and `macos-clang-arm64-shipping`.
+
+### CMake options and outputs
+
+Register modules and list sources explicitly. Avoid globbing and directory discovery. Use shared functions under `cmake/` to validate [allowed dependencies](architecture.md#runtime-layers) at configure time. Reject cycles and forbidden edges. Preserve the existing `deps/` tree.
+
+| CMake options | Purpose |
+| --- | --- |
+| `WG_BUILD_EDITOR`, `WG_BUILD_TOOLS`, `WG_BUILD_SAMPLES`, `WG_BUILD_TESTS` | Select workspace targets. Tests default to off. |
+| `WG_BUILD_SHARED` | Select shared or static linkage for WMOGE targets. |
+| `WG_ENABLE_UNITY_BUILD`, `WG_ENABLE_PCH` | Opt into unity builds or per-module precompiled headers. Both default to off. |
+| `WG_ENABLE_LTO`, `WG_ENABLE_SANITIZERS` | Optional Shipping link-time optimization or development sanitizer presets. |
+
+Under `build/<preset>/`, use `bin/` for executables and runtime DLLs, `lib/` for libraries and import libraries, `generated/` for generated code, `intermediate/` for project-managed intermediates and `install/` for the staged installation.
+
+Keep all operations accessible directly through CMake. Provide lightweight Python 3.11+ wrappers under `scripts/` for preset-based builds, cleaning, installation and packaging.
+
+### Workspace and external games
+
+Use one root `CMakeLists.txt` to configure and build the engine, editor, launcher, plugins, tools and samples. Keep per-module targets and let presets select the required subset.
+
+Export an installable CMake package with `wmogeConfig.cmake` and namespaced imported targets. A separate C++ game repository should be able to point `CMAKE_PREFIX_PATH` at the installation and link the engine without copying its sources. The intended consumer interface is
+
+```cmake
+find_package(wmoge CONFIG REQUIRED)
+target_link_libraries(my_game PRIVATE wmoge::engine)
+```
+
+Prefer the installed package. For source integration, replace `find_package` with `add_subdirectory(path/to/wmoge wmoge-build)` and link the same `wmoge::engine` target. Propagate public include paths, build requirements and transitive dependencies in both modes. Make selected plugins available separately. Content-only games can use the prebuilt launcher.
+
+The engine installation contains public and generated headers in `include/wmoge/`, libraries in `lib/`, package files in `lib/cmake/wmoge/`, executables, tools and runtime DLLs in `bin/`, schemas and shaders under `share/wmoge/`, and selected plugin bundles in `plugins/`. Keep the SDK separate from the retail game distribution.
+
+### Development environments
+
+Support command-line builds, VS Code, Visual Studio and CLion through the same repository presets.
+
+Provide shared launch configurations in `.vscode/launch.json` for the editor, game launcher, samples and runnable tools as targets become available. Resolve executables through CMake Tools and the active preset. Set project working directories and arguments per target. Keep machine-specific paths in local settings.
+
+## Quality and validation
+
+**Write unit tests only when explicitly requested or specified in the task or issue.** Keep them small, simple, deterministic and independent. Focus on `core`, `math` and `io`. No mandatory test plans, integration test infrastructure, mocking frameworks or code coverage reporting.
+
+Use GoogleTest with CTest. Set `WG_BUILD_TESTS` to `OFF` by default. When enabled, build existing `<module>/tests/<name>_test.cpp` files in `wmoge_<module>_tests`. Keep test dependencies out of retail binaries.
+
+Validate functionality manually with samples and demo scenes. Use sample games and scenes for [performance measurement](engineering.md#performance-measurement-and-validation). Defer dedicated benchmarks. Keep GPU-dependent validation manual and outside hosted CI.
+
+## GitHub Actions
+
+Use the same presets locally and in CI. Apply identical checks to human and AI-assisted changes. Run on pushes to `main`, pull requests targeting `main` and manual dispatch. Include Windows and Linux on every run. Include macOS only on pushes to `main` and manual runs. Cancel superseded PR runs.
+
+| Workflow under `.github/workflows/` | Responsibility |
+| --- | --- |
+| `build.yml` | Use repository presets. Validate shared and static Development builds. Run existing unit tests when enabled. Offer Debug and Shipping on demand. |
+| `quality.yml` | Enforce [clang-format 23.1.1](coding-style.md#formatting) and run a curated, initially advisory clang-tidy ruleset on handwritten first-party code. |
+| `docs.yml` | Generate Doxygen HTML. Publish to `gh-pages` only from `main`. |
+
+Require successful builds and formatting before merging external contributions. Default to read-only permissions and grant explicit writes only where needed. Pin third-party actions to commit SHAs. Cache compiler outputs and dependencies where beneficial. Upload logs and diagnostics on failure.
+
+Use [issue templates](../CONTRIBUTING.md#issues-and-milestones) and the [PR template](../.github/pull_request_template.md). Keep automatic assignment, labeling, stale bots, dependency updates and commit message enforcement off initially. Defer [releases](../CONTRIBUTING.md#releases) until a working product exists.

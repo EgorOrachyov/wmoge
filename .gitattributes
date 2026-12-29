@@ -1,0 +1,25 @@
+# Normalize first-party text and leave unknown binary formats intact.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.dds binary
+*.ktx2 binary
+*.hdr binary
+*.exr binary
+*.fbx binary
+*.glb binary
+*.wav binary
+*.ogg binary
+*.flac binary
+*.ttf binary
+*.otf binary
+*.spv binary
+*.bin binary
+*.zip binary
+*.pdf binary
+
+# Preserve vendored attributes and the user's existing Git defaults.
+deps/** !binary !text !eol !diff !merge
