@@ -6,6 +6,7 @@ include(cmake/wmoge_platform.cmake)
 include(cmake/wmoge_compiler.cmake)
 include(cmake/wmoge_module.cmake)
 include(cmake/wmoge_modules.cmake)
+include(cmake/wmoge_plugin.cmake)
 include(cmake/wmoge_dependencies.cmake)
 
 if(WG_BUILD_TESTS)
@@ -58,6 +59,8 @@ configure_file(cmake/config.hpp.in generated/config.hpp.in @ONLY)
 file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
     INPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/config.hpp.in")
 
+add_subdirectory(plugins/graphics/rhi_vulkan)
+
 if(WG_BUILD_SAMPLES)
     add_executable(wmoge_exe_sample_build samples/build_check/main.cpp)
     set_target_properties(wmoge_exe_sample_build PROPERTIES OUTPUT_NAME wmoge_sample_build)
@@ -66,6 +69,10 @@ if(WG_BUILD_SAMPLES)
     add_executable(wmoge_exe_sample_windows samples/windows/main.cpp)
     set_target_properties(wmoge_exe_sample_windows PROPERTIES OUTPUT_NAME wmoge_sample_windows)
     target_link_libraries(wmoge_exe_sample_windows PRIVATE wmoge::engine wmoge_compiler)
+
+    add_executable(wmoge_exe_sample_triangle samples/triangle/main.cpp)
+    set_target_properties(wmoge_exe_sample_triangle PROPERTIES OUTPUT_NAME wmoge_sample_triangle)
+    target_link_libraries(wmoge_exe_sample_triangle PRIVATE wmoge::plugin::rhi_vulkan wmoge_compiler)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

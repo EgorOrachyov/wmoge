@@ -42,8 +42,9 @@ Require Vulkan 1.3 and the features below. There is no fallback path. macOS runs
 | Indirect drawing | Multi-draw, GPU-written draw count, first instance and draw parameters in shaders |
 | Shader data | Scalar block layout, so [shared structs](shaders.md#generated-code) match C++ |
 | Textures | BC compression and anisotropic filtering |
+| Shader writes | Writes to buffers and textures in pixel shaders. Vertex shaders with writable bindings are optional and otherwise `Unsupported` |
 
-Use the first suitable discrete GPU, then any other suitable one. Configuration can select a GPU by name. If none qualifies, `initialize` logs the missing features of each GPU and returns `Unsupported`. `DeviceCaps` reports limits and optional features. **Mesh shaders are optional.** Without them, creating a mesh shader returns `Unsupported`.
+Use the first suitable discrete GPU, then any other suitable one. Configuration can select a GPU by name. With `needs_presentation`, a GPU must be able to present to the running window system. If none qualifies, `initialize` logs the missing features of each GPU and returns `Unsupported`. `DeviceCaps` reports limits and optional features. **Mesh shaders are optional.** Without them, creating a mesh shader returns `Unsupported`.
 
 ## Resources
 
@@ -103,7 +104,7 @@ System passes such as sky, fog and tone mapping use sets 1 and 2 for their own b
 
 ### Bindless textures
 
-The device binds set 0 for every command buffer. Shaders index its tables with 32-bit numbers.
+The device binds set 0 for every command buffer. Binding 0 holds the textures and binding 1 the samplers. Shaders index both tables with 32-bit numbers.
 
 - `get_shader_index(view)` and `get_shader_index(sampler)` return typed indices, so one cannot pass as the other in C++. A view or sampler keeps its index for its lifetime.
 - **Capacities** are fixed at startup and default to 65,536 textures and 1,024 samplers. A full table returns `OutOfCapacity`.
@@ -243,6 +244,7 @@ Change resources that are already in use through frame data and copies on the gr
 - Each window has one swapchain. Create, acquire, resize and destroy it on the main thread. Destroy it before its window. Destruction waits until the GPU no longer uses it.
 - `acquire(swapchain)` returns a texture and a status. For `Outdated`, call `resize` and skip this window for one frame. `Suboptimal` images remain usable. Skip minimized windows without acquiring.
 - The swapchain never resizes itself.
+- If a submission fails without a device loss, skip `present`. The next `acquire` returns `Outdated`, and `resize` frees the unused image. A lost window surface is reported the same way, and `resize` recreates it.
 - `present(swapchains)` runs on the submitting thread after the last submission that renders to them.
 - Present modes are `VSync` (default), `LowLatency` and `Immediate`. An unsupported mode falls back to `VSync`. Output is SDR with sRGB encoding. Defer HDR displays.
 
@@ -261,7 +263,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 
 ## Diagnostics
 
-- **Validation.** Enable the Vulkan validation layers by default in Debug and optionally in Development. Send their messages to the engine log. A missing layer causes a warning.
+- **Validation.** Enable the Vulkan validation layers by default in Debug and optionally in Development. Send their messages to the engine log. A missing layer causes a warning. Layers older than 1.3.226 do not know mesh shaders and report false errors, so the device turns mesh shaders off while such a layer is active.
 - **Regions.** `begin_region` marks commands for RenderDoc and Nsight. The scoped macro `WG_RHI_REGION` wraps it.
 
 **Null device.** `register_null_device` provides a `Device` without a GPU. It checks handles, descriptors and recording order, and completes all submitted work immediately. It produces no images. Use it for headless programs, tools and tests of code that needs a device.
@@ -280,6 +282,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 - An indirect call counts as one draw or dispatch, because only the GPU knows the real number.
 - Command buffers count their own commands and `submit` adds them up, so parallel recording shares no counters.
 - Backends pass their numbers to `report_stats` once per frame. It draws the same plots for every backend. The uploader reports in `flush`.
+- `backend::GpuProfiler` tracks regions and sends the zones for every backend. A backend only writes and reads timestamps.
 - Without statistics the counters are compiled out and `get_stats` returns zeros. `get_memory_stats` works in every build, because streaming depends on it.
 
 ## Threading
@@ -298,9 +301,11 @@ The device offers no callback, because a loss can surface on any thread in the m
 
 ## Implementation and lifetime
 
-The Vulkan plugin loads all functions through `volk`. Vendor Vulkan-Headers beside it and keep both at matching versions, so building needs no Vulkan SDK. Only the plugin includes them. The Vulkan loader comes from the system, and its absence is an ordinary initialization failure.
+**Shared backend code.** Public headers under `include/wmoge/rhi/backend/`, in namespace `wmoge::rhi::backend`, contain what every backend needs: command checks with statistics, pipeline layouts, resource pools, debug names and GPU profiling. Only backends include them. Private files and types of a backend carry its name as a prefix, such as `vulkan_context.cpp` and `VulkanContext`.
 
-`Device::initialize` selects the GPU and allocates pools, tables, frame memory and command pools. Recording and submission then allocate nothing from the engine heap. Resource creation may allocate inside the driver, so keep it out of steady frames.
+The Vulkan plugin loads all functions through `volk`. Vulkan-Headers are vendored beside it at the matching version, so building needs no Vulkan SDK. Only the plugin includes them. The Vulkan loader comes from the system, and its absence is an ordinary initialization failure.
+
+`Device::initialize` selects the GPU and allocates pools, tables, frame memory and command pools. Recording and submission then allocate nothing from the engine heap. Drivers may request a few bytes inside a call, which the Vulkan backend serves from fixed slots. Resource creation may allocate inside the driver, so keep it out of steady frames.
 
 Consumers shut down first, following [DI order](di.md#lifecycle). `shutdown` waits for the GPU, releases retired resources and reports remaining ones as leaks by name.
 

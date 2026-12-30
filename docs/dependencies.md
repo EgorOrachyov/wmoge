@@ -32,8 +32,8 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [svector](https://github.com/martinus/svector) | `180fcd38c957` | Replace | Small vector | MIT | Excluded | Yes | Implicit growth conflicts with Array |
 | [tinyxml2](https://github.com/leethomason/tinyxml2) | `d606911a6fbb` | Defer | XML import | Zlib | Tools | Yes | Internal pools |
 | [vma](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | `af17f0eec48c` | Keep | GPU allocation | MIT | Vulkan plugin | Yes | VkAllocationCallbacks for host memory |
-| [volk](https://github.com/zeux/volk) | `c4f73d278cc9` | Keep | Vulkan dispatch | MIT | Vulkan plugin | Yes | Loader-owned state |
-| [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Not vendored yet | Keep | Vulkan API declarations | Apache-2.0 or MIT | Vulkan plugin | Yes | None |
+| [volk](https://github.com/zeux/volk) | Replaced below | Keep | Vulkan dispatch | MIT | Vulkan plugin | Yes | Loader-owned state |
+| [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Added below | Keep | Vulkan API declarations | Apache-2.0 or MIT | Vulkan plugin | Yes | None |
 | [whereami](https://github.com/gpakosz/whereami) | `ce60d24d7aed` | Defer | Executable location | MIT or WTFPL-2.0 | Platform | Yes | Caller buffer, audit scratch |
 | [yamc](https://github.com/yohhoy/yamc) | `096efeac28ea` | Defer | Synchronization | MIT | Platform | Yes | Audit primitive and OS storage |
 | [zlib](https://github.com/madler/zlib) | `36f91f2d2121` | Defer | Deflate streams | Zlib | Tools | Yes | zalloc and zfree |
@@ -51,12 +51,15 @@ The [Core design](design/core.md) separates dependency evaluation from the runti
 | `glfw` | [GLFW](https://github.com/glfw/glfw) 3.4.0, existing `deps/glfw` tree above | [Zlib](../deps/glfw/LICENSE.md) | Static, PIC, C99. Private to the [Platform](design/platform.md#glfw-integration) window backend. Examples, tests, documentation and install rules are disabled |
 | `tracy` | [v0.15.1](https://github.com/wolfpld/tracy/tree/460c346d4ffae20469ce628e102ba13aace947e7), `460c346d4ffae20469ce628e102ba13aace947e7` | [BSD-3-Clause](../deps/tracy/LICENSE) | Unmodified `public/` client tree, client CMake entry point, version and option helpers, package template and license |
 | `xxhash` | [v0.8.4](https://github.com/Cyan4973/xxHash/tree/c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0), `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` | [BSD-2-Clause](../deps/xxhash/LICENSE) | Unmodified `xxhash.h` and license only. Header-only, private to the Core [checksum](design/core.md#checksums) source |
+| `vulkan_headers` | [vulkan-sdk-1.4.370.0](https://github.com/KhronosGroup/Vulkan-Headers/tree/ca4ece43971296ea761ab4d80425b2bdc142db71), `ca4ece43971296ea761ab4d80425b2bdc142db71` | [Apache-2.0 or MIT](../deps/vulkan_headers/LICENSE.md) | Unmodified C headers, README and licenses. Header-only, private to the Vulkan plugin |
+| `volk` | [vulkan-sdk-1.4.370.0](https://github.com/zeux/volk/tree/14a0f437cd0991f7615044b0664d2fc297e95363), `14a0f437cd0991f7615044b0664d2fc297e95363` | [MIT](../deps/volk/LICENSE.md) | Unmodified upstream tree. Static, PIC, private to the Vulkan plugin |
+| `vma` | [Vulkan Memory Allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) 3.0.1, existing `deps/vma` tree above | [MIT](../deps/vma/LICENSE.txt) | Header-only. The Vulkan plugin compiles the implementation in one source file |
 
 Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` overloads with a fallback for unknown values. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling.
 
 The approved hash and formatting templates expose `unordered_dense` and `fmt` through the SDK. Link `wmoge::engine` to inherit their headers, definitions and linkage. The SDK includes both licenses. Tracy header exposure through `profile.hpp` is approved for profiling builds. The [on-demand client](development.md#cpu-profiling) follows `WG_BUILD_SHARED`. Use one client per process. Keep its bundled allocator and worker threads separate from engine accounting. WMOGE installs the client, public includes and license for instrumented configurations. Default Debug and Shipping consumers have no client dependency.
 
-Vulkan-Headers is approved for the [Vulkan plugin](design/rhi.md#implementation-and-lifetime). Vendor it with the RHI implementation and update `volk` to the matching version. Pin both here. Builds then need no Vulkan SDK.
+Only the [Vulkan plugin](design/rhi.md#implementation-and-lifetime) uses Vulkan-Headers, `volk` and VMA. Update Vulkan-Headers and `volk` together to the same SDK tag. Builds need no Vulkan SDK.
 
 DXC compiles [shaders](design/shaders.md#compilation) in tools only. Its sources are too large to vendor, so `shader_tools` loads the library from the installed Vulkan SDK. Vendoring its interface headers `dxcapi.h` and `WinAdapter.h` is approved. Add them with their license when implementing `shader_tools` and record the pin and the minimum DXC version here.
 

@@ -1,0 +1,55 @@
+; Mesh shader with the same triangle as vertex_main. DXC before version 1.7.2212 lacks SPV_EXT_mesh_shader.
+; The assembler of older SDKs also lacks these names, so numbers replace them:
+; 5283 MeshShadingEXT, 5365 MeshEXT, 5296 PrimitiveTriangleIndicesEXT, 0x314AF OpSetMeshOutputsEXT.
+; spirv-as --target-env spv1.6 mesh.spvasm
+               OpCapability Shader
+               OpCapability !5283
+               OpExtension "SPV_EXT_mesh_shader"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint !5365 %main "mesh_main" %positions %indices
+               OpExecutionMode %main LocalSize 1 1 1
+               OpExecutionMode %main OutputVertices 3
+               OpExecutionMode %main !5270 1
+               OpExecutionMode %main !5298
+               OpMemberDecorate %PerVertex 0 BuiltIn Position
+               OpDecorate %PerVertex Block
+               OpDecorate %indices BuiltIn !5296
+       %void = OpTypeVoid
+   %function = OpTypeFunction %void
+      %float = OpTypeFloat 32
+       %uint = OpTypeInt 32 0
+    %v4float = OpTypeVector %float 4
+     %v3uint = OpTypeVector %uint 3
+     %uint_0 = OpConstant %uint 0
+     %uint_1 = OpConstant %uint 1
+     %uint_2 = OpConstant %uint 2
+     %uint_3 = OpConstant %uint 3
+        %one = OpConstant %float 1
+      %minus = OpConstant %float -1
+       %half = OpConstant %float 0.5
+  %PerVertex = OpTypeStruct %v4float
+   %vertices = OpTypeArray %PerVertex %uint_3
+ %primitives = OpTypeArray %v3uint %uint_1
+%ptr_vertices = OpTypePointer Output %vertices
+%ptr_primitives = OpTypePointer Output %primitives
+%ptr_v4float = OpTypePointer Output %v4float
+ %ptr_v3uint = OpTypePointer Output %v3uint
+  %positions = OpVariable %ptr_vertices Output
+    %indices = OpVariable %ptr_primitives Output
+         %p0 = OpConstantComposite %v4float %minus %one %half %one
+         %p1 = OpConstantComposite %v4float %minus %minus %half %one
+         %p2 = OpConstantComposite %v4float %one %one %half %one
+   %triangle = OpConstantComposite %v3uint %uint_0 %uint_1 %uint_2
+       %main = OpFunction %void None %function
+      %entry = OpLabel
+               !0x000314AF %uint_3 %uint_1
+         %a0 = OpAccessChain %ptr_v4float %positions %uint_0 %uint_0
+               OpStore %a0 %p0
+         %a1 = OpAccessChain %ptr_v4float %positions %uint_1 %uint_0
+               OpStore %a1 %p1
+         %a2 = OpAccessChain %ptr_v4float %positions %uint_2 %uint_0
+               OpStore %a2 %p2
+         %a3 = OpAccessChain %ptr_v3uint %indices %uint_0
+               OpStore %a3 %triangle
+               OpReturn
+               OpFunctionEnd

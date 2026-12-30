@@ -62,6 +62,7 @@ block()
 endblock()
 
 include(cmake/dependencies/glfw.cmake)
+include(cmake/dependencies/vulkan.cmake)
 
 if(_wmoge_profile_configs)
     include(cmake/dependencies/tracy.cmake)

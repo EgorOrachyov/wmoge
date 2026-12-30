@@ -34,6 +34,10 @@ Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ
 
 Run `bin/wmoge_sample_windows` to open three windows and print their events. Close them all to exit.
 
+Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Close the window to exit.
+
+`wmoge_rhi_vulkan_tests` runs on the real GPU without a window and fails on any validation message. It skips itself on machines without a suitable GPU. Its shaders and those of the sample are compiled by hand with the command in the `.hlsl` file and committed as `.generated.hpp`.
+
 ### Schema generation
 
 List a module's `.wgschema` files in `SCHEMAS`. Use the [schema language](design/schema.md#language) and import files relative to the importing file. Each compilation owns its complete import graph. See the [fixture](../engine/code/dev/schema_tools/schemas/sample.wgschema).
