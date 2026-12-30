@@ -5,10 +5,59 @@
             "name": "WMOGE Core tests (MSVC Debug)",
             "type": "cppvsdbg",
             "request": "launch",
-            "preLaunchTask": "WMOGE: Build Core tests",
+            "preLaunchTask": "WMOGE: Build tests",
             "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_core_tests.exe",
             "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE Math tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_math_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE DI tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_di_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE Platform tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_platform_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE Jobs tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_jobs_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "WMOGE All tests (MSVC Debug)",
+            "preLaunchTask": "WMOGE: Build tests",
+            "configurations": [
+                "WMOGE Core tests (MSVC Debug)",
+                "WMOGE Math tests (MSVC Debug)",
+                "WMOGE DI tests (MSVC Debug)",
+                "WMOGE Platform tests (MSVC Debug)",
+                "WMOGE Jobs tests (MSVC Debug)"
+            ]
         }
     ]
 }

@@ -21,6 +21,7 @@ namespace wmoge {
         Overflow,
         InvalidArgument,
         SystemError, ///< The OS refused the operation.
+        Cancelled,   ///< The owner withdrew the operation before it finished.
     };
 
     /** @brief Returns a static diagnostic name or "Unknown" for an unrecognized code. */

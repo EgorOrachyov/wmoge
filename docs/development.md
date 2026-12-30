@@ -105,7 +105,7 @@ Provide shared launch configurations in `.vscode/launch.json` for the editor, ga
 
 Use GoogleTest with CTest. Set `WG_BUILD_TESTS` to `OFF` by default. When enabled, build existing `<module>/tests/<name>_test.cpp` files in `wmoge_<module>_tests`. Keep test dependencies out of retail binaries.
 
-On Windows, install the recommended C/C++ and CMake Tools extensions. In VS Code, select **WMOGE Core tests (MSVC Debug)** under Run and Debug. Use **Ctrl+F5** to run or **F5** to debug. The pre-launch tasks configure and build the test executable in a separate directory. The equivalent terminal commands use the [bundled GoogleTest sources](dependencies.md#core-integrations).
+On Windows, install the recommended C/C++ and CMake Tools extensions. In VS Code, select **WMOGE All tests (MSVC Debug)** or a single module under Run and Debug. Use **Ctrl+F5** to run or **F5** to debug. The pre-launch tasks configure and build the test executables in a separate directory. Use **Tasks: Run Test Task** to run every suite through CTest with one summary. Add new test modules to the launch configurations and the tests build preset. The equivalent terminal commands use the [bundled GoogleTest sources](dependencies.md#core-integrations).
 
 ```sh
 cmake --preset windows-msvc-x64-debug-tests

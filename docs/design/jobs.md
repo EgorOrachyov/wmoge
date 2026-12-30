@@ -21,6 +21,7 @@
 | `job_context.hpp` | `JobContext` | Range, worker index, scratch and cancellation for running code |
 | `task.hpp` | `TaskDesc`, `Completion`, `CompletionQueue` | Background submission and its result |
 | `nested.hpp` | `NestedJobGroup` | Nested jobs for third-party adapters only |
+| `priority.hpp` | `Priority` | Queue order shared by jobs and tasks |
 | `jobs_services.hpp` | — | [Service declaration and registration](di.md#module-integration) |
 
 `runtime` loads the [YAML profiles](#registration-and-profiles) that define each graph. `ecs` orders systems within a world, and an adapter in `runtime` [turns that order into a graph](#world-graphs). `rdg` orders render passes. `jobs` knows none of them.
@@ -48,7 +49,8 @@ Merge parallel results by chunk index rather than worker index when order matter
 
 Some libraries, such as Jolt, block their caller while they create and run dependent jobs, partly from inside other jobs. `NestedJobGroup` lets their adapters run these on engine workers.
 
-- A job creates the group with a fixed capacity and is its owner. The owner and jobs in the group call `add(function, data)`, which returns `OutOfCapacity` when full.
+- A job creates the group and is its owner. `initialize(capacity)` takes storage for unfinished jobs from the owner's scratch. The owner and jobs in the group call `add(function, data)`, which returns `OutOfCapacity` when full.
+- A nested job that calls `context.fail` reports to the background task of the owner.
 - `wait()` belongs to the owner. It runs waiting jobs of this group only, sleeps while the remaining ones run elsewhere, wakes when they add more, and returns when none is waiting or running. Idle workers of the same worker group help.
 - The adapter tracks dependencies between library jobs and adds a job only once it is ready.
 - Jobs in a group never wait and never create another group. Every added job can therefore run at once, so `wait` cannot deadlock.
@@ -111,7 +113,7 @@ jobs:
 - **Every graph comes from YAML.** Frame graphs use job profiles and [world graphs](#world-graphs) use the game's system list. A job appears at most once in a graph.
 - **Changes need a restart**, not a rebuild. The topology stays frozen after initialization.
 
-**Compilation.** `compile(registry, desc)` returns an immutable `JobGraph`. Every build rejects unknown jobs, duplicates, dependencies on jobs outside the graph, invalid overrides and cycles. Report all errors together, with the profile and job names. Debug and Development also check [declared access](#access-declarations) and log registered jobs that no profile uses. Several instances can share one graph.
+**Compilation.** `compile(registry, desc)` returns an immutable `JobGraph` that uses the allocator of the registry. Every build rejects unknown jobs, duplicates, dependencies on jobs outside the graph, invalid overrides and cycles. Report all errors together, with the profile and job names. Debug and Development also check [declared access](#access-declarations) and log registered jobs that no profile uses. Several instances can share one graph.
 
 `JobGraphDesc` also lets the module's unit tests run without YAML. The M03 sample fills it in C++ until M04 provides configuration loading. Applications must not do this.
 
@@ -138,7 +140,7 @@ Game YAML already [selects and orders the ECS systems](../architecture.md#world-
 
 ### Access declarations
 
-Registered jobs may list named resources that they read and write. These stay in C++ because they describe the code, so they also catch a dependency missing from a profile. In Debug and Development, `compile` rejects two nodes that touch the same resource, at least one as a writer, without a dependency path between them. The error names both nodes and the resource. A subgraph node declares access on behalf of its instances.
+Registered jobs may list named resources that they read and write. These stay in C++ because they describe the code, so they also catch a dependency missing from a profile. In Debug and Development, `compile` rejects two nodes that touch the same resource, at least one as a writer, without a dependency path between them. The error names both nodes and the resource. Resources and unused jobs appear as [numeric IDs](../coding-style.md#strings-and-identity), because registration keeps no text. A subgraph node declares access on behalf of its instances.
 
 Declarations do not create dependencies and have no runtime cost. Undeclared access goes unnoticed, so continue to use thread sanitizer builds. ECS declarations inside a world remain [mandatory](../architecture.md#world-execution).
 
@@ -164,7 +166,7 @@ WG_TRY(m_job_system.submit({
 
 A task runs a function once, or in chunks if `count` and `grain` are set. Any thread may submit, including jobs. Tasks follow the same contract as [IO requests](io.md#asynchronous-requests).
 
-- Tasks use a fixed pool of 4,096 by default. Submission reserves a slot and queue space, or returns `OutOfCapacity` and submits nothing from the batch.
+- Tasks use a fixed pool of 4,096 by default. Submission reserves a slot and queue space, or returns `OutOfCapacity` and submits nothing from the batch. All tasks of a batch share one completion queue, because a reservation cannot be undone.
 - Each accepted task produces exactly one `Completion` with its handle, status and `user_data`. Its data must stay valid and untouched by the owner until that completion is polled.
 - A task reports a failure with `context.fail(status)`. The completion carries the first reported error, and chunks that have not started are skipped. Without an error, the status is success or `Cancelled`. Frame jobs have no completion, so calling `fail` there is a programming error, enforced in every build.
 - The slot is released just before publishing, and `cancel` ignores stale handles.
@@ -204,9 +206,9 @@ Replace the shared queues only if profiling shows lock contention at realistic c
 
 `JobSystem::initialize` creates workers, queues, pools and scratch pages. Nothing is allocated afterwards. If a thread fails to start, stop and join the others and return the failure.
 
-Consumers shut down first, following [DI order](di.md#lifecycle), and cancel and drain their tasks. `shutdown` rejects new work, requires that no graph is running, finishes active tasks and joins workers. Outstanding tasks at that point are a programming error.
+Consumers shut down first, following [DI order](di.md#lifecycle), and cancel and drain their tasks. `shutdown` rejects new work, requires that no graph is running, finishes active tasks and joins workers. Tasks that submit more work meanwhile get `Cancelled`. Outstanding tasks at that point are a programming error, reported in Debug and Development.
 
-Report node and task times, queue depth, waiting time and worker utilization.
+`JobSystem::get_stats` reports run and waiting times, queue depth and worker utilization since the last reset. `JobGraphInstance::get_node_stats` reports the last run of one node. Both are zero when [statistics](../engineering.md#performance-measurement-and-validation) are disabled.
 
 ## Decisions
 

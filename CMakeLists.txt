@@ -16,6 +16,7 @@ add_subdirectory(engine/code/runtime/core)
 add_subdirectory(engine/code/runtime/math)
 add_subdirectory(engine/code/runtime/di)
 add_subdirectory(engine/code/runtime/platform)
+add_subdirectory(engine/code/runtime/jobs)
 add_subdirectory(cmake/smoke/compression)
 wmoge_resolve_modules()
 

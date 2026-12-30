@@ -1,0 +1,34 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/export.hpp>
+#include <wmoge/di/service_traits.hpp>
+
+namespace wmoge {
+
+    namespace di {
+        class ServiceRegistry;
+    } // namespace di
+
+    namespace jobs {
+        class JobSystem;
+        struct JobSystemDesc;
+    } // namespace jobs
+
+    template<>
+    struct di::ServiceTraits<jobs::JobSystem> {
+        static constexpr StringView NAME = "jobs.job_system";
+    };
+
+} // namespace wmoge
+
+namespace wmoge::jobs {
+
+    WG_ENGINE_API void register_services(di::ServiceRegistry& registry, const JobSystemDesc& desc);
+
+} // namespace wmoge::jobs
