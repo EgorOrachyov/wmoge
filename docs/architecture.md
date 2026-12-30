@@ -132,7 +132,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, di, math, ecs, jobs, asset, schema, serialization |
 | L4 | `runtime` | Frame coordination and generic world execution | core, di, jobs, ecs, world, config |
 | L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
-| L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, io, plugin, schema, serialization, config |
+| L4 | [`app`](design/app.md) | Startup, main loop, serious errors and shutdown for all programs | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
 Keep all L3 systems independent of ECS. Connect animation and rendering through L4. Keep built-in integration in `simulation` and generic `runtime` independent of L3. Add further systems such as navigation when needed.
@@ -188,9 +188,9 @@ The [plugin design](design/plugin.md) defines the descriptor, startup steps and 
 
 ## Application composition
 
-Share platform entry and bootstrap across continuous and one-shot applications. Offer a lightweight abstract `Application` with `GameApplication`, `EditorApplication` and `ToolApplication` alongside the low-level lifecycle. Keep bootstrap infrastructure in `app`, independent of `runtime`. Concrete applications that run frames compose `runtime`, own the loop and call `EngineRuntime::execute_frame`.
+The [application design](design/app.md) defines startup, the main loop and shutdown. Continuous and one-shot programs share them through one small `Application` interface, which the launcher, editor, tools and samples implement directly. Keep `app` independent of `runtime`. Programs that run frames compose `runtime` and call `EngineRuntime::execute_frame` in each step.
 
-Use reusable C++ profiles with overrides. The generic launcher reads a YAML `.wgame` project descriptor in development and its cooked form in retail. Separate persistent editor services from project state. Changing native plugins may require a restart.
+Use reusable C++ profiles with overrides. The generic launcher reads a YAML `.wgame` project descriptor through a development module and its cooked form in retail. Separate persistent editor services from project state. Changing native plugins may require a restart.
 
 Each module owns a reusable registration routine. An application profile selects enabled modules, backend plugins, typed settings and required root services. Resolve module dependencies first, register each provider once, then build the service graph automatically. Games, editors, compilers, headless runs, samples and tests select subsets without copying registrations. Support headless profiles from day one without a window, graphics device or renderer.
 
@@ -219,13 +219,13 @@ The [DI design](design/di.md) defines the API behind these rules.
 
 ### Lifecycle
 
-Start with one application-owned engine instance and multiple worlds. Initialize shared services once per engine instance. Keep the low-level lifecycle and optional application framework independent of process-wide singletons so separate engine instances remain possible later.
+Start with one application-owned engine instance and multiple worlds. Initialize shared services once per engine instance. Keep the lifecycle independent of process-wide singletons so separate engine instances remain possible later.
 
 1. **Bootstrap.** Follow the [Core lifetime rules](design/core.md#process-lifetime). Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding. Create the [file system](design/io.md#failures-and-lifetime), which later steps need before DI exists.
-2. **Configure and resolve.** Read the project descriptor and load the selected plugins. Register types of modules and plugins, apply all [settings layers](design/config.md#layers), validate budgets, then register services. Resolve them and provision storage.
+2. **Configure and resolve.** Read the project descriptor, open the user folders and log file, and load the selected plugins. Register types of modules and plugins, apply all [settings layers](design/config.md#layers), validate budgets, then register services. Resolve them and provision storage.
 3. **Construct, then initialize.** Construct every required object before initializing any. Constructors cannot assume dependencies are operational. Initialize in dependency order. Track construction, initialization attempts and completions separately.
 4. **Seal and run.** Publish ready roots and freeze bindings. Release resolution metadata in Shipping except necessary lifecycle records. Development may keep a read-only graph for inspection. Prepare execution graphs, mount the selected asset source and its manifest, create initial worlds and start execution. Game, editor and tool profiles select the applicable steps.
-5. **Stop and unwind.** Stop scheduling new work, coordinate cancellation, drain asynchronous users and retire GPU work. Destroy worlds and release their resources before shutting down services in reverse dependency order. Destroy constructed objects in reverse order. Release storage, report leaks and tear down bootstrap facilities. Plugin libraries stay loaded.
+5. **Stop and unwind.** After a [serious error](design/app.md#serious-errors) such as a lost GPU device, first let the program save critical data. Stop scheduling new work, coordinate cancellation, drain asynchronous users and retire GPU work. Destroy worlds and release their resources before shutting down services in reverse dependency order. Destroy constructed objects in reverse order. Release storage, report leaks and tear down bootstrap facilities. Plugin libraries stay loaded.
 
 On failure, preserve the original error. Roll back individual acquisitions where practical. Include the partially initialized service in cleanup. Shut down only attempted services and destroy only constructed objects. Keep cleanup safe on partial state, with one responsible owner and harmless repeated shutdown where practical. Destructors cannot propagate errors. Unrecoverable errors trigger orderly shutdown when safe. Critical corruption uses the [emergency path](coding-style.md#errors-and-diagnostics).
 
@@ -281,12 +281,12 @@ Use typed pooled request handles until consumption or release. Check for leaks. 
 
 ## Runtime pipeline
 
-These are logical stages. `JobGraph` dependencies determine ordering and overlap. Profiles may omit stages, including rendering and presentation for headless execution.
+These are logical stages. The application handles the platform stage on the main thread [before the frame graph](design/app.md#frame-loop). `JobGraph` dependencies determine ordering and overlap of the others. Profiles may omit stages, including rendering and presentation for headless execution.
 
 | Stage | Work |
 | --- | --- |
-| Begin frame | Update timing, prepare frame resources and begin diagnostics. |
-| Platform | Process events and collect input. |
+| Platform | Measure frame time, process events and collect input. |
+| Begin frame | Prepare frame resources and begin diagnostics. |
 | Streaming | Publish completed requests at safe points and schedule more work. Background processing continues across frames. |
 | World update | Apply pending structural changes in batches. |
 | Simulation | Execute each active world's `EcsGraph`. |

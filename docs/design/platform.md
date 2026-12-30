@@ -43,7 +43,7 @@ Select sources through CMake. Keep shared POSIX code in `src/posix/`, OS code in
 
 `Clock` aliases `std::chrono::steady_clock`, `Duration` is a nanosecond duration and `TimePoint` is the matching time point. Provide `to_seconds(Duration)` returning `f64`. Use `std::chrono::system_clock` only for dates in diagnostics and files.
 
-Keep absolute time as `TimePoint` and convert only differences to floating point. Frame, application and simulation clocks belong to [`runtime` and `world`](../architecture.md#runtime-pipeline).
+Keep absolute time as `TimePoint` and convert only differences to floating point. [`app`](app.md#frame-clock) measures real frame time. [`runtime` and `world`](../architecture.md#runtime-pipeline) derive application and simulation time from it.
 
 `sleep_until(time)` waits at least until the given time, using a high-resolution timer where the OS offers one. Use it for frame pacing. Never use it for synchronization or inside jobs.
 

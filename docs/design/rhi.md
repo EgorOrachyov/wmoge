@@ -254,10 +254,10 @@ A driver crash, a driver update or a removed GPU can end the native device at an
 
 1. **Detect.** The operation that notices the loss returns `DeviceLost`. The device logs one report with the reason, and `is_lost()` stays true.
 2. **Finish the frame.** From then on, `submit`, `acquire`, `present` and every creation return `DeviceLost`. Waits end at once, recording has no effect and pending completions arrive with `DeviceLost`. Nothing crashes, so the running jobs can complete.
-3. **Notify.** The application checks `is_lost()` after each frame and stops scheduling frames. It then notifies interested systems on the main thread, so they can save critical data such as progress or open documents. **These handlers must not call the RHI.** Worlds and other CPU data are intact.
+3. **Notify.** The application checks `is_lost()` after each frame and stops scheduling frames. It then calls its [save function](app.md#serious-errors) on the main thread to store critical data such as progress or open documents. **This function must not call the RHI.** Worlds and other CPU data are intact.
 4. **Exit.** The application shuts down in the normal order and returns exit code 1. Destroying resources and shutting down the device work as usual after a loss.
 
-The device offers no callback, because a loss can surface on any thread in the middle of a job. The `app` design defines how systems register for the notification. The null device can simulate a loss to exercise this path.
+The device offers no callback, because a loss can surface on any thread in the middle of a job. The application treats it like any other [serious error](app.md#serious-errors). The null device can simulate a loss to exercise this path.
 
 ## Diagnostics
 
