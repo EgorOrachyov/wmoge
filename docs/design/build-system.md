@@ -43,7 +43,7 @@ Reserve SDK names for aggregates and selected plugin APIs. Keep module targets a
 | `PUBLIC_EXTERNAL_DEPS`, `PRIVATE_EXTERNAL_DEPS` | Separate third-party requirements from module edges. Public exposure needs explicit approval. |
 | `SCHEMAS`, `SHADERS` | Explicit schema inputs and separate shader inputs or a dedicated shader helper |
 
-**Second pass.** Resolve both public and private edges at configure time. Validate against the [allowed direct dependencies](../architecture.md#runtime-layers) declared independently via `wmoge_allow_dependencies()`. Layer checks alone cannot enforce the core-only dependencies of `ecs` and `rhi`.
+**Second pass.** Resolve both public and private edges at configure time. Validate against the [allowed direct dependencies](../architecture.md#runtime-layers) declared independently via `wmoge_allow_dependencies()`. Layer checks alone cannot enforce that `ecs` and `rhi` use only `core` and `di`.
 
 Reject missing targets, duplicate names, cycles, upward edges, runtime dependencies on development or editor code, development dependencies on editor code and engine dependencies on concrete plugins. Allow approved acyclic same-layer edges. Report the offending dependency chain and rule with `FATAL_ERROR`. Defer optional Mermaid graph export until needed.
 

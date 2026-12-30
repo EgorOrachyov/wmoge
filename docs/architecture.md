@@ -96,34 +96,36 @@ flowchart TD
 
 Arrows show permitted dependency direction. The table lists **allowed direct CMake dependencies**. Declare only those used, with explicit public or private visibility. Layers may be skipped. Justify same-layer edges and keep them acyclic. Development modules may depend on runtime modules. Reject the reverse, upward edges, cycles and engine dependencies on concrete plugins at CMake configure time.
 
+Allow `di` only in the [service declaration and registration files](design/di.md#module-integration) of a module. `app` may use it throughout.
+
 [Service dependencies](#dependencies-and-registration) determine which implementations are constructed and in what order at startup. A module can depend on an interface while the application supplies a plugin implementation without a direct build dependency between the two.
 
 | Layer | Module | Responsibility | May depend on |
 | --- | --- | --- | --- |
 | L0 Foundation | [`core`](design/core.md) | [Memory](design/memory.md), containers, identity, diagnostics, profiling API, allocation-free helpers, private native primitives | — |
-| L0 | `math` | Engine math, geometry, random, SIMD | core |
-| L0 | `di` | Service registration and construction | core |
-| L1 Platform and execution | `platform` | OS services, windows, raw input, timing, threads, headless support | core |
-| L1 | `io` | Virtual filesystem and native async IO independent of jobs | core, platform |
-| L1 | `jobs` | Workers, scheduling and JobGraph execution | core, platform |
-| L1 | `compression` | Codec adapters | core |
-| L1 | `rhi` | Device contracts, opaque handles and resource creation via `Desc` structs | core |
-| L2 Data and resources | `schema` | Runtime type and layout information | core, math |
-| L2 | `serialization` | Runtime serialization | core, io, schema |
-| L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, io, schema, serialization |
-| L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, io, jobs, compression, schema, serialization |
-| L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core |
-| L3 Engine systems | `rdg` | Render passes and GPU resource dependencies | core, rhi, jobs |
-| L3 | `render` | Rendering, mesh, material, texture and shader definitions | core, math, jobs, asset, rhi, rdg |
-| L3 | `animation` | Animation evaluation | core, math, jobs, asset |
-| L3 | `physics` | Physics contracts | core, math, asset |
-| L3 | `audio` | Audio processing and backend contracts | core, math, io, jobs, asset |
-| L3 | `input` | Input actions and mapping | core, math, platform, config |
-| L3 | `ui` | In-game UI | core, math, asset, input |
-| L3 | `scripting` | Optional script execution contracts | core, schema, asset |
-| L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, math, ecs, jobs, asset, schema, serialization |
-| L4 | `runtime` | Frame coordination and generic world execution | core, jobs, ecs, world, config |
-| L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | runtime, world, ecs and participating L3 systems as needed |
+| L0 | [`math`](design/math.md) | Conventions, value types, geometry, color, random, SIMD | core |
+| L0 | [`di`](design/di.md) | Service registration and construction | core |
+| L1 Platform and execution | `platform` | OS services, windows, raw input, timing, threads, headless support | core, di |
+| L1 | `io` | Virtual filesystem and native async IO independent of jobs | core, di, platform |
+| L1 | `jobs` | Workers, scheduling and JobGraph execution | core, di, platform |
+| L1 | `compression` | Codec adapters | core, di |
+| L1 | `rhi` | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
+| L2 Data and resources | `schema` | Runtime type and layout information | core, di, math |
+| L2 | `serialization` | Runtime serialization | core, di, io, schema |
+| L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, di, io, schema, serialization |
+| L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
+| L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core, di |
+| L3 Engine systems | `rdg` | Render passes and GPU resource dependencies | core, di, rhi, jobs |
+| L3 | `render` | Rendering, mesh, material, texture and shader definitions | core, di, math, jobs, asset, rhi, rdg |
+| L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
+| L3 | `physics` | Physics contracts | core, di, math, asset |
+| L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
+| L3 | `input` | Input actions and mapping | core, di, math, platform, config |
+| L3 | `ui` | In-game UI | core, di, math, asset, input |
+| L3 | `scripting` | Optional script execution contracts | core, di, schema, asset |
+| L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, di, math, ecs, jobs, asset, schema, serialization |
+| L4 | `runtime` | Frame coordination and generic world execution | core, di, jobs, ecs, world, config |
+| L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
 | L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
@@ -197,6 +199,8 @@ flowchart LR
 **IoC resolution ends at initialization.** Runtime systems have no container, global locator, lazy construction, registration changes or repeated lookups. Create worlds and resources through initialized managers, factories, contexts, pools and arenas. Never build another dependency container during gameplay.
 
 ### Dependencies and registration
+
+The [DI design](design/di.md) defines the API behind these rules.
 
 - Inject required persistent dependencies as references and optional ones as explicitly registered nullable pointers. Keep associations fixed and dependencies alive through consumer destruction. Avoid setter injection and whole-engine shortcuts. Review cohesion at four to six dependencies and reconsider responsibilities above six. Bundle only genuinely related services.
 - Constructors establish basic valid state. Pass validated typed descriptors to fallible `initialize(desc)`. Use explicit typed updates for dynamic settings. Pass frame, job and scratch contexts per operation and resources by handle.
