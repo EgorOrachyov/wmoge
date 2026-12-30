@@ -192,7 +192,8 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Tests | `_test.cpp`. Reserve `_bench.cpp` for future module benchmarks. |
 | Generated C++ | `.generated.hpp`, `.generated.cpp` |
 | Scripts, CMake helpers, configuration | `generate_project.py`, `wmoge_module.cmake`, `engine_config.yaml` |
-| Schemas, games, plugins | `mesh_desc.wgs`, `night_shift.wgame`, `encounters.wplugin` |
+| Schemas, scripts | `mesh_desc.wgschema`, `door_logic.wgscript` |
+| Games, plugins | `night_shift.wgame`, `encounters.wplugin` |
 | Native textures, meshes, materials | `brick_albedo.texture`, `brick_wall.mesh`, `brick_wall.material` |
 | Scenes and prefabs | `service_hall.scene`, `security_door.prefab` |
 | YAML sidecars | Append `.meta` to the full filename, e.g. `brick_albedo.png.meta` or `brick_albedo.texture.meta` |

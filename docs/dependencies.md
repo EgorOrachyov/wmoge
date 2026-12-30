@@ -32,6 +32,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [tinyxml2](https://github.com/leethomason/tinyxml2) | `d606911a6fbb` | Defer | XML import | Zlib | Tools | Yes | Internal pools |
 | [vma](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | `af17f0eec48c` | Keep | GPU allocation | MIT | Vulkan plugin | Yes | VkAllocationCallbacks for host memory |
 | [volk](https://github.com/zeux/volk) | `c4f73d278cc9` | Keep | Vulkan dispatch | MIT | Vulkan plugin | Yes | Loader-owned state |
+| [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Not vendored yet | Keep | Vulkan API declarations | Apache-2.0 or MIT | Vulkan plugin | Yes | None |
 | [whereami](https://github.com/gpakosz/whereami) | `ce60d24d7aed` | Defer | Executable location | MIT or WTFPL-2.0 | Platform | Yes | Caller buffer, audit scratch |
 | [yamc](https://github.com/yohhoy/yamc) | `096efeac28ea` | Defer | Synchronization | MIT | Platform | Yes | Audit primitive and OS storage |
 | [zlib](https://github.com/madler/zlib) | `36f91f2d2121` | Defer | Deflate streams | Zlib | Tools | Yes | zalloc and zfree |
@@ -53,6 +54,8 @@ The [Core design](design/core.md) separates dependency evaluation from the runti
 Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` overloads with a fallback for unknown values. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling.
 
 The approved hash and formatting templates expose `unordered_dense` and `fmt` through the SDK. Link `wmoge::engine` to inherit their headers, definitions and linkage. The SDK includes both licenses. Tracy header exposure through `profile.hpp` is approved for profiling builds. The [on-demand client](development.md#cpu-profiling) follows `WG_BUILD_SHARED`. Use one client per process. Keep its bundled allocator and worker threads separate from engine accounting. WMOGE installs the client, public includes and license for instrumented configurations. Default Debug and Shipping consumers have no client dependency.
+
+Vulkan-Headers is approved for the [Vulkan plugin](design/rhi.md#implementation-and-lifetime). Vendor it with the RHI implementation and update `volk` to the matching version. Pin both here. Builds then need no Vulkan SDK.
 
 ### Recoverable hash table reservation
 

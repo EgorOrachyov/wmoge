@@ -29,7 +29,7 @@
 | File watching | Development modules |
 | Worker threads and scheduling | `jobs` |
 | Device state, dead zones, actions and mapping | `input` |
-| Surfaces, swapchains and presentation | Graphics plugins |
+| Surfaces, swapchains and presentation | [`rhi`](rhi.md#presentation) and its graphics plugins |
 | Argument parsing, entry points and the main loop | `app` or the application |
 | Native heap, virtual memory, debugger and fatal output | [Core](core.md), privately |
 
@@ -121,7 +121,7 @@ All operations except `wake_events()` run on the main thread, which is the threa
 
 **Sizes.** Window size uses the desktop's logical units. Framebuffer size uses pixels and determines the swapchain extent. They can differ, so never derive one from the other. A minimized window can report a zero framebuffer, in which case rendering skips it.
 
-**Graphics.** `NativeWindow` contains a kind (`Win32`, `X11`, `Wayland`, `Cocoa`), a display pointer and a 64-bit window value. A graphics plugin depends on Platform, creates its surface from these values and destroys it before the window. `rhi` itself stays independent of Platform.
+**Graphics.** `NativeWindow` contains a kind (`Win32`, `X11`, `Wayland`, `Cocoa`), a display pointer and a 64-bit window value. The application copies these values into the [RHI surface description](rhi.md#presentation) and destroys the swapchain before the window. Neither `rhi` nor graphics plugins depend on Platform.
 
 ## Events
 
@@ -168,7 +168,7 @@ Translate GLFW errors to one `Status` and one log message. Callbacks only append
 
 ## Lifetime and failures
 
-The `WindowSystem` constructor binds its allocator. `initialize` starts GLFW and preallocates the queue. It fails cleanly without a display. `shutdown` requires surfaces to be gone, destroys remaining windows with a warning and stops GLFW.
+The `WindowSystem` constructor binds its allocator. `initialize` starts GLFW and preallocates the queue. It fails cleanly without a display. `shutdown` requires swapchains to be gone, destroys remaining windows with a warning and stops GLFW.
 
 Return `SystemError` for refused OS operations, such as window creation, thread creation or library loading, and log the native error once. Treat stale handles, calls from the wrong thread and unjoined threads as programming errors, enforced in every build.
 

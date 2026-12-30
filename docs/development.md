@@ -18,6 +18,8 @@ Target little-endian x64 and ARM64. See [Core configuration defaults](design/cor
 
 GLFW needs a C compiler and, on Linux, the X11 development packages (`libx11`, `libxrandr`, `libxinerama`, `libxcursor`, `libxi`, `libxkbcommon`) and the Wayland ones (`libwayland`, `wayland-protocols`, `wayland-scanner`, `pkg-config`). A static SDK also needs CMake to find the system thread library.
 
+Running the Vulkan backend needs a driver that meets the [hardware requirements](design/rhi.md#hardware-requirements). Building it needs no Vulkan SDK. Install the SDK or the Vulkan validation layers separately to check API use in Debug and Development.
+
 Run `cmake --list-presets` from a shell with the compiler and Ninja on PATH. On Windows use an x64 developer shell. For example, build and install the minimal linkage sample with
 
 ```sh

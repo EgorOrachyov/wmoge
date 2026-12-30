@@ -109,7 +109,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L1 | [`io`](design/io.md) | Virtual filesystem and async IO on dedicated threads, independent of jobs | core, di, platform |
 | L1 | [`jobs`](design/jobs.md) | Workers, scheduling and JobGraph execution | core, di, platform |
 | L1 | [`compression`](design/compression.md) | Block compression through codec adapters | core, di |
-| L1 | `rhi` | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
+| L1 | [`rhi`](design/rhi.md) | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
 | L2 Data and resources | `schema` | Runtime type and layout information | core, di, math |
 | L2 | `serialization` | Runtime serialization | core, di, io, schema |
 | L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, di, io, schema, serialization |
@@ -299,11 +299,11 @@ flowchart LR
 
 - Extraction systems in `simulation` update a persistent render scene per world at explicit synchronization points. Maintain persistent GPU scene data with incremental uploads. Support multiple cameras, viewports and render targets. Reuse the renderer for editor views and previews.
 - Compose a configurable C++ pipeline from rendering features. Plugins may register features and RDG passes without changing the engine `JobGraph`. RDG schedules passes, tracks dependencies and manages barriers and transient resources.
-- Drive rendering from the GPU with bindless textures and buffers, compute shaders, GPU culling and indirect draws. Use a dedicated scratch uploader for asynchronous transfers. Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
+- Drive rendering from the GPU with bindless textures and buffers, compute shaders, GPU culling and indirect draws. Material passes are bindless, while system passes such as tone mapping may use [descriptor sets](design/rhi.md#binding). Use a dedicated scratch uploader for asynchronous transfers. Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
 - Compile shaders offline and generate reflection data and C++ bindings. Support data-driven materials authored with graphs. Select the shader language during cross-platform toolchain design and the rendering path during renderer design.
 - Use the low-level RHI with Vulkan first. Accommodate DirectX 12 and Metal as needed. Support quality profiles and hardware capability tiers. Defer optional ray tracing.
 
-Design the RHI for explicit synchronization, capability discovery, descriptor indexing, indirect draws, multithreaded recording, asynchronous transfers and profiling. Evaluate optional mesh shaders, variable rate shading and work graphs separately. Isolate platform assumptions and make resource limits configurable. Exact hardware and API requirements await subsystem design.
+Design the RHI for explicit synchronization, capability discovery, descriptor indexing, indirect draws, multithreaded recording, asynchronous transfers and profiling. Evaluate optional mesh shaders, variable rate shading and work graphs separately. Isolate platform assumptions and make resource limits configurable. The [RHI design](design/rhi.md) defines the hardware requirements and API. After a [device loss](design/rhi.md#device-loss), let systems save critical data, then shut down normally.
 
 ## Handles and pools
 
@@ -331,7 +331,7 @@ The [Core pool API](design/core.md#handles-and-typed-pools) starts with stable i
 
 ## Schemas and generated data
 
-**Schema first for persistent data.** Put `.wgs` files in each owning module's `schemas/`. Define authored assets, serializable gameplay and prefab data, persistent ECS components and appropriate configuration there. Keep algorithms, services, allocators, live resources and transient components in handwritten C++. Map existing math and value types explicitly.
+**Schema first for persistent data.** Put `.wgschema` files in each owning module's `schemas/`. Define authored assets, serializable gameplay and prefab data, persistent ECS components and appropriate configuration there. Keep algorithms, services, allocators, live resources and transient components in handwritten C++. Map existing math and value types explicitly.
 
 Keep the language small, declarative and easy to parse. Take inspiration from FlatBuffers and use WMOGE C++ type names where practical. Favor modern data declarations over C++ grammar. **Composition only. Schema inheritance is excluded.** Exact grammar and attribute spelling remain open.
 
