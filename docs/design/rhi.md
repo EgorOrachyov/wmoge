@@ -15,8 +15,11 @@
 | `resources.hpp`, `format.hpp` | Descriptors and handles | Buffers, textures, views, samplers and formats |
 | `pipeline.hpp`, `shader.hpp` | Descriptors and handles | Pipelines, compiled shaders and their layout |
 | `barrier.hpp` | `ResourceState`, barriers | Explicit synchronization |
+| `submission.hpp` | `QueueType`, `SubmitPoint`, `Completion` | Queues, GPU progress and notifications |
 | `swapchain.hpp` | `SurfaceDesc`, `SwapchainDesc` | Presentation to a window |
 | `uploader.hpp` | `Uploader` service | Asynchronous uploads, built on the public API |
+| `validation.hpp` | `validate` | Descriptor checks shared by all backends |
+| `null_device.hpp` | `NullDeviceDesc` | Configuration of the [null device](#diagnostics) |
 | `rhi_services.hpp` | — | [Service declaration and registration](di.md#module-integration), including the null device |
 
 | Concern | Owner |
@@ -26,7 +29,7 @@
 | Shader language, compilation, C++ bindings | Shader toolchain |
 | Windows | [Platform](platform.md#window-system) |
 
-Defer mesh shaders, ray tracing, variable rate shading, multisampling, memory aliasing, sparse resources, split passes and multiple GPUs until a consumer needs them.
+Defer task shaders, ray tracing, variable rate shading, multisampling, memory aliasing, sparse resources, split passes and multiple GPUs until a consumer needs them.
 
 ## Hardware requirements
 
@@ -34,11 +37,11 @@ Require Vulkan 1.3 and the features below. There is no fallback path. macOS runs
 
 | Area | Required beyond the Vulkan 1.3 core |
 | --- | --- |
-| Bindless | Runtime-sized, partially bound arrays that can be updated after binding, with non-uniform indexing of textures and storage buffers |
+| Bindless | Runtime-sized, partially bound arrays that can be updated after binding, with non-uniform indexing of sampled textures |
 | Indirect drawing | Multi-draw, GPU-written draw count, first instance and draw parameters in shaders |
 | Textures | BC compression and anisotropic filtering |
 
-Use the first suitable discrete GPU, then any other suitable one. Configuration can select a GPU by name. If none qualifies, `initialize` logs the missing features of each GPU and returns `Unsupported`. `DeviceCaps` reports limits and optional features.
+Use the first suitable discrete GPU, then any other suitable one. Configuration can select a GPU by name. If none qualifies, `initialize` logs the missing features of each GPU and returns `Unsupported`. `DeviceCaps` reports limits and optional features. **Mesh shaders are optional.** Without them, creating a mesh shader returns `Unsupported`.
 
 ## Resources
 
@@ -54,7 +57,7 @@ const Result<rhi::TextureHandle> texture = m_device.create_texture({
 WG_TRY(texture.status());
 ```
 
-- **Views.** Creating a buffer or texture also creates its default view. Extra views, such as a single mip, are explicit and end with their resource.
+- **Views.** Creating a texture also creates its default view. Extra views, such as a single mip, are explicit and end with their texture. Attachments and shader writes use the first mip of a view. Views keep the format of the texture. Buffers have no views and are bound by range.
 - **Names.** Every descriptor takes a debug name, compiled out in Shipping.
 - **Initial state.** New textures start in the `Undefined` state and their contents are undefined.
 
@@ -74,43 +77,58 @@ VMA stays private to the Vulkan plugin. Route its CPU allocations and the driver
 
 ## Binding
 
-Shaders reach resources in two ways, depending on the pass.
+Shaders reach textures through one global bindless table and everything else through descriptor sets. **Bindless access is read-only and covers textures only.** Buffers and shader writes always use a set.
 
-| Passes | Binding |
-| --- | --- |
-| Material passes, such as depth, G-buffer, shadow maps and transparency | Bindless only |
-| System passes, such as sky, fog, HDR and tone mapping | Descriptor set for the pass, plus bindless where useful |
+| Set | Contents | Filled by |
+| --- | --- | --- |
+| 0 | Bindless textures and samplers | Device |
+| 1, 2 | Buffers, textures, samplers and writable resources of the pass | Caller |
 
-### Bindless tables
+The RHI gives sets 1 and 2 no meaning. `render` uses this layout for material passes such as depth, G-buffer, shadow maps and transparency.
 
-Set 0 holds one global table each for sampled textures, writable textures, buffers and samplers. The device binds it for every command buffer. Shaders index the tables with 32-bit numbers.
+| Slot | Contents | Changes |
+| --- | --- | --- |
+| Set 0 | Material textures and samplers | Never |
+| Set 1, scene | Vertices, instances and materials, each in one large buffer | Once per scene |
+| Set 2, view and pass | Camera, view parameters, lights, shadow atlas | Per view or pass |
+| Root constants | Small values such as the view index | Per draw command, direct or indirect |
 
-- `get_shader_index(view)` returns a typed index, so a texture index cannot pass as a buffer index in C++. A view keeps its index for its lifetime.
-- **Buffers** are accessed by index and, for suballocated data, a byte offset. Raw GPU pointers are not exposed.
-- **Vertices** are fetched by shaders from these buffers. Only the index buffer is bound. Pipelines have no vertex layout.
-- **Capacities** are fixed at startup and default to 65,536 textures, 65,536 buffers, 16,384 writable textures and 1,024 samplers. A full table returns `OutOfCapacity`.
-- **Slot 0** of each table is a visible fallback, such as an error texture or a zeroed buffer. Zero-initialized data therefore fails visibly. A retired slot points to the fallback until it is reused.
+System passes such as sky, fog and tone mapping use sets 1 and 2 for their own bindings.
 
-The GPU cannot detect an old index whose slot was reused. Data that stores an index must not outlive its resource. The RHI also cannot see which bindless resources a draw uses, so passes must [declare their accesses](#barriers).
+**Data per draw.** Vulkan cannot change root constants between the draws of one indirect command. Each draw therefore carries an instance number, which the shader uses to look up its instance and material.
+
+**Vertices** are fetched by shaders from a bound buffer. Only the index buffer has its own command, and pipelines have no vertex layout. Meshes drawn by one indirect command must share an index buffer, so `render` keeps geometry in large buffers.
+
+### Bindless textures
+
+The device binds set 0 for every command buffer. Shaders index its tables with 32-bit numbers.
+
+- `get_shader_index(view)` and `get_shader_index(sampler)` return typed indices, so one cannot pass as the other in C++. A view or sampler keeps its index for its lifetime.
+- **Capacities** are fixed at startup and default to 65,536 textures and 1,024 samplers. A full table returns `OutOfCapacity`.
+- **Slot 0** of the texture table is a visible error texture, and slot 0 of the sampler table is a valid default. Zero-initialized data therefore fails visibly. A retired slot points to the fallback until it is reused.
+
+The GPU cannot detect an old index whose slot was reused. Data that stores an index must not outlive its resource. The RHI also cannot see which bindless textures a draw reads, so passes must [declare their accesses](#barriers).
 
 ### Descriptor sets
 
-`bind_resources(1, bindings)` fills set 1 with textures, buffers and samplers for a system pass. Writable textures are the main use. The backend takes a temporary set from a pool that is reset with the frame. There are no set objects to create, update or destroy. The [shader layout](#shaders-and-pipelines) defines the expected bindings, and a mismatch is fatal in Debug and Development.
+`bind_resources(set, bindings)` fills set 1 or 2. A buffer binding can cover a range that starts at a multiple of 256 bytes, which suits every supported GPU. The backend takes a temporary set from a pool that is reset with the frame. There are no set objects to create, update or destroy. The [shader layout](#shaders-and-pipelines) defines the expected bindings, and a mismatch is fatal in Debug and Development.
 
-This suits a few dozen passes per frame. Material passes must not use it, because it costs time for every draw.
+Bind sets once per pass. Never bind them for each object, because the cost would grow with the scene. A set stays bound while later pipelines of the same kind declare the same bindings in it and in all lower sets. Passes with several pipelines therefore keep one layout. Set root constants again after binding another pipeline.
 
 ### Constants
 
-A draw or dispatch receives up to 128 bytes of root constants, usually indices and offsets. Larger data, such as camera and pass settings, comes from ordinary buffers. There is no separate constant buffer type. Add one only if measurements justify it.
+A draw or dispatch receives up to 128 bytes of root constants, usually indices and counts. Larger data, such as camera and pass settings, comes from ordinary buffers. There is no separate constant buffer type. Add one only if measurements justify it.
 
 ## Shaders and pipelines
 
-`ShaderDesc` contains the stage, entry point, compiled code and a `ShaderLayout`. The layout lists set 1 bindings, the size of root constants and the compute group size. The offline compiler produces it, so the runtime needs no reflection. The Vulkan backend accepts SPIR-V.
+`ShaderDesc` contains the stage, entry point, compiled code and a `ShaderLayout`. The layout lists the bindings of sets 1 and 2, the size of root constants and the compute group size. The offline compiler produces it, so the runtime needs no reflection. The Vulkan backend accepts SPIR-V.
 
 | Descriptor | Contents |
 | --- | --- |
-| `GraphicsPipelineDesc` | Shaders, color and depth formats, blending, topology, fill mode, culling, depth bias, depth and stencil state |
+| `GraphicsPipelineDesc` | Vertex or mesh shader, optional pixel shader, color and depth formats, blending, topology, fill mode, culling, depth bias, depth and stencil state |
 | `ComputePipelineDesc` | One compute shader |
+
+**Mesh shaders** replace the vertex shader and generate their own primitives, so topology and the index buffer do not apply. They read geometry through sets like vertex shaders. Task shaders are not supported.
 
 **Only the viewport and scissor rectangle are set while recording.** Everything else is part of the pipeline.
 
@@ -143,7 +161,7 @@ cmd.close();
 | --- | --- |
 | Rendering | `begin_rendering`, `end_rendering` with load and store operations per target |
 | State | `bind_pipeline`, `bind_resources`, `set_root_constants`, `set_viewport`, `set_scissor`, `bind_index_buffer` |
-| Drawing | `draw`, `draw_indexed` and their indirect forms, with an optional GPU-written count |
+| Drawing | `draw`, `draw_indexed`, `draw_mesh` and their indirect forms, with an optional GPU-written count |
 | Compute | `dispatch`, `dispatch_indirect` |
 | Transfer | Copies between buffers and textures, `fill_buffer` |
 | Other | `barrier`, `begin_region`, `end_region` |
@@ -156,11 +174,11 @@ cmd.close();
 
 Barriers are fully explicit. The RHI never tracks or guesses the state of a resource. `rdg` tracks states and generates the barriers of its passes. Code outside RDG writes them by hand.
 
-A barrier names the resource, an optional texture range and its `before` and `after` states.
+A barrier names the resource, an optional range and its `before` and `after` states. With `discard`, it drops the old contents but still waits for the accesses in `before`. Discarding cannot be combined with a change of the queue type.
 
 | `ResourceState` | Access |
 | --- | --- |
-| `Undefined` | Contents are discarded. Only valid as `before` |
+| `Undefined` | A new texture without earlier access. Only valid as `before`. Discards the contents and waits for nothing |
 | `CopySource`, `CopyDestination` | Transfer commands |
 | `ShaderRead`, `ShaderWrite` | Shader access in the given stages |
 | `RenderTarget`, `DepthWrite`, `DepthRead` | Attachments |
@@ -196,8 +214,9 @@ flowchart LR
 - Two frames are in flight by default, configurable from one to three. Three can smooth frame times but add latency and memory.
 - Tools and headless programs use the same frame calls around each batch of work.
 - `notify(point, queue, user_data)` publishes a [completion](core.md#completion-queues) once the GPU reaches the point. `begin_frame` publishes them. Use it for readback.
+- `wait_idle()` waits for all submitted work outside a frame and publishes every notification. Consumers use it to drain their queues before shutdown.
 
-**Frame data.** `allocate_frame_data(size, alignment)` returns mapped memory together with its buffer index and offset. Use it for small data written every frame, such as cameras and instances. The memory is valid until the end of the frame's GPU work. The capacity is 16 MiB per frame by default. A full buffer returns `OutOfCapacity`.
+**Frame data.** `allocate_frame_data(size, alignment)` returns mapped memory together with its buffer handle and offset, ready to bind as a range. Use it for small data written every frame, such as cameras and pass settings. The memory is valid until the end of the frame's GPU work. The capacity is 16 MiB per frame by default. A full buffer returns `OutOfCapacity`.
 
 ## Uploads
 
@@ -208,6 +227,8 @@ flowchart LR
 3. **Submit.** `submit(desc)` queues copies into a buffer or texture with a final state and a completion queue. Keep the destination alive until its completion. `cancel(block)` returns an unused block.
 4. **Copy.** `flush()` records everything queued into one command buffer on the transfer queue. It runs once per frame on the submitting thread.
 5. **Publish.** `publish(cmd)` runs at the start of each frame. It hands finished resources over to the graphics queue and publishes their completions. Submit this command buffer before any that uses these resources.
+
+A texture upload fills whole mips from tightly packed data. `cancel_all(queue)` completes the remaining uploads of one completion queue with `Cancelled`, so its owner can shut down.
 
 **Decompress elsewhere first.** Staging memory is slow to read, and [decompression reads its own output](compression.md). Decompress into ordinary memory, then copy into staging.
 
@@ -255,7 +276,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 | `CommandBuffer` | One thread at a time |
 | `submit`, `present`, `Uploader::flush` | One thread at a time |
 | `Uploader::reserve`, `submit`, `cancel` | Any thread |
-| `begin_frame`, `end_frame`, swapchains | Main thread |
+| `begin_frame`, `end_frame`, `wait_idle`, swapchains | Main thread |
 
 ## Implementation and lifetime
 
@@ -273,7 +294,7 @@ Consumers shut down first, following [DI order](di.md#lifecycle). `shutdown` wai
 | Device lost | `DeviceLost` |
 | Other native failure | `SystemError`, logged once with the native code |
 
-Stale handles are fatal in every build. Check other misuse, such as invalid descriptors, wrong recording order or mismatched bindings, in Debug and Development.
+Stale handles are fatal in every build. Invalid descriptors return `InvalidArgument` in every build and log the reason. Exceeding the command buffers per recording slot and frame is fatal, because it has a known upper bound. Check other misuse, such as wrong recording order or mismatched bindings, in Debug and Development.
 
 ## Decisions
 
@@ -281,8 +302,9 @@ Stale handles are fatal in every build. Check other misuse, such as invalid desc
 | --- | --- | --- |
 | Vulkan 1.3 without fallback | One modern code path with simple synchronization and rendering. Older GPUs are excluded | Vulkan 1.4 guarantees more but runs on fewer systems. Supporting 1.2 adds a second path |
 | Virtual `Device` and `CommandBuffer` | Plugins, DLLs and a null device share one contract. Each command costs a virtual call, which matters little with GPU-driven drawing | Compile-time selection is slightly faster but binds the engine to one backend |
-| Bindless materials, descriptor sets for system passes | Materials need no binding per object, and small passes stay simple to write. Two mechanisms to maintain | Bindless everywhere is uniform but awkward for writable textures. Sets everywhere prevent shared indirect draws |
-| Buffer indices | Allows bounds checks and maps to DirectX 12. Linked data needs an index and offset | GPU pointers are natural in shaders, but mistakes often lose the device and HLSL for DirectX 12 has no equivalent |
+| Bindless textures, everything else in sets | Materials need no binding per object, and writes stay visible in one place. Shared data must live in a few large buffers | Bindless buffers allow many separate buffers but add a second access path. Writable bindless textures are hard to check. Sets everywhere prevent shared indirect draws |
+| No raw GPU pointers | Buffers are bound with a known range and map to DirectX 12 | Pointers are natural in shaders, but mistakes often lose the device and HLSL for DirectX 12 has no equivalent |
+| Optional mesh shaders without task shaders | Geometry can be drawn in small clusters, and GPUs without support still run the engine. `render` needs a vertex path as well | Requiring them excludes older GPUs. Task shaders add a stage that compute culling with indirect draws can replace |
 | Temporary descriptor sets | No objects to manage or update while in use. Written again every frame | Persistent sets save writes but need lifetime rules |
 | Shaders fetch vertices | No vertex layouts in pipelines, and different meshes share a draw. Shaders must unpack data | Fixed vertex input is familiar but multiplies pipelines |
 | Explicit barriers, tracked by RDG | One owner of state with full knowledge of passes. Manual code must be correct | Tracking in the RHI cannot see bindless use and conflicts with parallel recording |

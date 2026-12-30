@@ -33,7 +33,7 @@ The demo targets **60 FPS** while streaming the world continuously. Reference ha
 - **Resource ownership.** Subsystems own resources in pools and expose typed generational handles to detect stale references.
 - **Scripting.** Compile custom scripts to bytecode offline. Give each script instance isolated VM state so a failed script can stop without crashing the game.
 - **Direct asset loading.** A custom data definition language (`.wgschema`) generates C++ layouts and metadata without C++ RTTI. Cook assets offline so the runtime can stream world regions asynchronously and decompress data directly into pooled storage.
-- **GPU-driven rendering.** Use bindless textures and buffers, compute shaders and indirect draws. Implement Vulkan first and design the rendering hardware interface (RHI) for DirectX 12 and Metal if needed. Hardware ray tracing is optional.
+- **GPU-driven rendering.** Use bindless textures, large shared buffers, compute shaders and indirect draws. Implement Vulkan first and design the rendering hardware interface (RHI) for DirectX 12 and Metal if needed. Hardware ray tracing is optional.
 
 The [cross-platform CMake build](docs/development.md#workspace-and-external-games) will cover the engine, editor, tools and samples on 64-bit Windows, Linux and macOS. External C++ games will use `find_package(wmoge CONFIG REQUIRED)` and link `wmoge::engine`. Keep future ports to Android, iOS, Xbox Series X/S and PlayStation 5 in scope for the architecture.
 
