@@ -18,6 +18,7 @@
 | `submission.hpp` | `QueueType`, `SubmitPoint`, `Completion` | Queues, GPU progress and notifications |
 | `swapchain.hpp` | `SurfaceDesc`, `SwapchainDesc` | Presentation to a window |
 | `uploader.hpp` | `Uploader` service | Asynchronous uploads, built on the public API |
+| `stats.hpp` | `DeviceStats`, `UploaderStats`, `MemoryStats` | [Statistics](#profiling-and-statistics) and their reporting |
 | `validation.hpp` | `validate` | Descriptor checks shared by all backends |
 | `null_device.hpp` | `NullDeviceDesc` | Configuration of the [null device](#diagnostics) |
 | `rhi_services.hpp` | — | [Service declaration and registration](di.md#module-integration), including the null device |
@@ -225,7 +226,7 @@ flowchart LR
 1. **Reserve.** `reserve(size)` returns a mapped staging block from any thread, or `OutOfCapacity` when staging is full. The caller retries later or splits the data, for example by mip.
 2. **Write.** Fill the block from a background task or read an uncompressed file into it directly.
 3. **Submit.** `submit(desc)` queues copies into a buffer or texture with a final state and a completion queue. Keep the destination alive until its completion. `cancel(block)` returns an unused block.
-4. **Copy.** `flush()` records everything queued into one command buffer on the transfer queue. It runs once per frame on the submitting thread.
+4. **Copy.** `flush(recording_slot)` records everything queued into one command buffer on the transfer queue. It runs once per frame on the submitting thread.
 5. **Publish.** `publish(cmd)` runs at the start of each frame. It hands finished resources over to the graphics queue and publishes their completions. Submit this command buffer before any that uses these resources.
 
 A texture upload fills whole mips from tightly packed data. `cancel_all(queue)` completes the remaining uploads of one completion queue with `Cancelled`, so its owner can shut down.
@@ -260,10 +261,25 @@ The device offers no callback, because a loss can surface on any thread in the m
 ## Diagnostics
 
 - **Validation.** Enable the Vulkan validation layers by default in Debug and optionally in Development. Send their messages to the engine log. A missing layer causes a warning.
-- **Regions.** `begin_region` marks commands for RenderDoc and Nsight and measures GPU time for Tracy. A scoped macro wraps it. Both follow the [profiling configuration](core.md#profiling).
-- **Statistics.** Report memory use, table occupancy, submissions, draws, dispatches and barriers through Core profiling.
+- **Regions.** `begin_region` marks commands for RenderDoc and Nsight. The scoped macro `WG_RHI_REGION` wraps it.
 
 **Null device.** `register_null_device` provides a `Device` without a GPU. It checks handles, descriptors and recording order, and completes all submitted work immediately. It produces no images. Use it for headless programs, tools and tests of code that needs a device.
+
+### Profiling and statistics
+
+**Every backend must provide both.** They follow the [profiling configuration](core.md#profiling) and the [statistics switch](../engineering.md#performance-measurement-and-validation).
+
+| Kind | Content |
+| --- | --- |
+| CPU scopes | Beginning and ending a frame, waiting for the GPU, submission, presentation, pipeline creation and uploads |
+| GPU time | One Tracy zone per region, measured with timestamps. The null device has none |
+| `Device::get_stats()` | Last completed frame: memory per kind, used bindless slots, frame data, submissions, command buffers, draws, dispatches, copies, barriers and set bindings |
+| `Uploader::get_stats()` | Staging memory in use, reserved blocks and bytes uploaded so far |
+
+- An indirect call counts as one draw or dispatch, because only the GPU knows the real number.
+- Command buffers count their own commands and `submit` adds them up, so parallel recording shares no counters.
+- Backends pass their numbers to `report_stats` once per frame. It draws the same plots for every backend. The uploader reports in `flush`.
+- Without statistics the counters are compiled out and `get_stats` returns zeros. `get_memory_stats` works in every build, because streaming depends on it.
 
 ## Threading
 
@@ -272,6 +288,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 | Create, destroy and `get_shader_index` | Any thread. Short internal locks |
 | Pipeline creation | Any thread. Slow |
 | `acquire_command_buffer` | Any thread, one at a time per recording slot |
+| `get_stats`, `get_memory_stats` | Any thread. Short internal locks |
 | `allocate_frame_data`, `is_lost` | Any thread, during a frame for `allocate_frame_data` |
 | `CommandBuffer` | One thread at a time |
 | `submit`, `present`, `Uploader::flush` | One thread at a time |

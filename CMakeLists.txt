@@ -19,6 +19,7 @@ add_subdirectory(engine/code/runtime/platform)
 add_subdirectory(engine/code/runtime/io)
 add_subdirectory(engine/code/runtime/jobs)
 add_subdirectory(engine/code/runtime/compression)
+add_subdirectory(engine/code/runtime/rhi)
 wmoge_resolve_modules()
 
 if(WG_BUILD_SHARED)

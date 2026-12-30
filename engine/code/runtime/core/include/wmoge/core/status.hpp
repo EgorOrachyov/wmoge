@@ -28,6 +28,8 @@ namespace wmoge {
         AccessDenied,    ///< Permissions or another user of the item forbid the operation.
         EndOfData,       ///< The data ended before the request was satisfied.
         DiskFull,        ///< The device or quota has no space left.
+        Unsupported,     ///< The hardware or backend lacks the requested feature.
+        DeviceLost,      ///< The GPU stopped working. It does not recover.
     };
 
     /** @brief Returns a static diagnostic name or "Unknown" for an unrecognized code. */
