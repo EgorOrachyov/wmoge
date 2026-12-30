@@ -1,8 +1,8 @@
 # Third-party dependencies
 
-The [build design](design/build-system.md#05-third-party-dependencies) governs integration. These recommendations cover all direct folders in `deps/`. Keep identifies candidates for private adapters. Defer leaves a library inactive until a subsystem needs it. Replace flags a mismatch with the [runtime contract](engineering.md#runtime-contract). No removal is proposed.
+The [build design](design/build-system.md#05-third-party-dependencies) governs integration. See [Core integrations](#core-integrations) for the new source pins and adapter contracts. The original audit follows. Keep identifies candidates for private adapters. Defer leaves a library inactive until a subsystem needs it. Replace flags a mismatch with the [runtime contract](engineering.md#runtime-contract). No removal is proposed.
 
-Each pin is a Git tree prefix at WMOGE commit `02d167f21dedae8a928cda999c201b3e216e8cd0`. Use `git ls-tree 02d167f21dedae8a928cda999c201b3e216e8cd0:deps` for full IDs. Links identify upstream projects. Exact upstream commits and complete patch histories are unverified. Local adaptations include renamed LZ4, stb and TinyXML2 files and custom CMake entry points.
+Each pin in the original audit is a Git tree prefix at WMOGE commit `02d167f21dedae8a928cda999c201b3e216e8cd0`. Use `git ls-tree 02d167f21dedae8a928cda999c201b3e216e8cd0:deps` for full IDs. Links identify upstream projects. Exact upstream commits and complete patch histories are unverified. Local adaptations include renamed LZ4, stb and TinyXML2 files and custom CMake entry points.
 
 Tools and Editor exclude retail use. Other scopes identify potential runtime owners, subject to allocation budgets. Static suitability is a preliminary source review. Preserve applicable notices and check bundled components, patches and distribution terms before shipping. Unverified hooks require isolation and measurement.
 
@@ -38,13 +38,29 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 
 ## Core integrations
 
-These are [Core design](design/core.md) decisions. Only `magicenum` is present in the audited tree among these four libraries. Pin and review new sources, licenses, static linkage, allocator behavior and SDK requirements before adoption. Record patches against the chosen upstream revision. The audit table above describes the existing vendor tree.
+The [Core design](design/core.md) separates dependency evaluation from the runtime wrappers. Configure these targets from local sources. Their upstream build targets and install rules are excluded from the default build and SDK. Only consuming targets pull in compiled libraries. Preserve the license in each vendor directory and bundled notices when distributing code.
 
-| Library | Decision | Integration contract |
-| --- | --- | --- |
-| [magic_enum](https://github.com/Neargye/magic_enum) | Approved private runtime use | Declare `StringView to_string(Enum)` alongside a supported enum. Implement in a translation unit using a static view and an unknown fallback. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling |
-| [unordered_dense](https://github.com/martinus/unordered_dense) | Preferred candidate pending evaluation | Vendor a full copy if adopted. Wrap behind `HashMap` and `HashSet`. Evaluate an `Array` adapter and WMOGE allocation for the separate index. Narrow reserve-path patches are acceptable. Propagate failures through both stores without exceptions, preserve the original table on failure and verify bounded insertion never allocates or rehashes |
-| [{fmt}](https://github.com/fmtlib/fmt) | Preferred candidate pending evaluation | Wrap behind the bounded formatting API. Verify allocation-free operation for supported arguments and formats, including overflow, with exceptions disabled. Keep emergency output independent |
-| [Tracy](https://github.com/wolfpld/tracy) | Approved direct macro wrapping | Public header exposure through `profile.hpp` is approved for profiling builds. Use `wmoge::deps::tracy`, on-demand collection and one client per process. Isolate and measure profiler memory and threading overhead |
+| CMake target under `wmoge::deps::` | Source and pin | License | Build and visibility |
+| --- | --- | --- | --- |
+| `magic_enum` | [magic_enum](https://github.com/Neargye/magic_enum) 0.8.2, existing `deps/magicenum` tree above | [MIT](../deps/magicenum/LICENSE) | Header-only, private enum conversion in implementation files |
+| `unordered_dense` | [v5.5.0](https://github.com/martinus/unordered_dense/tree/c7c88e03668c376117887863051a49937fac1c74), `c7c88e03668c376117887863051a49937fac1c74` | [MIT](../deps/unordered_dense/LICENSE) | Header-only. Full upstream tree, local changes below |
+| `fmt` | [12.2.1](https://github.com/fmtlib/fmt/tree/208219daff58f2a7438f6931cc2ddc358acf33ef), `208219daff58f2a7438f6931cc2ddc358acf33ef` | [MIT](../deps/fmt/LICENSE) | Static, PIC, C++20. Unmodified headers, sources, CMake support, README, change log and license |
+| `tracy` | [v0.15.1](https://github.com/wolfpld/tracy/tree/460c346d4ffae20469ce628e102ba13aace947e7), `460c346d4ffae20469ce628e102ba13aace947e7` | [BSD-3-Clause](../deps/tracy/LICENSE) | Unmodified `public/` client tree, client CMake entry point, version and option helpers, package template and license |
 
-Review any public template dependency required by the hash or formatting wrappers. Keep vendor types out of application-facing signatures and supply required headers to installed consumers. Approval of a candidate for evaluation does not establish that it meets the runtime contract.
+Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` overloads with a fallback for unknown values. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling.
+
+Review any public template dependency required by the hash or formatting wrappers. Supply headers, definitions, link requirements and licenses through the SDK when a public consumer is introduced. Tracy header exposure through `profile.hpp` is approved for profiling builds. The on-demand client follows `WG_BUILD_SHARED`. Use one client per process. Isolate and measure profiler memory and threading overhead. Shipping-only configuration skips the client. The dependency targets alone do not enable engine instrumentation.
+
+### Recoverable hash table reservation
+
+The [vendor header](../deps/unordered_dense/include/ankerl/unordered_dense.h) adds `table::try_reserve(count)` alongside upstream `void reserve(count)`. The standard path still assumes allocation succeeds. For recoverable growth, supply custom value storage with failure-preserving `bool try_reserve(count)` and an index allocator whose rebind supports `try_allocate(group_count)` returning a pointer or null. Counts are elements of the rebound type. Check byte multiplication and respect its alignment. Use nonthrowing hashing and relocation.
+
+The local `group_storage::try_resize` prepares a separate zeroed index before growing values. If either request fails, destroy the temporary index and leave the original addresses, capacity and entries intact. After both succeed, publish the index and rebuild it without allocating. The wrapper must enforce the logical limit before insertion. Prefer `try_emplace` for map duplicates. Upstream `emplace` can append a provisional value before detecting a duplicate. The only other local change exempts the tracked `subprojects/.clang-tidy` from the upstream ignore pattern.
+
+### Evaluation boundaries
+
+MSVC x64 probes used C++20 with exceptions and RTTI disabled in Debug, shared and static Development, and Shipping. These results cover the exercised operations only.
+
+- **Hash tables.** A temporary value container and rebound allocator injected index and value failures independently. Lookups, storage identity and live allocation counts survived failure. Reserved insertion of 1,024 map entries and 256 set entries with colliding keys needed no further storage allocation. Verify the final WMOGE adapters against the same contract.
+- **Formatting.** The compiled library and its consumers use `FMT_USE_EXCEPTIONS=0` and `FMT_USE_LOCALE=0`. Bounded `fmt::format_to_n` into character buffers showed no `operator new` calls for the sampled integers, default floating-point output, booleans, text, views, large padding or truncated output. Check the returned full length and provide termination explicitly.
+- **Known limitation.** Formatting `12.25` with `{:.2f}` triggered two `operator new` calls per invocation in MSVC Debug. The fixed-point path constructs digit grouping with standard strings even with locales disabled. The same probe observed zero in Development and Shipping. Keep the vendor sources unchanged. Exclude this path from allocation-free runtime use until a compliant alternative is verified. Bounded output alone does not guarantee bounded internal storage. Other precisions, custom formatters and other toolchains require separate evaluation.

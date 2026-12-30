@@ -24,7 +24,7 @@ cmake --build --preset windows-msvc-x64-development
 cmake --install build/windows-msvc-x64-development
 ```
 
-Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. The [dependency audit](dependencies.md) covers the remaining vendored sources. The build leaves the legacy `deps/CMakeLists.txt` inactive.
+Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. The [Core dependency targets](dependencies.md#core-integrations) are available to source builds. They are excluded from the default linkage sample and its installed SDK. The build leaves the legacy `deps/CMakeLists.txt` inactive.
 
 ### Configurations and linkage
 
