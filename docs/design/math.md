@@ -83,11 +83,11 @@ if (!direction) {
 | --- | --- |
 | Vectors | `dot`, `cross`, `length`, `length_squared`, `distance`, `normalize`, `lerp`, `min`, `max`, `clamp`, `abs`, `reflect` |
 | Matrices | `transpose`, `determinant`, `inverse`, `transform_point`, `transform_vector`, `normal_matrix` |
-| Rotations | `from_axis_angle`, `from_euler`, `to_euler`, `look_rotation`, `rotate`, `conjugate`, `nlerp`, `slerp` |
+| Rotations | `from_axis_angle`, `from_euler`, `to_euler`, `to_mat3`, `to_quat`, `look_rotation`, `rotate`, `conjugate`, `nlerp`, `slerp` |
 | Transforms | `to_affine`, `inverse_rigid`, `try_decompose`, `interpolate` |
 | Projections in `projection.hpp` | `perspective`, `perspective_infinite`, `orthographic` |
 
-- **Degenerate input.** `normalize` and `inverse` require valid input and assert it. `try_normalize` and `try_inverse` return `Optional`. `normalize_or` takes a fallback. When assertions are disabled, violations may produce non-finite values but never invalid memory access.
+- **Degenerate input.** `normalize` and `inverse` require valid input and assert it. `try_normalize` and `try_inverse` return `Optional`, which is empty when the squared length or determinant is zero, subnormal or not finite. `normalize_or` takes a fallback. When assertions are disabled, violations may produce non-finite values but never invalid memory access.
 - **Tolerances.** Pass a tolerance to `is_near` at each call. There is no global epsilon. Use `is_same_rotation` for quaternions because `q` and `-q` represent the same rotation.
 - **Quaternions.** Rotation functions expect unit quaternions and assert this. Callers renormalize after accumulating products. Interpolation takes the shortest path.
 - **Euler angles.** `EulerAngles` holds `pitch`, `yaw` and `roll` about X, Y and Z. Compose `Ry * Rx * Rz`. Use them for authoring and input. Store and interpolate rotations as quaternions.
@@ -173,7 +173,7 @@ flowchart TD
 **Registers.** `simd.hpp` provides `F32x4`, `I32x4`, `U32x4` and `Mask4` with loads, stores, arithmetic, comparison, selection, bit operations, square root and lane reduction. Distinguish aligned from unaligned access by name. `mul_add` may or may not fuse. Provide only operations with a consumer.
 
 - Select SSE2 on x64 and NEON on ARM64 through [`WG_HAS_*`](core.md#environment-and-values). Keep each backend in its own `.inl` file. This header is the only public one that exposes native intrinsics. Value type headers never include it.
-- `WG_ENABLE_SIMD` defaults to 1. Setting it to 0 selects the scalar backend for comparison and debugging. Apply it to the entire build and propagate it through the SDK, because it changes inline definitions.
+- The CMake option `WG_ENABLE_SIMD` defaults to `ON` and generates the switch in `config.hpp`. `OFF` selects the scalar backend for comparison and debugging. Apply it to the entire build and propagate it through the SDK, because it changes inline definitions.
 - Use registers as locals and kernel parameters. Never place them in components, cooked data, GPU data or interfaces between binaries.
 - Defer eight-lane types and AVX2. They need runtime dispatch and measured benefit.
 

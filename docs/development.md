@@ -49,6 +49,7 @@ Register modules and list sources explicitly. Avoid globbing and directory disco
 | `WG_BUILD_EDITOR`, `WG_BUILD_TOOLS`, `WG_BUILD_SAMPLES`, `WG_BUILD_TESTS` | Select workspace targets. Tests default to off. |
 | `WG_BUILD_SHARED` | Select shared or static linkage for WMOGE targets. |
 | `WG_ENABLE_PROFILING` | `AUTO` (default) enables Tracy in Development only. `ON` or `OFF` overrides all configurations of this build tree. |
+| `WG_ENABLE_SIMD` | On by default. `OFF` selects the scalar [SIMD backend](design/math.md#simd) for the whole build and its SDK. |
 | `WG_ENABLE_UNITY_BUILD`, `WG_ENABLE_PCH` | Opt into unity builds or per-module precompiled headers. Both default to off. |
 | `WG_ENABLE_LTO`, `WG_ENABLE_SANITIZERS` | Optional Shipping link-time optimization or development sanitizer presets. |
 

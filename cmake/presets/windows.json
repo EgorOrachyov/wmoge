@@ -88,7 +88,7 @@
         {
             "name": "windows-msvc-x64-debug-tests",
             "configurePreset": "windows-msvc-x64-debug-tests",
-            "targets": ["wmoge_core_tests", "wmoge_di_tests"]
+            "targets": ["wmoge_core_tests", "wmoge_math_tests", "wmoge_di_tests"]
         },
         {
             "name": "windows-msvc-x64-debug",
