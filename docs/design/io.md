@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | `path.hpp` | Free functions | Virtual path validation, joining and splitting |
 | `file_system.hpp` | `FileSystem` service | Roots, open files, metadata and blocking operations |
+| `file_writer.hpp` | `FileWriter` | Blocking writes to files that grow |
 | `async_io.hpp` | `AsyncIo` service | Requests, scheduling and IO threads |
 | `completion.hpp` | `Completion`, `CompletionQueue` | Result record and its [Core queue](core.md#completion-queues) |
 | `io_services.hpp` | — | [Service declaration and registration](di.md#module-integration) |
@@ -38,7 +39,7 @@ A path names a root and a location inside it, such as `engine:/shaders/sky.hlsl`
 | `user` | Settings and saves | Read, write |
 | `cache` | Rebuildable data and logs | Read, write |
 
-`add_root(desc)` registers a lowercase name, an absolute native folder and an access mode. Applications define the set, with room for 64 roots. Plugins use their content namespace as the name. Tools add a root for a folder given on the command line, so native paths never spread into other modules. `remove_root(name)` requires that no file from it is open and no request refers to it. A mutex protects the table, which is read only when a path is resolved.
+`add_root(desc)` registers a lowercase name, an absolute native folder and an access mode. Applications define the set, with room for 64 roots. Plugins use their content namespace as the name. Tools add a root for a folder given on the command line, so native paths never spread into other modules. A missing native folder is an error, unless a writable root sets `create_if_missing`, which also creates its parent folders. Use this for `user` and `cache`, which do not exist on first launch. `remove_root(name)` requires that no file from it is open and no request refers to it. A mutex protects the table, which is read only when a path is resolved.
 
 Validate every path in all builds. Reject missing or unknown roots, empty segments, `.` and `..`, backslashes, control characters, extra colons and names that Windows reserves, on every platform. A valid path therefore cannot leave its root by spelling. This is not a sandbox, because symbolic links are followed.
 
@@ -46,7 +47,7 @@ Paths are [case-preserving UTF-8](../coding-style.md#strings-and-identity). Wind
 
 ## Files and blocking operations
 
-`FileSystem` keeps open files in a fixed pool of 256 by default and returns a `FileHandle`. Files are opened for reading. All reads take an explicit offset, so there is no shared cursor and one file can serve many threads.
+`FileSystem` keeps open files in a fixed pool of 256 by default and returns a `FileHandle`. These files are opened for reading only. All reads take an explicit offset, so there is no shared cursor and one file can serve many threads.
 
 | Operation | Contract |
 | --- | --- |
@@ -55,10 +56,11 @@ Paths are [case-preserving UTF-8](../coding-style.md#strings-and-identity). Wind
 | `read(file, offset, destination)` | Fill the whole destination or fail |
 | `get_info(path)` | Type, size and modification time. `NotFound` is an ordinary result |
 | `write_file(path, data, durability)` | [Replace the whole file safely](#safe-writes) |
+| `open_writer(path, mode)` | Return `Result<FileWriter>` for a [file that grows](#growing-files) |
 | `enumerate(path, visitor)` | Visit one folder. Order is unspecified, so tools sort for deterministic output |
 | `create_directories`, `rename`, `remove_file`, `remove_directory` | Only empty folders can be removed |
 
-These calls block. Use them during startup, in tools and on dedicated background threads, never in frame work or on job workers. Development builds flag violations through the same execution context as [forbidden allocations](memory.md#tracking-and-bootstrap).
+These calls block. Use them during startup and on dedicated threads, never in frame work. Background tasks may use them only where the application [allows it](jobs.md#workers-and-scheduling), as tools and the editor do for cooking. Games keep the ban, because a slow disk could occupy their few background workers. Development builds flag violations through the [execution context](memory.md#tracking-and-bootstrap).
 
 ## Asynchronous requests
 
@@ -90,11 +92,11 @@ const usize count = m_completions.poll(completions);
 
 **Memory.** Callers provide all buffers and paths. Copy the path at submission. The destination or source belongs to `io` until the completion is polled. Do not read, move or free it earlier, even after cancelling.
 
-**Completion.** Every accepted request produces exactly one `Completion` with the handle, status, byte count, `user_data` and any opened file. Because space was reserved, publishing never blocks or loses results. Order can differ from submission. Polling releases the request and invalidates its handle.
+**Completion.** Every accepted request produces exactly one `Completion` with the handle, status, byte count, `user_data` and any opened file. Because space was reserved, publishing never blocks or loses results. Order can differ from submission. The request slot and its use of the file are released just before publishing, and the request handle becomes stale.
 
-Each consumer owns a `CompletionQueue` with a fixed capacity and polls it from one thread at a time. When the queue is full, the consumer keeps its own backlog and submits again after polling. This makes each system bound its outstanding work. Tools can call `wait(timeout)`. An optional notification function runs on the IO thread after publishing so that `jobs` can signal an external completion node. It must be short and must not block, submit or poll.
+Each consumer owns a `CompletionQueue` with a fixed capacity and polls it from one thread at a time. When the queue is full, the consumer keeps its own backlog and submits again after polling. This makes each system bound its outstanding work. Tools can call `wait(timeout)`. An optional notification function runs on the IO thread after publishing and receives a copy of the completion. It can signal an [external completion node](jobs.md#execution), using `user_data` to find the token. It must be short and must not block, submit or poll.
 
-**Cancellation.** `cancel(handle)` is a request. Queued work completes as `Cancelled`. A read in progress stops at its next chunk boundary or finishes normally. A file replacement that has started runs to its end. In all cases wait for the completion before reusing memory. Cancelling an already completed request does nothing. `set_priority(handle, priority)` affects chunks that have not started.
+**Cancellation.** `cancel(handle)` is a request. Queued work completes as `Cancelled`. A read in progress stops at its next chunk boundary or finishes normally. A file replacement that has started runs to its end. In all cases wait for the completion before reusing memory. Because a request can complete at any moment, `cancel` and `set_priority` ignore stale handles. `set_priority(handle, priority)` affects chunks that have not started.
 
 ## Scheduling
 
@@ -116,9 +118,9 @@ A native queue such as IOCP or io_uring can replace the threads behind the same 
 
 Blocking and asynchronous writes share one sequence. The caller selects a `Durability`.
 
-1. Write a uniquely named temporary file in the destination folder.
+1. Create missing folders below the root, then write a uniquely named temporary file in the destination folder.
 2. For `Durable`, flush its contents to the device. Close it.
-3. Atomically rename it over the destination. For `Durable`, flush the folder where the OS supports it.
+3. Atomically rename it over the destination. For `Durable`, flush the folder and the parents of newly created folders where the OS supports it.
 
 | Durability | Use | Guarantee |
 | --- | --- | --- |
@@ -127,13 +129,23 @@ Blocking and asynchronous writes share one sequence. The caller selects a `Durab
 
 On failure, remove the temporary file and leave the original untouched. A crash can leave a stray temporary file, which its owner may delete later. Retry briefly on Windows when another program, such as a virus scanner, holds the file.
 
-Ordering covers asynchronous requests to one path within a process. Do not mix them with blocking writes to the same file. The folder must exist and its root must be writable. The source buffer must stay unchanged until completion, so take a snapshot of live game state first. This protects against interrupted writes only. Save formats need their own versioning and checksums.
+Ordering covers asynchronous requests to one path within a process. Do not mix them with blocking writes to the same file. The root must be writable. The source buffer must stay unchanged until completion, so take a snapshot of live game state first. This protects against interrupted writes only. Save formats need their own versioning and checksums.
+
+## Growing files
+
+`FileWriter` writes a file piece by piece, for logs and for tool output too large for memory. It is a move-only, blocking object that follows the [blocking rules](#files-and-blocking-operations) above.
+
+- `open_writer` creates or truncates the file in `Create` mode and continues at its end in `Append` mode. Both create missing folders below the root, which must be writable. Each writer occupies one slot of the file pool.
+- `write(data)` writes everything or fails. `flush()` forces data to the device. `close()` returns the final status. Destruction closes the file and logs a failure.
+- Only one writer may use a path at a time. Never combine it with file replacement on the same path.
+
+An interruption can leave a partial file. Tools therefore write a package under a temporary name, flush it, close it and rename it when complete. Log sinks accept a cut-off last line. A sink that writes to a file must run on a thread that may block.
 
 ## Failures and lifetime
 
 Return `NotFound`, `AccessDenied`, `EndOfData`, `DiskFull`, `Cancelled` or a general device failure. Absence and cancellation are not logged. Log other failures once with the virtual path and native error. Never retry failed reads automatically, except for interruptions.
 
-`AsyncIo` depends on `FileSystem`. Both preallocate during `initialize` and allocate nothing afterwards. Consumers shut down first, following [DI order](di.md#lifecycle). Each cancels its requests with `cancel_all(queue)` and drains its queue before destroying it. `io::drain(queue, file_system)` wraps the Core operation, discards the results and closes any file whose open completed unclaimed. A consumer that polls a cancelled open must still check for a returned file and close it. Destroying a queue with outstanding requests is fatal in every build. `AsyncIo` then rejects new work, finishes active operations and joins its threads.
+`AsyncIo` depends on `FileSystem`. Both preallocate during `initialize` and allocate nothing afterwards. Consumers shut down first, following [DI order](di.md#lifecycle). Each cancels its requests with `cancel_all(queue)` and drains its queue before destroying it. `io::drain(queue, file_system)` wraps the Core operation, discards the results and closes any file whose open completed unclaimed. A consumer that polls a cancelled open must still check for a returned file and close it. Destroying a queue without draining it can be [fatal](core.md#completion-queues). `AsyncIo` then rejects new work, finishes active operations and joins its threads.
 
 Report queue depth, latency per priority, bytes read and thread utilization through [Core profiling](core.md#profiling).
 
@@ -147,6 +159,9 @@ Report queue depth, latency per priority, bytes read and thread utilization thro
 | Explicit reads without mapping | Disk access is scheduled, budgeted and returns errors | Mapping saves copies but can stall any thread and turns disk errors into crashes |
 | Completion queues with reserved space | Completions are never lost and never block IO threads. Consumers must size their queues | Callbacks run consumer code on IO threads. Polling individual requests scales poorly |
 | Caller-provided buffers | Reads go directly to their destination and memory stays in the consumer's budget | Buffers from `io` would add copies and hidden ownership |
+| Blocking `FileWriter` for growing files | Covers logs and large packages with little code. Interrupted writes can leave partial files | An asynchronous writer needs ordering and failure rules without a current consumer. Whole-file writes limit packages to available memory |
+| Blocking calls in background tasks only in tools | Importers and cooking can read files directly, while game workers never wait for a disk | Allowing them everywhere can stall decompression. Forbidding them everywhere conflicts with libraries that read files themselves |
+| Writes create missing folders | First saves and cache files need no preparation. A mistyped path creates a stray folder | Requiring existing folders forces blocking calls at startup. A flag per write is easy to forget |
 | Priorities with chunked reads | Urgent reads wait for one chunk at most when all threads are busy | A reserved thread responds faster but is mostly idle. A single queue lets large loads delay audio |
 | Ordering per path, optional flush | The last submitted save wins, while cache writes run in parallel without flushing. Cache readers must validate | Always flushing makes cooking many small files slow. A single global order also blocks unrelated files |
 | Case check in development builds | Finds portability mistakes on the main development platform at a small cost per open | Requiring lowercase breaks original source names. Checking only in tools misses paths in code |

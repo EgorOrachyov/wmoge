@@ -108,7 +108,7 @@ Hard enforcement uses synchronized current charges in every build, independent o
 
 `initialize_tracking(desc)` configures the existing tracker without dropping bootstrap records. `get_stats()` exposes backing and logical counters separately. `get_allocation_sequence()` provides a checkpoint. `report_leaks_since(sequence)` reports surviving newer allocations. A survivor can still be intentional. `report_leaks()` enumerates outstanding allocations and returns their count at quiescent shutdown. Avoid normal allocation and output under tracker locks. `shutdown_tracking()` releases configured diagnostic resources after reporting.
 
-During steady-state execution, flag unexpected system allocations in non-Shipping builds. Distinguish frame work from concurrent budgeted streaming through explicit execution context. A frame index cannot identify the allocating workload. Jobs owns propagation when execution moves between workers.
+During steady-state execution, flag unexpected system allocations in non-Shipping builds. Distinguish frame work from concurrent budgeted streaming through an explicit execution context. This small thread-local Core value states whether the current work may allocate from the heap and whether it may [block on files](io.md#files-and-blocking-operations). A frame index cannot identify the allocating workload. Jobs owns propagation when execution moves between workers.
 
 | Behavior | Debug and Development | Shipping default |
 | --- | --- | --- |

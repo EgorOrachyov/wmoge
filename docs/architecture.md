@@ -240,21 +240,21 @@ The main thread owns platform events, lifecycle and frame coordination. Start wi
 
 | Graph | Scope and ownership |
 | --- | --- |
-| `JobGraph` | Engine-wide static job dependencies declared in YAML and coordinated by `runtime` through `jobs`. Only engine modules and application executables register jobs. |
-| `EcsGraph` | Self-contained system ordering and data access within a world, defined by `ecs` and dispatched through L4. |
+| `JobGraph` | Engine-wide static job dependencies declared in YAML and coordinated by `runtime` through `jobs`. Only engine modules and application executables register frame jobs. |
+| `EcsGraph` | Self-contained system ordering and data access within a world, defined by `ecs`. An L4 adapter compiles it for execution by `jobs`. |
 | `RenderGraph` (RDG) | Render passes and GPU resource dependencies in `rdg`. |
 
 ### Frame execution
 
-Register jobs in C++ with explicit contexts. Declare the nodes and dependencies of every graph in [YAML profiles](design/jobs.md#registration-and-profiles) with project overrides, and cook them for Shipping. `runtime` loads the profiles. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
+Register jobs in C++ with explicit contexts. Declare the nodes and dependencies of the frame graph in [YAML profiles](design/jobs.md#registration-and-profiles) with project overrides, and cook them for Shipping. `runtime` loads the profiles. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
 
-World execution can fan out over active worlds concurrently where safe, with one completion boundary per world. Plugins supply data to existing jobs, register ECS work or submit independent background work. They cannot add or change JobGraph nodes.
+World execution can fan out over active worlds concurrently where safe, with one completion boundary per world. Plugins supply data to existing jobs, register ECS work or submit independent background work. They cannot add or change nodes of the frame graph.
 
 ### World execution
 
 Register systems as functions or constructor-injected objects, including plugin contributions. Game YAML selects active systems and explicitly orders them. Require read/write declarations for components and world storage. Derive component access from typed queries. Reject unordered conflicts. Share immutable compiled definitions and keep execution state per world.
 
-Support fixed and variable steps, including multiple simulation ticks before extraction. An L4 adapter schedules chunk batches through `jobs`. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points.
+Support fixed and variable steps, including multiple simulation ticks before extraction. At initialization, an L4 adapter compiles each world definition into a [job graph](design/jobs.md#world-graphs) with one node per system, whose chunk batches run in parallel. Each world repeats its graph once per tick. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points. Place these points explicitly in the game's YAML system order. Each has exclusive access to its world, and later systems see the changes.
 
 ### Background work
 
@@ -269,7 +269,7 @@ Use typed pooled request handles until consumption or release. Check for leaks. 
 - Use standard atomics, mutexes, RAII locks, condition variables, semaphores, latches and barriers. Justify shared locks by measurement. Avoid recursive locks. Establish lock order and release locks before IO, callbacks or job waits. Require dedicated design for custom primitives, specify any requested unit tests in the task and require evidence for lock-free complexity.
 - Default to sequential consistency. Justify weaker ordering, e.g. relaxed independent counters, acquire/release publication or acquire-release updates. Respect atomic reference lifetime and alignment. Never use `volatile` for synchronization.
 - Restrict TLS to worker identity and context, scratch cursors, tracking and profiling buffers. A migrating job cannot rely on its original worker's TLS. Keep borrows valid through completion.
-- Use continuations or dependencies. Never block a worker waiting for dependent jobs. Use explicit completion and cooperative cancellation. Never detach threads. Drain or safely cancel outstanding work before teardown.
+- Use continuations or dependencies. Never block a worker waiting for dependent jobs, except in [adapters for third-party libraries](design/jobs.md#third-party-adapters), whose waiting job helps run them. Use explicit completion and cooperative cancellation. Never detach threads. Drain or safely cancel outstanding work before teardown.
 
 ## Runtime pipeline
 

@@ -128,12 +128,14 @@ The [backend evaluation](../dependencies.md#core-integrations) must cover both v
 | --- | --- |
 | `initialize(desc)` | Allocate the fixed capacity and set an optional notification function |
 | `try_reserve(count)` | Producer side. Reserve space for future results or change nothing |
-| `publish(value)` | Producer side. Consume one reservation. Never fails or waits for the consumer |
+| `publish(value)` | Producer side. Consume one reservation, then call the notification function. Never fails or waits for the consumer |
 | `poll(destination)` | Copy available results into a span and return their count. Release their space |
 | `wait(timeout)` | Block until a result is available. Never call it from a job or frame work |
-| `drain(visitor)` | Wait until every reservation is published and polled. Hand each result to the visitor so its owner can release what it holds |
+| `drain(visitor)` | Wait until every reservation is published and every `publish` call has finished, including its notification. Hand each remaining result to the visitor so its owner can release what it holds |
 
-Use a mutex and condition variable. Call the notification function after publishing, outside the lock. The object cannot be copied or moved. Destroying it with outstanding reservations is fatal in every build. One thread at a time may consume.
+Use a mutex and condition variable. The notification function runs on the producer thread, outside the lock, and receives a copy of the published record. By then the consumer may already have polled the original.
+
+The object cannot be copied or moved. One thread at a time may consume. Always drain before destruction, because a producer can still be inside `publish` after its result was polled. Destruction with outstanding reservations or active `publish` calls is fatal in every build.
 
 ## Strings and identity
 

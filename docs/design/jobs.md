@@ -19,28 +19,40 @@
 | `job_registry.hpp` | `JobRegistry` | Jobs registered by C++ code |
 | `job_graph.hpp` | `JobGraphDesc`, `JobGraph`, `JobGraphInstance` | Loaded description, frozen topology and state of one run |
 | `job_context.hpp` | `JobContext` | Range, worker index, scratch and cancellation for running code |
-| `nested.hpp` | `run_nested` | Nested chunks for third-party adapters only |
+| `task.hpp` | `TaskDesc`, `Completion`, `CompletionQueue` | Background submission and its result |
+| `nested.hpp` | `NestedJobGroup` | Nested jobs for third-party adapters only |
 | `jobs_services.hpp` | — | [Service declaration and registration](di.md#module-integration) |
 
-`runtime` loads the [YAML profiles](#registration-and-profiles) that define each graph. `ecs` orders systems within a world, and an L4 adapter runs them through `jobs`. `rdg` orders render passes. `jobs` knows none of them.
+`runtime` loads the [YAML profiles](#registration-and-profiles) that define each graph. `ecs` orders systems within a world, and an adapter in `runtime` [turns that order into a graph](#world-graphs). `rdg` orders render passes. `jobs` knows none of them.
 
 Exclude fibers, coroutines, futures, task dependencies and changes to a running graph.
 
 ## Rules for job code
 
-- **Never wait inside a job.** Do not wait for other jobs, completions, files or the GPU. Express the wait as a graph dependency or submit the next step after completion. Short locks are allowed.
+- **Never wait inside a job.** Do not wait for other jobs, completions, files or the GPU. Express the wait as a graph dependency or submit the next step after completion. Short locks are allowed. Background tasks in tools may also [block on files](io.md#files-and-blocking-operations).
 - Do not call `execute` or run nested parallel loops inside a job. Split the work into a preceding node that prepares it and a parallel node that performs it. Only [third-party adapters](#third-party-adapters) are exempt.
-- Job functions return nothing. Record recoverable failures in the job's data and handle them in a later node. The graph always runs to completion.
+- Job functions return nothing. A frame job records recoverable failures in its data for a later node, and the graph always runs to completion. A background task [reports them](#background-tasks) in its completion.
 - Aim for frame chunks between 50 µs and 1 ms. Smaller ones waste scheduling, and longer ones delay urgent work. Background chunks may run longer but should check for cancellation.
+- Never hold a lock while calling `submit`, because [serial mode](#main-thread) runs the task inside the call.
 - Start each function with a [profiling scope](core.md#profiling).
 
-`JobContext` provides the item range, chunk index, worker index and a scratch allocator that is reset after each chunk. Data for later jobs belongs in storage owned by the consumer or in [frame scratch](../engineering.md#retirement-boundaries). The main thread has worker index 0. Frame workers follow, then background workers, so `get_worker_slot_count()` sizes per-worker arrays.
+`JobContext` provides the item range, chunk index, worker index and a scratch allocator that is reset after each chunk. Jobs in a [nested group](#third-party-adapters) use a second one, so they never reset the memory of the job that waits for them.
+
+Scratch pages come from one shared pool, reserved at initialization with four pages of 64 KiB per worker and the main thread. One request must fit in a page. Applications can change both values, and tools use 512 KiB pages for [dense compression](compression.md#operations). The pool never grows. Use `try_allocate` where a job can handle exhaustion, because `allocate` is [fatal](memory.md#scratchallocator).
+
+Data for later jobs belongs in storage owned by the consumer or in [frame scratch](../engineering.md#retirement-boundaries). The main thread has worker index 0. Frame workers follow, then background workers, so `get_worker_slot_count()` sizes per-worker arrays.
 
 Merge parallel results by chunk index rather than worker index when order matters. Chunk ranges depend only on the item count and grain, so merged results are repeatable.
 
 ### Third-party adapters
 
-Some libraries, such as Jolt, block their caller until their internal jobs finish. `run_nested(context, desc)` lets their adapters run a parallel range from inside a job. The calling job claims and runs chunks itself, helped by idle workers of its group, and then waits only for chunks already running. Nested chunks cannot nest further or wait for anything else, so this cannot deadlock.
+Some libraries, such as Jolt, block their caller while they create and run dependent jobs, partly from inside other jobs. `NestedJobGroup` lets their adapters run these on engine workers.
+
+- A job creates the group with a fixed capacity and is its owner. The owner and jobs in the group call `add(function, data)`, which returns `OutOfCapacity` when full.
+- `wait()` belongs to the owner. It runs waiting jobs of this group only, sleeps while the remaining ones run elsewhere, wakes when they add more, and returns when none is waiting or running. Idle workers of the same worker group help.
+- The adapter tracks dependencies between library jobs and adds a job only once it is ready.
+- Jobs in a group never wait and never create another group. Every added job can therefore run at once, so `wait` cannot deadlock.
+- Main-thread jobs cannot own a group, except in serial mode.
 
 Only adapters for third-party libraries may include `nested.hpp`. Engine and gameplay code uses graph nodes.
 
@@ -60,12 +72,12 @@ flowchart LR
 | Single | Runs once on any worker |
 | Main thread | Runs once on the main thread, for example for windowing |
 | Parallel | Reads its item count when it becomes ready, then runs chunks of `grain` items. Zero items complete at once |
-| Subgraph | Reads a list of `JobGraphInstance` values when it becomes ready, runs them concurrently and completes after all of them |
+| Subgraph | Reads a list of `JobGraphInstance` values with repeat counts when it becomes ready. Runs different instances concurrently and repeats of one instance in sequence. Completes after all of them. A count of zero skips the instance |
 | External | Runs a start function that receives a completion token. Completes when another system signals the token |
 
 ### Registration and profiles
 
-**Register jobs in C++ and declare graphs in YAML.** C++ describes what a job does. A YAML profile decides which jobs run and in what order. C++ code never adds nodes or dependencies to an application's graph.
+**Register jobs in C++ and declare graphs in YAML.** C++ describes what a job does. A YAML profile decides which jobs run and in what order. C++ code never adds nodes or dependencies to the frame graph.
 
 | C++ registration | YAML profile |
 | --- | --- |
@@ -94,22 +106,35 @@ jobs:
     after: [animate]
 ```
 
-- **Registration.** Engine modules and application executables register jobs in `JobRegistry` during initialization. Plugins cannot. Reject duplicate names. Compiling the first graph freezes the registry.
+- **Registration.** `JobRegistry` is a plain object. `runtime` owns the one for frame jobs, which engine modules and application executables fill during initialization. Plugins cannot. Reject duplicate names. Compiling the first graph from a registry freezes it.
 - **Loading.** `runtime` loads the selected profile, applies project overrides and produces a `JobGraphDesc`, a plain list of nodes and dependencies. Shipping loads the same profile in cooked form. `jobs` never reads files or YAML.
-- **Every graph has a profile**, including the world graphs that subgraph nodes run. A job appears at most once in a graph.
+- **Every graph comes from YAML.** Frame graphs use job profiles and [world graphs](#world-graphs) use the game's system list. A job appears at most once in a graph.
 - **Changes need a restart**, not a rebuild. The topology stays frozen after initialization.
 
 **Compilation.** `compile(registry, desc)` returns an immutable `JobGraph`. Every build rejects unknown jobs, duplicates, dependencies on jobs outside the graph, invalid overrides and cycles. Report all errors together, with the profile and job names. Debug and Development also check [declared access](#access-declarations) and log registered jobs that no profile uses. Several instances can share one graph.
 
 `JobGraphDesc` also lets the module's unit tests run without YAML. The M03 sample fills it in C++ until M04 provides configuration loading. Applications must not do this.
 
-**Instances.** `JobGraphInstance` holds counters for one run and a data pointer per node. Allocate it and bind the pointers at initialization. Each world has its own instance of the world graph. An instance cannot run twice at the same time.
+### World graphs
 
-**Execution.** `execute(instance)` runs on the main thread and returns when every node has completed. A node becomes ready when its dependencies complete. Nothing is allocated.
+Game YAML already [selects and orders the ECS systems](../architecture.md#world-execution) of a world, including systems from plugins. During initialization, the adapter in `runtime` translates each world definition into its own `JobRegistry` and `JobGraphDesc`, then compiles them. `ecs` stays independent of `jobs`.
+
+- Each system becomes one single or parallel node. A parallel node reads its number of chunk batches when it becomes ready, so it follows changes in entity count.
+- Each [synchronization point](../architecture.md#world-execution) becomes a single node ordered after the systems before it and before the systems after it.
+- Worlds with the same definition share one graph. Each world has its own instance, which binds its data.
+- `ecs` validates component access itself, so these nodes carry no [access declarations](#access-declarations).
+
+**Ticks.** The `simulate` subgraph node runs each active world's instance once per tick due in this frame, within the runtime's catch-up limit. The first node of a world graph prepares the time step. Worlds advance independently and never wait for each other between ticks.
+
+### Execution
+
+**Instances.** `JobGraphInstance` holds counters for one run and a data pointer per node. Allocate it and bind the pointers at initialization, or when its world is created. An instance cannot run twice at the same time.
+
+**Running.** `execute(instance)` runs on the main thread and returns when every node has completed. A node becomes ready when its dependencies complete. Nothing is allocated.
 
 **Skipping.** A node may have a `should_run` function, evaluated when it becomes ready. A skipped node still completes, so its successors run. Use it only when existing outputs remain valid.
 
-**External completion.** Each token is valid for one run and must be signaled exactly once, from any thread. A stale or repeated signal is a programming error, enforced in every build. The [IO notification function](io.md#asynchronous-requests) can signal it. The frame waits for these nodes, so use them only for work that must finish within the frame.
+**External completion.** Each token is valid for one run and must be signaled exactly once, from any thread. A stale or repeated signal is a programming error, enforced in every build. The [IO notification function](io.md#asynchronous-requests) can signal it. The start function stores the token where `user_data` leads to it. If a node starts several requests, count them down and signal after the last. The frame waits for these nodes, so use them only for work that must finish within the frame.
 
 ### Access declarations
 
@@ -123,7 +148,7 @@ During `execute`, the main thread runs only main-thread nodes. When none is read
 
 This keeps main-thread timing easy to read and platform work responsive. Its core is often idle during a frame, which leaves room for IO, audio, driver and OS threads.
 
-**Serial mode.** With both worker counts set to zero, the calling thread runs everything in a fixed order. `execute` runs all nodes, and background tasks run when a caller polls or waits for their queue. Use it for debugging, tests and comparison. This is the only exception to the rule above.
+**Serial mode.** With both worker counts set to zero, the calling thread runs everything in a fixed order. `execute` runs all nodes. `submit` runs a background task and publishes its completion before returning. A task submitted from inside a job runs right after that job's function returns, which avoids recursion. Waiting for a queue therefore never hangs. Cancelling a waiting task cannot be tested this way. Use it for debugging, tests and comparison. This is the only exception to the rule above.
 
 ## Background tasks
 
@@ -140,7 +165,9 @@ WG_TRY(m_job_system.submit({
 A task runs a function once, or in chunks if `count` and `grain` are set. Any thread may submit, including jobs. Tasks follow the same contract as [IO requests](io.md#asynchronous-requests).
 
 - Tasks use a fixed pool of 4,096 by default. Submission reserves a slot and queue space, or returns `OutOfCapacity` and submits nothing from the batch.
-- Each accepted task produces exactly one completion. Its data must stay valid and untouched by the owner until that completion is polled.
+- Each accepted task produces exactly one `Completion` with its handle, status and `user_data`. Its data must stay valid and untouched by the owner until that completion is polled.
+- A task reports a failure with `context.fail(status)`. The completion carries the first reported error, and chunks that have not started are skipped. Without an error, the status is success or `Cancelled`. Frame jobs have no completion, so calling `fail` there is a programming error, enforced in every build.
+- The slot is released just before publishing, and `cancel` ignores stale handles.
 - `cancel(handle)` is a request. A waiting task completes as `Cancelled`. A running one skips remaining chunks, and long functions check `context.is_cancelled()`.
 - Multi-step work submits its next step after polling the previous completion, for example read, decompress, then integrate. The consumer owns this sequence and its error handling.
 
@@ -169,7 +196,7 @@ Revisit the split and the counts with measurements once streaming runs in a real
 
 Replace the shared queues only if profiling shows lock contention at realistic chunk sizes.
 
-**Execution context.** Before each chunk, the worker records whether it runs frame or background work. [Memory diagnostics](memory.md#tracking-and-bootstrap) and [blocking file checks](io.md#files-and-blocking-operations) use this to flag forbidden operations. Restore the previous context afterwards.
+**Execution context.** Before each chunk, the worker sets the Core [execution context](memory.md#tracking-and-bootstrap) and restores the previous one afterwards. Frame jobs may neither allocate from the heap nor block on files. Background tasks may block on files only if the application sets `allow_blocking_io`, which tools and the editor do.
 
 **Ordering guarantees.** Completing a node makes its writes visible to its successors, and completing a task makes them visible to the thread that polls it. Independent work may run in any order. Within one job, chunks have no order.
 
@@ -190,8 +217,13 @@ Report node and task times, queue depth, waiting time and worker utilization.
 | Main thread runs only its own jobs | Predictable main-thread timing. Its core can be idle during a frame | Helping with frame jobs uses that core. Helping with everything can delay the frame |
 | Independent tasks with completions | One contract for IO and Jobs, with no dynamic graph. Consumers write their own step sequences | Task dependencies shorten chains but add storage, cycle checks and failure propagation. Graphs alone do not suit streaming |
 | Jobs registered in C++, graphs required in YAML | Order and tuning are visible in one file and change without a rebuild. Mistakes appear at startup rather than at compile time | Building graphs in C++ is checked earlier but scatters the frame order across code. Allowing both gives two sources of truth |
+| One graph node per ECS system | Independent systems overlap and one scheduler runs everything. Changing the order needs a restart | Running systems in sequence loses overlap and needs waits inside jobs. A separate ECS scheduler duplicates scheduling and needs a dynamic API |
+| Repeat count per subgraph instance | Each world runs the ticks it needs without waiting for other worlds | A separate simulation graph per tick makes all worlds wait. A single tick per frame slows the game on long frames |
+| Task failures in the completion | Same handling as IO, and a failure cannot pass as success. Frame jobs follow a different rule | Recording failures only in task data relies on every consumer checking it |
+| Serial mode runs tasks inside `submit` | Waiting never hangs and runs are repeatable. Callers must not hold locks | Running tasks on an explicit call can hang waiting code. One worker per group still overlaps work |
 | Optional access declarations | Finds missing dependencies at startup without runtime cost. Covers only what is declared | Mandatory lists are tedious and can still be wrong. Omitting them relies on sanitizers |
 | `CompletionQueue<T>` in Core | One tested implementation. Adds a concurrent container to the approved Core design | Separate copies in IO and Jobs would drift apart |
 | Separate graph and instance | One graph serves every world and is never modified | Combined state would duplicate topology per world |
 | Workers equal to logical cores minus one | Uses the machine while leaving room for other threads | Reserving two cores gives more headroom but less throughput. Physical cores alone suit heavy math but leave capacity unused |
 | No waiting in jobs, except third-party adapters | Waits stay visible in the graph and cannot deadlock. Work must be split into nodes | A total ban makes physics libraries hard to integrate. Nested loops everywhere hide waits |
+| Nested job group for adapters | Physics uses the frame workers and stays visible in the profiler. More complex than a fixed range, which cannot express jobs created by other jobs | Separate physics threads compete for the same cores. Running physics in one job limits a large world to one core |
