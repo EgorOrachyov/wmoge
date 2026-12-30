@@ -10,9 +10,13 @@
     },
     "files.associations": {
         "*.wgame": "yaml",
-        "*.wplugin": "yaml",
-        "*.meta": "yaml",
-        "*.scene": "yaml",
-        "*.prefab": "yaml"
+        "*.wgplugin": "yaml",
+        "*.wgroots": "yaml",
+        "*.wgtexture": "yaml",
+        "*.wgmesh": "yaml",
+        "*.wgmaterial": "yaml",
+        "*.wgmatinst": "yaml",
+        "*.wgscene": "yaml",
+        "*.wgprefab": "yaml"
     }
 }
