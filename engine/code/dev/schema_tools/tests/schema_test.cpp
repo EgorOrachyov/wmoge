@@ -7,26 +7,39 @@
 #include <wmoge/schema_tools/compiler.hpp>
 #include <wmoge/schema_tools/sample_source.generated.hpp>
 
-#include <cstring>
-#include <fstream>
 #include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <limits>
 #include <sstream>
+#include <string>
+#include <system_error>
+#include <type_traits>
 
 namespace sample {
-    // The generated header must leave this name available to the runtime asset owner.
+
+    /** @brief Runtime asset. The generated headers must leave its name available. */
     class Texture {
     public:
         TextureDesc description;
-        wmoge::u64  resource{};
+        wmoge::u64  resource = 0;
     };
+
 } // namespace sample
 
 namespace wmoge::schema {
-    namespace {
-        constexpr auto settings = StringId::from_string("sample.Settings");
-        constexpr auto texture  = StringId::from_string("sample.Texture");
 
+    namespace {
+
+        constexpr auto SETTINGS_ID = StringId::from_string("sample.Settings");
+        constexpr auto TEXTURE_ID  = StringId::from_string("sample.Texture");
+
+        /** @brief Cooked settings with one slot, its label and one asset reference. */
         struct Block {
             BlockHeader          header;
             AssetRecord          asset;
@@ -35,39 +48,69 @@ namespace wmoge::schema {
             char                 text[4] = {'t', 'e', 's', 't'};
         };
 
+        /** @brief Registers the fixture types and prepares a valid block. */
         class SchemaTest : public testing::Test {
         protected:
-            const Type*  storage[16]{};
-            TypeRegistry registry{storage};
-            Block        block{};
-            const void*  root{};
-            u64          assets[1]   = {0x100000008ULL};
-            u64          entities[1] = {0x300000002ULL};
-
             void SetUp() override {
-                ASSERT_TRUE(register_schema_tools(registry));
-                ASSERT_NE(registry.find(settings), nullptr);
-                block.header =
-                    {settings, registry.find(settings)->layout, sizeof(Block), alignof(sample::SettingsDesc), 1, 0};
-                block.asset      = {Uuid{{1}}, texture};
-                block.root.slots = {
+                ASSERT_TRUE(register_schema_tools(m_registry));
+                ASSERT_NE(m_registry.find(SETTINGS_ID), nullptr);
+                m_block.header = {
+                    SETTINGS_ID,
+                    m_registry.find(SETTINGS_ID)->layout,
+                    sizeof(Block),
+                    alignof(sample::SettingsDesc),
+                    1,
+                    0
+                };
+                m_block.asset      = {Uuid{{1}}, TEXTURE_ID};
+                m_block.root.slots = {
                     1,
                     offsetof(Block, slot) - offsetof(Block, root) - offsetof(sample::SettingsDesc, slots)
                 };
-                block.slot.label = {4, offsetof(Block, text) - offsetof(Block, slot)};
-                const u64 index  = 1;
-                std::memcpy(&block.slot.texture, &index, sizeof(index));
-                std::memcpy(&block.root.owner, &index, sizeof(index));
+
+                m_block.slot.label = {4, offsetof(Block, text) - offsetof(Block, slot)};
+                const u64 index    = 1;
+                std::memcpy(&m_block.slot.texture, &index, sizeof(index));
+                std::memcpy(&m_block.root.owner, &index, sizeof(index));
             }
 
             Status bind(Block& data) {
-                return load(std::as_writable_bytes(Span<Block>(&data, 1)), registry, {assets, entities}, root);
+                return load(std::as_writable_bytes(Span<Block>(&data, 1)), m_registry, {m_assets, m_entities}, m_root);
             }
+
+        protected:
+            const Type*  m_storage[16]{};
+            TypeRegistry m_registry{m_storage};
+            Block        m_block{};
+            const void*  m_root        = nullptr;
+            u64          m_assets[1]   = {0x100000008ULL};
+            u64          m_entities[1] = {0x300000002ULL};
+        };
+
+        /** @brief Provides an empty directory, even if an earlier run was interrupted or failed. */
+        class SchemaCompiler : public testing::Test {
+        protected:
+            void SetUp() override {
+                remove_directory();
+                ASSERT_TRUE(std::filesystem::create_directory(m_directory));
+            }
+
+            void TearDown() override { remove_directory(); }
+
+            void remove_directory() {
+                std::error_code error;
+                std::filesystem::remove_all(m_directory, error);
+                ASSERT_FALSE(error) << m_directory << ": " << error.message();
+            }
+
+        protected:
+            const std::filesystem::path m_directory =
+                std::string("schema_test_") + testing::UnitTest::GetInstance()->current_test_info()->name();
         };
 
         TEST_F(SchemaTest, SettingsAreAvailableBeforeServices) {
             const auto& type = type_of<sample::RendererSettings>();
-            EXPECT_EQ(registry.find(type.id), &type);
+            EXPECT_EQ(m_registry.find(type.id), &type);
             ASSERT_NE(type.settings, nullptr);
             const auto& table = *type.settings;
             EXPECT_EQ(table.section, "render");
@@ -91,9 +134,9 @@ namespace wmoge::schema {
             EXPECT_EQ(value.max_lights, 4096u);
             Type duplicate   = type;
             duplicate.id     = StringId::from_string("plugin.Options");
-            const auto count = registry.types().size();
-            EXPECT_FALSE(registry.add(Span<const Type>(&duplicate, 1)));
-            EXPECT_EQ(registry.types().size(), count);
+            const auto count = m_registry.types().size();
+            EXPECT_FALSE(m_registry.add(Span<const Type>(&duplicate, 1)));
+            EXPECT_EQ(m_registry.types().size(), count);
         }
 
         TEST_F(SchemaTest, BoundedStringMustFitAndTerminate) {
@@ -102,6 +145,7 @@ namespace wmoge::schema {
                 BlockHeader              header;
                 sample::RendererSettings value;
             };
+
             SettingsBlock data{{type.id, type.layout, sizeof(SettingsBlock), type.alignment, 0, 0}, {}};
             auto          bytes = std::as_writable_bytes(Span<SettingsBlock>(&data, 1));
             ASSERT_TRUE(open_block<sample::RendererSettings>(bytes).status());
@@ -114,13 +158,13 @@ namespace wmoge::schema {
         }
 
         TEST_F(SchemaTest, TypedOpenRejectsWrongRootBeforeFixup) {
-            auto bytes = std::as_writable_bytes(Span<Block>(&block, 1));
+            auto bytes = std::as_writable_bytes(Span<Block>(&m_block, 1));
             auto wrong = open_block<sample::TextureDesc>(bytes);
             EXPECT_EQ(wrong.status().get_code(), StatusCode::VersionMismatch);
-            auto result = open_block<sample::SettingsDesc>(bytes, {assets, entities});
+            auto result = open_block<sample::SettingsDesc>(bytes, {m_assets, m_entities});
             ASSERT_TRUE(result.status());
-            EXPECT_EQ(result.value(), &block.root);
-            EXPECT_EQ(result.value()->owner.handle().hash(), entities[0]);
+            EXPECT_EQ(result.value(), &m_block.root);
+            EXPECT_EQ(result.value()->owner.handle().hash(), m_entities[0]);
         }
 
         TEST(SchemaRegistration, CapacityFailureRollsBackEarlierFiles) {
@@ -128,29 +172,29 @@ namespace wmoge::schema {
             TypeRegistry registry{slots};
             EXPECT_EQ(register_schema_tools(registry).get_code(), StatusCode::OutOfCapacity);
             EXPECT_TRUE(registry.types().empty());
-            EXPECT_EQ(registry.find(settings), nullptr);
+            EXPECT_EQ(registry.find(SETTINGS_ID), nullptr);
         }
 
         TEST_F(SchemaTest, RegistrationIsAtomicAndFreezes) {
             static_assert(!std::is_copy_constructible_v<TypeRegistry>);
-            EXPECT_FALSE(register_schema_tools(registry));
+            EXPECT_FALSE(register_schema_tools(m_registry));
             Type extra{StringId::from_string("extra"), 1, 4, 4, {}};
-            Type batch[] = {extra, *registry.find(texture)};
-            EXPECT_FALSE(registry.add(batch));
-            EXPECT_EQ(registry.find(extra.id), nullptr);
+            Type batch[] = {extra, *m_registry.find(TEXTURE_ID)};
+            EXPECT_FALSE(m_registry.add(batch));
+            EXPECT_EQ(m_registry.find(extra.id), nullptr);
             const Field invalid[] = {{Kind::Array, 0, 8, 4}};
             Type        broken{extra.id, 1, 8, 4, invalid};
-            EXPECT_FALSE(registry.add(Span<const Type>(&broken, 1)));
-            EXPECT_TRUE(registry.add(Span<const Type>(&extra, 1)));
-            registry.freeze();
+            EXPECT_FALSE(m_registry.add(Span<const Type>(&broken, 1)));
+            EXPECT_TRUE(m_registry.add(Span<const Type>(&extra, 1)));
+            m_registry.freeze();
             Type another{StringId::from_string("another"), 1, 4, 4, {}};
-            EXPECT_FALSE(registry.add(Span<const Type>(&another, 1)));
+            EXPECT_FALSE(m_registry.add(Span<const Type>(&another, 1)));
         }
 
         TEST_F(SchemaTest, RejectsTruncatedAndUnalignedHeaders) {
-            auto bytes = std::as_writable_bytes(Span<Block>(&block, 1));
-            EXPECT_EQ(load(bytes.first(12), registry, {}, root).get_code(), StatusCode::CorruptData);
-            EXPECT_EQ(load(bytes.subspan(1), registry, {}, root).get_code(), StatusCode::CorruptData);
+            auto bytes = std::as_writable_bytes(Span<Block>(&m_block, 1));
+            EXPECT_EQ(load(bytes.first(12), m_registry, {}, m_root).get_code(), StatusCode::CorruptData);
+            EXPECT_EQ(load(bytes.subspan(1), m_registry, {}, m_root).get_code(), StatusCode::CorruptData);
         }
 
         TEST_F(SchemaTest, EmptyRangesAndNullHandlesNeedNoBindings) {
@@ -158,11 +202,12 @@ namespace wmoge::schema {
                 BlockHeader          header;
                 sample::SettingsDesc value;
             };
-            EmptyBlock data{block.header, {}};
+
+            EmptyBlock data{m_block.header, {}};
             data.header.asset_count = 0;
             data.header.size        = sizeof(data);
-            ASSERT_TRUE(load(std::as_writable_bytes(Span<EmptyBlock>(&data, 1)), registry, {}, root));
-            EXPECT_EQ(root, &data.value);
+            ASSERT_TRUE(load(std::as_writable_bytes(Span<EmptyBlock>(&data, 1)), m_registry, {}, m_root));
+            EXPECT_EQ(m_root, &data.value);
             EXPECT_TRUE(data.value.slots.view().empty());
             EXPECT_TRUE(data.value.owner.handle().is_null());
         }
@@ -172,9 +217,9 @@ namespace wmoge::schema {
             static_assert(std::is_same_v<decltype(sample::Slot::texture), AssetRef<sample::Texture>>);
             static_assert(std::is_same_v<decltype(sample::SlotSource::texture), AssetRefSource<sample::Texture>>);
             static_assert(!std::is_assignable_v<AssetRefSource<sample::Texture>&, AssetRefSource<sample::Settings>>);
-            EXPECT_EQ(&type_of<sample::TextureDesc>(), registry.find(texture));
-            EXPECT_EQ(&type_of<sample::SettingsDesc>(), registry.find(settings));
-            EXPECT_EQ(registry.find(StringId::from_string("sample.TextureDesc")), nullptr);
+            EXPECT_EQ(&type_of<sample::TextureDesc>(), m_registry.find(TEXTURE_ID));
+            EXPECT_EQ(&type_of<sample::SettingsDesc>(), m_registry.find(SETTINGS_ID));
+            EXPECT_EQ(m_registry.find(StringId::from_string("sample.TextureDesc")), nullptr);
             const Uuid         id{{42}};
             sample::SlotSource source;
             source.texture = AssetRefSource<sample::Texture>(id);
@@ -182,51 +227,53 @@ namespace wmoge::schema {
         }
 
         TEST_F(SchemaTest, RelocatesAndFixesNestedReferences) {
-            Block copy = block;
+            Block copy = m_block;
             ASSERT_TRUE(bind(copy));
-            ASSERT_EQ(root, &copy.root);
-            const auto& value = *static_cast<const sample::SettingsDesc*>(root);
+            ASSERT_EQ(m_root, &copy.root);
+            const auto& value = *static_cast<const sample::SettingsDesc*>(m_root);
             EXPECT_EQ(value.mode, sample::Mode::High);
             EXPECT_EQ(value.scale, 0.5f);
-            EXPECT_EQ(value.owner.handle().hash(), entities[0]);
+            EXPECT_EQ(value.owner.handle().hash(), m_entities[0]);
             ASSERT_EQ(value.slots.count, 1u);
             for (const auto& slot : value.slots) {
                 const Handle<sample::Texture> handle = slot.texture.handle();
-                EXPECT_EQ(handle.hash(), assets[0]);
+                EXPECT_EQ(handle.hash(), m_assets[0]);
                 auto label = slot.label.view();
                 EXPECT_EQ(StringView(label.data(), label.size()), "test");
             }
         }
 
         TEST_F(SchemaTest, BadEntityLeavesEarlierAssetUnchanged) {
-            entities[0]         = 0;
-            const auto original = block;
-            EXPECT_EQ(bind(block).get_code(), StatusCode::CorruptData);
-            EXPECT_EQ(root, nullptr);
-            EXPECT_EQ(std::memcmp(&block, &original, sizeof(block)), 0);
+            m_entities[0] = 0;
+            std::byte original[sizeof(Block)];
+            std::memcpy(original, &m_block, sizeof(Block));
+            EXPECT_EQ(bind(m_block).get_code(), StatusCode::CorruptData);
+            EXPECT_EQ(m_root, nullptr);
+            EXPECT_EQ(std::memcmp(&m_block, original, sizeof(Block)), 0);
         }
 
         TEST_F(SchemaTest, RejectsInvalidBlocks) {
             auto corrupt = [&](auto change) {
-                Block data = block;
+                Block data = m_block;
                 change(data);
                 EXPECT_EQ(bind(data).get_code(), StatusCode::CorruptData);
-                EXPECT_EQ(root, nullptr);
+                EXPECT_EQ(m_root, nullptr);
             };
+
             corrupt([](Block& b) { ++b.header.size; });
             corrupt([](Block& b) { b.header.alignment = 0; });
-            corrupt([](Block& b) { b.header.asset_count = UINT32_MAX; });
-            corrupt([](Block& b) { b.root.slots.count = UINT32_MAX; });
+            corrupt([](Block& b) { b.header.asset_count = std::numeric_limits<u32>::max(); });
+            corrupt([](Block& b) { b.root.slots.count = std::numeric_limits<u32>::max(); });
             corrupt([](Block& b) { ++b.root.slots.offset; });
             corrupt([](Block& b) { b.slot.label.offset = 0; });
-            corrupt([](Block& b) { b.slot.label.count = UINT32_MAX; });
-            corrupt([](Block& b) { b.asset.type = settings; });
+            corrupt([](Block& b) { b.slot.label.count = std::numeric_limits<u32>::max(); });
+            corrupt([](Block& b) { b.asset.type = SETTINGS_ID; });
             corrupt([](Block& b) { b.root.enabled.present = 2; });
             corrupt([](Block& b) { std::memset(&b.slot.texture, 255, 8); });
-            ++block.header.layout;
-            EXPECT_EQ(bind(block).get_code(), StatusCode::VersionMismatch);
-            block.header.type = {};
-            EXPECT_EQ(bind(block).get_code(), StatusCode::VersionMismatch);
+            ++m_block.header.layout;
+            EXPECT_EQ(bind(m_block).get_code(), StatusCode::VersionMismatch);
+            m_block.header.type = {};
+            EXPECT_EQ(bind(m_block).get_code(), StatusCode::VersionMismatch);
         }
 
         TEST(SchemaDescriptions, OnDemandReferenceRemainsInCookedData) {
@@ -234,14 +281,16 @@ namespace wmoge::schema {
                 if (type.name != "sample.Slot") {
                     continue;
                 }
+
                 ASSERT_EQ(type.members.size(), 2u);
                 EXPECT_FALSE(type.members.front().on_demand);
                 const auto& field = type.members.back();
                 EXPECT_TRUE(field.on_demand);
                 EXPECT_FALSE(field.editor_only);
-                EXPECT_EQ(type_of<sample::Slot>().fields.back().target, texture);
+                EXPECT_EQ(type_of<sample::Slot>().fields.back().target, TEXTURE_ID);
                 return;
             }
+
             FAIL();
         }
 
@@ -251,6 +300,7 @@ namespace wmoge::schema {
                 if (type.name != "sample.Settings") {
                     continue;
                 }
+
                 EXPECT_EQ(type.members.front().name, "mode");
                 EXPECT_EQ(type.members.back().name, "notes");
                 EXPECT_TRUE(type.contains_asset_refs);
@@ -272,15 +322,14 @@ namespace wmoge::schema {
                 EXPECT_EQ(ops->element(&settings_source.slots, 1), &settings_source.slots[1]);
                 return;
             }
+
             FAIL();
         }
 
-        TEST(SchemaCompiler, PreservesSubdirectoriesAndRegeneratesOnlyChangedFiles) {
-            namespace fs             = std::filesystem;
-            const fs::path directory = "schema_files_test";
-            ASSERT_TRUE(fs::create_directory(directory));
-            const auto schemas = directory / "schemas";
-            const auto output  = directory / "generated";
+        TEST_F(SchemaCompiler, PreservesSubdirectoriesAndRegeneratesOnlyChangedFiles) {
+            namespace fs       = std::filesystem;
+            const auto schemas = m_directory / "schemas";
+            const auto output  = m_directory / "generated";
             fs::create_directories(schemas / "common");
             fs::create_directories(schemas / "scene");
             const auto dependency = schemas / "common/types.wgschema";
@@ -297,6 +346,7 @@ namespace wmoge::schema {
                 std::ifstream in(path);
                 return std::string(std::istreambuf_iterator<char>(in), {});
             };
+
             const auto registration = src / "registration.generated.cpp";
             const auto before       = read(registration);
             EXPECT_NE(before.find("register_fixture("), std::string::npos);
@@ -336,16 +386,13 @@ namespace wmoge::schema {
                 dependency
             ) << R"(namespace data; import "../scene/types.wgschema"; struct Item { id: u32; })";
             EXPECT_NE(schema_tools::compile(options).find("cyclic schema import"), std::string::npos);
-            fs::remove_all(directory);
         }
 
-        TEST(SchemaCompiler, RegenerationAndLayoutChanges) {
-            namespace fs             = std::filesystem;
-            const fs::path directory = "schema_regeneration_test";
-            ASSERT_TRUE(fs::create_directory(directory));
-            const auto            input = directory / "layout.wgschema";
-            const auto            table = directory / "src/layout.generated.cpp";
-            schema_tools::Options options{"fixture", directory, {input}};
+        TEST_F(SchemaCompiler, RegenerationAndLayoutChanges) {
+            namespace fs                = std::filesystem;
+            const auto            input = m_directory / "layout.wgschema";
+            const auto            table = m_directory / "src/layout.generated.cpp";
+            schema_tools::Options options{"fixture", m_directory, {input}};
             auto                  generate = [&](const char* fields) {
                 std::ofstream(input) << "namespace fixture; struct Inner { " << fields
                                      << " } struct Outer { inner: Inner; }";
@@ -353,6 +400,7 @@ namespace wmoge::schema {
                 std::ifstream in(table);
                 return std::string(std::istreambuf_iterator<char>(in), {});
             };
+
             auto initial = generate("x: u32 = 4;");
             ASSERT_FALSE(initial.empty());
             const auto time = fs::last_write_time(table);
@@ -362,15 +410,12 @@ namespace wmoge::schema {
             options.check = true;
             std::ofstream(input) << "namespace fixture; struct Empty {}";
             EXPECT_NE(schema_tools::compile(options).find("stale"), std::string::npos);
-            fs::remove_all(directory);
         }
 
-        TEST(SchemaCompiler, RenamedTypeKeepsItsFieldsAndReportsActualRemovals) {
-            namespace fs             = std::filesystem;
-            const fs::path directory = "schema_rename_test";
-            ASSERT_TRUE(fs::create_directory(directory));
-            const auto                  input = directory / "item.wgschema";
-            const schema_tools::Options options{"fixture", directory, {input}};
+        TEST_F(SchemaCompiler, RenamedTypeKeepsItsFieldsAndReportsActualRemovals) {
+            namespace fs                      = std::filesystem;
+            const auto                  input = m_directory / "item.wgschema";
+            const schema_tools::Options options{"fixture", m_directory, {input}};
             std::ofstream(input) << "namespace data; struct Old { id: u64; value: i32; removed: bool; }";
             ASSERT_EQ(schema_tools::compile(options), "");
             std::ofstream(input) << R"(namespace data; struct Item [was("Old")] {
@@ -383,13 +428,10 @@ namespace wmoge::schema {
             std::cerr.rdbuf(previous);
             EXPECT_EQ(error, "");
             EXPECT_EQ(warnings.str(), "warning: removed data.Old.removed without was\n");
-            fs::remove_all(directory);
         }
 
-        TEST(SchemaCompiler, InvalidInputsHaveLocations) {
-            const std::filesystem::path directory = "schema_invalid_test";
-            ASSERT_TRUE(std::filesystem::create_directory(directory));
-            const auto path = directory / "invalid.wgschema";
+        TEST_F(SchemaCompiler, InvalidInputsHaveLocations) {
+            const auto path = m_directory / "invalid.wgschema";
             for (auto invalid :
                  {"struct A { x: u32 = 09; }",
                   R"(import "missing.wgschema"; struct A {})",
@@ -423,10 +465,11 @@ namespace wmoge::schema {
                   "struct A { x: array<i8, 0>; }",
                   "struct A { x: i32 [range(3, 1)]; }"}) {
                 std::ofstream(path) << "namespace fixture;\n" << invalid;
-                auto error = schema_tools::compile({"fixture", directory, {path}, true});
+                auto error = schema_tools::compile({"fixture", m_directory, {path}, true});
                 EXPECT_NE(error.find("invalid.wgschema:2:"), std::string::npos) << invalid << " " << error;
             }
-            std::filesystem::remove_all(directory);
         }
+
     } // namespace
+
 } // namespace wmoge::schema

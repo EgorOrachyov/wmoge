@@ -4,8 +4,10 @@
 #if WG_ENABLE_NON_RETAIL
 #include <wmoge/schema_tools/types.generated.hpp>
 #include <wmoge/schema_tools/description.hpp>
+#include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace sample {
 struct SlotSource {

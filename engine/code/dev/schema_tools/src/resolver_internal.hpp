@@ -6,45 +6,61 @@
 
 #pragma once
 
-#include "parser.hpp"
+#include "parser_internal.hpp"
+
+#include <wmoge/core/types.hpp>
+
+#include <algorithm>
 #include <bit>
+#include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <type_traits>
 
 namespace wmoge::schema_tools::detail {
+
+    /** @brief Hash text like StringId. Empty text gives zero. */
     inline u64 hash_text(const Text& text) {
         u64 h = 14695981039346656037ull;
         for (char c : text) {
             h = (h ^ static_cast<u8>(c)) * 1099511628211ull;
         }
+
         return text.empty() ? 0 : h;
     }
 
-    inline Text cpp(Text s) {
+    /** @brief Convert a full schema name to a C++ name. */
+    inline Text to_cpp_name(Text s) {
         for (usize i = 0; (i = s.find('.', i)) != Text::npos; i += 2) {
             s.replace(i, 1, "::");
         }
+
         return s;
     }
 
-    inline unsigned aligned(unsigned n, unsigned a) {
+    /** @brief Round up to a multiple of a power of two. */
+    inline u32 align_up(u32 n, u32 a) {
         return (n + a - 1) & ~(a - 1);
     }
 
-    inline unsigned width(const Text& s) {
+    /** @brief Return the bytes of an integer type, or zero for other types. */
+    inline u32 get_integer_size(const Text& s) {
         if (s.size() < 2 || (s[0] != 'u' && s[0] != 'i')) {
             return 0;
         }
+
         const auto bits = s.substr(1);
         return bits == "8" ? 1 : bits == "16" ? 2 : bits == "32" ? 4 : bits == "64" ? 8 : 0;
     }
 
-    inline bool integer(const Text& text, const Text& type) {
-        const auto  bits  = width(type) * 8;
+    /** @brief Check for a decimal literal that fits an integer type. */
+    inline bool is_integer(const Text& text, const Text& type) {
+        const auto  bits  = get_integer_size(type) * 8;
         const usize first = text.starts_with('-') ? 1 : 0;
         if (!bits || (text.size() > first + 1 && text[first] == '0')) {
             return false;
         }
+
         const auto end = text.data() + text.size();
         if (type.front() == 'i') {
             i64  n{};
@@ -52,29 +68,49 @@ namespace wmoge::schema_tools::detail {
             return result.ec == std::errc{} && result.ptr == end
                    && (bits == 64 || (n >= -(i64{1} << (bits - 1)) && n < (i64{1} << (bits - 1))));
         }
+
         u64  n{};
         auto result = std::from_chars(text.data(), end, n);
         return result.ec == std::errc{} && result.ptr == end && (bits == 64 || n < (u64{1} << bits));
     }
 
-    // Compare using the declared representation. A double cannot distinguish adjacent 64-bit integers.
+    /** @brief Parse a complete decimal literal. Reject values that overflow or underflow to zero. */
     template<typename T>
-    bool valid_limits(const Attributes& attrs, const Text& type, const Text& value) {
-        auto parse = [&](const Text& text, T& out) {
-            if constexpr (std::is_integral_v<T>) {
-                if (!integer(text, type)) {
-                    return false;
-                }
-            }
-            const auto end    = text.data() + text.size();
+    bool parse_number(const Text& text, T& out) {
+        const char* end = text.data() + text.size();
+        if constexpr (std::is_integral_v<T>) {
             const auto result = std::from_chars(text.data(), end, out);
-            if constexpr (std::is_floating_point_v<T>) {
-                if (!std::isfinite(out)) {
+            return result.ec == std::errc{} && result.ptr == end;
+        } else {
+            if (text.empty() || text.find_first_not_of("0123456789.eE+-") != Text::npos) {
+                return false;
+            }
+
+            char* parsed = nullptr;
+            if constexpr (std::is_same_v<T, f32>) {
+                out = std::strtof(text.c_str(), &parsed);
+            } else {
+                out = std::strtod(text.c_str(), &parsed);
+            }
+
+            const bool is_zero = text.find_first_of("123456789") >= text.find_first_of("eE");
+            return parsed == end && std::isfinite(out) && (out != 0 || is_zero);
+        }
+    }
+
+    /** @brief Check limits and default in the declared type, because f64 cannot represent all 64-bit integers. */
+    template<typename T>
+    bool has_valid_limits(const Attributes& attrs, const Text& type, const Text& value) {
+        const auto parse = [&](const Text& text, T& out) {
+            if constexpr (std::is_integral_v<T>) {
+                if (!is_integer(text, type)) {
                     return false;
                 }
             }
-            return result.ec == std::errc{} && result.ptr == end;
+
+            return parse_number(text, out);
         };
+
         T low  = std::numeric_limits<T>::lowest();
         T high = std::numeric_limits<T>::max();
         if (attrs.contains("range")) {
@@ -83,33 +119,41 @@ namespace wmoge::schema_tools::detail {
                 return false;
             }
         }
+
         if (attrs.contains("min") && !parse(attrs.at("min")[0], low)) {
             return false;
         }
+
         if (attrs.contains("max") && !parse(attrs.at("max")[0], high)) {
             return false;
         }
+
         T step{};
         if (attrs.contains("step") && (!parse(attrs.at("step")[0], step) || step <= 0)) {
             return false;
         }
+
         T initial{};
         return (value.empty() || parse(value, initial)) && initial >= low && initial <= high;
     }
 
-    inline usize string_bytes(const Text& value) {
+    /** @brief Return the bytes of a string token without quotes and escapes. */
+    inline usize get_string_size(const Text& value) {
         usize bytes = 0;
         for (usize i = 1; i + 1 < value.size(); ++i) {
             if (value[i] == '\\') {
                 ++i;
             }
+
             ++bytes;
         }
+
         return bytes;
     }
 
-    inline bool valid_attributes(const Attributes& attrs, const Text& type, const Text& value) {
-        const bool numeric = width(type) || type == "f32" || type == "f64";
+    /** @brief Check the attributes of a field and its default against their limits. */
+    inline bool has_valid_attributes(const Attributes& attrs, const Text& type, const Text& value) {
+        const bool numeric = get_integer_size(type) || type == "f32" || type == "f64";
         for (const auto& [key, args] : attrs) {
             if (key == "was" || key == "category" || key == "name" || key == "unit") {
                 if (args.size() != 1 || !is_quoted(args[0]) || args[0].size() == 2 || (key == "unit" && !numeric)) {
@@ -120,12 +164,13 @@ namespace wmoge::schema_tools::detail {
                     return false;
                 }
             } else if (key == "max_length") {
-                if ((type != "array" && type != "string") || args.size() != 1 || !integer(args[0], "u32")) {
+                if ((type != "array" && type != "string") || args.size() != 1 || !is_integer(args[0], "u32")) {
                     return false;
                 }
+
                 u32 limit{};
                 std::from_chars(args[0].data(), args[0].data() + args[0].size(), limit);
-                if (type == "string" && string_bytes(value) > limit) {
+                if (type == "string" && get_string_size(value) > limit) {
                     return false;
                 }
             } else if (!args.empty()
@@ -140,44 +185,55 @@ namespace wmoge::schema_tools::detail {
                 return false;
             }
         }
+
         if (!numeric) {
             return true;
         }
+
         if (type == "f32") {
-            return valid_limits<f32>(attrs, type, value);
+            return has_valid_limits<f32>(attrs, type, value);
         }
+
         if (type == "f64") {
-            return valid_limits<f64>(attrs, type, value);
+            return has_valid_limits<f64>(attrs, type, value);
         }
-        return type.front() == 'i' ? valid_limits<i64>(attrs, type, value) : valid_limits<u64>(attrs, type, value);
+
+        return type.front() == 'i' ? has_valid_limits<i64>(attrs, type, value)
+                                   : has_valid_limits<u64>(attrs, type, value);
     }
 
+    /** @brief Resolves names and computes the layout of all types of a module. */
     struct Resolver {
-        std::set<Text>                 sections;
-        std::map<Text, Decl>           types;
-        std::map<Text, std::set<Text>> imports;
-        std::vector<Decl*>             sorted;
-        Text                           error;
+        std::set<Text>                 sections; ///< Settings sections in use.
+        std::map<Text, Decl>           types;    ///< Types by full name.
+        std::map<Text, std::set<Text>> imports;  ///< Directly imported files by importing file.
+        std::vector<Decl*>             sorted;   ///< Types after those they contain.
+        Text                           error;    ///< First error with its location. Empty on success.
 
+        /** @brief Find a type visible in the owner's file. Return null if it is missing or ambiguous. */
         Decl* lookup(const Decl& owner, const Text& name) {
             auto it = types.find(name.find('.') == Text::npos ? owner.space + "." + name : name);
             if (it != types.end() && (it->second.file == owner.file || imports[owner.file].contains(it->second.file))) {
                 return &it->second;
             }
+
             Decl* found = nullptr;
             for (auto& [key, d] : types) {
                 if (d.name == name && imports[owner.file].contains(d.file)) {
                     if (found) {
                         return nullptr;
                     }
+
                     found = &d;
                 }
             }
+
             return found;
         }
 
+        /** @brief Complete a field type and check its default. */
         bool resolve(Decl& owner, Shape& s, const Text& value) {
-            static const std::map<Text, unsigned> math_sizes = {
+            static const std::map<Text, u32> s_math_sizes = {
                 {"Vec2", 8},
                 {"Vec3", 12},
                 {"Vec4", 16},
@@ -190,11 +246,12 @@ namespace wmoge::schema_tools::detail {
                 {"EulerAngles", 12},
                 {"ColorSrgb8", 4}
             };
+
             const auto& n = s.name;
             s.signature   = n;
             s.cooked      = n == "bool" ? n : "::wmoge::" + n;
-            if (width(n) || n == "bool" || n == "f32" || n == "f64") {
-                s.size = s.alignment = width(n) ? width(n) : n == "bool" ? 1 : n == "f32" ? 4 : 8;
+            if (get_integer_size(n) || n == "bool" || n == "f32" || n == "f64") {
+                s.size = s.alignment = get_integer_size(n) ? get_integer_size(n) : n == "bool" ? 1 : n == "f32" ? 4 : 8;
                 if ((n == "f32" || n == "f64") && !value.empty()) {
                     const usize first = value.starts_with('-') ? 1 : 0;
                     if (value.size() > first + 1 && value[first] == '0'
@@ -202,6 +259,7 @@ namespace wmoge::schema_tools::detail {
                         return false;
                     }
                 }
+
                 if (n == "bool" && !value.empty() && value != "true" && value != "false") {
                     return false;
                 }
@@ -212,8 +270,8 @@ namespace wmoge::schema_tools::detail {
                 if (!value.empty()) {
                     return false;
                 }
-            } else if (math_sizes.contains(n)) {
-                s.size      = math_sizes.at(n);
+            } else if (s_math_sizes.contains(n)) {
+                s.size      = s_math_sizes.at(n);
                 s.alignment = n == "ColorSrgb8" ? 1 : 4;
                 if (!value.empty()) {
                     return false;
@@ -222,18 +280,21 @@ namespace wmoge::schema_tools::detail {
                 if (!value.empty() && !is_quoted(value)) {
                     return false;
                 }
+
                 s.size = 8;
                 if (s.count) {
                     if (!owner.attributes.contains("settings")) {
                         return false;
                     }
-                    if (string_bytes(value) > s.count) {
+
+                    if (get_string_size(value) > s.count) {
                         return false;
                     }
+
                     s.signature = "string<" + std::to_string(s.count) + ">";
                     s.kind      = "FixedString";
                     s.cooked    = "::wmoge::FixedString<" + std::to_string(s.count) + ">";
-                    s.size      = aligned(8 + s.count + 1, 8);
+                    s.size      = align_up(8 + s.count + 1, 8);
                     s.alignment = 8;
                 } else if (n == "string_id") {
                     s.cooked    = "::wmoge::StringId";
@@ -252,6 +313,7 @@ namespace wmoge::schema_tools::detail {
                 if (!value.empty()) {
                     return false;
                 }
+
                 s.size      = 8;
                 s.alignment = 4;
                 if (n == "entity") {
@@ -263,11 +325,12 @@ namespace wmoge::schema_tools::detail {
                     if (!target || target->kind != "asset") {
                         return false;
                     }
+
                     s.kind   = "Asset";
-                    s.target = target->full();
+                    s.target = target->get_full_name();
                     s.signature += "<" + s.target + ">";
-                    s.cooked              = "::wmoge::schema::AssetRef<::" + cpp(s.target) + ">";
-                    s.source              = "::wmoge::schema::AssetRefSource<::" + cpp(s.target) + ">";
+                    s.cooked              = "::wmoge::schema::AssetRef<::" + to_cpp_name(s.target) + ">";
+                    s.source              = "::wmoge::schema::AssetRefSource<::" + to_cpp_name(s.target) + ">";
                     s.contains_asset_refs = true;
                     s.args.clear();
                 }
@@ -276,21 +339,23 @@ namespace wmoge::schema_tools::detail {
                 if (!value.empty() || (n == "array" && child.name == "array") || !resolve(owner, child, {})) {
                     return false;
                 }
+
                 s.signature += "<" + child.signature + (s.count ? "," + std::to_string(s.count) : "") + ">";
                 s.dynamic             = child.dynamic;
                 s.contains_asset_refs = child.contains_asset_refs;
                 s.alignment           = child.alignment;
                 if (n == "optional") {
                     s.kind   = "Optional";
-                    s.size   = aligned(child.size + 1, s.alignment);
+                    s.size   = align_up(child.size + 1, s.alignment);
                     s.cooked = "::wmoge::schema::Optional<" + child.cooked + ">";
                     if (child.source != child.cooked) {
                         s.source = "std::optional<" + child.source + ">";
                     }
                 } else if (s.count) {
-                    if (s.count > 0x7fffffffu / child.size) {
+                    if (s.count > MAX_TYPE_SIZE / child.size) {
                         return false;
                     }
+
                     s.kind      = "Fixed";
                     s.size      = s.count * child.size;
                     auto suffix = ", " + std::to_string(s.count) + ">";
@@ -309,42 +374,51 @@ namespace wmoge::schema_tools::detail {
                 if (!d || d->kind == "asset" || d->attributes.contains("settings") || !layout(*d)) {
                     return false;
                 }
+
                 s.size                = d->size;
                 s.alignment           = d->alignment;
                 s.dynamic             = d->dynamic;
                 s.contains_asset_refs = d->contains_asset_refs;
-                s.target              = d->full();
+                s.target              = d->get_full_name();
                 s.signature           = s.target + "#" + std::to_string(d->hash);
-                s.cooked              = "::" + cpp(s.target);
+                s.cooked              = "::" + to_cpp_name(s.target);
                 if (d->split) {
                     s.source = s.cooked + "Source";
                 }
-                if (!d->enumeration()) {
+
+                if (!d->is_enumeration()) {
                     s.kind = "Record";
                 }
+
                 if (!value.empty()
-                    && (!d->enumeration() || std::none_of(d->members.begin(), d->members.end(), [&](const Member& m) {
-                           return m.name == value;
-                       }))) {
+                    && (!d->is_enumeration()
+                        || std::none_of(d->members.begin(), d->members.end(), [&](const Member& m) {
+                               return m.name == value;
+                           }))) {
                     return false;
                 }
             }
+
             if (s.source.empty()) {
                 s.source = s.cooked;
             }
+
             return true;
         }
 
+        /** @brief Compute layout and hash of a type after those it contains. */
         bool layout(Decl& d) {
             if (d.hash) {
                 return true;
             }
+
             if (d.busy) {
-                error = d.location + ": recursive type " + d.full();
+                error = d.location + ": recursive type " + d.get_full_name();
                 return false;
             }
+
             d.busy               = true;
-            Text       signature = d.kind + " " + d.full() + ":" + d.base;
+            Text       signature = d.kind + " " + d.get_full_name() + ":" + d.base;
             const bool settings  = d.attributes.contains("settings");
             if (settings) {
                 const auto& args = d.attributes.at("settings");
@@ -354,19 +428,23 @@ namespace wmoge::schema_tools::detail {
                     return false;
                 }
             }
+
             for (const auto& [key, args] : d.attributes) {
                 if (key == "settings") {
                     continue;
                 }
+
                 if (key != "was" || args.size() != 1 || !is_quoted(args.front())) {
                     return false;
                 }
             }
-            if (d.enumeration()) {
-                d.size = d.alignment = width(d.base);
+
+            if (d.is_enumeration()) {
+                d.size = d.alignment = get_integer_size(d.base);
                 if (!d.size || d.members.empty() || (d.kind == "flags" && d.base.front() != 'u')) {
                     return false;
                 }
+
                 u64           next     = d.kind == "flags" ? 1 : 0;
                 bool          overflow = false;
                 std::set<u64> seen;
@@ -375,11 +453,14 @@ namespace wmoge::schema_tools::detail {
                         if (overflow) {
                             return false;
                         }
+
                         m.value = d.base.front() == 'i' ? std::to_string(static_cast<i64>(next)) : std::to_string(next);
                     }
-                    if (!integer(m.value, d.base)) {
+
+                    if (!is_integer(m.value, d.base)) {
                         return false;
                     }
+
                     if (m.value.front() == '-') {
                         i64 v{};
                         std::from_chars(m.value.data(), m.value.data() + m.value.size(), v);
@@ -387,25 +468,27 @@ namespace wmoge::schema_tools::detail {
                     } else {
                         std::from_chars(m.value.data(), m.value.data() + m.value.size(), next);
                     }
+
                     if (!seen.insert(next).second || (d.kind == "flags" && !std::has_single_bit(next))) {
                         return false;
                     }
+
                     signature += ";" + m.name + "=" + m.value;
                     overflow = d.kind == "flags"       ? next == (u64{1} << 63)
-                               : d.base.front() == 'i' ? next == INT64_MAX
-                                                       : next == UINT64_MAX;
+                               : d.base.front() == 'i' ? next == static_cast<u64>(std::numeric_limits<i64>::max())
+                                                       : next == std::numeric_limits<u64>::max();
                     next     = d.kind == "flags" ? next << 1 : next + 1;
                 }
             } else {
                 for (auto& m : d.members) {
                     auto& s      = m.shape;
                     bool  editor = m.attributes.contains("editor_only");
-                    if (!resolve(d, s, m.value) || !valid_attributes(m.attributes, s.name, m.value)
+                    if (!resolve(d, s, m.value) || !has_valid_attributes(m.attributes, s.name, m.value)
                         || (!settings && m.attributes.contains("user"))
                         || (settings
                             && (editor
                                 || !(
-                                    width(s.name) || s.name == "bool" || s.name == "f32" || s.name == "f64"
+                                    get_integer_size(s.name) || s.name == "bool" || s.name == "f32" || s.name == "f64"
                                     || (s.name == "string" && s.count)
                                     || (!s.target.empty() && types.at(s.target).kind == "enum")
                                 )))
@@ -414,8 +497,10 @@ namespace wmoge::schema_tools::detail {
                             error = m.location + ": invalid type, default or attributes for " + m.name + " (" + s.name
                                     + ")";
                         }
+
                         return false;
                     }
+
                     d.split |= editor || s.cooked != s.source;
                     d.contains_asset_refs |= s.contains_asset_refs;
                     d.dynamic |= editor || s.dynamic;
@@ -423,24 +508,29 @@ namespace wmoge::schema_tools::detail {
                         d.order.push_back(&m);
                     }
                 }
+
                 std::stable_sort(d.order.begin(), d.order.end(), [](auto* a, auto* b) {
                     return a->shape.alignment > b->shape.alignment;
                 });
                 for (auto* m : d.order) {
                     auto& s     = m->shape;
                     d.alignment = std::max(d.alignment, s.alignment);
-                    m->offset   = aligned(d.size, s.alignment);
-                    if (m->offset > 0x7fffffffu || s.size > 0x7fffffffu - m->offset) {
+                    m->offset   = align_up(d.size, s.alignment);
+                    if (m->offset > MAX_TYPE_SIZE || s.size > MAX_TYPE_SIZE - m->offset) {
                         return false;
                     }
+
                     d.size = m->offset + s.size;
                     signature += ";" + m->name + ":" + s.signature + "@" + std::to_string(m->offset);
                 }
-                d.size = aligned(std::max(1u, d.size), d.alignment);
+
+                d.size = align_up(std::max(1u, d.size), d.alignment);
             }
+
             d.hash = hash_text(signature + ";" + std::to_string(d.size) + "/" + std::to_string(d.alignment));
             sorted.push_back(&d);
             return true;
         }
     };
+
 } // namespace wmoge::schema_tools::detail

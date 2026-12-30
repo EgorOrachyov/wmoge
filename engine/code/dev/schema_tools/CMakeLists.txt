@@ -9,7 +9,7 @@ endif()
 wmoge_add_module(
     NAME schema_tools DOMAIN dev
     PUBLIC_HEADERS include/wmoge/schema_tools/compiler.hpp include/wmoge/schema_tools/description.hpp
-    PRIVATE_SOURCES src/compiler.cpp src/parser.hpp src/resolver.hpp src/generator.hpp
+    PRIVATE_SOURCES src/compiler.cpp src/parser_internal.hpp src/resolver_internal.hpp src/generator_internal.hpp
     PUBLIC_DEPS core
     SCHEMAS ${schema_fixtures}
 )

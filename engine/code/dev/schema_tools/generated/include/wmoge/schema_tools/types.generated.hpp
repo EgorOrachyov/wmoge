@@ -6,6 +6,8 @@
 #include <wmoge/math/transform.hpp>
 #include <wmoge/math/color.hpp>
 #include <array>
+#include <cstddef>
+#include <type_traits>
 
 namespace sample { class Texture; }
 namespace sample {
