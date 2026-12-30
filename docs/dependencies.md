@@ -38,7 +38,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 
 ## Core integrations
 
-The [Core design](design/core.md) separates dependency evaluation from the runtime wrappers. Configure these targets from local sources. Their upstream build targets and install rules are excluded from the default build and SDK. Only consuming targets pull in compiled libraries. Preserve the license in each vendor directory and bundled notices when distributing code.
+The [Core design](design/core.md) separates dependency evaluation from the runtime wrappers. Configure these targets from local sources. Exclude upstream install rules. Only consuming targets pull in compiled libraries. WMOGE packages the client and headers for profiling-enabled configurations. Preserve the license in each vendor directory and bundled notices when distributing code.
 
 | CMake target under `wmoge::deps::` | Source and pin | License | Build and visibility |
 | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ The [Core design](design/core.md) separates dependency evaluation from the runti
 
 Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` overloads with a fallback for unknown values. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling.
 
-Review any public template dependency required by the hash or formatting wrappers. Supply headers, definitions, link requirements and licenses through the SDK when a public consumer is introduced. Tracy header exposure through `profile.hpp` is approved for profiling builds. The on-demand client follows `WG_BUILD_SHARED`. Use one client per process. Isolate and measure profiler memory and threading overhead. Shipping-only configuration skips the client. The dependency targets alone do not enable engine instrumentation.
+Review any public template dependency required by the hash or formatting wrappers. Supply headers, definitions, link requirements and licenses through the SDK when a public consumer is introduced. Tracy header exposure through `profile.hpp` is approved for profiling builds. The [on-demand client](development.md#cpu-profiling) follows `WG_BUILD_SHARED`. Use one client per process. Keep its bundled allocator and worker threads separate from engine accounting. WMOGE installs the client, public includes and license for instrumented configurations. Default Debug and Shipping consumers have no client dependency.
 
 ### Recoverable hash table reservation
 

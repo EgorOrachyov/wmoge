@@ -1,6 +1,19 @@
 include(CMakePackageConfigHelpers)
 set(package_dir lib/cmake/wmoge)
 set(exports wmoge_engine)
+if(_wmoge_profile_configs)
+    list(APPEND exports wmoge_dep_tracy)
+    install(TARGETS TracyClient EXPORT wmogeTargets
+        CONFIGURATIONS ${_wmoge_profile_configs}
+        RUNTIME DESTINATION bin/$<CONFIG>
+        LIBRARY DESTINATION lib/$<CONFIG>
+        ARCHIVE DESTINATION lib/$<CONFIG>)
+    install(DIRECTORY deps/tracy/public/ DESTINATION include/tracy
+        CONFIGURATIONS ${_wmoge_profile_configs}
+        FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h")
+    install(FILES deps/tracy/LICENSE DESTINATION licenses RENAME tracy.txt
+        CONFIGURATIONS ${_wmoge_profile_configs})
+endif()
 if(NOT WG_BUILD_SHARED)
     list(APPEND exports wmoge_dep_lz4)
 endif()

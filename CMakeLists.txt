@@ -8,7 +8,7 @@ include(cmake/wmoge_module.cmake)
 include(cmake/wmoge_modules.cmake)
 include(cmake/wmoge_dependencies.cmake)
 
-add_subdirectory(cmake/smoke/core)
+add_subdirectory(engine/code/runtime/core)
 add_subdirectory(cmake/smoke/compression)
 wmoge_resolve_modules()
 

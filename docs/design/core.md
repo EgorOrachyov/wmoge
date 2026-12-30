@@ -174,7 +174,7 @@ A designated consumer calls `log::flush()` explicitly. Call `LogSink::write(cons
 
 ## Profiling
 
-`profile.hpp` wraps Tracy directly when enabled. Use static names, no dynamic formatting and no required argument side effects. Keep scopes on their originating thread. Prefer batch and phase boundaries to per-object instrumentation.
+`profile.hpp` wraps Tracy directly when enabled. Use static, null-terminated names, no dynamic formatting and no required argument side effects. Place each function or named zone on its own source line. Keep scopes on their originating thread. Prefer batch and phase boundaries to per-object instrumentation.
 
 | Macro | Use |
 | --- | --- |
@@ -182,7 +182,7 @@ A designated consumer calls `log::flush()` explicitly. Call `LogSink::write(cons
 | `WG_PROFILE_SCOPE(name)` | Named lexical region |
 | `WG_PROFILE_FRAME()` | One marker per completed main application frame |
 | `WG_PROFILE_THREAD(name)` | Name a thread during initialization |
-| `WG_PROFILE_VALUE(name, value)` | Numeric plot sample |
+| `WG_PROFILE_VALUE(name, value)` | Numeric plot sample. Signed integers and smaller unsigned values use the signed 64-bit channel. Unsigned 64-bit values use double and may lose integer precision above 2?? |
 
 Use one on-demand client per process. Isolate, budget and measure its allocations and overhead with and without a connection. Defer allocation event forwarding, historical aggregation and overlay integration. RHI owns future GPU command scopes and timestamp handling.
 

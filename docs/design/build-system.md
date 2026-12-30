@@ -98,7 +98,7 @@ Preserve frame pointers in Debug and Development. Use precise floating-point sem
 
 Keep detection in standalone handwritten [`environment.hpp`](core.md#environment-and-values). Generate `wmoge/core/config.hpp` per configuration and include `environment.hpp` from it. Keep generated `export.hpp` independent. Define boolean switches as 0 or 1. Select exactly one of `WG_BUILD_DEBUG`, `WG_BUILD_DEVELOPMENT`, `WG_BUILD_SHIPPING`. Publish `WG_BUILD_SHARED` and `WG_ENABLE_` switches for `ASSERTS`, `PROFILING`, `MEMORY_TRACKING`, `VALIDATION`, `LOGGING`, `STATS` and `NON_RETAIL`.
 
-The [Core configuration contract](core.md#configuration-defaults) additionally calls for `WG_LOG_MIN_LEVEL` (0 for info, 1 for warnings, 2 for errors) and `WG_USE_TRACY` for backend selection. Generate these consistently for all consumers when integrating logging and profiling. Profiling initially requires Tracy. Exclude its headers and client when disabled.
+Resolve the [profiling option](../development.md#cpu-profiling) per configuration. Generate matching `WG_ENABLE_PROFILING` and `WG_USE_TRACY` values and propagate the same selection through the public Core dependency and SDK. Exclude Tracy headers and client linkage when disabled. The [Core configuration contract](core.md#configuration-defaults) also calls for `WG_LOG_MIN_LEVEL` (0 for info, 1 for warnings, 2 for errors) when integrating logging.
 
 ## 05. Third-party dependencies
 

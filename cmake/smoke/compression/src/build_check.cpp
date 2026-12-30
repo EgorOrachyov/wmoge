@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/compression/build_check.hpp>
+#include <wmoge/core/profile.hpp>
 
 #include <lz4.hpp>
 
@@ -19,6 +20,7 @@
 namespace wmoge::compression {
 
     bool build_check() noexcept {
+        WG_PROFILE_FUNCTION();
         return LZ4_versionNumber() == LZ4_VERSION_NUMBER;
     }
 

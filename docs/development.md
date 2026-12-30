@@ -24,7 +24,7 @@ cmake --build --preset windows-msvc-x64-development
 cmake --install build/windows-msvc-x64-development
 ```
 
-Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. The [Core dependency targets](dependencies.md#core-integrations) are available to source builds. They are excluded from the default linkage sample and its installed SDK. The build leaves the legacy `deps/CMakeLists.txt` inactive.
+Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. With [CPU profiling](#cpu-profiling) enabled, the sample also exercises the five Core profiling macros across the executable and engine boundary. The other [Core dependencies](dependencies.md#core-integrations) remain outside the sample and SDK. The build leaves the legacy `deps/CMakeLists.txt` inactive.
 
 ### Configurations and linkage
 
@@ -48,12 +48,21 @@ Register modules and list sources explicitly. Avoid globbing and directory disco
 | --- | --- |
 | `WG_BUILD_EDITOR`, `WG_BUILD_TOOLS`, `WG_BUILD_SAMPLES`, `WG_BUILD_TESTS` | Select workspace targets. Tests default to off. |
 | `WG_BUILD_SHARED` | Select shared or static linkage for WMOGE targets. |
+| `WG_ENABLE_PROFILING` | `AUTO` (default) enables Tracy in Development only. `ON` or `OFF` overrides all configurations of this build tree. |
 | `WG_ENABLE_UNITY_BUILD`, `WG_ENABLE_PCH` | Opt into unity builds or per-module precompiled headers. Both default to off. |
 | `WG_ENABLE_LTO`, `WG_ENABLE_SANITIZERS` | Optional Shipping link-time optimization or development sanitizer presets. |
 
 Keep [build outputs](design/build-system.md#09-presets-and-outputs) under `build/<preset>/`. Ordinary builds use committed portable generated C++ without running the corresponding generators. Regeneration and CI drift checks require matching host tools. When inputs change, run the planned `wmoge_generate` target and commit the regenerated files with their inputs. Keep build-specific artifacts out of Git.
 
 Keep all operations accessible directly through CMake. Provide lightweight Python 3.11+ wrappers under `scripts/` for preset-based builds, cleaning, installation and packaging.
+
+### CPU profiling
+
+Include `<wmoge/core/profile.hpp>` and use the [Core macros](design/core.md#profiling). Link `wmoge::engine` to inherit the generated settings and client requirements. In a shared Windows build, keep the matching `TracyClient.dll` beside the executable and engine DLL. Installed consumers can copy all runtime DLLs as in the [linkage sample](../samples/build_check/CMakeLists.txt).
+
+Use the [Tracy version pinned in the audit](dependencies.md#core-integrations). Start the instrumented application, then connect to `127.0.0.1` in the viewer or use `tracy-capture -a 127.0.0.1 -o .wmoge/session.tracy` after creating `.wmoge/`. Collection is on demand. The linkage sample exits quickly, so use a running workload for interactive capture. The client accepts local connections only. Discovery broadcasts, source transfer, system tracing and Tracy crash handling are disabled.
+
+Use a separate build and install directory for profiling-enabled Shipping diagnostics. For example, configure with `cmake --preset windows-msvc-x64-shipping -B build/profile-shipping -DWG_ENABLE_PROFILING=ON`, build with `cmake --build build/profile-shipping` and use `cmake --install build/profile-shipping --prefix build/profile-shipping/sdk`. Keep normal retail packages free of the client.
 
 ### Workspace and external games
 

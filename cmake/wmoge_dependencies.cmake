@@ -52,8 +52,6 @@ block()
     endif()
 endblock()
 
-# A Shipping-only tree has no profiler consumer. Multi-config builds can
-# configure the client without adding it to the default build or install.
-if(NOT "${_selected}" STREQUAL "Shipping")
+if(_wmoge_profile_configs)
     include(cmake/dependencies/tracy.cmake)
 endif()
