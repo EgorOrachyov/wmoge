@@ -1,5 +1,6 @@
 # CMake and local build trees
 build/
+!/.github/actions/build/
 cmake-build-*/
 # Existing legacy build tree
 /build-Debug/

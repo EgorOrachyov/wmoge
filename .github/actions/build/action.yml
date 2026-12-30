@@ -1,0 +1,44 @@
+name: Build WMOGE
+description: Build a repository preset, optionally run tests and check the installed SDK.
+inputs:
+  preset:
+    description: CMake preset
+    required: true
+  test:
+    description: Run CTest
+    default: 'false'
+  sdk:
+    description: Install and build the external consumer
+    default: 'false'
+  build-type:
+    description: Consumer configuration
+    default: Development
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+    - name: Configure and build
+      shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
+      run: |
+        cmake --preset "$PRESET"
+        cmake --build --preset "$PRESET"
+    - name: Run unit tests
+      if: inputs.test == 'true'
+      shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
+      run: ctest --preset "$PRESET" --output-on-failure --no-tests=error
+    - name: Check installed SDK
+      if: inputs.sdk == 'true'
+      shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
+        CONFIG: ${{ inputs.build-type }}
+      run: |
+        cmake --install "build/$PRESET"
+        cmake -S samples/build_check -B build/consumer-sdk -G Ninja \
+          -DCMAKE_BUILD_TYPE="$CONFIG" -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/build/$PRESET/install"
+        cmake --build build/consumer-sdk
