@@ -34,3 +34,9 @@ wmoge_add_module(
         src/validation.cpp
     PUBLIC_DEPS core di
 )
+
+if(WG_BUILD_TESTS)
+    add_executable(wmoge_rhi_tests tests/null_device_test.cpp)
+    target_link_libraries(wmoge_rhi_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
+    add_test(NAME wmoge_rhi_tests COMMAND wmoge_rhi_tests)
+endif()
