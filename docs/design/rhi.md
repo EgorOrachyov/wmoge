@@ -27,7 +27,7 @@
 | --- | --- |
 | Pass order, barrier generation, transient textures | `rdg` |
 | Pipeline variants, materials, per-frame scene data | `render` |
-| Shader language, compilation, C++ bindings | Shader toolchain |
+| Shader language, compilation, C++ bindings | [Shader toolchain](shaders.md) |
 | Windows | [Platform](platform.md#window-system) |
 
 Defer task shaders, ray tracing, variable rate shading, multisampling, memory aliasing, sparse resources, split passes and multiple GPUs until a consumer needs them.
@@ -40,6 +40,7 @@ Require Vulkan 1.3 and the features below. There is no fallback path. macOS runs
 | --- | --- |
 | Bindless | Runtime-sized, partially bound arrays that can be updated after binding, with non-uniform indexing of sampled textures |
 | Indirect drawing | Multi-draw, GPU-written draw count, first instance and draw parameters in shaders |
+| Shader data | Scalar block layout, so [shared structs](shaders.md#generated-code) match C++ |
 | Textures | BC compression and anisotropic filtering |
 
 Use the first suitable discrete GPU, then any other suitable one. Configuration can select a GPU by name. If none qualifies, `initialize` logs the missing features of each GPU and returns `Unsupported`. `DeviceCaps` reports limits and optional features. **Mesh shaders are optional.** Without them, creating a mesh shader returns `Unsupported`.

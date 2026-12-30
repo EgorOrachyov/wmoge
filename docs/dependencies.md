@@ -17,7 +17,8 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [filewatch](https://github.com/ThomasMonkman/filewatch) | `6280a46b8025` | Defer | Asset watches | MIT | Editor | Yes | STL and worker thread |
 | [freetype](https://github.com/freetype/freetype) | `bf6b17828df8` | Keep | Font rasterization | FTL or GPL-2.0 | UI | FTL with credit | FT_Memory |
 | [glfw](https://github.com/glfw/glfw) | `df7cc7475107` | Approved | Windows and input | Zlib | Platform | Yes | glfwInitAllocator |
-| [glslang](https://github.com/KhronosGroup/glslang) | `5e93d9e106b0` | Keep | Shader compilation | BSD-style + file notices | Tools | Review selected sources | Internal pools |
+| [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | Headers not vendored yet | Keep | HLSL to SPIR-V compilation | University of Illinois/NCSA | Tools | Loaded dynamically | Own allocations |
+| [glslang](https://github.com/KhronosGroup/glslang) | `5e93d9e106b0` | Defer | Shader compilation, replaced by DXC | BSD-style + file notices | Tools | Review selected sources | Internal pools |
 | [imgui](https://github.com/ocornut/imgui) | `157a76828ac4` | Keep | Editor widgets | MIT + bundled notices | Editor | Yes with notices | SetAllocatorFunctions |
 | [lua](https://github.com/walterschell/Lua) | `9869d08e90d6` | Defer | Lua 5.4.4 VM | MIT | Scripting plugin | Yes | lua_Alloc |
 | [luabridge](https://github.com/vinniefalco/LuaBridge) | `2018b253875d` | Defer | Lua bindings | MIT | Scripting plugin | Yes | VM only, audit C++ allocations |
@@ -56,6 +57,8 @@ Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` o
 The approved hash and formatting templates expose `unordered_dense` and `fmt` through the SDK. Link `wmoge::engine` to inherit their headers, definitions and linkage. The SDK includes both licenses. Tracy header exposure through `profile.hpp` is approved for profiling builds. The [on-demand client](development.md#cpu-profiling) follows `WG_BUILD_SHARED`. Use one client per process. Keep its bundled allocator and worker threads separate from engine accounting. WMOGE installs the client, public includes and license for instrumented configurations. Default Debug and Shipping consumers have no client dependency.
 
 Vulkan-Headers is approved for the [Vulkan plugin](design/rhi.md#implementation-and-lifetime). Vendor it with the RHI implementation and update `volk` to the matching version. Pin both here. Builds then need no Vulkan SDK.
+
+DXC compiles [shaders](design/shaders.md#compilation) in tools only. Its sources are too large to vendor, so `shader_tools` loads the library from the installed Vulkan SDK. Vendoring its interface headers `dxcapi.h` and `WinAdapter.h` is approved. Add them with their license when implementing `shader_tools` and record the pin and the minimum DXC version here.
 
 ### Recoverable hash table reservation
 

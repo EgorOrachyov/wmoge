@@ -114,9 +114,10 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 | `serialization` | Runtime serialization | core, di, io, schema |
 | L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, di, io, schema, serialization |
 | L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
+| L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, di, rhi, jobs |
-| L3 | `render` | Rendering, mesh, material, texture and shader definitions | core, di, math, jobs, asset, rhi, rdg |
+| L3 | `render` | Rendering, mesh, material, texture and shader definitions | core, di, math, jobs, asset, shader, rhi, rdg |
 | L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
 | L3 | `physics` | Physics contracts | core, di, math, asset |
 | L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
@@ -300,7 +301,7 @@ flowchart LR
 - Extraction systems in `simulation` update a persistent render scene per world at explicit synchronization points. Maintain persistent GPU scene data with incremental uploads. Support multiple cameras, viewports and render targets. Reuse the renderer for editor views and previews.
 - Compose a configurable C++ pipeline from rendering features. Plugins may register features and RDG passes without changing the engine `JobGraph`. [RDG](design/rdg.md) tracks dependencies between passes and manages barriers and temporary resources.
 - Drive rendering from the GPU with bindless textures, large shared buffers, compute shaders, GPU culling and indirect draws. Bind buffers and shader writes through [descriptor sets](design/rhi.md#binding). Use a dedicated scratch uploader for asynchronous transfers. Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
-- Compile shaders offline and generate reflection data and C++ bindings. Support data-driven materials authored with graphs. Select the shader language during cross-platform toolchain design and the rendering path during renderer design.
+- Write engine shaders in HLSL and [compile them offline](design/shaders.md). Generate C++ bindings from their declarations. Users author materials, particles and screen effects as graphs, from which tools generate HLSL. The runtime never compiles shaders. Select the rendering path during renderer design.
 - Use the low-level RHI with Vulkan first. Accommodate DirectX 12 and Metal as needed. Support quality profiles and hardware capability tiers. Defer optional ray tracing.
 
 Design the RHI for explicit synchronization, capability discovery, descriptor indexing, indirect draws, multithreaded recording, asynchronous transfers and profiling. Support optional mesh shaders. Evaluate variable rate shading and work graphs separately. Isolate platform assumptions and make resource limits configurable. The [RHI design](design/rhi.md) defines the hardware requirements and API. After a [device loss](design/rhi.md#device-loss), let systems save critical data, then shut down normally.

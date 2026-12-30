@@ -20,6 +20,8 @@ GLFW needs a C compiler and, on Linux, the X11 development packages (`libx11`, `
 
 Running the Vulkan backend needs a driver that meets the [hardware requirements](design/rhi.md#hardware-requirements). Building it needs no Vulkan SDK. Install the SDK or the Vulkan validation layers separately to check API use in Debug and Development.
 
+**Compiling shaders needs the Vulkan SDK**, which contains a DXC that produces SPIR-V. The DXC of the Windows SDK cannot. Generated C++ and HLSL files are committed, so changes to C++ code alone do not need it. See the [shader toolchain](design/shaders.md#compilation).
+
 Run `cmake --list-presets` from a shell with the compiler and Ninja on PATH. On Windows use an x64 developer shell. For example, build and install the minimal linkage sample with
 
 ```sh
