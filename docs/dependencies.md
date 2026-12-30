@@ -16,12 +16,12 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [dynalo](https://github.com/maddouri/dynalo) | `3eac39f99eea` | Replace | Plugin loading | MIT | Excluded | Yes | Throwing wrapper, prefer platform API |
 | [filewatch](https://github.com/ThomasMonkman/filewatch) | `6280a46b8025` | Defer | Asset watches | MIT | Editor | Yes | STL and worker thread |
 | [freetype](https://github.com/freetype/freetype) | `bf6b17828df8` | Keep | Font rasterization | FTL or GPL-2.0 | UI | FTL with credit | FT_Memory |
-| [glfw](https://github.com/glfw/glfw) | `df7cc7475107` | Keep | Windows and input | Zlib | Platform | Yes | glfwInitAllocator |
+| [glfw](https://github.com/glfw/glfw) | `df7cc7475107` | Approved | Windows and input | Zlib | Platform | Yes | glfwInitAllocator |
 | [glslang](https://github.com/KhronosGroup/glslang) | `5e93d9e106b0` | Keep | Shader compilation | BSD-style + file notices | Tools | Review selected sources | Internal pools |
 | [imgui](https://github.com/ocornut/imgui) | `157a76828ac4` | Keep | Editor widgets | MIT + bundled notices | Editor | Yes with notices | SetAllocatorFunctions |
 | [lua](https://github.com/walterschell/Lua) | `9869d08e90d6` | Defer | Lua 5.4.4 VM | MIT | Scripting plugin | Yes | lua_Alloc |
 | [luabridge](https://github.com/vinniefalco/LuaBridge) | `2018b253875d` | Defer | Lua bindings | MIT | Scripting plugin | Yes | VM only, audit C++ allocations |
-| [lz4](https://github.com/lz4/lz4) | `65cd0beb6a43` | Keep | Block codec 1.9.4 | BSD-2-Clause | Compression | Yes | Caller buffers or LZ4_USER_MEMORY_FUNCTIONS |
+| [lz4](https://github.com/lz4/lz4) | `65cd0beb6a43` | Approved | Block codec 1.9.4 | BSD-2-Clause | Compression | Yes | Caller buffers or LZ4_USER_MEMORY_FUNCTIONS |
 | [magicenum](https://github.com/Neargye/magic_enum) | `cd16e21cb251` | Approved | Enum names | MIT | Core | Yes | Private view conversion, avoid allocating helpers |
 | [openalsoft](https://github.com/kcat/openal-soft) | `60552231b92e` | Defer | Spatial audio | LGPL v2 family | Audio plugin | Hold for relinking review | Internal allocations |
 | [rapidyaml](https://github.com/biojppm/rapidyaml) | `a716a23203c9` | Keep | Descriptor parsing | MIT + c4core | Tools | Yes with notices | Callbacks |
@@ -46,6 +46,7 @@ The [Core design](design/core.md) separates dependency evaluation from the runti
 | `unordered_dense` | [v5.5.0](https://github.com/martinus/unordered_dense/tree/c7c88e03668c376117887863051a49937fac1c74), `c7c88e03668c376117887863051a49937fac1c74` | [MIT](../deps/unordered_dense/LICENSE) | Header-only. Full upstream tree, local changes below |
 | `fmt` | [12.2.1](https://github.com/fmtlib/fmt/tree/208219daff58f2a7438f6931cc2ddc358acf33ef), `208219daff58f2a7438f6931cc2ddc358acf33ef` | [MIT](../deps/fmt/LICENSE) | Static, PIC, C++20. Unmodified headers, sources, CMake support, README, change log and license |
 | `tracy` | [v0.15.1](https://github.com/wolfpld/tracy/tree/460c346d4ffae20469ce628e102ba13aace947e7), `460c346d4ffae20469ce628e102ba13aace947e7` | [BSD-3-Clause](../deps/tracy/LICENSE) | Unmodified `public/` client tree, client CMake entry point, version and option helpers, package template and license |
+| `xxhash` | [v0.8.4](https://github.com/Cyan4973/xxHash/tree/c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0), `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` | BSD-2-Clause | Approved, not yet vendored. Unmodified `xxhash.h` and license only. Header-only, private to the Core [checksum](design/core.md#checksums) source |
 
 Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` overloads with a fallback for unknown values. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling.
 

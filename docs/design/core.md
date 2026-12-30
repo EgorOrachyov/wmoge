@@ -6,7 +6,7 @@
 
 `core` is one L0 runtime module under `engine/code/runtime/core/`. It has no engine dependencies. Public headers live under `include/wmoge/core/` and share namespace `wmoge`. Use the same API in the engine, plugins, tools and external games. Export compiled entry points through `WG_ENGINE_API`. The following contracts describe the target design. [Dependency decisions](../dependencies.md#core-integrations) distinguish selected integrations from candidates.
 
-Core supplies values, storage, generic ownership and diagnostics. Keep native memory, debugger, emergency output and termination primitives private under `src/`. Public OS services, clocks and threads belong to Platform, scheduling to Jobs, math and SIMD to Math, service composition to DI and GPU instrumentation to RHI. Resource owners decide residency, retention and retirement.
+Core supplies values, storage, generic ownership and diagnostics. Keep native memory, debugger, emergency output and termination primitives private under `src/`, apart from the [`report_emergency`](#errors-and-emergency-diagnostics) entry point. Public OS services, clocks and threads belong to Platform, scheduling to Jobs, math and SIMD to Math, service composition to DI and GPU instrumentation to RHI. Resource owners decide residency, retention and retirement.
 
 ```mermaid
 flowchart TD
@@ -88,6 +88,8 @@ use_buffer(result.value());
 
 Fatal handling guards against recursion, gathers available context into bounded stack storage, attempts native output without unbounded waits, interrupts an attached debugger in diagnostic builds and terminates if execution continues. Recursive failure takes the shortest termination path. Never depend on heap allocation, normal logging, unwinding or application shutdown. Strip expression text, locations and unnecessary details in Shipping. Required bounds, capacity and input checks remain active.
 
+`emergency.hpp` exposes `report_emergency(StringView)` for the [Platform crash handler](platform.md#crash-handling). It writes one bounded message through the same native output and returns. It must be safe inside a signal or exception handler, so it never allocates, formats, waits on locks or terminates. Ordinary code uses logging instead.
+
 ## Containers and ownership
 
 Use [typed storage and lifetime utilities](memory.md#typed-storage) and the [runtime container rules](../coding-style.md#runtime-containers). Constructors bind dependencies without heap allocation. Allocators outlive their owners. Synchronize structural mutation externally and publish stable read phases. Copying a view or handle never transfers ownership. Prefer values and pools. Defer `ScopedPtr<T>` until a consumer justifies exclusive heap ownership.
@@ -118,6 +120,21 @@ Use `contains`, `find`, `remove` and iteration. Map `get` requires presence. Omi
 
 The [backend evaluation](../dependencies.md#core-integrations) must cover both values and index storage. In particular, `try_reserve` must preserve the original table on allocation failure without exceptions. The physical layout and general-purpose hash algorithm remain open.
 
+### Completion queues
+
+`containers/completion_queue.hpp` exposes `CompletionQueue<T>` for a trivially copyable completion record. It delivers results from many producer threads to one consumer. [IO](io.md#asynchronous-requests) and [Jobs](jobs.md#background-tasks) share it.
+
+| Operation | Contract |
+| --- | --- |
+| `initialize(desc)` | Allocate the fixed capacity and set an optional notification function |
+| `try_reserve(count)` | Producer side. Reserve space for future results or change nothing |
+| `publish(value)` | Producer side. Consume one reservation. Never fails or waits for the consumer |
+| `poll(destination)` | Copy available results into a span and return their count. Release their space |
+| `wait(timeout)` | Block until a result is available. Never call it from a job or frame work |
+| `drain(visitor)` | Wait until every reservation is published and polled. Hand each result to the visitor so its owner can release what it holds |
+
+Use a mutex and condition variable. Call the notification function after publishing, outside the lock. The object cannot be copied or moved. Destroying it with outstanding reservations is fatal in every build. One thread at a time may consume.
+
 ## Strings and identity
 
 Apply the [UTF-8 and identity rules](../coding-style.md#strings-and-identity). Count bytes throughout. Keep dynamic runtime strings, interning and Unicode processing outside the initial API.
@@ -134,6 +151,12 @@ Apply the [UTF-8 and identity rules](../coding-style.md#strings-and-identity). C
 **StringId algorithm.** Empty input maps to zero. For nonempty input start at `14695981039346656037`, XOR each unsigned byte into the accumulator, then multiply by `1099511628211` modulo 2⁶⁴ (FNV-1a 64). Hash exact bytes without case conversion, normalization or the literal terminator. Reject a nonempty name mapping to zero. Keep the same algorithm across tooling, constant evaluation and runtime. Version it with cooked formats.
 
 ID construction retains no text and requires no registration, locks or allocation. Reject known collisions during cooking with both origins. Compare original bytes when untrusted text requires exact identity. Display the numeric hash when names are unavailable. Keep table hashing and content fingerprints independent.
+
+## Checksums
+
+`checksum.hpp` exposes `u64 compute_checksum(Span<const byte>)`, the 64-bit XXH3 hash with seed zero. The result is identical on all platforms and may be persisted. Empty input is valid. Hash the stored bytes, before any decompression or parsing.
+
+Use it to detect accidental damage in packages, saves and [rebuildable files](io.md#safe-writes). It offers no protection against deliberate changes. Keep it separate from `Hash<K>` for tables, `StringId` for names and content fingerprints for cache keys, which need stronger collision resistance. Keep xxHash private to one source file. Defer incremental hashing.
 
 ## Handles and typed pools
 

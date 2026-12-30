@@ -33,7 +33,7 @@ Keep one authoritative location per decision. Use concise American English, GitH
 | This handbook and [C++ style](coding-style.md) | Design process, layout, language and source conventions |
 | [Architecture](architecture.md) and [Development](development.md) | Engine architecture and, separately, build, validation and CI conventions |
 | [References](references.md) | Shared research, presentations and sources of architectural inspiration |
-| [Build system](design/build-system.md), [Core](design/core.md), [Memory](design/memory.md), [Math](design/math.md) and [DI](design/di.md) | Living subsystem designs under `docs/design/` |
+| [Build system](design/build-system.md), [Core](design/core.md), [Memory](design/memory.md), [Math](design/math.md), [DI](design/di.md), [Platform](design/platform.md), [IO](design/io.md), [Jobs](design/jobs.md) and [Compression](design/compression.md) | Living subsystem designs under `docs/design/` |
 | [AGENTS.md](../AGENTS.md) | AI development instructions and approval rules |
 
 Group related features in one design. Cover overview, goals, non-goals, requirements, architecture, public API, data structures, ownership and lifetime, thread safety, error handling, performance, dependencies, optional testing notes and references. Omit irrelevant sections. Embed important decisions with status, context, choice, rationale, alternatives and consequences. Avoid standalone records for every decision.

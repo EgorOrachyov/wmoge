@@ -1,0 +1,158 @@
+# IO
+
+[Architecture](../architecture.md#runtime-layers) · [Platform](platform.md) · [DI](di.md) · [Runtime contract](../engineering.md#runtime-contract)
+
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope and dependencies
+
+`io` is one L1 runtime module under `engine/code/runtime/io/` and depends on `core`, `di` and `platform`. It owns every file handle in the engine. It maps virtual paths to native ones and performs budgeted asynchronous reads and safe file replacement. Public headers live under `include/wmoge/io/` and use namespace `wmoge::io`.
+
+| Header | Type | Responsibility |
+| --- | --- | --- |
+| `path.hpp` | Free functions | Virtual path validation, joining and splitting |
+| `file_system.hpp` | `FileSystem` service | Roots, open files, metadata and blocking operations |
+| `async_io.hpp` | `AsyncIo` service | Requests, scheduling and IO threads |
+| `completion.hpp` | `Completion`, `CompletionQueue` | Result record and its [Core queue](core.md#completion-queues) |
+| `io_services.hpp` | — | [Service declaration and registration](di.md#module-integration) |
+
+`io` moves bytes and knows nothing about their meaning.
+
+| Concern | Owner |
+| --- | --- |
+| Packages, manifest, residency and the DDC adapter | `asset` and development modules |
+| Decompression | `compression`, scheduled by the consumer |
+| Parsing and structured streams | `serialization` |
+| File watching | Development modules |
+
+Defer memory mapping, unbuffered access, partial asynchronous writes and network files.
+
+## Virtual paths
+
+A path names a root and a location inside it, such as `engine:/shaders/sky.hlsl` or `user:/saves/slot_1.sav`. Each root maps to exactly one native folder. There is no search order or overlay. Mods and patches need an explicit mechanism above `io`, such as the [asset manifest](../architecture.md#asset-manifest-and-loading).
+
+| Root | Usual location | Access |
+| --- | --- | --- |
+| `engine` | Engine content | Read |
+| `project` | Game content | Read, write in tools |
+| `user` | Settings and saves | Read, write |
+| `cache` | Rebuildable data and logs | Read, write |
+
+`add_root(desc)` registers a lowercase name, an absolute native folder and an access mode. Applications define the set, with room for 64 roots. Plugins use their content namespace as the name. Tools add a root for a folder given on the command line, so native paths never spread into other modules. `remove_root(name)` requires that no file from it is open and no request refers to it. A mutex protects the table, which is read only when a path is resolved.
+
+Validate every path in all builds. Reject missing or unknown roots, empty segments, `.` and `..`, backslashes, control characters, extra colons and names that Windows reserves, on every platform. A valid path therefore cannot leave its root by spelling. This is not a sandbox, because symbolic links are followed.
+
+Paths are [case-preserving UTF-8](../coding-style.md#strings-and-identity). Windows and usually macOS accept a wrong case that fails on Linux. In Debug and Development on those systems, compare the path below the root with its stored spelling when opening a file or reading its information. Return `NotFound` on a mismatch and log both spellings. Shipping skips the check. Native paths are limited to 1,024 UTF-8 bytes in a stack buffer. Longer ones fail with `OutOfCapacity`.
+
+## Files and blocking operations
+
+`FileSystem` keeps open files in a fixed pool of 256 by default and returns a `FileHandle`. Files are opened for reading. All reads take an explicit offset, so there is no shared cursor and one file can serve many threads.
+
+| Operation | Contract |
+| --- | --- |
+| `open(path)`, `close(file)` | Closing with outstanding requests is a programming error, enforced in every build |
+| `get_size(file)` | Size when opened |
+| `read(file, offset, destination)` | Fill the whole destination or fail |
+| `get_info(path)` | Type, size and modification time. `NotFound` is an ordinary result |
+| `write_file(path, data, durability)` | [Replace the whole file safely](#safe-writes) |
+| `enumerate(path, visitor)` | Visit one folder. Order is unspecified, so tools sort for deterministic output |
+| `create_directories`, `rename`, `remove_file`, `remove_directory` | Only empty folders can be removed |
+
+These calls block. Use them during startup, in tools and on dedicated background threads, never in frame work or on job workers. Development builds flag violations through the same execution context as [forbidden allocations](memory.md#tracking-and-bootstrap).
+
+## Asynchronous requests
+
+```cpp
+const io::ReadDesc desc{
+    .file        = package,
+    .offset      = entry.offset,
+    .destination = staging.as_span(),
+    .priority    = io::Priority::Normal,
+    .queue       = &m_completions,
+    .user_data   = asset_index,
+};
+WG_TRY(m_async_io.submit(desc));
+
+// Later, at a safe point.
+std::array<io::Completion, 32> completions;
+const usize count = m_completions.poll(completions);
+```
+
+`AsyncIo` accepts three operations.
+
+| Operation | Result |
+| --- | --- |
+| `ReadDesc` | Fills the destination completely or fails. Keep long-lived packages open and read ranges from them |
+| `OpenDesc` | Opens a path on an IO thread and returns the handle and size. Use for loose development files |
+| `WriteFileDesc` | Replaces a whole file safely |
+
+**Submission.** Requests live in a fixed pool of 4,096 by default. `submit` accepts one descriptor or a batch, optionally returns `IoRequestHandle` values and never blocks on disk. It reserves a request slot and a place in the completion queue. If either is unavailable, it returns `OutOfCapacity` and submits nothing from the batch. Any thread may submit.
+
+**Memory.** Callers provide all buffers and paths. Copy the path at submission. The destination or source belongs to `io` until the completion is polled. Do not read, move or free it earlier, even after cancelling.
+
+**Completion.** Every accepted request produces exactly one `Completion` with the handle, status, byte count, `user_data` and any opened file. Because space was reserved, publishing never blocks or loses results. Order can differ from submission. Polling releases the request and invalidates its handle.
+
+Each consumer owns a `CompletionQueue` with a fixed capacity and polls it from one thread at a time. When the queue is full, the consumer keeps its own backlog and submits again after polling. This makes each system bound its outstanding work. Tools can call `wait(timeout)`. An optional notification function runs on the IO thread after publishing so that `jobs` can signal an external completion node. It must be short and must not block, submit or poll.
+
+**Cancellation.** `cancel(handle)` is a request. Queued work completes as `Cancelled`. A read in progress stops at its next chunk boundary or finishes normally. A file replacement that has started runs to its end. In all cases wait for the completion before reusing memory. Cancelling an already completed request does nothing. `set_priority(handle, priority)` affects chunks that have not started.
+
+## Scheduling
+
+Dedicated [Platform threads](platform.md#threads) perform blocking operations. Four threads with 256 KiB stacks are the default and two are the minimum. They are independent of job workers, so a slow disk cannot stall frame work.
+
+- Split reads into chunks of at most 1 MiB. Threads choose the next chunk by priority, then submission order. An urgent read therefore waits for one chunk rather than a whole file.
+- Priorities are `High` for audio and imminent needs, `Normal` for streaming and `Low` for prefetching. `Low` can occupy at most half the threads. After 16 consecutive higher-priority chunks, serve one waiting lower-priority chunk to prevent starvation.
+- An optional byte rate limits `Normal` and `Low` together. `High` ignores the limit but consumes from it.
+- Replace files with the same path one at a time in submission order, regardless of priority, so an older save can never overwrite a newer one. Different files can proceed in parallel.
+- File replacement may occupy all threads but one, so a slow flush cannot block every read.
+
+One mutex protects the queues, held only to take or publish work and never during a disk operation. Requests are large enough that contention should not matter. Measure before replacing it.
+
+**Native reads.** Use `pread` on Linux and macOS. On Windows, open files with `FILE_FLAG_OVERLAPPED` and give each thread its own event to wait on. Ordinary synchronous handles serialize all reads of one file, which would defeat multiple threads on a package. Retry interrupted and partial reads. Use the OS file cache. Use extended-length paths on Windows.
+
+A native queue such as IOCP or io_uring can replace the threads behind the same API if measurements show that thread count limits throughput.
+
+## Safe writes
+
+Blocking and asynchronous writes share one sequence. The caller selects a `Durability`.
+
+1. Write a uniquely named temporary file in the destination folder.
+2. For `Durable`, flush its contents to the device. Close it.
+3. Atomically rename it over the destination. For `Durable`, flush the folder where the OS supports it.
+
+| Durability | Use | Guarantee |
+| --- | --- | --- |
+| `Durable` (default) | Saves, settings and authored files | The complete old or new contents survive a process crash and power loss, as far as the file system and device honor flushes |
+| `Rebuildable` | Derived data such as DDC entries | The same after a process crash. Power loss can leave missing or damaged contents, so readers must validate them with a checksum and rebuild |
+
+On failure, remove the temporary file and leave the original untouched. A crash can leave a stray temporary file, which its owner may delete later. Retry briefly on Windows when another program, such as a virus scanner, holds the file.
+
+Ordering covers asynchronous requests to one path within a process. Do not mix them with blocking writes to the same file. The folder must exist and its root must be writable. The source buffer must stay unchanged until completion, so take a snapshot of live game state first. This protects against interrupted writes only. Save formats need their own versioning and checksums.
+
+## Failures and lifetime
+
+Return `NotFound`, `AccessDenied`, `EndOfData`, `DiskFull`, `Cancelled` or a general device failure. Absence and cancellation are not logged. Log other failures once with the virtual path and native error. Never retry failed reads automatically, except for interruptions.
+
+`AsyncIo` depends on `FileSystem`. Both preallocate during `initialize` and allocate nothing afterwards. Consumers shut down first, following [DI order](di.md#lifecycle). Each cancels its requests with `cancel_all(queue)` and drains its queue before destroying it. `io::drain(queue, file_system)` wraps the Core operation, discards the results and closes any file whose open completed unclaimed. A consumer that polls a cancelled open must still check for a returned file and close it. Destroying a queue with outstanding requests is fatal in every build. `AsyncIo` then rejects new work, finishes active operations and joins its threads.
+
+Report queue depth, latency per priority, bytes read and thread utilization through [Core profiling](core.md#profiling).
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Dedicated IO threads behind an asynchronous API | One portable implementation with simple cancellation. Each active operation occupies a thread | Native queues reach greater depth with fewer threads but need separate code per OS, and io_uring is often disabled |
+| Named roots without overlay | A path has one meaning and needs no search | Layered folders ease overrides but make results depend on mount order. Native paths expose install locations |
+| Asynchronous whole-file replacement | Saves neither stall frames nor end up half written | Blocking saves can stall. General asynchronous writes leave partial files and ordering to callers |
+| Explicit reads without mapping | Disk access is scheduled, budgeted and returns errors | Mapping saves copies but can stall any thread and turns disk errors into crashes |
+| Completion queues with reserved space | Completions are never lost and never block IO threads. Consumers must size their queues | Callbacks run consumer code on IO threads. Polling individual requests scales poorly |
+| Caller-provided buffers | Reads go directly to their destination and memory stays in the consumer's budget | Buffers from `io` would add copies and hidden ownership |
+| Priorities with chunked reads | Urgent reads wait for one chunk at most when all threads are busy | A reserved thread responds faster but is mostly idle. A single queue lets large loads delay audio |
+| Ordering per path, optional flush | The last submitted save wins, while cache writes run in parallel without flushing. Cache readers must validate | Always flushing makes cooking many small files slow. A single global order also blocks unrelated files |
+| Case check in development builds | Finds portability mistakes on the main development platform at a small cost per open | Requiring lowercase breaks original source names. Checking only in tools misses paths in code |
+
+## References
+
+- [Synchronous and asynchronous IO on Windows](https://learn.microsoft.com/en-us/windows/win32/fileio/synchronous-and-asynchronous-i-o)
+- [`pread`](https://man7.org/linux/man-pages/man2/pread.2.html)
+- [`rename`](https://man7.org/linux/man-pages/man2/rename.2.html)

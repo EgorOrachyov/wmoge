@@ -105,10 +105,10 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L0 Foundation | [`core`](design/core.md) | [Memory](design/memory.md), containers, identity, diagnostics, profiling API, allocation-free helpers, private native primitives | — |
 | L0 | [`math`](design/math.md) | Conventions, value types, geometry, color, random, SIMD | core |
 | L0 | [`di`](design/di.md) | Service registration and construction | core |
-| L1 Platform and execution | `platform` | OS services, windows, raw input, timing, threads, headless support | core, di |
-| L1 | `io` | Virtual filesystem and native async IO independent of jobs | core, di, platform |
-| L1 | `jobs` | Workers, scheduling and JobGraph execution | core, di, platform |
-| L1 | `compression` | Codec adapters | core, di |
+| L1 Platform and execution | [`platform`](design/platform.md) | OS services, windows, raw input, timing, threads, headless support | core, di |
+| L1 | [`io`](design/io.md) | Virtual filesystem and async IO on dedicated threads, independent of jobs | core, di, platform |
+| L1 | [`jobs`](design/jobs.md) | Workers, scheduling and JobGraph execution | core, di, platform |
+| L1 | [`compression`](design/compression.md) | Block compression through codec adapters | core, di |
 | L1 | `rhi` | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
 | L2 Data and resources | `schema` | Runtime type and layout information | core, di, math |
 | L2 | `serialization` | Runtime serialization | core, di, io, schema |
@@ -258,7 +258,7 @@ Support fixed and variable steps, including multiple simulation ticks before ext
 
 ### Background work
 
-Share workers initially across frame and background work with High, Normal and Low priorities. Protect frame work, cap background concurrency and prevent starvation. Budget IO bandwidth, decompression, integration and uploads. Support asynchronous IO completions, dedicated real-time audio where required and an optional render thread. Allow parallel render preparation and command recording in either render mode.
+Give background work [dedicated workers with a fixed budget](design/jobs.md#workers-and-scheduling) in games, so it cannot delay frames. The editor and tools may share workers between both. Order each kind by High, Normal and Low priority and prevent starvation. Revisit the split with measurements. Budget IO bandwidth, decompression, integration and uploads. Support asynchronous IO completions, dedicated real-time audio where required and an optional render thread. Allow parallel render preparation and command recording in either render mode.
 
 Use typed pooled request handles until consumption or release. Check for leaks. Default to completion queues, with polling, callbacks or continuations where appropriate. Defer futures. Publish at safe points and wait for cancellation acknowledgment before reclaiming storage.
 
