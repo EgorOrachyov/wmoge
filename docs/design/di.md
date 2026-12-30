@@ -15,6 +15,7 @@ Exclude scopes, transient or lazy services, setter injection, provider collectio
 | Header | Type | Responsibility |
 | --- | --- | --- |
 | `service_traits.hpp` | `ServiceTraits<T>` | Stable identity of a contract |
+| `service_binding.hpp` | `Maybe<T>` | Optional dependency marker and type-erased binding operations. Included by the registry |
 | `service_registry.hpp` | `ServiceRegistry` | Temporary bindings, roots and startup values |
 | `service_container.hpp` | `ServiceContainer` | Validation, ordering, storage and object lifetime |
 | `service_lifecycle.hpp` | `ServiceLifecycle` | Initialization, rollback and shutdown |
@@ -151,7 +152,7 @@ registry.release();
 run(container.get<render::Renderer>());
 ```
 
-Declare the lifecycle after the container so that automatic destruction shuts services down before destroying them, including on early return.
+Declare the lifecycle after the container so that automatic destruction shuts services down before destroying them, including on early return. Destroying a container while its services are still running is fatal in every build.
 
 ## Ownership and constraints
 

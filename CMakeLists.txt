@@ -13,6 +13,7 @@ if(WG_BUILD_TESTS)
 endif()
 
 add_subdirectory(engine/code/runtime/core)
+add_subdirectory(engine/code/runtime/di)
 add_subdirectory(cmake/smoke/compression)
 wmoge_resolve_modules()
 
