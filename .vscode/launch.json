@@ -1,4 +1,14 @@
 {
     "version": "0.2.0",
-    "configurations": []
+    "configurations": [
+        {
+            "name": "WMOGE Core tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build Core tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_core_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
+        }
+    ]
 }

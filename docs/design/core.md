@@ -133,7 +133,7 @@ The [backend evaluation](../dependencies.md#core-integrations) must cover both v
 | `wait(timeout)` | Block until a result is available. Never call it from a job or frame work |
 | `drain(visitor)` | Wait until every reservation is published and every `publish` call has finished, including its notification. Hand each remaining result to the visitor so its owner can release what it holds |
 
-Use a mutex and condition variable. The notification function runs on the producer thread, outside the lock, and receives a copy of the published record. By then the consumer may already have polled the original.
+Use a mutex and condition variable. Set `CompletionQueueDesc<T>::notify` to a nonblocking `void(void*, T) noexcept` function when notification is needed. It runs on the producer thread, outside the lock, and receives the borrowed context and a copy of the published record. By then the consumer may already have polled the original.
 
 The object cannot be copied or moved. One thread at a time may consume. Always drain before destruction, because a producer can still be inside `publish` after its result was polled. Destruction with outstanding reservations or active `publish` calls is fatal in every build.
 

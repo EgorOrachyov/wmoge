@@ -1,0 +1,124 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/containers/pool_base.hpp>
+#include <wmoge/core/memory/memory_utils.hpp>
+#include <wmoge/core/memory/page_allocator.hpp>
+
+namespace wmoge {
+
+    /** @brief Stable objects in explicitly acquired pages. Both allocators must outlive the pool. */
+    template<typename T, typename Tag = T>
+    class Pool final : public detail::PoolBase<T, Tag, Pool<T, Tag>> {
+        friend class detail::PoolBase<T, Tag, Pool<T, Tag>>;
+        using Info = detail::SlotInfo;
+
+    public:
+        Pool(PageAllocator& pages, Allocator& directory) noexcept
+            : m_pages(pages),
+              m_directory(directory) {
+            const usize bytes = pages.page_size();
+            WG_VERIFY(bytes);
+            if (pages.page_alignment() < alignof(T) || pages.page_alignment() < alignof(Info)) {
+                return;
+            }
+
+            m_per_page = bytes / (sizeof(T) + sizeof(Info));
+            while (m_per_page) {
+                if (try_align_up(m_per_page * sizeof(Info), alignof(T), m_offset)
+                    && m_offset <= bytes - m_per_page * sizeof(T)) {
+                    break;
+                }
+                --m_per_page;
+            }
+        }
+
+        ~Pool() {
+            this->clear();
+            for (usize i = 0; i < m_count; ++i) {
+                m_pages.release(m_blocks[i]);
+            }
+
+            m_directory.deallocate(m_blocks);
+        }
+
+        Status try_reserve(usize n, AllocationMeta meta) noexcept {
+            if (n <= this->capacity()) {
+                return StatusCode::Ok;
+            }
+
+            if (!m_per_page || n > detail::NO_SLOT) {
+                return StatusCode::OutOfCapacity;
+            }
+
+            const usize needed = 1 + (n - 1) / m_per_page;
+            if (needed > m_pages.max_pages() || needed > detail::NO_SLOT / m_per_page) {
+                return StatusCode::OutOfCapacity;
+            }
+
+            if (!m_blocks) {
+                m_blocks = try_allocate_storage<MemoryBlock>(m_directory, m_pages.max_pages(), meta);
+                if (!m_blocks) {
+                    return StatusCode::OutOfMemory;
+                }
+            }
+
+            for (usize i = m_count; i < needed; ++i) {
+                auto block = m_pages.try_acquire();
+                if (!block) {
+                    while (i > m_count) {
+                        m_pages.release(m_blocks[--i]);
+                    }
+
+                    if (!m_count) {
+                        m_directory.deallocate(m_blocks);
+                        m_blocks = nullptr;
+                    }
+
+                    return StatusCode::OutOfCapacity;
+                }
+
+                std::construct_at(m_blocks + i, block);
+                auto* metadata = detail::start_storage<Info>(block.data, m_per_page * sizeof(Info));
+                for (usize j = 0; j < m_per_page; ++j) {
+                    std::construct_at(metadata + j);
+                }
+            }
+
+            m_count = needed;
+            this->add_slots(needed * m_per_page - this->capacity());
+            return StatusCode::Ok;
+        }
+
+        void reserve(usize n, AllocationMeta meta) { WG_VERIFY(try_reserve(n, meta)); }
+
+    private:
+        Info& info(u32 i) noexcept { return reinterpret_cast<Info*>(m_blocks[i / m_per_page].data)[i % m_per_page]; }
+
+        const Info& info(u32 i) const noexcept {
+            return reinterpret_cast<const Info*>(m_blocks[i / m_per_page].data)[i % m_per_page];
+        }
+
+        T* slot(u32 i) noexcept {
+            return reinterpret_cast<T*>(m_blocks[i / m_per_page].data + m_offset + (i % m_per_page) * sizeof(T));
+        }
+
+        const T* slot(u32 i) const noexcept {
+            return reinterpret_cast<const T*>(m_blocks[i / m_per_page].data + m_offset + (i % m_per_page) * sizeof(T));
+        }
+
+    private:
+        PageAllocator& m_pages;
+        Allocator&     m_directory;
+        MemoryBlock*   m_blocks   = nullptr;
+        usize          m_count    = 0;
+        usize          m_per_page = 0;
+        usize          m_offset   = 0;
+    };
+
+} // namespace wmoge

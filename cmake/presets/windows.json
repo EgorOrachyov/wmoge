@@ -24,6 +24,13 @@
             }
         },
         {
+            "name": "windows-msvc-x64-debug-tests",
+            "inherits": "windows-msvc-x64-debug",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true
+            }
+        },
+        {
             "name": "windows-msvc-x64-development",
             "inherits": "windows-msvc-x64",
             "cacheVariables": {
@@ -79,6 +86,11 @@
     ],
     "buildPresets": [
         {
+            "name": "windows-msvc-x64-debug-tests",
+            "configurePreset": "windows-msvc-x64-debug-tests",
+            "targets": ["wmoge_core_tests"]
+        },
+        {
             "name": "windows-msvc-x64-debug",
             "configurePreset": "windows-msvc-x64-debug"
         },
@@ -104,6 +116,11 @@
         }
     ],
     "testPresets": [
+        {
+            "name": "windows-msvc-x64-debug-tests",
+            "configurePreset": "windows-msvc-x64-debug-tests",
+            "output": { "outputOnFailure": true }
+        },
         {
             "name": "windows-msvc-x64-debug",
             "configurePreset": "windows-msvc-x64-debug"

@@ -13,6 +13,8 @@ ShortNamespaceLines: 0
 IndentCaseLabels: true
 IndentPPDirectives: BeforeHash
 MaxEmptyLinesToKeep: 1
+# Preserve blank lines between types without splitting adjacent one-line accessors.
+SeparateDefinitionBlocks: Leave
 KeepEmptyLines:
   AtStartOfFile: false
   AtStartOfBlock: false

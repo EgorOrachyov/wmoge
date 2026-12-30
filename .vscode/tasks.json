@@ -1,0 +1,21 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "WMOGE: Configure Core tests",
+            "type": "cmake",
+            "command": "configure",
+            "preset": "windows-msvc-x64-debug-tests",
+            "problemMatcher": []
+        },
+        {
+            "label": "WMOGE: Build Core tests",
+            "type": "cmake",
+            "command": "build",
+            "preset": "windows-msvc-x64-debug-tests",
+            "targets": ["wmoge_core_tests"],
+            "dependsOn": "WMOGE: Configure Core tests",
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

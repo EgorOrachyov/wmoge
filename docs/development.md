@@ -24,7 +24,7 @@ cmake --build --preset windows-msvc-x64-development
 cmake --install build/windows-msvc-x64-development
 ```
 
-Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. With [CPU profiling](#cpu-profiling) enabled, the sample also exercises the five Core profiling macros across the executable and engine boundary. The other [Core dependencies](dependencies.md#core-integrations) remain outside the sample and SDK. The build leaves the legacy `deps/CMakeLists.txt` inactive.
+Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. With [CPU profiling](#cpu-profiling) enabled, the sample also exercises the five Core profiling macros across the executable and engine boundary. Link `wmoge::engine` for the public [Core dependencies](dependencies.md#core-integrations), including `fmt` and `unordered_dense`. MSVC targets using the engine’s no-unwind policy also set `_HAS_EXCEPTIONS=0` for the standard library. The build leaves the legacy `deps/CMakeLists.txt` inactive.
 
 ### Configurations and linkage
 
@@ -99,6 +99,14 @@ Provide shared launch configurations in `.vscode/launch.json` for the editor, ga
 **Write unit tests only when explicitly requested or specified in the task or issue.** Keep them small, simple, deterministic and independent. Focus on `core`, `math` and `io`. No mandatory test plans, integration test infrastructure, mocking frameworks or code coverage reporting.
 
 Use GoogleTest with CTest. Set `WG_BUILD_TESTS` to `OFF` by default. When enabled, build existing `<module>/tests/<name>_test.cpp` files in `wmoge_<module>_tests`. Keep test dependencies out of retail binaries.
+
+On Windows, install the recommended C/C++ and CMake Tools extensions. In VS Code, select **WMOGE Core tests (MSVC Debug)** under Run and Debug. Use **Ctrl+F5** to run or **F5** to debug. The pre-launch tasks configure and build the test executable in a separate directory. The equivalent terminal commands use the [bundled GoogleTest sources](dependencies.md#core-integrations).
+
+```sh
+cmake --preset windows-msvc-x64-debug-tests
+cmake --build --preset windows-msvc-x64-debug-tests
+ctest --preset windows-msvc-x64-debug-tests
+```
 
 Validate functionality manually with samples and demo scenes. Use sample games and scenes for [performance measurement](engineering.md#performance-measurement-and-validation). Defer dedicated benchmarks. Keep GPU-dependent validation manual and outside hosted CI.
 

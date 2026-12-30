@@ -1,6 +1,12 @@
 include(CMakePackageConfigHelpers)
 set(package_dir lib/cmake/wmoge)
-set(exports wmoge_engine)
+set(exports wmoge_engine fmt unordered_dense)
+# fmt lists paths relative to its own subdirectory. Install its headers from the vendor tree here.
+set_property(TARGET fmt PROPERTY PUBLIC_HEADER "")
+install(DIRECTORY deps/fmt/include/fmt deps/unordered_dense/include/ankerl DESTINATION include)
+foreach(dep fmt unordered_dense xxhash magicenum)
+    install(FILES deps/${dep}/LICENSE DESTINATION licenses RENAME ${dep}.txt)
+endforeach()
 if(_wmoge_profile_configs)
     list(APPEND exports wmoge_dep_tracy)
     install(TARGETS TracyClient EXPORT wmogeTargets

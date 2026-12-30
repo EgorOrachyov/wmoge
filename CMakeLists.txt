@@ -8,6 +8,10 @@ include(cmake/wmoge_module.cmake)
 include(cmake/wmoge_modules.cmake)
 include(cmake/wmoge_dependencies.cmake)
 
+if(WG_BUILD_TESTS)
+    enable_testing()
+endif()
+
 add_subdirectory(engine/code/runtime/core)
 add_subdirectory(cmake/smoke/compression)
 wmoge_resolve_modules()

@@ -5,6 +5,8 @@ add_library(wmoge_compiler INTERFACE)
 target_compile_features(wmoge_compiler INTERFACE cxx_std_20)
 target_compile_definitions(wmoge_compiler INTERFACE $<$<CONFIG:Shipping>:NDEBUG>)
 if(MSVC)
+    # Match the MSVC standard library (including chrono) to the engine's no-unwind policy.
+    target_compile_definitions(wmoge_compiler INTERFACE _HAS_EXCEPTIONS=0)
     # Move CMake's default /EHsc to vendor targets without changing the cache or parent project.
     if(CMAKE_CXX_FLAGS MATCHES "(^|[ \t])[-/]EHsc([ \t]|$)")
         string(REGEX REPLACE "(^|[ \t])[-/]EHsc([ \t]|$)" " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
