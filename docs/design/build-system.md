@@ -151,7 +151,7 @@ Include required notices under `licenses/`. Separate configuration-dependent bin
 
 Expose executable helpers and `wmoge_add_game(NAME ... PROJECT_FILE ... PLUGINS ...)` for native games with their own schemas and plugins. Content-only games use the prebuilt launcher without CMake. Games own their builds, generated files, caches, content and configuration. Never modify the installed SDK.
 
-Provide a dedicated game packaging target for the executable, cooked project descriptor, asset manifest, packages, configuration and licenses. Defer portable SDK ZIP creation through CPack until the SDK is usable.
+Provide a dedicated game packaging target for the executable, cooked project descriptor, asset manifest, packages, configuration and licenses. CI archives the installed SDK [on request](../development.md#sdk-packages). Defer CPack until installers or component packages are needed.
 
 ## 09. Presets and outputs
 

@@ -40,6 +40,20 @@
             }
         },
         {
+            "name": "windows-msvc-x64-development-tests",
+            "inherits": "windows-msvc-x64-development",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true
+            }
+        },
+        {
+            "name": "windows-msvc-x64-development-static",
+            "inherits": "windows-msvc-x64-development",
+            "cacheVariables": {
+                "WG_BUILD_SHARED": false
+            }
+        },
+        {
             "name": "windows-msvc-x64-shipping",
             "inherits": "windows-msvc-x64",
             "cacheVariables": {
@@ -102,6 +116,14 @@
             "configurePreset": "windows-msvc-x64-development"
         },
         {
+            "name": "windows-msvc-x64-development-tests",
+            "configurePreset": "windows-msvc-x64-development-tests"
+        },
+        {
+            "name": "windows-msvc-x64-development-static",
+            "configurePreset": "windows-msvc-x64-development-static"
+        },
+        {
             "name": "windows-msvc-x64-shipping",
             "configurePreset": "windows-msvc-x64-shipping"
         },
@@ -131,6 +153,12 @@
         {
             "name": "windows-msvc-x64-development",
             "configurePreset": "windows-msvc-x64-development"
+        },
+        {
+            "name": "windows-msvc-x64-development-tests",
+            "configurePreset": "windows-msvc-x64-development-tests",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 }
         },
         {
             "name": "windows-msvc-x64-shipping",

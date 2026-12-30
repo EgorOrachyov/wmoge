@@ -1,0 +1,61 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths: ['engine/code/**/include/**', 'docs/doxygen/**', '.github/workflows/docs.yml']
+  pull_request:
+    branches: [main]
+    paths: ['engine/code/**/include/**', 'docs/doxygen/**', '.github/workflows/docs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  generate:
+    name: API reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DOXYGEN_URL: https://github.com/doxygen/doxygen/releases/download/Release_1_19_0/doxygen-1.19.0.linux.bin.tar.gz
+      DOXYGEN_SHA256: 81b3d53e3bf0d99c809b027f12778bfd5f969d30a2a474d1c1c7e38a33e7eef9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Doxygen
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/doxygen.tar.gz" "$DOXYGEN_URL"
+          echo "$DOXYGEN_SHA256  $RUNNER_TEMP/doxygen.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/doxygen"
+          tar --extract --file "$RUNNER_TEMP/doxygen.tar.gz" --directory "$RUNNER_TEMP/doxygen" --strip-components 1
+      - name: Generate HTML
+        run: |
+          mkdir --parents build/docs
+          "$RUNNER_TEMP/doxygen/bin/doxygen" docs/doxygen/Doxyfile
+      - name: Upload the site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/docs/html
+
+  publish:
+    name: Publish to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

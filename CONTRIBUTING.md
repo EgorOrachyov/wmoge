@@ -14,8 +14,8 @@ Use American English for code, comments, documentation, commits, issues and revi
 - Other contributors must branch from `main`, use `feature-<name>` in lowercase kebab-case for every change and submit a pull request. Fork first if needed. Example branch names include `feature-memory-allocator` and `feature-fix-buffer-alignment`.
 - Rebase a personal feature branch onto `main` before integration. Avoid rewriting shared history. Never force-push `main`.
 - Use a [Conventional Commit](#commits) title for external PRs so it can serve as the squash commit subject. Follow the [PR template](.github/pull_request_template.md).
-- Address review feedback. Once CI is available, external PRs must pass build and formatting checks before merging. Squash merge by default, then delete the completed branch.
-- Keep `legacy` frozen. Reserve `gh-pages` for CI-generated API documentation. There is no permanent development branch beyond `main`.
+- Address review feedback. External PRs must pass build and formatting checks before merging. Squash merge by default, then delete the completed branch.
+- Keep `legacy` frozen. Never commit generated documentation to a branch. CI [publishes the API reference](docs/development.md#api-reference) directly to GitHub Pages. There is no permanent development branch beyond `main`.
 
 ## Commits
 
@@ -107,4 +107,4 @@ Additional labels are `blocked` (#B60205), `legacy` (#BFD4F2), `duplicate` (#CFD
 
 ## Releases
 
-Track early development through Git history and milestones. Start Semantic Versioning (`MAJOR.MINOR.PATCH`) and Git release tags once a working product reaches an agreed functional milestone. The first release criteria and version remain open.
+Track early development through Git history and milestones. Start Semantic Versioning (`MAJOR.MINOR.PATCH`) and Git release tags once a working product reaches an agreed functional milestone. The first release criteria and version remain open. Until then, `build-<name>` tags publish [SDK snapshots](docs/development.md#sdk-packages) as prereleases.

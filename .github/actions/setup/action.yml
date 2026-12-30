@@ -1,0 +1,30 @@
+name: Set up the build environment
+description: Install system packages on Linux and expose the MSVC x64 tools on Windows.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Linux packages
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends \
+          libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev \
+          libwayland-dev libwayland-bin wayland-protocols pkg-config
+
+    - name: Expose MSVC tools
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $root = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $root) { throw 'Visual Studio with the x64 C++ tools was not found' }
+        $lines = cmd /c "`"$root\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+        if ($LASTEXITCODE -ne 0) { throw 'vcvars64.bat failed' }
+        foreach ($line in $lines) {
+          $name, $value = $line -split '=', 2
+          if ($name -and [Environment]::GetEnvironmentVariable($name) -cne $value) {
+            "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+        }

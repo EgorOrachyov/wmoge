@@ -59,7 +59,8 @@ Register modules and list sources explicitly. Avoid globbing and directory disco
 | `WG_ENABLE_PROFILING` | `AUTO` (default) enables Tracy in Development only. `ON` or `OFF` overrides all configurations of this build tree. |
 | `WG_ENABLE_SIMD` | On by default. `OFF` selects the scalar [SIMD backend](design/math.md#simd) for the whole build and its SDK. |
 | `WG_ENABLE_UNITY_BUILD`, `WG_ENABLE_PCH` | Opt into unity builds or per-module precompiled headers. Both default to off. |
-| `WG_ENABLE_LTO`, `WG_ENABLE_SANITIZERS` | Optional Shipping link-time optimization or development sanitizer presets. |
+| `WG_ENABLE_LTO` | Optional Shipping link-time optimization. |
+| `WG_ENABLE_SANITIZERS` | `OFF` (default), `ADDRESS` with undefined behavior checks, or `THREAD`. Linux Debug and Development only. |
 
 Keep [build outputs](design/build-system.md#09-presets-and-outputs) under `build/<preset>/`. Ordinary builds use committed portable generated C++ without running the corresponding generators. Regeneration and CI drift checks require matching host tools. When inputs change, run the planned `wmoge_generate` target and commit the regenerated files with their inputs. Keep build-specific artifacts out of Git.
 
@@ -117,18 +118,63 @@ cmake --build --preset windows-msvc-x64-debug-tests
 ctest --preset windows-msvc-x64-debug-tests
 ```
 
+The `<platform>-<compiler>-<arch>-development-tests` presets run the same tests in Development on every platform. CI always runs all existing tests. On Linux, use `linux-clang-x64-debug-asan` and `linux-clang-x64-debug-tsan` for changes to memory, containers or concurrency.
+
+**Run the checks before pushing to `main`**, because CI reports problems only afterwards. The script uses Python 3.11+, checks formatting, then builds and runs the tests of the current platform. Install its pinned clang-format once, preferably in a virtual environment.
+
+```sh
+python -m pip install -r scripts/requirements.txt
+python scripts/check.py
+```
+
+Use `python scripts/check.py format --fix` to format the sources, or `format` and `tests` to run one check.
+
 Validate functionality manually with samples and demo scenes. Use sample games and scenes for [performance measurement](engineering.md#performance-measurement-and-validation). Defer dedicated benchmarks. Keep GPU-dependent validation manual and outside hosted CI.
 
 ## GitHub Actions
 
-Use the same presets locally and in CI. Apply identical checks to human and AI-assisted changes. Run on pushes to `main`, pull requests targeting `main` and manual dispatch. Include Windows and Linux on every run. Include macOS only on pushes to `main` and manual runs. Cancel superseded PR runs.
+Use the same presets locally and in CI. Apply identical checks to human and AI-assisted changes. Cancel superseded PR runs.
 
-| Workflow under `.github/workflows/` | Responsibility |
-| --- | --- |
-| `build.yml` | Automatically validate both Development linkage modes and compile Shipping runtime targets to check retail isolation. Verify generated C++ with host tools once available. Run existing unit tests when enabled. Offer full Debug and Shipping builds on manual dispatch. |
-| `quality.yml` | Enforce [clang-format 23.1.1](coding-style.md#formatting) and run a curated, initially advisory clang-tidy ruleset on handwritten first-party code. |
-| `docs.yml` | Generate Doxygen HTML. Publish to `gh-pages` only from `main`. |
+| Workflow under `.github/workflows/` | Runs on | Responsibility |
+| --- | --- | --- |
+| `build.yml` | `main`, PRs, manual | Run the [build matrix](#build-matrix). Skip changes that only touch documentation. |
+| `quality.yml` | `main`, PRs, manual | Enforce [clang-format 23.1.1](coding-style.md#formatting). |
+| `docs.yml` | `main` and PRs that change public headers, manual | Generate the [API reference](#api-reference). Publish it only from `main`. |
+| `package.yml` | `build-*` tags, manual | Repeat the checks above except documentation, then [package the SDK](#sdk-packages). |
 
-Require successful builds and formatting before merging external contributions. Default to read-only permissions and grant explicit writes only where needed. Pin third-party actions to commit SHAs. Cache compiler outputs and dependencies where beneficial. Upload logs and diagnostics on failure.
+Add a curated, initially advisory clang-tidy ruleset to `quality.yml` later. Verify generated C++ in CI once its host tools exist.
 
-Use [issue templates](../CONTRIBUTING.md#issues-and-milestones) and the [PR template](../.github/pull_request_template.md). Keep automatic assignment, labeling, stale bots, dependency updates and commit message enforcement off initially. Defer [releases](../CONTRIBUTING.md#releases) until a working product exists.
+Require successful builds and formatting before merging external contributions. Default to read-only permissions and grant explicit writes only where needed. Pin actions to commit SHAs and downloaded tools to versions, with checksums where available. Cache compiler outputs and dependencies once build times justify it. Upload logs and diagnostics on failure.
+
+Use [issue templates](../CONTRIBUTING.md#issues-and-milestones) and the [PR template](../.github/pull_request_template.md). Keep automatic assignment, labeling, stale bots, dependency updates and commit message enforcement off initially.
+
+### Build matrix
+
+| Preset suffix | Windows MSVC | Linux Clang | macOS |
+| --- | --- | --- | --- |
+| `development-tests` | Every run | Every run | Except PRs |
+| `development-static`, with the [external consumer](#workspace-and-external-games) | Every run | Every run | |
+| `shipping`, to check retail isolation | Every run | Every run | Except PRs |
+| `debug-asan`, `debug-tsan` with unit tests | | Every run | |
+
+A manual run can add the remaining Debug presets and Linux GCC. Keep workflow steps thin. Put build logic in CMake and shared steps in `.github/actions/`.
+
+### API reference
+
+Doxygen 1.19.0 reads the [configuration](doxygen/Doxyfile) and writes HTML to `build/docs/html`. Add the `include` directory of each new public module to it. Broken comments fail the run. Missing comments do not, because [documentation is selective](coding-style.md#documentation). Run it from the repository root with
+
+```sh
+cmake -E make_directory build/docs
+doxygen docs/doxygen/Doxyfile
+```
+
+**Publish the site as a GitHub Pages artifact. Never commit generated documentation to any branch.** Committing it to `gh-pages` for each change added over 9 GB to the repository. This requires **GitHub Actions** as the Pages source in the repository settings.
+
+### SDK packages
+
+**Build packages only on request.** Ordinary runs publish none. `package.yml` builds the shared Development and static Shipping SDK for each platform and checks each one with the external consumer.
+
+- A manual run keeps the archives as workflow artifacts for 14 days.
+- A `build-<name>` tag also publishes them as a GitHub prerelease, e.g. `build-2027-01-15`. These are development snapshots, not [releases](../CONTRIBUTING.md#releases).
+
+Archives are named `wmoge-sdk-<commit>-<preset>.zip`. An SDK requires the exact compiler version that built it.

@@ -33,6 +33,13 @@
             }
         },
         {
+            "name": "macos-clang-arm64-development-tests",
+            "inherits": "macos-clang-arm64-development",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true
+            }
+        },
+        {
             "name": "macos-clang-arm64-shipping",
             "inherits": "macos-clang-arm64",
             "cacheVariables": {
@@ -51,6 +58,10 @@
             "configurePreset": "macos-clang-arm64-development"
         },
         {
+            "name": "macos-clang-arm64-development-tests",
+            "configurePreset": "macos-clang-arm64-development-tests"
+        },
+        {
             "name": "macos-clang-arm64-shipping",
             "configurePreset": "macos-clang-arm64-shipping"
         }
@@ -63,6 +74,12 @@
         {
             "name": "macos-clang-arm64-development",
             "configurePreset": "macos-clang-arm64-development"
+        },
+        {
+            "name": "macos-clang-arm64-development-tests",
+            "configurePreset": "macos-clang-arm64-development-tests",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 }
         },
         {
             "name": "macos-clang-arm64-shipping",

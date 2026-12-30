@@ -25,11 +25,41 @@
             }
         },
         {
+            "name": "linux-clang-x64-debug-tsan",
+            "inherits": "linux-clang-x64-debug",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true,
+                "WG_ENABLE_SANITIZERS": "THREAD"
+            }
+        },
+        {
+            "name": "linux-clang-x64-debug-asan",
+            "inherits": "linux-clang-x64-debug",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true,
+                "WG_ENABLE_SANITIZERS": "ADDRESS"
+            }
+        },
+        {
             "name": "linux-clang-x64-development",
             "inherits": "linux-clang-x64",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Development",
                 "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "linux-clang-x64-development-tests",
+            "inherits": "linux-clang-x64-development",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true
+            }
+        },
+        {
+            "name": "linux-clang-x64-development-static",
+            "inherits": "linux-clang-x64-development",
+            "cacheVariables": {
+                "WG_BUILD_SHARED": false
             }
         },
         {
@@ -85,8 +115,24 @@
             "configurePreset": "linux-clang-x64-debug"
         },
         {
+            "name": "linux-clang-x64-debug-tsan",
+            "configurePreset": "linux-clang-x64-debug-tsan"
+        },
+        {
+            "name": "linux-clang-x64-debug-asan",
+            "configurePreset": "linux-clang-x64-debug-asan"
+        },
+        {
             "name": "linux-clang-x64-development",
             "configurePreset": "linux-clang-x64-development"
+        },
+        {
+            "name": "linux-clang-x64-development-tests",
+            "configurePreset": "linux-clang-x64-development-tests"
+        },
+        {
+            "name": "linux-clang-x64-development-static",
+            "configurePreset": "linux-clang-x64-development-static"
         },
         {
             "name": "linux-clang-x64-shipping",
@@ -111,8 +157,28 @@
             "configurePreset": "linux-clang-x64-debug"
         },
         {
+            "name": "linux-clang-x64-debug-tsan",
+            "configurePreset": "linux-clang-x64-debug-tsan",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 },
+            "environment": { "TSAN_OPTIONS": "die_after_fork=0" }
+        },
+        {
+            "name": "linux-clang-x64-debug-asan",
+            "configurePreset": "linux-clang-x64-debug-asan",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 },
+            "environment": { "UBSAN_OPTIONS": "print_stacktrace=1" }
+        },
+        {
             "name": "linux-clang-x64-development",
             "configurePreset": "linux-clang-x64-development"
+        },
+        {
+            "name": "linux-clang-x64-development-tests",
+            "configurePreset": "linux-clang-x64-development-tests",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 }
         },
         {
             "name": "linux-clang-x64-shipping",

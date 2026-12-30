@@ -1,0 +1,59 @@
+# API reference of the public headers. Run from the repository root with Doxygen 1.19.0.
+
+PROJECT_NAME            = WMOGE
+PROJECT_BRIEF           = "Write My Own Game Engine"
+OUTPUT_DIRECTORY        = build/docs
+GENERATE_LATEX          = NO
+
+INPUT                   = docs/doxygen/mainpage.dox \
+                          engine/code/runtime/compression/include \
+                          engine/code/runtime/core/include \
+                          engine/code/runtime/di/include \
+                          engine/code/runtime/io/include \
+                          engine/code/runtime/jobs/include \
+                          engine/code/runtime/math/include \
+                          engine/code/runtime/platform/include \
+                          engine/code/runtime/rhi/include
+STRIP_FROM_PATH         = engine/code/runtime/compression/include \
+                          engine/code/runtime/core/include \
+                          engine/code/runtime/di/include \
+                          engine/code/runtime/io/include \
+                          engine/code/runtime/jobs/include \
+                          engine/code/runtime/math/include \
+                          engine/code/runtime/platform/include \
+                          engine/code/runtime/rhi/include
+STRIP_FROM_INC_PATH     = engine/code/runtime/compression/include \
+                          engine/code/runtime/core/include \
+                          engine/code/runtime/di/include \
+                          engine/code/runtime/io/include \
+                          engine/code/runtime/jobs/include \
+                          engine/code/runtime/math/include \
+                          engine/code/runtime/platform/include \
+                          engine/code/runtime/rhi/include
+FILE_PATTERNS           = *.hpp
+RECURSIVE               = YES
+EXCLUDE_SYMBOLS         = *::detail *::detail::*
+
+EXTRACT_ALL             = YES
+BUILTIN_STL_SUPPORT     = YES
+SORT_MEMBER_DOCS        = NO
+SOURCE_BROWSER          = NO
+VERBATIM_HEADERS        = NO
+HAVE_DOT                = NO
+
+# Describe a Linux Development build without needing the generated configuration header.
+MACRO_EXPANSION         = YES
+EXPAND_ONLY_PREDEF      = YES
+PREDEFINED              = __linux__=1 __clang__=1 __GNUC__=13 __x86_64__=1 __SSE2__=1 \
+                          WG_BUILD_DEBUG=0 WG_BUILD_DEVELOPMENT=1 WG_BUILD_SHIPPING=0 WG_BUILD_SHARED=1 \
+                          WG_ENABLE_NON_RETAIL=1 WG_ENABLE_ASSERTS=1 WG_ENABLE_SIMD=1 WG_ENABLE_PROFILING=0 \
+                          WG_USE_TRACY=0 WG_ENABLE_MEMORY_TRACKING=1 WG_ENABLE_VALIDATION=1 WG_ENABLE_LOGGING=1 \
+                          WG_LOG_MIN_LEVEL=0 WG_ENABLE_STATS=1 \
+                          WG_ENGINE_API= WG_FORCE_INLINE=inline WG_NO_INLINE= WG_RESTRICT= WG_NO_UNIQUE_ADDRESS=
+
+# Broken comments fail the run. Missing ones do not, because documentation is selective.
+QUIET                   = YES
+WARN_IF_UNDOCUMENTED    = NO
+WARN_IF_INCOMPLETE_DOC  = NO
+WARN_NO_PARAMDOC        = NO
+WARN_AS_ERROR           = FAIL_ON_WARNINGS

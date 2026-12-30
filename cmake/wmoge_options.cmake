@@ -30,6 +30,12 @@ option(WG_BUILD_TESTS "Build WMOGE unit tests" OFF)
 option(WG_ENABLE_SIMD "Use native SIMD registers instead of the scalar reference" ON)
 option(WG_ENABLE_WARNINGS_AS_ERRORS "Treat first-party warnings as errors" ON)
 
+set(WG_ENABLE_SANITIZERS OFF CACHE STRING "Sanitizers: OFF, ADDRESS (with undefined behavior) or THREAD")
+set_property(CACHE WG_ENABLE_SANITIZERS PROPERTY STRINGS OFF ADDRESS THREAD)
+if(NOT WG_ENABLE_SANITIZERS MATCHES "^(OFF|ADDRESS|THREAD)$")
+    message(FATAL_ERROR "WG_ENABLE_SANITIZERS must be OFF, ADDRESS or THREAD")
+endif()
+
 set(WG_ENABLE_PROFILING AUTO CACHE STRING "CPU profiling: AUTO (Development only), ON or OFF")
 set_property(CACHE WG_ENABLE_PROFILING PROPERTY STRINGS AUTO ON OFF)
 if(WG_ENABLE_PROFILING STREQUAL "AUTO")

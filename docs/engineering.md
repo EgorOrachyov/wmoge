@@ -38,7 +38,7 @@ Keep one authoritative location per decision. Use concise American English, GitH
 
 Group related features in one design. Cover overview, goals, non-goals, requirements, architecture, public API, data structures, ownership and lifetime, thread safety, error handling, performance, dependencies, optional testing notes and references. Omit irrelevant sections. Embed important decisions with status, context, choice, rationale, alternatives and consequences. Avoid standalone records for every decision.
 
-Keep handwritten docs on GitHub. CI will publish generated Doxygen HTML to `gh-pages` and keep generated documentation off `main`.
+Keep handwritten docs on GitHub. CI [publishes the generated API reference](development.md#api-reference) to GitHub Pages without committing it.
 
 ## Repository layout
 

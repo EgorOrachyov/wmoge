@@ -1,0 +1,9 @@
+/**
+@mainpage WMOGE API reference
+
+This reference is generated from the public engine headers on `main`.
+
+Start with the <a href="https://github.com/EgorOrachyov/wmoge">repository</a>, the
+<a href="https://github.com/EgorOrachyov/wmoge/blob/main/docs/architecture.md">architecture</a> and the
+<a href="https://github.com/EgorOrachyov/wmoge/tree/main/docs/design">subsystem designs</a>.
+*/

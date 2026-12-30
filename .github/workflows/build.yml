@@ -1,0 +1,116 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md', '.vscode/**']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md', '.vscode/**']
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Also build the Debug and GCC presets
+        type: boolean
+        default: false
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.preset }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, preset: windows-msvc-x64-development-tests, test: true }
+          - { os: windows-2022, preset: windows-msvc-x64-development-static, sdk: true }
+          - { os: windows-2022, preset: windows-msvc-x64-shipping }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-development-tests, test: true }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-development-static, sdk: true }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-shipping }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-debug-asan, test: true }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-debug-tsan, test: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          preset: ${{ matrix.preset }}
+          test: ${{ matrix.test || false }}
+          sdk: ${{ matrix.sdk || false }}
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-${{ matrix.preset }}
+          path: |
+            build/*/CMakeCache.txt
+            build/*/CMakeFiles/CMakeConfigureLog.yaml
+            build/*/reports/
+            build/*/Testing/Temporary/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  macos:
+    name: ${{ matrix.preset }}
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: macos-clang-arm64-development-tests, test: true }
+          - { preset: macos-clang-arm64-shipping }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          preset: ${{ matrix.preset }}
+          test: ${{ matrix.test || false }}
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-${{ matrix.preset }}
+          path: |
+            build/*/CMakeCache.txt
+            build/*/CMakeFiles/CMakeConfigureLog.yaml
+            build/*/reports/
+            build/*/Testing/Temporary/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  full:
+    name: ${{ matrix.preset }}
+    if: github.event_name == 'workflow_dispatch' && inputs.full
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, preset: windows-msvc-x64-debug }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-debug }
+          - { os: ubuntu-24.04, preset: linux-gcc-x64-development }
+          - { os: ubuntu-24.04, preset: linux-gcc-x64-shipping }
+          - { os: macos-15, preset: macos-clang-arm64-debug }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          preset: ${{ matrix.preset }}
