@@ -10,18 +10,19 @@
 
 | Work | Form | Goal | Use |
 | --- | --- | --- | --- |
-| Frame jobs | A static `JobGraph`, built at startup and run every frame | Finish as soon as possible, as soft real-time work | Simulation, extraction, rendering |
+| Frame jobs | A static `JobGraph`, declared in YAML, compiled at startup and run every frame | Finish as soon as possible, as soft real-time work | Simulation, extraction, rendering |
 | Background tasks | Independent submissions with a completion | Steady progress within a fixed budget | Decompression, streaming preparation, cooking |
 
 | Header | Type | Responsibility |
 | --- | --- | --- |
 | `job_system.hpp` | `JobSystem` service | Workers, scheduling, graph execution and tasks |
-| `job_graph.hpp` | `JobGraphBuilder`, `JobGraph`, `JobGraphInstance` | Definition, frozen topology and state of one run |
+| `job_registry.hpp` | `JobRegistry` | Jobs registered by C++ code |
+| `job_graph.hpp` | `JobGraphDesc`, `JobGraph`, `JobGraphInstance` | Loaded description, frozen topology and state of one run |
 | `job_context.hpp` | `JobContext` | Range, worker index, scratch and cancellation for running code |
 | `nested.hpp` | `run_nested` | Nested chunks for third-party adapters only |
 | `jobs_services.hpp` | — | [Service declaration and registration](di.md#module-integration) |
 
-`runtime` chooses the jobs in a frame and reads YAML profiles. `ecs` orders systems within a world, and an L4 adapter runs them through `jobs`. `rdg` orders render passes. `jobs` knows none of them.
+`runtime` loads the [YAML profiles](#registration-and-profiles) that define each graph. `ecs` orders systems within a world, and an L4 adapter runs them through `jobs`. `rdg` orders render passes. `jobs` knows none of them.
 
 Exclude fibers, coroutines, futures, task dependencies and changes to a running graph.
 
@@ -62,26 +63,45 @@ flowchart LR
 | Subgraph | Reads a list of `JobGraphInstance` values when it becomes ready, runs them concurrently and completes after all of them |
 | External | Runs a start function that receives a completion token. Completes when another system signals the token |
 
-```cpp
-jobs::JobGraphBuilder builder(allocator);
-WG_TRY(builder.initialize({}));
+### Registration and profiles
 
-const auto simulate = builder.add_subgraph("simulate"_sid, &collect_worlds);
-const auto animate  = builder.add_parallel("animate"_sid, &animate_range, {
+**Register jobs in C++ and declare graphs in YAML.** C++ describes what a job does. A YAML profile decides which jobs run and in what order. C++ code never adds nodes or dependencies to an application's graph.
+
+| C++ registration | YAML profile |
+| --- | --- |
+| Name, node type and functions | Jobs included in the graph |
+| Declared resource access | Dependencies between them |
+| Default grain and priority | Optional grain and priority overrides |
+
+```cpp
+WG_TRY(registry.add_parallel("animate"_sid, &animate_range, {
     .count  = &count_animated,
     .grain  = 32,
     .reads  = {"transforms"_sid},
     .writes = {"poses"_sid},
-});
-builder.add_dependency(simulate, animate);
-
-auto graph = builder.compile();
-if (!graph) {
-    return graph.status();
-}
+}));
 ```
 
-**Definition.** `compile` validates names, dependencies and cycles, then returns an immutable `JobGraph`. Builder calls record errors, and `compile` reports all of them. Several instances can share one graph.
+```yaml
+# Illustrative. The runtime design defines the final schema.
+graph: frame
+jobs:
+  - name: simulate
+  - name: animate
+    after: [simulate]
+    grain: 64
+  - name: extract
+    after: [animate]
+```
+
+- **Registration.** Engine modules and application executables register jobs in `JobRegistry` during initialization. Plugins cannot. Reject duplicate names. Compiling the first graph freezes the registry.
+- **Loading.** `runtime` loads the selected profile, applies project overrides and produces a `JobGraphDesc`, a plain list of nodes and dependencies. Shipping loads the same profile in cooked form. `jobs` never reads files or YAML.
+- **Every graph has a profile**, including the world graphs that subgraph nodes run. A job appears at most once in a graph.
+- **Changes need a restart**, not a rebuild. The topology stays frozen after initialization.
+
+**Compilation.** `compile(registry, desc)` returns an immutable `JobGraph`. Every build rejects unknown jobs, duplicates, dependencies on jobs outside the graph, invalid overrides and cycles. Report all errors together, with the profile and job names. Debug and Development also check [declared access](#access-declarations) and log registered jobs that no profile uses. Several instances can share one graph.
+
+`JobGraphDesc` also lets the module's unit tests run without YAML. The M03 sample fills it in C++ until M04 provides configuration loading. Applications must not do this.
 
 **Instances.** `JobGraphInstance` holds counters for one run and a data pointer per node. Allocate it and bind the pointers at initialization. Each world has its own instance of the world graph. An instance cannot run twice at the same time.
 
@@ -93,7 +113,7 @@ if (!graph) {
 
 ### Access declarations
 
-Nodes may list named resources that they read and write. In Debug and Development, `compile` rejects two nodes that touch the same resource, at least one as a writer, without a dependency path between them. The error names both nodes and the resource. A subgraph node declares access on behalf of its instances.
+Registered jobs may list named resources that they read and write. These stay in C++ because they describe the code, so they also catch a dependency missing from a profile. In Debug and Development, `compile` rejects two nodes that touch the same resource, at least one as a writer, without a dependency path between them. The error names both nodes and the resource. A subgraph node declares access on behalf of its instances.
 
 Declarations do not create dependencies and have no runtime cost. Undeclared access goes unnoticed, so continue to use thread sanitizer builds. ECS declarations inside a world remain [mandatory](../architecture.md#world-execution).
 
@@ -169,6 +189,7 @@ Report node and task times, queue depth, waiting time and worker utilization.
 | Dedicated background workers in games, shared in editor and tools | Fixed budget and stable frame times. Frame workers can idle while background work waits. Revisit with measurements | Sharing everywhere uses more of the machine but lets long tasks delay frames. OS priorities risk stalls when a paused thread holds a lock |
 | Main thread runs only its own jobs | Predictable main-thread timing. Its core can be idle during a frame | Helping with frame jobs uses that core. Helping with everything can delay the frame |
 | Independent tasks with completions | One contract for IO and Jobs, with no dynamic graph. Consumers write their own step sequences | Task dependencies shorten chains but add storage, cycle checks and failure propagation. Graphs alone do not suit streaming |
+| Jobs registered in C++, graphs required in YAML | Order and tuning are visible in one file and change without a rebuild. Mistakes appear at startup rather than at compile time | Building graphs in C++ is checked earlier but scatters the frame order across code. Allowing both gives two sources of truth |
 | Optional access declarations | Finds missing dependencies at startup without runtime cost. Covers only what is declared | Mandatory lists are tedious and can still be wrong. Omitting them relies on sanitizers |
 | `CompletionQueue<T>` in Core | One tested implementation. Adds a concurrent container to the approved Core design | Separate copies in IO and Jobs would drift apart |
 | Separate graph and instance | One graph serves every world and is never modified | Combined state would duplicate topology per world |

@@ -240,13 +240,13 @@ The main thread owns platform events, lifecycle and frame coordination. Start wi
 
 | Graph | Scope and ownership |
 | --- | --- |
-| `JobGraph` | Engine-wide static job dependencies coordinated by `runtime` through `jobs`. Only engine modules and application executables define nodes. |
+| `JobGraph` | Engine-wide static job dependencies declared in YAML and coordinated by `runtime` through `jobs`. Only engine modules and application executables register jobs. |
 | `EcsGraph` | Self-contained system ordering and data access within a world, defined by `ecs` and dispatched through L4. |
 | `RenderGraph` (RDG) | Render passes and GPU resource dependencies in `rdg`. |
 
 ### Frame execution
 
-Register C++ jobs with explicit contexts. Select YAML profiles with project overrides and cook configurations for Shipping. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
+Register jobs in C++ with explicit contexts. Declare the nodes and dependencies of every graph in [YAML profiles](design/jobs.md#registration-and-profiles) with project overrides, and cook them for Shipping. `runtime` loads the profiles. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
 
 World execution can fan out over active worlds concurrently where safe, with one completion boundary per world. Plugins supply data to existing jobs, register ECS work or submit independent background work. They cannot add or change JobGraph nodes.
 
