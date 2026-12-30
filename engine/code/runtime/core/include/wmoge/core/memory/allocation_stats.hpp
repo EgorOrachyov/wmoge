@@ -64,7 +64,7 @@ namespace wmoge::memory {
     /** @brief Backing and suballocation usage overlap. Never sum them. */
     struct AllocationStats {
         AllocationCounters backing;                    ///< System backing storage.
-        u64                unexpected_allocations = 0; ///< System allocations under a forbidden policy.
+        u64                unexpected_allocations = 0; ///< Backing requests under a forbidden policy.
         usize              virtual_reserved       = 0; ///< Address space reserved by page providers.
         usize              virtual_committed      = 0; ///< Provisioned pages included in backing.
         AllocationCounters logical;                    ///< Logical suballocations, excluding backing charges.

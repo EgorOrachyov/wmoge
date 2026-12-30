@@ -26,6 +26,7 @@ namespace wmoge::native {
 
     // The buffer has a trailing terminator for native debugger output.
     void emergency_write(const char* text, usize length) noexcept;
+    void sleep_ms(u32 milliseconds) noexcept;
     [[noreturn]] void terminate_immediately() noexcept;
 #if WG_ENABLE_ASSERTS
     u64 thread_id() noexcept;

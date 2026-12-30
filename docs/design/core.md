@@ -4,7 +4,7 @@
 
 ## Scope and dependencies
 
-`core` is one L0 runtime module under `engine/code/runtime/core/`. It has no engine dependencies. Public headers live under `include/wmoge/core/` and share namespace `wmoge`. Use the same API in the engine, plugins, tools and external games. Export compiled entry points through `WG_ENGINE_API`. The following contracts describe the target design. [Dependency decisions](../dependencies.md#core-integrations) distinguish selected integrations from candidates.
+`core` is one L0 runtime module under `engine/code/runtime/core/`. It has no engine dependencies. Public headers live under `include/wmoge/core/` and share namespace `wmoge`. Use the same API in the engine, plugins, tools and external games. Export compiled entry points through `WG_ENGINE_API`. [Dependency decisions](../dependencies.md#core-integrations) cover the selected integrations.
 
 Core supplies values, storage, generic ownership and diagnostics. Keep native memory, debugger, emergency output and termination primitives private under `src/`, apart from the [`report_emergency`](#errors-and-emergency-diagnostics) entry point. Public OS services, clocks and threads belong to Platform, scheduling to Jobs, math and SIMD to Math, service composition to DI and GPU instrumentation to RHI. Resource owners decide residency, retention and retirement.
 
@@ -86,9 +86,9 @@ use_buffer(result.value());
 | `WG_PANIC`, `WG_UNREACHABLE`, `WG_NOT_IMPLEMENTED` | Always fatal | Same |
 | `WG_DEBUG_BREAK` | Interrupt an attached debugger | No-op |
 
-Fatal handling guards against recursion, gathers available context into bounded stack storage, attempts native output without unbounded waits, interrupts an attached debugger in diagnostic builds and terminates if execution continues. Recursive failure takes the shortest termination path. Never depend on heap allocation, normal logging, unwinding or application shutdown. Strip expression text, locations and unnecessary details in Shipping. Required bounds, capacity and input checks remain active.
+Fatal handling guards against recursion, gathers available context into bounded stack storage, attempts native output without unbounded waits, interrupts an attached debugger in diagnostic builds and terminates if execution continues. Recursive failure takes the shortest termination path. When several threads fail together, the first one reports and the others wait up to one second for it before terminating. Never depend on heap allocation, normal logging, unwinding or application shutdown. Strip expression text, locations and unnecessary details in Shipping. Required bounds, capacity and input checks remain active.
 
-`emergency.hpp` exposes `report_emergency(StringView)` for the [Platform crash handler](platform.md#crash-handling). It writes one bounded message through the same native output and returns. It must be safe inside a signal or exception handler, so it never allocates, formats, waits on locks or terminates. Ordinary code uses logging instead.
+`emergency.hpp` exposes `report_emergency(StringView)` for the [Platform crash handler](platform.md#crash-handling). It writes one bounded message as a line through the same native output and returns. It must be safe inside a signal or exception handler, so it never allocates, formats, waits on locks or terminates. Ordinary code uses logging instead.
 
 ## Containers and ownership
 
@@ -118,7 +118,7 @@ Bind an allocator explicitly. `reserve` and `try_reserve` establish the exact lo
 
 Use `contains`, `find`, `remove` and iteration. Map `get` requires presence. Omit associative indexing. Map `insert` and `emplace` preserve existing values, while `insert_or_assign` replaces them. Return the value pointer and an insertion flag. Recoverable exhaustion returns a null pointer. Set `insert` reports whether a key was added and `try_insert` uses `Result<bool>` to distinguish exhaustion. Required insertion fails fatally on exhaustion. Treat structural mutation as invalidating borrows and iterators. Never rely on iteration order.
 
-The [backend evaluation](../dependencies.md#core-integrations) must cover both values and index storage. In particular, `try_reserve` must preserve the original table on allocation failure without exceptions. The physical layout and general-purpose hash algorithm remain open.
+Both tables wrap [`unordered_dense`](../dependencies.md#recoverable-hash-table-reservation). A failed `try_reserve` preserves the original values and index without exceptions. The physical layout and general-purpose hash algorithm are not part of the contract and may change.
 
 ### Completion queues
 
@@ -135,7 +135,7 @@ The [backend evaluation](../dependencies.md#core-integrations) must cover both v
 
 Use a mutex and condition variable. Set `CompletionQueueDesc<T>::notify` to a nonblocking `void(void*, T) noexcept` function when notification is needed. It runs on the producer thread, outside the lock, and receives the borrowed context and a copy of the published record. By then the consumer may already have polled the original.
 
-The object cannot be copied or moved. One thread at a time may consume. Always drain before destruction, because a producer can still be inside `publish` after its result was polled. Destruction with outstanding reservations or active `publish` calls is fatal in every build.
+The object cannot be copied or moved. One thread at a time may consume. Always drain before destruction, because a producer can still be inside `publish` after its result was polled. Destruction with outstanding reservations, unread results or active `publish` calls is fatal in every build.
 
 ## Strings and identity
 
@@ -148,7 +148,7 @@ Apply the [UTF-8 and identity rules](../coding-style.md#strings-and-identity). C
 | `string_id.hpp` | `StringId` is a standard-layout, trivially copyable 64-bit value. Use `"base_color"_sid` at compile time, explicit `from_string` for dynamic text and `from_hash` for validated stored IDs. Provide `hash`, `is_null`, explicit boolean conversion, equality and ordering |
 | `uuid.hpp` | `Uuid` holds a 128-bit persistent value. `PersistentId<T>` keeps identity domains distinct. All-zero is null. Defer generation, parsing and formatting |
 
-`FixedString` construction from a view is explicit. `assign`, `append` and `push_back` enforce capacity. Their `try_` variants return false and preserve contents on overflow. Keep the final terminator after every modification. Individual bytes may form part of a multibyte character. Callers ensure valid UTF-8.
+`FixedString` construction from a view is explicit. `assign`, `append` and `push_back` enforce capacity. Their `try_` variants return false and preserve contents on overflow. Compare strings of any capacity by content. Keep the final terminator after every modification. Individual bytes may form part of a multibyte character. Callers ensure valid UTF-8.
 
 **StringId algorithm.** Empty input maps to zero. For nonempty input start at `14695981039346656037`, XOR each unsigned byte into the accumulator, then multiply by `1099511628211` modulo 2⁶⁴ (FNV-1a 64). Hash exact bytes without case conversion, normalization or the literal terminator. Reject a nonempty name mapping to zero. Keep the same algorithm across tooling, constant evaluation and runtime. Version it with cooked formats.
 
@@ -169,7 +169,7 @@ Use it to detect accidental damage in packages, saves and [rebuildable files](io
 | `FixedPool<T, N, Tag = T>` | Embedded metadata and stable slots. No allocation or fallback |
 | `Pool<T, Tag = T>` | Bind a `PageAllocator&` for stable slots and an `Allocator&` for the page directory. Use explicit `reserve` or `try_reserve` with allocation metadata |
 
-The optional tag lets `Pool<VulkanTexture, Texture>` return `Handle<Texture>` without exposing a backend type. Both pools are non-copyable and non-movable. Manage slot metadata separately from object storage. Preallocate the directory for the pool's maximum page count at initialization. Subsequent growth acquires provisioned pages. Only the backing provider may explicitly expand under the streaming contract. Round capacity to complete pages. On failure preserve capacity and live objects.
+The optional tag lets `Pool<VulkanTexture, Texture>` return `Handle<Texture>` without exposing a backend type. Both pools are non-copyable and non-movable. Manage slot metadata separately from object storage. The first reservation allocates the directory for the provider's maximum page count. Subsequent growth only acquires provisioned pages. Only the backing provider may explicitly expand under the streaming contract. Round capacity to complete pages. On failure preserve capacity and live objects.
 
 - `emplace` constructs before publishing a handle. `try_emplace` returns null on exhaustion. Neither grows storage. Query `size`, `capacity`, `available`, `empty` and `full`.
 - `is_valid` checks range, occupancy and generation. `find` allows absence. `get` and `destroy` enforce validity in every build. Synchronize readers with destruction. Growth preserves borrows.
@@ -185,6 +185,8 @@ The optional tag lets `Pool<VulkanTexture, Texture>` return `Handle<Texture>` wi
 | `format_to(buffer, format, ...)` | Write into `Span<char>`, including room for the terminator. Return a borrowed view excluding it. Insufficient capacity is fatal |
 | `try_format_to(buffer, format, ...)` | Return `Result<StringView>` with `OutOfCapacity` on overflow. Leave a terminated empty string when space permits |
 | `format<N>(format, ...)`, `try_format_to(destination, format, ...)` | Produce a `FixedString<N>` or report `Status` for a fixed destination |
+
+`format_to` is a function object. A plain function would lose overload resolution to the unbounded `std::format_to` whenever an argument comes from namespace `std`, such as a `StringView`.
 
 `log.hpp` exposes `WG_LOG_INFO`, `WG_LOG_WARNING` and `WG_LOG_ERROR` with a `LogCategory`, format and arguments. Filter by compiled severity and category before evaluating arguments. Categories use static names, atomic enablement and minimum level, with one definition for shared categories. No registration is required.
 

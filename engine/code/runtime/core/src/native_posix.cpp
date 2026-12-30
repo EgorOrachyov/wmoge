@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <csignal>
 #include <cstdlib>
+#include <ctime>
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -62,6 +63,14 @@ namespace wmoge::native {
         }
 
         errno = saved;
+    }
+
+    void sleep_ms(u32 milliseconds) noexcept {
+        const timespec duration{
+            .tv_sec  = static_cast<time_t>(milliseconds / 1000),
+            .tv_nsec = static_cast<long>(milliseconds % 1000) * 1000000,
+        };
+        nanosleep(&duration, nullptr);
     }
 
     [[noreturn]] void terminate_immediately() noexcept {

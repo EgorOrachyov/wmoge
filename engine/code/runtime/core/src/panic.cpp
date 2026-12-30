@@ -22,11 +22,23 @@ namespace wmoge::detail {
 
     namespace {
 
+        constexpr u32 CONCURRENT_PANIC_WAIT_MS = 1000;
+
+        constinit std::atomic<bool> fatal_path_claimed{false};
+        constinit thread_local bool owns_fatal_path = false;
+
         void claim_fatal_path() noexcept {
-            static std::atomic_flag active;
-            if (active.test_and_set(std::memory_order_relaxed)) {
+            if (owns_fatal_path) {
                 native::terminate_immediately();
             }
+
+            if (fatal_path_claimed.exchange(true)) {
+                // Let the first thread finish its report. The bound covers a reporter that never completes.
+                native::sleep_ms(CONCURRENT_PANIC_WAIT_MS);
+                native::terminate_immediately();
+            }
+
+            owns_fatal_path = true;
         }
 
 #if WG_ENABLE_ASSERTS
@@ -111,13 +123,14 @@ namespace wmoge::detail {
 namespace wmoge {
 
     void report_emergency(StringView message) noexcept {
-        char        text[1024];
-        const usize length = message.size() < sizeof(text) ? message.size() : sizeof(text) - 1;
+        char  text[1024];
+        usize length = message.size() < sizeof(text) - 2 ? message.size() : sizeof(text) - 2;
         for (usize i = 0; i < length; ++i) {
             text[i] = message[i];
         }
 
-        text[length] = '\0';
+        text[length++] = '\n';
+        text[length]   = '\0';
         native::emergency_write(text, length);
     }
 

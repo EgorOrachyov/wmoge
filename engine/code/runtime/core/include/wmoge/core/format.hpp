@@ -202,10 +202,23 @@ namespace wmoge {
         return StringView{out.data(), size};
     }
 
-    template<typename... Args>
-    StringView format_to(Span<char> out, FormatString<Args...> pattern, Args&&... args) {
-        return try_format_to(out, pattern, std::forward<Args>(args)...).value();
-    }
+    namespace detail {
+
+        /** @brief Implements format_to as an object to disable argument-dependent lookup. */
+        struct FormatTo {
+            template<typename... Args>
+            StringView operator()(Span<char> out, FormatString<Args...> pattern, Args&&... args) const {
+                return try_format_to(out, pattern, std::forward<Args>(args)...).value();
+            }
+        };
+
+    } // namespace detail
+
+    /**
+     * @brief Format into caller storage. Insufficient capacity is fatal.
+     * A function would lose overload resolution to the unbounded std::format_to for arguments such as StringView.
+     */
+    inline constexpr detail::FormatTo format_to{};
 
     template<usize N, typename... Args>
     Status try_format_to(FixedString<N>& out, FormatString<Args...> pattern, Args&&... args) {

@@ -155,23 +155,31 @@ namespace wmoge::memory {
         }
 #endif
 
+#if WG_ENABLE_NON_RETAIL
+        void check_execution_context([[maybe_unused]] const detail::AllocationHeader& header) noexcept {
+            if (get_execution_context().allow_heap_allocation) {
+                return;
+            }
+
+    #if WG_ENABLE_STATS
+            unexpected.fetch_add(1, std::memory_order_relaxed);
+    #endif
+            wmoge::detail::EmergencyMessage text;
+            text.append("WMOGE unexpected backing allocation");
+    #if WG_ENABLE_MEMORY_TRACKING
+            text.append(" ");
+            text.append(header.meta.label);
+    #endif
+            text.write();
+        }
+#endif
+
     } // namespace
 
 #if WG_ENABLE_MEMORY_TRACKING || WG_ENABLE_STATS
     void detail::record_allocation(AllocationHeader& header) noexcept {
     #if WG_ENABLE_NON_RETAIL
-        if (!get_execution_context().allow_heap_allocation) {
-        #if WG_ENABLE_STATS
-            unexpected.fetch_add(1, std::memory_order_relaxed);
-        #endif
-            wmoge::detail::EmergencyMessage text;
-            text.append("WMOGE unexpected backing allocation");
-        #if WG_ENABLE_MEMORY_TRACKING
-            text.append(" ");
-            text.append(header.meta.label);
-        #endif
-            text.write();
-        }
+        check_execution_context(header);
     #endif
     #if WG_ENABLE_MEMORY_TRACKING
         {
@@ -197,6 +205,9 @@ namespace wmoge::memory {
     }
 
     void detail::record_commit(AllocationHeader& header, usize size) noexcept {
+    #if WG_ENABLE_NON_RETAIL
+        check_execution_context(header);
+    #endif
     #if WG_ENABLE_MEMORY_TRACKING
         const std::lock_guard lock(shard_for(header).mutex);
     #endif

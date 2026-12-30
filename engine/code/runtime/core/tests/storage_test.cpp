@@ -97,12 +97,22 @@ namespace wmoge {
             PageAllocator pages;
             EXPECT_FALSE(pages.initialize({PAGE, 64, 3, 3, id.value()}));
             EXPECT_EQ(memory::get_stats().virtual_reserved, before.virtual_reserved);
+            EXPECT_EQ(memory::get_stats().backing.failures, before.backing.failures + WG_ENABLE_STATS);
             ASSERT_TRUE(pages.initialize({PAGE, 64, 1, 3, id.value()}));
             auto page = pages.acquire();
             EXPECT_TRUE(pages.try_acquire().empty());
             EXPECT_FALSE(pages.provision(2));
+            EXPECT_EQ(memory::get_stats().backing.failures, before.backing.failures + 2 * WG_ENABLE_STATS);
             EXPECT_EQ(pages.capacity(), 1u);
-            ASSERT_TRUE(pages.provision(1));
+            {
+                ExecutionScope frame({.allow_heap_allocation = false});
+                ASSERT_TRUE(pages.provision(1));
+            }
+
+            EXPECT_EQ(
+                memory::get_stats().unexpected_allocations,
+                before.unexpected_allocations + WG_ENABLE_NON_RETAIL * WG_ENABLE_STATS
+            );
             EXPECT_EQ(pages.available(), 1u);
             EXPECT_EQ(memory::get_stats().virtual_committed, before.virtual_committed + 2 * PAGE * WG_ENABLE_STATS);
             EXPECT_EQ(memory::get_domain_stats(id.value()).current_bytes, 2 * PAGE * WG_ENABLE_STATS);

@@ -11,7 +11,9 @@
 #include <wmoge/core/memory/allocator.hpp>
 
 #include <atomic>
+#include <cstring>
 #include <source_location>
+#include <utility>
 
 namespace wmoge {
 

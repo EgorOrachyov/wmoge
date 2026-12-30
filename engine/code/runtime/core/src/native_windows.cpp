@@ -61,6 +61,10 @@ namespace wmoge::native {
         SetLastError(saved);
     }
 
+    void sleep_ms(u32 milliseconds) noexcept {
+        Sleep(milliseconds);
+    }
+
     [[noreturn]] void terminate_immediately() noexcept {
         // Skip DLL detach callbacks, which can wait for already stopped threads.
         TerminateProcess(GetCurrentProcess(), EXIT_FAILURE);

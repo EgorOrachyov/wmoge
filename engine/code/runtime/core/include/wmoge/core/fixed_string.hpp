@@ -28,8 +28,12 @@ namespace wmoge {
         [[nodiscard]] static constexpr usize capacity() noexcept { return N; }
         [[nodiscard]] bool empty() const noexcept { return !m_size; }
         [[nodiscard]] bool full() const noexcept { return m_size == N; }
-        bool operator==(const FixedString& other) const noexcept { return view() == other.view(); }
         bool operator==(StringView other) const noexcept { return view() == other; }
+
+        template<usize M>
+        bool operator==(const FixedString<M>& other) const noexcept {
+            return view() == other.view();
+        }
 
         void clear() noexcept {
             m_size     = 0;

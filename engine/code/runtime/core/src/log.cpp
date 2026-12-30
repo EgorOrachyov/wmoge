@@ -9,7 +9,9 @@
 #include <wmoge/core/emergency.hpp>
 #include <wmoge/core/memory/memory_utils.hpp>
 
+#include <memory>
 #include <mutex>
+#include <utility>
 
 namespace wmoge {
 

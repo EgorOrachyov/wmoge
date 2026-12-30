@@ -11,7 +11,7 @@
 
 namespace wmoge {
 
-    /** @brief Best-effort bounded output for crash handlers. No formatting, locks or shutdown. */
+    /** @brief Best-effort bounded output of one line for crash handlers. No formatting, locks or shutdown. */
     WG_ENGINE_API void report_emergency(StringView message) noexcept;
 
 } // namespace wmoge

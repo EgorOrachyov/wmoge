@@ -9,7 +9,10 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
+#include <thread>
 
 namespace wmoge {
     namespace {
@@ -68,6 +71,25 @@ namespace wmoge {
                 WG_PANIC(self(self, depth + 1));
             };
             EXPECT_EXIT(WG_PANIC(fail(fail, 1)), ::testing::ExitedWithCode(EXIT_FAILURE), "");
+        }
+
+        TEST(CoreAssertDeathTest, ConcurrentPanicLetsFirstReportFinish) {
+            static std::atomic<bool> claimed{false};
+            const auto               describe = []() -> StringView {
+                claimed.store(true);
+                claimed.notify_one();
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                if (claimed.load()) {
+                    std::_Exit(42);
+                }
+                return "First";
+            };
+            const auto fail_twice = [&] {
+                std::thread first([&] { WG_PANIC(describe()); });
+                claimed.wait(false);
+                WG_PANIC("Second");
+            };
+            EXPECT_EXIT(fail_twice(), ::testing::ExitedWithCode(42), "");
         }
 #else
         TEST(CoreAssertDeathTest, ShippingSkipsFatalMessages) {

@@ -54,8 +54,8 @@ namespace wmoge {
         [[nodiscard]] usize page_size() const noexcept { return m_desc.page_size; }
         [[nodiscard]] usize max_pages() const noexcept { return m_desc.max_pages; }
 
-        [[nodiscard]] usize
-        page_alignment() const noexcept { // The common power-of-two divisor is guaranteed for every page, even after provisioning.
+        /** @brief Largest power of two dividing every page address, including pages provisioned later. */
+        [[nodiscard]] usize page_alignment() const noexcept {
             const usize bits = reinterpret_cast<uptr>(m_base) | page_size();
             return bits & (~bits + 1);
         }

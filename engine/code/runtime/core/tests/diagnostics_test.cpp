@@ -15,7 +15,9 @@
 
 #include <gtest/gtest.h>
 
+#include <format>
 #include <thread>
+#include <type_traits>
 
 namespace wmoge {
 
@@ -27,6 +29,8 @@ namespace wmoge {
 
         TEST(CoreIdentity, ExactTextAndStableChecksums) {
             FixedString<6> s("abc");
+            EXPECT_TRUE(s == FixedString<3>("abc"));
+            EXPECT_FALSE(s == FixedString<8>("abcd"));
             s.append(s);
             EXPECT_TRUE(s.full());
             EXPECT_FALSE(s.try_push_back('x'));
@@ -55,6 +59,13 @@ namespace wmoge {
             auto              text = wmoge::format<
                 96>("{} {} {} {} {:.2f} {} {}", dst, Status{}, StatusCode::Overflow, ""_sid, 12.25, h, true);
             EXPECT_EQ(text.view(), "abc Ok Overflow 0 12.25 4294967296 true");
+        }
+
+        TEST(CoreFormat, NeverSelectsUnboundedStandardOverload) {
+            char       buf[8];
+            StringView name = "name";
+            static_assert(std::is_same_v<decltype(format_to(buf, "{}", name)), StringView>);
+            EXPECT_EQ(format_to(buf, "{} {}", name, 12), "name 12");
         }
 
         class Sink final : public LogSink {

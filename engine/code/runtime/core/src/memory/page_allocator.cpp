@@ -36,6 +36,9 @@ namespace wmoge {
         }
         m_base = native::reserve(bytes);
         if (!m_base) {
+#if WG_ENABLE_STATS
+            memory::detail::record_failure();
+#endif
             return StatusCode::OutOfMemory;
         }
 
@@ -75,11 +78,17 @@ namespace wmoge {
         const usize bytes = count * page_size();
         byte*       start = m_base + m_capacity * page_size();
         if (!memory::detail::try_reserve_bytes(m_desc.domain, bytes)) {
+#if WG_ENABLE_STATS
+            memory::detail::record_failure();
+#endif
             return StatusCode::OutOfMemory;
         }
         const bool ok = native::commit(start, bytes);
         if (!ok) {
             memory::detail::cancel_reservation(m_desc.domain, bytes);
+#if WG_ENABLE_STATS
+            memory::detail::record_failure();
+#endif
             return StatusCode::OutOfMemory;
         }
 
