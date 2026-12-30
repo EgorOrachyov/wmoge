@@ -23,7 +23,9 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 | Component storage and entities | `ecs`, `world` |
 | GPU structs and shader bindings | [Shader declarations](shaders.md#generated-code) |
 
-Exclude inheritance, generic types, unions, maps, scripting and executable code.
+Exclude inheritance, generic types, unions, maps, scripting and executable code. Script data types belong to the [scripting system](../architecture.md#product-structure), which stores them as bytes inside its own assets.
+
+**A new schema always needs generated and compiled C++.** Only the engine, plugins and native game modules contain schemas. Game projects without native code and [user packages](../architecture.md#user-packages) use the existing types.
 
 ## Language
 
@@ -134,7 +136,7 @@ struct MaterialInstance {
 | Loading table | Type name hash, size, alignment, layout hash, and the position of every string, array and reference | All |
 | Description | Names, field types, offsets, defaults, attributes, documentation and operations for growable arrays | Debug and Development |
 
-Tables are constant data. Each module has a generated function that registers its types with the `TypeRegistry` during startup. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
+Tables are constant data. Each module has a generated function that registers its types with the `TypeRegistry` during startup. Plugins do this in a [separate step](plugin.md#startup) before settings are read. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
 
 **Generic code uses the description instead of generated code per type.** One property panel can show every type, and one reader handles every file. If a type ever becomes too slow, the generator can produce special code for it.
 
@@ -175,7 +177,7 @@ A cooked value is one continuous memory block.
 - Blocks are little-endian and identical on all supported platforms.
 - Compression and checksums belong to the container that stores the block.
 
-**Loading.** Check the header, then follow the loading table to verify that every string, array and reference lies inside the block and is aligned. After this single pass, the runtime reads the data directly without parsing or further allocation. Values themselves are trusted, because tools validated them and the container verified its checksum.
+**Loading.** Check the header, then follow the loading table to verify that every string, array and reference lies inside the block and is aligned. After this single pass, the runtime reads the data directly without parsing or further allocation. Values in the packages of a game are trusted, because tools validated them and the container verified its checksum. [User packages](../architecture.md#user-packages) also need their values checked. The asset design defines how.
 
 | Problem | Result |
 | --- | --- |

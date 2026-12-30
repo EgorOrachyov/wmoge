@@ -60,7 +60,7 @@ Reject missing targets, duplicate names, cycles, upward edges, runtime dependenc
 | Native game | Optional game library | `WG_GAME_API` |
 
 - **Shared.** Use native `.dll`, `.so` or `.dylib` outputs. Compile participating objects as position-independent where required. Hide symbols by default, generate visibility definitions through CMake and export explicitly. Load selected plugins dynamically. Keep runtime binaries independent of development and editor libraries.
-- **Static.** Produce one engine archive containing enabled runtime modules. Export macros expand to nothing. Generate a plugin registration table per executable. Link the final Shipping game, launcher, engine, selected runtime plugins and required non-system libraries into **one executable**.
+- **Static.** Produce one engine archive containing enabled runtime modules. Export macros expand to nothing. Generate a [plugin table](plugin.md#plugin-definition) per executable with the entry point and dependencies of each selected plugin. Link the final Shipping game, launcher, engine, selected runtime plugins and required non-system libraries into **one executable**.
 - Internal composition helpers may link only required module subsets for tools and lightweight applications. Never include the same engine objects twice in an application, including across shared libraries.
 - Propagate each `OBJECT` module's third-party link requirements to its aggregate. Resolve private dependencies at the shared-library boundary. For static archives, carry required libraries through to the final link and make them resolvable from the installed SDK without leaking private compile settings.
 - Match toolchain, ABI and runtime library across participating targets and dependencies. Select the Windows CRT by configuration and linkage.
@@ -112,9 +112,9 @@ Preserve `deps/` unchanged until explicitly approved. Maintain the [dependency a
 
 ## 06. Plugins and executables
 
-Each plugin owns a root `CMakeLists.txt` and YAML `.wplugin`. CMake declares build dependencies. The descriptor owns runtime identity, capabilities, content and dependencies. Validate agreement during descriptor processing without requiring YAML parsing at CMake configure time.
+Each plugin owns a root `CMakeLists.txt` and YAML `.wplugin`. CMake declares build dependencies. The descriptor owns runtime identity, capabilities, content and dependencies. Plugin dependencies appear in both, because static builds use CMake and shared builds the descriptor. A build step compares them without parsing YAML at CMake configure time. The [plugin design](plugin.md) defines loading and registration.
 
-- `wmoge_add_plugin()` declares name, domain, internal modules and explicit module, external and plugin dependencies. Default to private dependencies. Use only public engine APIs. Support multiple modules, development-only and editor-only plugins, and plugins from external games.
+- `wmoge_add_plugin()` declares a globally unique name, domain, internal modules and explicit module, external and plugin dependencies. Default to private dependencies. Use only public engine APIs. Support multiple modules, development-only and editor-only plugins, and plugins from external games.
 - Name targets `wmoge_plugin_rhi_vulkan` and `wmoge_plugin_rhi_vulkan_dev`, with aliases `wmoge::plugin::rhi_vulkan` and `wmoge::plugin::rhi_vulkan_dev`. Separate compiling a plugin from selecting it for an application.
 - `wmoge_add_executable()` declares name, type, sources, modules and plugins. Types are `launcher`, `editor`, `tool`, `sample` and `game`. Reuse named selections through `wmoge_define_plugin_set()`. Resolve transitive requirements and reject direct or indirect cycles and incompatible platforms.
 - Support console, windowed and headless applications. Headless targets may omit graphics. Set working directories and debugger arguments per target. Stage required shared libraries automatically, selected plugins under `bin/plugins/<domain>/` and optional runtime data separately. Defer live DLL replacement.
@@ -147,7 +147,7 @@ Prefer a relocatable `find_package(wmoge CONFIG REQUIRED)` SDK. Support `add_sub
 | `Tools`, `Plugins` | Host tools and generators in `bin/`, selected bundles in `plugins/` |
 | `Content` | Assets, configuration, schemas and shaders under `share/wmoge/` |
 
-Include required notices under `licenses/`. Separate configuration-dependent binaries, libraries and headers within one SDK root. Identify builds by Git commit and ABI revision until semantic versioning begins. Validate consumer architecture, compiler and ABI compatibility.
+Include required notices under `licenses/`. Separate configuration-dependent binaries, libraries and headers within one SDK root. Identify distributed SDK builds by Git commit and ABI revision until semantic versioning begins. Local builds omit the commit from the [build ID](plugin.md#build-compatibility) to avoid full rebuilds. Validate consumer architecture, compiler and ABI compatibility.
 
 Expose executable helpers and `wmoge_add_game(NAME ... PROJECT_FILE ... PLUGINS ...)` for native games with their own schemas and plugins. Content-only games use the prebuilt launcher without CMake. Games own their builds, generated files, caches, content and configuration. Never modify the installed SDK.
 

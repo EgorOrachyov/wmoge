@@ -42,9 +42,9 @@ The [runtime contract](engineering.md#runtime-contract) is not an optimization. 
 | --- | --- | --- |
 | M02 | Allocators, budgets, error handling, handles, containers, math conventions, service lifetime | Allocator contention, hash table layout, SIMD paths |
 | M03 | Event order, paths, request and completion rules, job graphs, block format | Work stealing, native IO queues, further codecs |
-| M04 | Schema language, type identity, versioning, generated code, settings | Generation speed, compact encodings |
+| M04 | Schema language, type identity, versioning, generated code, settings, plugin registration | Generation speed, compact encodings |
 | M05 | RHI resources, synchronization, submission, RDG passes, shader interface | Memory aliasing, async compute, pipeline caching |
-| M06 | Asset identity, references, loading states, manifest, package layout, mesh, texture and material formats | Compression ratio, cooking speed, streaming priorities |
+| M06 | Asset identity, references, loading states, manifest, package layout, user package rules, mesh, texture and material formats | Compression ratio, cooking speed, streaming priorities |
 | M07 | Entity storage access, system order, world lifetime, scene and prefab format | Chunk sizes, parallel instantiation |
 | M08 | Render extraction, persistent GPU scene data, bindless resources, pipeline features | GPU culling, indirect draws, level of detail |
 
@@ -52,7 +52,7 @@ M08 includes GPU culling and indirect draws in its outcome, after the direct pat
 
 ## Parallel work
 
-- M04 and M05 can run in parallel. The triangle sample needs no `app`, `asset` or `render` module.
+- M04 and M05 can run in parallel. The triangle sample needs no `app`, `plugin`, `asset` or `render` module. It links the Vulkan plugin directly.
 - ECS foundations can begin after M02. M07 demonstrates their integration with streaming.
 - M06 introduces `render` with one light and a simple forward pass. Its sample submits objects directly from C++.
 - Editor infrastructure can start before M08. After M08, the editor and playable sample can progress independently.

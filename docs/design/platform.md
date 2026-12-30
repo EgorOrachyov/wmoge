@@ -82,7 +82,7 @@ Only Platform creates engine threads. Third-party libraries that create their ow
 
 **Paths.** `get_known_path(folder, buffer)` writes an absolute [UTF-8 path with forward slashes](../coding-style.md#strings-and-identity) into a caller buffer and returns `Result<StringView>`. A small buffer yields `OutOfCapacity`. Folders are `Executable`, `UserData`, `UserCache` and `Temporary`. Return base folders without creating anything. On Windows, `UserData` is the roaming and `UserCache` the local application data folder. The application appends its own name and creates directories through `io`. Native calls cover the executable path, so `whereami` is not needed.
 
-**Dynamic libraries.** `DynamicLibrary::load(path)` returns a move-only owner that unloads on destruction. Require an absolute path and resolve dependencies only from the library's folder and system locations, never the working directory. Resolve symbols immediately and keep them local. `find_symbol(name)` returns null if absent. Plugin loading applies the [unload rules](../architecture.md#plugins).
+**Dynamic libraries.** `DynamicLibrary::load(path)` returns a move-only owner that unloads on destruction. `keep_loaded()` gives up ownership and leaves the library loaded until the process exits. Require an absolute path and resolve dependencies only from the library's folder and system locations, never the working directory. Resolve symbols immediately and keep them local. `find_symbol(name)` returns null if absent. [Plugins](plugin.md#lifetime) always stay loaded.
 
 ## Crash handling
 

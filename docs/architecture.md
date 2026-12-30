@@ -12,11 +12,15 @@ These decisions define the overall architecture and pipelines for the rewrite. D
 | --- | --- |
 | Runtime engine | Reusable C++ technology in L0–L4, from allocation to world streaming, simulation and rendering. |
 | Game framework | C++ gameplay plugins for interaction, inventory, combat, AI, quests or traffic. Share reusable plugins in WMOGE and keep game-specific ones in the game repository. Both follow the [runtime contract](engineering.md#runtime-contract). |
-| Game project | Designer-authored scenes, assets, materials, shaders, cinematics and script libraries. A prebuilt launcher and selected plugins can run a content-only game without CMake or a game class. |
+| Game project | Designer-authored scenes, assets, materials, shaders, cinematics, scripts and script data. Contains nothing that needs C++ compilation. A prebuilt launcher and selected plugins can run a content-only game without CMake or a game class. |
+
+**Only compiled code adds [schemas](design/schema.md).** A game that needs its own types adds a plugin or native game module. Players can extend a game with [user packages](#user-packages), which contain assets only.
 
 Expose declared plugin components, properties and functions to editors and scripts through explicit, preferably generated bindings. Keep intensive work in C++. Native games can omit scripting or select a placeholder backend.
 
 The planned custom scripting backend compiles to bytecode offline. Share immutable libraries and constants. Isolate each script's execution state logically in bounded, automatically managed storage. Share VM infrastructure and pool instance state to avoid a heavyweight allocation per script. Support cooperative yield, simulation-time sleep, await, spawn and cancellation. Validate scripts, provide development debugging and prevent unsafe native access. Errors, invalid references and exhausted budgets stop the affected script safely.
+
+**Scripting owns script code and script data.** Both are files of the scripting system. Script data types are defined in the script language, not in schemas, so content-only games and user packages can add their own data without C++. Other systems see scripts and script data as ordinary assets whose content only `scripting` understands. Entities reference them through a built-in component, and a script manager holds live values. The scripting design will define the language, data format, handling of changed data types, saved values and editor support.
 
 ## Repository layout
 
@@ -109,6 +113,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L1 | [`io`](design/io.md) | Virtual filesystem and async IO on dedicated threads, independent of jobs | core, di, platform |
 | L1 | [`jobs`](design/jobs.md) | Workers, scheduling and JobGraph execution | core, di, platform |
 | L1 | [`compression`](design/compression.md) | Block compression through codec adapters | core, di |
+| L1 | [`plugin`](design/plugin.md) | Plugin resolution, loading, compatibility checks and registration | core, di, platform |
 | L1 | [`rhi`](design/rhi.md) | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
 | L2 Data and resources | [`schema`](design/schema.md) | Runtime type and layout information | core, di, math |
 | L2 | `serialization` | Runtime serialization | core, di, io, schema |
@@ -127,7 +132,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, di, math, ecs, jobs, asset, schema, serialization |
 | L4 | `runtime` | Frame coordination and generic world execution | core, di, jobs, ecs, world, config |
 | L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
-| L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, config |
+| L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, plugin, schema, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
 Keep all L3 systems independent of ECS. Connect animation and rendering through L4. Keep built-in integration in `simulation` and generic `runtime` independent of L3. Add further systems such as navigation when needed.
@@ -174,10 +179,12 @@ Expose WMOGE values, interfaces, handles, descriptors, views, results and approv
 
 ### Plugins
 
-- Each YAML `.wplugin` declares a unique qualified `StringId` identity (`PluginId`), version, platforms, dependencies, modules, content namespace and defaults. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends. Allow multiple providers such as importers.
-- Expose plugin APIs only through explicit descriptor and CMake dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
-- Discover a versioned descriptor via a small C-linkage entry point or a generated static table. Use the same lightweight registration callbacks for built-ins and plugins without a mandatory base class. Validate API and build compatibility first.
-- Register services, types, ECS systems and queries, world storage factories and bindings during initialization only. Avoid static constructors. Drain jobs and resources, unregister callbacks and release metadata before unloading code. Defer hot reload. Plugins can contribute ECS systems and RDG passes. Only engine modules and application executables may define or change the static `JobGraph`.
+The [plugin design](design/plugin.md) defines the descriptor, startup steps and lifetime behind these rules.
+
+- Each YAML `.wplugin` declares a unique name, version, platforms, dependencies, modules, content namespace and defaults. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends, which DI detects as duplicate services. Allow multiple providers such as importers.
+- State plugin dependencies in both CMake and `.wplugin`. Static builds use the first through a generated table, shared builds the second. Expose plugin APIs only through these dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
+- Discover a versioned descriptor via a C-linkage entry point named after the plugin or a generated static table. Validate build compatibility first. Register types, let the application read settings, then register services. Plugins have no startup or shutdown functions of their own and use DI services instead.
+- Register services, types, ECS systems and queries, world storage factories and bindings during initialization only. Avoid static constructors. **Plugin libraries stay loaded until the process exits**, because diagnostics may refer to them. Exclude hot reload and native mods. Plugins can contribute ECS systems and RDG passes. Only engine modules and application executables may define or change the static `JobGraph`.
 
 ## Application composition
 
@@ -215,10 +222,10 @@ The [DI design](design/di.md) defines the API behind these rules.
 Start with one application-owned engine instance and multiple worlds. Initialize shared services once per engine instance. Keep the low-level lifecycle and optional application framework independent of process-wide singletons so separate engine instances remain possible later.
 
 1. **Bootstrap.** Follow the [Core lifetime rules](design/core.md#process-lifetime). Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding.
-2. **Configure and resolve.** Load configuration, register selected modules and plugins, validate settings, budgets and roots, then resolve services and provision storage.
+2. **Configure and resolve.** Read the project descriptor and load the selected plugins. Register types of modules and plugins, load and validate settings and budgets, then register services. Resolve them and provision storage.
 3. **Construct, then initialize.** Construct every required object before initializing any. Constructors cannot assume dependencies are operational. Initialize in dependency order. Track construction, initialization attempts and completions separately.
 4. **Seal and run.** Publish ready roots and freeze bindings. Release resolution metadata in Shipping except necessary lifecycle records. Development may keep a read-only graph for inspection. Prepare execution graphs, mount the selected asset source and its manifest, create initial worlds and start execution. Game, editor and tool profiles select the applicable steps.
-5. **Stop and unwind.** Stop scheduling new work, coordinate cancellation, drain asynchronous users and retire GPU work. Destroy worlds and release their resources before shutting down services in reverse dependency order. Destroy constructed objects in reverse order. Release storage, unload plugins, report leaks and tear down bootstrap facilities.
+5. **Stop and unwind.** Stop scheduling new work, coordinate cancellation, drain asynchronous users and retire GPU work. Destroy worlds and release their resources before shutting down services in reverse dependency order. Destroy constructed objects in reverse order. Release storage, report leaks and tear down bootstrap facilities. Plugin libraries stay loaded.
 
 On failure, preserve the original error. Roll back individual acquisitions where practical. Include the partially initialized service in cleanup. Shut down only attempted services and destroy only constructed objects. Keep cleanup safe on partial state, with one responsible owner and harmless repeated shutdown where practical. Destructors cannot propagate errors. Unrecoverable errors trigger orderly shutdown when safe. Critical corruption uses the [emergency path](coding-style.md#errors-and-diagnostics).
 
@@ -409,3 +416,12 @@ The asset manager uses a manifest covering every asset in the active content set
 | Editor and development | Support loose cooked assets alongside packages. A development-only adapter exposes DDC entries through the same package interface, with one binary file per cooked asset and optional LZ4 compression. Preview changes without building a package. |
 
 Keep DDC access behind the adapter so runtime code stays independent of development modules. Both sources use the same budgeted asynchronous [loading and publication path](#generation-and-loading).
+
+### User packages
+
+Players can add packages made by others. Settle the details in the asset design. These rules are fixed.
+
+- **Assets only.** Allow scripts, script data, material instances, textures, meshes and scenes. Exclude native code, new schemas, and new materials or graphs, which need shader compilation.
+- **Known types only.** Reject packages with unknown types or outdated layouts. Cooked data is [never migrated](design/schema.md#identity-and-changes), so packages must be cooked again after a layout change. Authors therefore need the cooking tools.
+- **Untrusted data.** Check values as well as offsets while loading. A checksum detects damage, not deliberate changes.
+- **Limited scripts.** Scripts reach only the functions a game exposes, without direct file or network access.

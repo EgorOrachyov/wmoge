@@ -162,7 +162,7 @@ Declare the lifecycle after the container so that automatic destruction shuts se
 | Addresses | Services never move. All three DI types are non-copyable and non-movable |
 | Threads | Register, construct, initialize and shut down on one thread. A constructed container is immutable |
 | Allocation | One block for services, bounded registry storage and small temporary graph storage. Everything goes through the supplied allocator during startup |
-| Plugins | Bindings hold function pointers into the registering binary. Keep it loaded until the container is destroyed. Verify [build compatibility](../architecture.md#plugins) before registration |
+| Plugins | Bindings hold function pointers into the registering binary. [Plugin libraries](plugin.md#lifetime) stay loaded until the process exits and pass a [build check](plugin.md#build-compatibility) before registration |
 | Retained data | Shipping keeps instance, destruction, root and lifecycle records. Debug and Development also keep names, edges and origins as a read-only graph for inspection |
 
 Startup cost scales with bindings and edges and is irrelevant at the expected scale of a few hundred services. Prefer simple algorithms.

@@ -44,7 +44,7 @@ Run `bin/wmoge_sample_windows` to open three windows and print their events. Clo
 
 **Development builds use DLLs** (shared libraries on other platforms). Build the engine, development libraries, editor, selected plugins and optional native game module according to the [binary boundaries](architecture.md#modules-and-linkage). Match architecture, compiler, toolchain, ABI, runtime library and layout-sensitive flags across all binaries.
 
-**The final Shipping game must build as one executable.** Statically link the launcher, game code, engine, selected runtime plugins and required non-system libraries. Use the generated plugin registration table. Exclude development code and require no separately distributed game or engine DLLs. Ship the [asset manifest and packages](architecture.md#asset-manifest-and-loading) alongside the executable.
+**The final Shipping game must build as one executable.** Statically link the launcher, game code, engine, selected runtime plugins and required non-system libraries. Use the generated [plugin table](design/plugin.md#plugin-definition). Exclude development code and require no separately distributed game or engine DLLs. Ship the [asset manifest and packages](architecture.md#asset-manifest-and-loading) alongside the executable.
 
 Keep linkage selectable independently for validation, including static Development builds. Name presets `<platform>-<compiler>-<arch>-<config>`, e.g. `windows-msvc-x64-development`, `linux-clang-x64-debug` and `macos-clang-arm64-shipping`.
 
