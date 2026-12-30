@@ -35,22 +35,22 @@ Service classes and their headers never include DI. Unit tests, when requested, 
 namespace wmoge {
 
     template<>
-    struct di::ServiceTraits<render::Renderer> {
-        static constexpr StringView NAME = "render.renderer";
+    struct di::ServiceTraits<render::RenderSystem> {
+        static constexpr StringView NAME = "render.system";
     };
 
 } // namespace wmoge
 
 namespace wmoge::render {
 
-    WG_ENGINE_API void register_services(di::ServiceRegistry& registry, const RendererDesc& desc);
+    WG_ENGINE_API void register_services(di::ServiceRegistry& registry, const RenderSystemDesc& desc);
 
 } // namespace wmoge::render
 
 // render_services.cpp
-void register_services(di::ServiceRegistry& registry, const RendererDesc& desc) {
-    registry.bind<Renderer>()
-        .to<DefaultRenderer>()
+void register_services(di::ServiceRegistry& registry, const RenderSystemDesc& desc) {
+    registry.bind<RenderSystem>()
+        .to<DefaultRenderSystem>()
         .with<rhi::Device, jobs::JobSystem, di::Maybe<DebugDraw>>()
         .lifecycle(desc);
 }
@@ -101,8 +101,8 @@ Validation and allocation precede every constructor, so a failed `construct` lea
 
 ```text
 Service resolution failed: missing binding
-  game.session -> render.renderer -> rhi.device
-  required by render.renderer, registered at render_services.cpp:14
+  game.session -> render.system -> rhi.device
+  required by render.system, registered at render_services.cpp:14
 ```
 
 Return a `Status` and log details once through the bootstrap logger. Include source locations according to the [Core configuration](core.md#configuration-defaults).
@@ -140,7 +140,7 @@ registry.bind<SystemAllocator>().to_instance(allocator);
 jobs::register_services(registry, settings.jobs);
 rhi_vulkan::register_services(registry, settings.device);
 render::register_services(registry, settings.renderer);
-registry.require<render::Renderer>();
+registry.require<render::RenderSystem>();
 
 di::ServiceContainer container(allocator);
 WG_TRY(container.construct(registry));
@@ -149,7 +149,7 @@ di::ServiceLifecycle lifecycle(allocator);
 WG_TRY(lifecycle.initialize(registry, container));
 registry.release();
 
-run(container.get<render::Renderer>());
+run(container.get<render::RenderSystem>());
 ```
 
 Declare the lifecycle after the container so that automatic destruction shuts services down before destroying them, including on early return. Destroying a container while its services are still running is fatal in every build.

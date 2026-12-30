@@ -26,7 +26,7 @@
 | Concern | Owner |
 | --- | --- |
 | Pass order, barrier generation, transient textures | `rdg` |
-| Pipeline variants, materials, per-frame scene data | `render` |
+| Pipeline variants, materials, per-frame scene data | [`render`](render.md) |
 | Shader language, compilation, C++ bindings | [Shader toolchain](shaders.md) |
 | Windows | [Platform](platform.md#window-system) |
 
@@ -219,7 +219,7 @@ flowchart LR
 - `notify(point, queue, user_data)` publishes a [completion](core.md#completion-queues) once the GPU reaches the point. `begin_frame` publishes them. Use it for readback.
 - `wait_idle()` waits for all submitted work outside a frame and publishes every notification. Consumers use it to drain their queues before shutdown.
 
-**Frame data.** `allocate_frame_data(size, alignment)` returns mapped memory together with its buffer handle and offset, ready to bind as a range. Use it for small data written every frame, such as cameras and pass settings. The memory is valid until the end of the frame's GPU work. The capacity is 16 MiB per frame by default. A full buffer returns `OutOfCapacity`.
+**Frame data.** `allocate_frame_data(size, alignment)` returns mapped memory together with its buffer handle and offset, ready to bind as a range. Use it for data written every frame, such as cameras, pass settings and [scene updates](render-geometry.md#uploads). The memory is valid until the end of the frame's GPU work. The capacity is 16 MiB per frame by default. A full buffer returns `OutOfCapacity`.
 
 ## Uploads
 
@@ -235,7 +235,7 @@ A texture upload fills whole mips from tightly packed data. `cancel_all(queue)` 
 
 **Decompress elsewhere first.** Staging memory is slow to read, and [decompression reads its own output](compression.md). Decompress into ordinary memory, then copy into staging.
 
-Change resources that are already in use through frame data and copies on the graphics queue instead.
+Change resources that are already in use through frame data and copies or compute shaders on the graphics queue instead.
 
 ## Presentation
 

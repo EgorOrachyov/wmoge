@@ -53,6 +53,8 @@ struct TextureSlot {
 }
 ```
 
+This example shows the language. The [render design](render-materials.md) defines the real type.
+
 | Declaration | Meaning |
 | --- | --- |
 | `enum Name : u8 { ... }` | Named values, numbered from zero unless given |

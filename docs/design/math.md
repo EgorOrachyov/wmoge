@@ -179,7 +179,7 @@ flowchart TD
 
 **Batches.** `batch.hpp` starts with `transform_points`, `transform_aabbs` and `multiply` for arrays of `Affine3`. Implement these in source files and export them through `WG_ENGINE_API`. Take spans, require equal lengths and enforce this in every build. Accept packed, unaligned input. Input and output may be the same range but must not partially overlap. Callers split work across jobs.
 
-Keep domain kernels with their owner. Culling belongs to `render` and skinning to `animation`, each with [field-wise data](../coding-style.md#data-layout-and-binary-contracts) suited to its access pattern.
+Keep domain kernels with their owner. Culling and [GPU skinning](render-geometry.md#deformation) belong to `render` and pose evaluation to `animation`, each with [field-wise data](../coding-style.md#data-layout-and-binary-contracts) suited to its access pattern.
 
 ## Numerical behavior
 

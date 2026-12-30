@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-Engine shaders are written in HLSL. Users never write HLSL. They author materials, particles and screen effects as node graphs, from which tools generate HLSL. All shaders are compiled offline. **The runtime never compiles shaders.**
+Engine shaders are written in HLSL. Users never write HLSL. They author materials, VFX and screen effects as node graphs, from which tools generate HLSL. All shaders are compiled offline. **The runtime never compiles shaders.**
 
 | Part | Location | Depends on | Responsibility |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ flowchart LR
 | Concern | Owner |
 | --- | --- |
 | Creating shaders and pipelines on the GPU | [`rhi`](rhi.md#shaders-and-pipelines) |
-| Material domain, standard materials, skin cache, wind | `render` |
+| Graph domains, standard materials, skin cache, wind | [`render`](render.md) |
 | Graph editor model | `graph` and editor plugins |
 | Cooked delivery and streaming of materials | `asset` |
 
@@ -129,36 +129,40 @@ Prefer root constants or material parameters with a branch when the difference i
 
 ## Graph shaders
 
-A **domain** such as Material, Particle or Screen Effect defines what a graph may do.
+A **domain** defines what a graph may do.
+
+| Domain | Shader | Generated functions |
+| --- | --- | --- |
+| [Material](render-materials.md) | Pixel | Surface properties. Never moves vertices |
+| [VFX](render-vfx.md) | Compute | Spawn and update of one particle |
+| [Screen effect](render-post.md#screen-effects) | Compute | New color of one pixel |
 
 | A domain defines | Example for Material |
 | --- | --- |
-| Allowed nodes | Math, texture sampling, vertex data |
+| Allowed nodes | Math, texture sampling, interpolated vertex data |
 | Inputs and outputs | Surface position and UV in, base color, normal and roughness out |
 | Resources and parameters | Textures and numbers stored in the material buffer |
 | Limits | Number of nodes and texture samples |
-| Template shader and function | The engine shader that calls `evaluate_material(input)` |
+| Template shader and functions | The engine shader that calls `evaluate_material(input)` |
 
 1. **Check.** Verify types, allowed nodes and limits. Report errors on the node.
 2. **Lower.** Convert the graph into a simple ordered list of operations and remove unused ones.
-3. **Emit.** Generate one HLSL function and the parameter struct.
+3. **Emit.** Generate the HLSL functions of the domain and the parameter struct.
 4. **Compose.** Compile the template shader with the generated file as an include. The template owns all entry points, bindings and passes.
 
-Generated code is only ever this function, so it cannot declare resources, add passes or change the pipeline. Graphs contain no loops and no HLSL, so they cannot hang the GPU. They cannot define options either. Parameters are ordinary values, and branches on them happen at runtime.
+Generated code consists only of these functions, so it cannot declare resources, add passes or change the pipeline. Graphs contain no loops and no HLSL, so they cannot hang the GPU. They cannot define options either. Parameters are ordinary values, and branches on them happen at runtime.
 
 A text language can be added later. It would produce the same list of operations.
 
 ### Materials
 
-The `render` design defines the material domain. It must keep these rules.
+The [material design](render-materials.md) defines the domain. These rules apply to its shaders.
 
 - A graph computes surface properties, mainly for the G-buffer pass. The engine supplies standard graphs such as character, skin, cloth, foliage and props. Most content consists of **instances that only override parameters**.
 - Every graph needs its own pipeline and indirect draw. All instances of a graph share them. Use few graphs and many instances.
 - Skinned, cloth and blendshape vertices are written to a buffer by a compute pass, the GPU skin cache. Later passes see ordinary static geometry, so these choices are options of the compute shader and never of materials.
-- **Depth and shadow passes do not depend on graphs.** They use four pipelines, opaque or cutout and one- or two-sided. The cutout texture and threshold are fixed material inputs outside the graph.
-- Wind is an engine function in the shared vertex shader. Instance data controls it, and a branch skips it.
-
-Particle graphs follow the same principle and select behavior through parameters.
+- **Depth and shadow passes do not depend on graphs.** Their pipelines follow from [engine enums](render-geometry.md#draw-groups): opaque or cutout, one- or two-sided, deformation and vertex format. The cutout texture and threshold are fixed material inputs outside the graph.
+- Wind is an engine function in the vertex shader for the [foliage deformation](render-geometry.md#deformation).
 
 ## Compilation
 
@@ -232,7 +236,7 @@ If compilation fails, keep the previous version and report the error. Without a 
 | Graphs for users | Content cannot break bindings, hang the GPU or depend on engine internals. Needs a generator and an editor | HLSL snippets are flexible but unsafe and hard to migrate |
 | Declarations in YAML | No custom parser, and HLSL files keep normal editor support. Two files per shader | One custom file is nicer to read but needs a parser and editor support. Reading compiled code finds bindings only after compiling |
 | Generate HLSL and C++ | Mismatches become compile errors. Generated files must be kept current | Shared headers with macros are hard to read and cannot generate binding code |
-| Generated function | Engine code keeps control of the shader. Domains can only do what the function offers | Pasting text at markers is flexible but errors spread into engine code |
+| Generated functions | Engine code keeps control of the shader. Domains can only do what the function offers | Pasting text at markers is flexible but errors spread into engine code |
 | Explicit variants | Everything is compiled and known before running. Rarely used variants cost build time | Collecting variants while playing misses some. Compiling at runtime causes stalls |
 | DXC from the Vulkan SDK | Nothing large to vendor or build. Installed versions can differ, so the version is part of the key | Vendoring LLVM-based sources slows every clean build. Prebuilt files in the repository are large |
 | DXC as a library | Fast, with includes from memory. Shares the process with the editor | Starting `dxc` for each variant isolates crashes but needs temporary files and process support |

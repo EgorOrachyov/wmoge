@@ -44,9 +44,9 @@ The [runtime contract](engineering.md#runtime-contract) is not an optimization. 
 | M03 | Event order, paths, request and completion rules, job graphs, block format | Work stealing, native IO queues, further codecs |
 | M04 | Schema language, type identity, versioning, generated code, settings, plugin registration | Generation speed, compact encodings |
 | M05 | RHI resources, synchronization, submission, RDG passes, shader interface | Memory aliasing, async compute, pipeline caching |
-| M06 | Asset identity, references, loading states, manifest, package layout, user package rules, mesh, texture and material formats | Compression ratio, cooking speed, streaming priorities |
+| M06 | Asset identity, references, loading states, manifest, package layout, user package rules, [render contract](design/render.md), mesh, texture and material formats | Compression ratio, cooking speed, streaming priorities |
 | M07 | Entity storage access, system order, world lifetime, scene and prefab format | Chunk sizes, parallel instantiation |
-| M08 | Render extraction, persistent GPU scene data, bindless resources, pipeline features | GPU culling, indirect draws, level of detail |
+| M08 | Render extraction, passes and data of the `HighDef` renderer | GPU culling, indirect draws, level of detail |
 
 M08 includes GPU culling and indirect draws in its outcome, after the direct path works. Settle the contracts of M09 and M10 during their designs.
 

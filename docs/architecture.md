@@ -122,7 +122,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, di, rhi, jobs |
-| L3 | `render` | Rendering, mesh, material, texture and shader definitions | core, di, math, jobs, asset, shader, rhi, rdg |
+| L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, jobs, asset, shader, rhi, rdg |
 | L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
 | L3 | `physics` | Physics contracts | core, di, math, asset |
 | L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
@@ -146,6 +146,7 @@ Headless development modules serve tools and editor plugins alike. Keep editor U
 | `schema_tools`, `reflection`, `serialization_tools` | Compilation, rich metadata and editable formats |
 | `asset_tools`, `ddc`, `cooking`, `scene_tools` | Import, derived data, target processing and editable scenes |
 | `shader_tools`, `script_tools`, `project` | Shader and script compilation, project management |
+| `texture_tools`, `mesh_tools`, `material_tools`, `vfx_tools` | Import and cooking of [render assets](design/render.md#scope-and-dependencies) |
 | `graph` | Shared node editor model, commands, validation and serialization |
 
 Provide standalone schema, shader and script compilers and a unified content CLI. Start with a local filesystem DDC. Allow later shared caching and separate worker processes for isolation.
@@ -302,13 +303,15 @@ Keep real time, application time and per-world simulation time independent. Supp
 ```mermaid
 flowchart LR
     ECS[ECS world] --> Extract[Render extraction] --> Scene[Render scene]
-    Scene --> Pipeline[Render pipeline] --> RDG --> RHI --> GPU
+    Scene --> Renderer --> RDG --> RHI --> GPU
 ```
 
-- Extraction systems in `simulation` update a persistent render scene per world at explicit synchronization points. Maintain persistent GPU scene data with incremental uploads. Support multiple cameras, viewports and render targets. Reuse the renderer for editor views and previews.
-- Compose a configurable C++ pipeline from rendering features. Plugins may register features and RDG passes without changing the engine `JobGraph`. [RDG](design/rdg.md) tracks dependencies between passes and manages barriers and temporary resources.
-- Drive rendering from the GPU with bindless textures, large shared buffers, compute shaders, GPU culling and indirect draws. Bind buffers and shader writes through [descriptor sets](design/rhi.md#binding). Use a dedicated scratch uploader for asynchronous transfers. Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
-- Write engine shaders in HLSL and [compile them offline](design/shaders.md). Generate C++ bindings from their declarations. Users author materials, particles and screen effects as graphs, from which tools generate HLSL. The runtime never compiles shaders. Select the rendering path during renderer design.
+The [render design](design/render.md) and its companion documents define the details.
+
+- Extraction systems in `simulation` collect changes in a [frame packet](design/render.md#scene-and-frame-packet) and apply it to a persistent render scene per world. Its data stays on the GPU and only changes are uploaded. Each camera, window or preview has its own renderer.
+- `Renderer` is a polymorphic interface with implementations for the game, previews and baking. Effects are built in and controlled by settings. Content customizes the image through materials, VFX and screen effects. [RDG](design/rdg.md) tracks dependencies between passes and manages barriers and temporary resources.
+- Drive rendering from the GPU with bindless textures, large shared buffers, compute shaders, GPU culling and indirect draws. Bind buffers and shader writes through [descriptor sets](design/rhi.md#binding). Upload textures through the [`Uploader`](design/rhi.md#uploads). Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
+- Write engine shaders in HLSL and [compile them offline](design/shaders.md). Generate C++ bindings from their declarations. Users author materials, VFX and screen effects as graphs, from which tools generate HLSL. The runtime never compiles shaders. The game uses [deferred lighting](design/render-lighting.md), previews a simple forward path.
 - Use the low-level RHI with Vulkan first. Accommodate DirectX 12 and Metal as needed. Support quality profiles and hardware capability tiers. Defer optional ray tracing.
 
 Design the RHI for explicit synchronization, capability discovery, descriptor indexing, indirect draws, multithreaded recording, asynchronous transfers and profiling. Support optional mesh shaders. Evaluate variable rate shading and work graphs separately. Isolate platform assumptions and make resource limits configurable. The [RHI design](design/rhi.md) defines the hardware requirements and API. After a [device loss](design/rhi.md#device-loss), let systems save critical data, then shut down normally.
@@ -376,9 +379,9 @@ The [asset design](design/asset.md) defines files, cooking, packages and loading
 
 Engine, plugins and games can each own [content](engineering.md#projects-and-modules). Plugins register asset types, development-only importers and processors, and runtime loaders for cooked data.
 
-| Texture | Mesh | Material | Scene | Prefab |
-| --- | --- | --- | --- | --- |
-| `.wgtexture` | `.wgmesh` | `.wgmaterial` | `.wgscene` | `.wgprefab` |
+| Texture | Mesh | Material | VFX | Scene | Prefab |
+| --- | --- | --- | --- | --- | --- |
+| `.wgtexture` | `.wgmesh` | `.wgmaterial` | `.wgvfx` | `.wgscene` | `.wgprefab` |
 
 See [all extensions](design/asset.md#files) and [file conventions](coding-style.md#files).
 

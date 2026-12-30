@@ -17,7 +17,7 @@
 | Concern | Owner |
 | --- | --- |
 | GPU objects, bindings and command recording | [`rhi`](rhi.md) |
-| Which passes exist, pipelines, scene data, history textures | `render` |
+| Which passes exist, pipelines, scene data, history textures | [`render`](render.md) |
 | Uploads and streamed assets | [`Uploader`](rhi.md#uploads) and `asset` |
 | Running work on several threads | The caller, usually through [`jobs`](jobs.md) |
 

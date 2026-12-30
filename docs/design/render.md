@@ -1,0 +1,211 @@
+# Render
+
+[Architecture](../architecture.md#rendering-pipeline) · [Geometry](render-geometry.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [Post-processing](render-post.md) · [VFX](render-vfx.md) · [RDG](rdg.md) · [RHI](rhi.md) · [Shaders](shaders.md)
+
+**Status** — Approved design. See [decisions](#decisions).
+
+This document defines the contract of `render` and how a frame works. The other render documents contain the details.
+
+| Document | Contents |
+| --- | --- |
+| [render-geometry](render-geometry.md) | Meshes, GPU scene, uploads, culling, instancing, meshlets |
+| [render-materials](render-materials.md) | Materials, instances, passes, pipelines, textures |
+| [render-lod](render-lod.md) | Streaming of mips and LODs, HLOD, impostors |
+| [render-lighting](render-lighting.md) | G-buffer, lights, shadows, reflections, sky, fog, flares |
+| [render-gi](render-gi.md) | Light probes, light groups, baking |
+| [render-post](render-post.md) | Antialiasing, upscaling, ambient occlusion, exposure, screen effects |
+| [render-vfx](render-vfx.md) | Particle effects simulated on the GPU |
+
+## Scope and dependencies
+
+`render` is one L3 runtime module under `engine/code/runtime/render/` and depends on `core`, `di`, `math`, `jobs`, `asset`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
+
+| Concern | Owner |
+| --- | --- |
+| Collecting changes from ECS, blending post-process settings | `simulation` |
+| Loading and unloading scenes and regions | `world` |
+| Poses and final bone matrices | `animation` |
+| Files, loading, memory budget of assets | [`asset`](asset.md) |
+| Passes, barriers, temporary resources | [`rdg`](rdg.md) |
+| Import and cooking of textures, meshes, materials and effects | Separate development modules `texture_tools`, `mesh_tools`, `material_tools` and `vfx_tools` |
+| Light, HLOD and impostor baking | Development plugins |
+
+## Objects
+
+| Object | Role |
+| --- | --- |
+| `RenderSystem` | Service. Shared geometry, textures, materials and pipelines. Creates scenes and renderers |
+| `RenderScene` | Storage for everything placed in a world: instances, skins, lights, fog, flares, effects |
+| `Renderer` | Polymorphic. Owns one primary view, its history and all passes |
+| `FramePacket` | Changes to one scene, filled by simulation |
+
+| Handle | Identifies |
+| --- | --- |
+| `Handle<Texture>`, `Handle<Mesh>`, `Handle<MaterialInstance>`, `Handle<VfxEffect>` | Assets, owned by `asset` |
+| `SceneHandle`, `RendererHandle` | Objects of `RenderSystem` |
+| `InstanceHandle`, `SkinHandle`, `LightHandle`, `FogHandle`, `FlareHandle`, `VfxHandle`, `LodGroupHandle` | Objects in a scene |
+
+GPU indices of instances, materials and textures stay private to `render`.
+
+## Renderer
+
+```cpp
+struct RendererDesc {
+    ViewType     type;                         // Main, Thumbnail, MaterialPreview
+    RenderTarget target;                       // Window or texture
+};
+
+struct RenderContext {
+    rdg::RenderGraph&          graph;
+    RenderScene&               scene;
+    Camera                     camera;
+    FrameTime                  time;
+    const PostProcessSettings& post_process;
+    Span<const ActiveScreenEffect> screen_effects;
+    bool                       camera_cut;     // Drop history
+};
+
+class Renderer {
+public:
+    virtual ~Renderer() = default;
+
+    virtual Status                   render(const RenderContext& context)   = 0;
+    virtual void                     set_target(const RenderTarget& target) = 0;
+    virtual Span<const MaterialPass> get_material_passes() const            = 0;
+};
+```
+
+| Implementation | Use |
+| --- | --- |
+| `Preview` | Simple forward rendering for thumbnails, material previews and samples |
+| `HighDef` | The game and the editor's scene view |
+| `Baking` | Used by development plugins for light probes, HLOD and impostors |
+
+- **One renderer has one primary view**, set at construction. Shadow maps and other sub-views stay internal. Split screen or a security camera use another renderer.
+- `render` adds passes to the shared graph of the frame. It submits nothing itself.
+- Scene, meshes, textures and materials on the GPU are shared by all renderers. A renderer only decides which passes run.
+- Plugins can register another implementation. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX and screen effects.
+
+## Scene and frame packet
+
+```cpp
+struct MeshInstanceDesc {
+    Handle<Mesh>                         mesh;
+    Span<const Handle<MaterialInstance>> materials;    // One per material slot
+    Affine3                              transform;
+    Deformation                          deformation;  // Static, Skinned, Cloth, Foliage
+    SkinHandle                           skin;         // Required for Skinned
+    LodGroupHandle                       lod_group;    // Optional
+    Vec4                                 custom;       // Free value for materials
+    InstanceFlags                        flags;        // Visible, CastShadow, Static, ...
+#if WG_ENABLE_NON_RETAIL
+    u64                                  editor_id = 0;
+#endif
+};
+```
+
+**One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
+
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones, lights, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It lives in frame scratch memory.
+
+1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
+2. **Apply.** `RenderScene::apply(packet, graph)` runs once per frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
+3. **Render.** Each renderer of the frame draws the scene.
+
+```cpp
+scene.apply(packet, graph);
+WG_TRY(main_renderer.render(main_context));
+WG_TRY(preview_renderer.render(preview_context));
+```
+
+- A new object receives its handle at once and appears when the packet is applied.
+- **Apply every packet**, even if nothing is drawn, for example while the window is minimized. Changes would be lost otherwise.
+- At most one transform per instance and packet. Debug and Development check this.
+- Assets must be [ready](asset.md#records-and-handles) before an instance uses them and stay loaded until it is removed. The scene does not retain them.
+- `editor_id` exists only for scenes created for the editor and never reaches the GPU. Picking reads the instance index from the GPU and looks up the ID on the CPU.
+
+**Work of the scene runs once per frame.** Skinning, cloth and particle simulation run inside the first renderer that draws the scene, which should be the main view. Later renderers of the frame reuse the results.
+
+## Frame
+
+| Job | Type | Work |
+| --- | --- | --- |
+| `render_collect` | Parallel | Fill the packet. Belongs to `simulation` |
+| `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
+| `render_prepare` | Parallel | Sort transparent objects, choose shadow tiles and [streaming levels](render-lod.md#streaming) |
+| `render_build` | Single | Call the renderers, compile the graph |
+| `render_record` | Parallel | [Record batches](rdg.md#recording) |
+| `render_submit` | Single | Submit and present |
+
+The [job profile](jobs.md#registration-and-profiles) orders these jobs. The next simulation starts after `render_submit`. A packet contains everything rendering needs from the simulation, so both can overlap later without a new contract.
+
+**Passes of `HighDef`**
+
+```text
+Skinning and cloth → Culling → Depth → VFX simulation → G-buffer
+→ Shadows → Ambient occlusion → Probes → Lighting → Reflections → Fog
+→ Transparent → TAA or FSR → Bloom, exposure, tone mapping → Screen effects → UI
+```
+
+`Preview` uses depth, forward opaque, transparent and tone mapping.
+
+## Settings
+
+| Kind | Examples | Changes |
+| --- | --- | --- |
+| Limits, set by the game | Instances, lights, geometry memory, shadow atlas | After a restart |
+| Player quality, marked `user` | Render scale, VSync, shadow and texture quality | At runtime |
+| `PostProcessSettings` | Exposure, bloom, antialiasing, ambient occlusion | Every frame, given in the context |
+
+```text
+struct RendererSettings [settings("render")] {
+    max_instances:          u32 = 131072;
+    max_material_instances: u32 = 16384;
+    max_lights:             u32 = 4096;
+    geometry_memory_mb:     u32 = 512;
+    deformed_memory_mb:     u32 = 64;
+    upload_mb_per_frame:    u32 = 8;
+    render_scale:           f32 = 1.0 [range(0.5, 2), user];
+    shadow_quality:         Quality = High [user];
+    texture_quality:        Quality = High [user];
+    vsync:                  bool = true [user];
+}
+```
+
+All limits come from [configuration](config.md) and never grow while running. World streaming keeps the working set within them. The editor uses larger values.
+
+## Failures
+
+| Problem | Result |
+| --- | --- |
+| Limit of instances, materials or lights reached | The object is not added, `OutOfCapacity` and an error naming the setting |
+| Geometry memory full | Finer LODs are not loaded. Base parts that do not fit fail to load |
+| Skinned instance without a skin, too few bones or missing skin weights | Programming error, checked in Debug and Development |
+| Graph cannot be built | `render` returns the status and the frame clears its target |
+| Device lost | [Shut down normally](rhi.md#device-loss) |
+
+## Delivery
+
+| Step | Contents |
+| --- | --- |
+| M06 | `RenderSystem`, `RenderScene`, packets, `Preview`, textures, meshes, materials, one directional light, basic streaming. The sample submits objects from C++ |
+| M08 | Extraction from ECS, `HighDef` with direct draws first, then GPU culling, shadows, lighting, TAA |
+| After M08 | Fog, probes, reflections, VFX, sky, HLOD, impostors, FSR, in the order the game needs them |
+
+Only the contracts of later parts are fixed now. Implement nothing before its step.
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Polymorphic renderer with one view | History, targets and passes have one owner. Several views need several renderers | Persistent views inside one renderer add another object and mix different pipelines |
+| Packet applied to the scene | Works with several renderers and when nothing is drawn | Passing changes to `render` applies them twice or loses them |
+| Built-in effects | Order, shared data and quality are controlled in one place. New effects need engine work | Effect plugins conflict over order, inputs and shared textures |
+| Independent of ECS | Samples, tools and previews need no world. Extraction copies changed data | Reading components directly couples rendering to simulation |
+| One instance type | One path for culling, drawing and picking | Separate types for static and skinned meshes double every operation |
+| Fixed limits | Predictable memory and no hitches. The game must tune them | Growing buffers copy large data at unpredictable times |
+| No overlap with simulation at first | Less input delay and simpler debugging. Costs frame rate if both are slow | A render thread hides the cost but adds a frame of delay |
+
+## References
+
+- [Frame graph: extensible rendering architecture in Frostbite](https://www.gdcvault.com/play/1024612/FrameGraph-Extensible-Rendering-Architecture-in)

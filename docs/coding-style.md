@@ -196,6 +196,7 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Schemas, scripts | `mesh_desc.wgschema`, `door_logic.wgscript` |
 | Games, plugins | `night_shift.wgame`, `encounters.wgplugin` |
 | Texture, mesh and material assets | `brick_albedo.wgtexture`, `brick_wall.wgmesh`, `brick_wall.wgmaterial` |
+| VFX and screen effects | `door_sparks.wgvfx`, `night_vision.wgscreenfx` |
 | Scenes and prefabs | `service_hall.wgscene`, `security_door.wgprefab` |
 | Package roots | `game.wgroots` |
 

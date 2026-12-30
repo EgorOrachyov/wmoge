@@ -1,0 +1,120 @@
+# Render materials
+
+[Render](render.md) · [Geometry](render-geometry.md) · [Shaders](shaders.md#graph-shaders) · [Lighting](render-lighting.md) · [Assets](asset.md)
+
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope
+
+**A material controls only the look of a surface.** It never moves vertices, simulates particles or changes the whole image.
+
+| Asset | Shader | Purpose |
+| --- | --- | --- |
+| `Material`, `MaterialInstance` | Pixel | Look of geometry, including particles |
+| [`VfxEffect`](render-vfx.md) | Compute | Spawns, updates and kills particles |
+| [`ScreenEffect`](render-post.md#screen-effects) | Compute | Color in, color out |
+
+Users author all three as [graphs](shaders.md#graph-shaders). The engine owns the shaders around them.
+
+## Material
+
+```text
+enum BlendMode    : u8 { Opaque, Cutout, Transparent, Additive }
+enum ShadingModel : u8 { Lit, Unlit, Skin, Cloth, Foliage }
+
+asset Material {
+    blend:          BlendMode = Opaque;
+    shading:        ShadingModel = Lit;
+    two_sided:      bool = false;
+    cutout_texture: ref<Texture>;
+    cutout_value:   f32 = 0.5 [range(0, 1)];
+    parameters:     array<MaterialParameter>;    // Name, default value, tint mark
+    textures:       array<TextureSlot>;
+}
+```
+
+The graph is part of the asset file. Cooking turns it into shader code, stored as a [library](shaders.md#shader-library) beside the description. The first version implements `Lit` and `Unlit`.
+
+Every graph fills the same structure, regardless of the renderer:
+
+```hlsl
+struct Surface {
+    float3 base_color;  float roughness;
+    float3 normal;      float metallic;
+    float3 emission;    float specular;
+    float  occlusion;   float opacity;
+    float  custom;      // Meaning depends on the shading model
+};
+```
+
+`HighDef` writes it into the [G-buffer](render-lighting.md#g-buffer). `Preview` lights it directly with the same lighting functions.
+
+Graphs can read UVs, vertex color, world position, normal, time and the custom value of the instance. Particle color and age are also available. They are white and zero for ordinary meshes.
+
+**Cutout.** Depth and shadow passes run no graphs. They read only the cutout texture and value, which therefore stay outside the graph.
+
+## Instances
+
+```text
+asset MaterialInstance {
+    parent:     ref<Material> [required];
+    parameters: array<MaterialParameter>;        // Overrides only
+    textures:   array<TextureSlot>;
+}
+```
+
+- **Mesh instances accept only material instances**, never a material directly. There is one kind of handle everywhere, at the cost of a small file per material.
+- An instance cannot change blend mode, shading model or graph, so it never needs a new pipeline.
+- **Every instance has the same size on the GPU:** up to 64 floats and 16 textures, 320 bytes in total. All of them live in one structured buffer. Cooking rejects graphs that need more.
+- Textures are stored as [bindless indices](rhi.md#bindless-textures) with their sampler.
+- Code can create instances at runtime and change parameters through the frame packet. Use the `custom` value of a mesh instance for simple per-object changes such as damage.
+
+## Passes
+
+| `MaterialPass` | Shader | `HighDef` | `Preview` |
+| --- | --- | --- | --- |
+| `Depth` | Shared by all materials | Yes | Yes |
+| `Shadow` | Shared by all materials | Yes | No |
+| `Picking` | Shared, editor only | Yes | Yes |
+| `GBuffer` | Per material | Yes | No |
+| `Forward` | Per material | No | Yes |
+| `Transparent` | Per material | Yes | Yes |
+
+Each renderer lists its passes. Cooking compiles only those needed by the renderers of the game. Development builds add those of the editor.
+
+**Pipelines are created while loading.** A material is ready only when all its pipelines exist, so no frame waits for one. A pipeline depends on the material, pass, vertex format and deformation. Use few graphs with many instances.
+
+## Textures
+
+```text
+enum TextureUse : u8 { Color, Normal, Mask, Hdr }
+
+asset Texture {
+    width:  u32;
+    height: u32;
+    depth:  u32 = 1;
+    layers: u32 = 1;
+    mips:   u32;
+    format: TextureFormat;
+    use:    TextureUse = Color;
+    cube:   bool = false;
+}
+```
+
+- `TextureUse` in the import settings selects compression and color space, for example BC7 with sRGB for colors and BC5 for normal maps.
+- The smallest mips form the base part. Larger ones are [streamed](render-lod.md#streaming).
+- Samplers come from a small fixed set of filter and wrap modes.
+
+## Tools
+
+`material_tools` contains the graph, its checks, the generator and the processor. `texture_tools` imports and compresses textures. Both are headless development modules. Editors live in plugins.
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Surface only | Depth, shadows and culling need no graphs, and any material works with any deformation | Vertex graphs are flexible but need shaders in every pass |
+| Separate assets for materials, effects and screen effects | Each has a clear input, output and shader type | One material asset with domains mixes unrelated settings |
+| Fixed output structure | One graph works in every renderer | Free outputs tie graphs to one pipeline |
+| Fixed instance size | One buffer with simple indexing. Small materials waste some memory | Variable sizes save memory but need an allocator and byte offsets |
+| Pipelines while loading | No hitches during play. Loading takes longer | Creating them on first use causes visible stalls |

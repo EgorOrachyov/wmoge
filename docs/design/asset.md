@@ -30,6 +30,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | Group | Extensions |
 | --- | --- |
 | Graphics | `.wgtexture`, `.wgmesh`, `.wgmaterial`, `.wgmatinst` |
+| Effects | `.wgvfx`, `.wgscreenfx`, `.wgflare` |
 | World | `.wgscene`, `.wgprefab` |
 | Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound`, `.wgfont`, `.wgui` |
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |
@@ -92,8 +93,17 @@ Each asset type has one processor in a development module. It reads the asset fi
 
 - A processor has a version. Raise it when its output changes.
 - It declares every input before it runs: source files, additional files and other assets whose content affects the result. It may read nothing else.
-- Processing runs in background tasks and is deterministic.
+- Processing runs in background tasks and is deterministic. Results baked on the GPU may differ slightly between machines. Their key covers only the inputs.
 - [Reflection](schema.md#collecting-references) collects references from the description. The script system reports those of scripts and script data.
+
+### Derived assets
+
+Cooking an asset can produce further assets, such as the [HLOD](render-lod.md#hlod) and [light probes](render-gi.md#baking) of a scene or the [impostors](render-lod.md#impostors) of a mesh.
+
+- They have no asset file. Their **synthetic ID** is computed from the ID of the owner, the kind and a stable key such as level and area.
+- They belong to their owner, are cooked and removed with it and do not appear in the editor as separate files. Authors cannot reference them.
+- Each has its own cache entry, so a small change rebuilds only a part.
+- In the manifest, packages and runtime they are ordinary assets.
 
 ### Derived data cache
 
@@ -214,7 +224,7 @@ An asset becomes ready with its description and base part. Finer levels follow o
 
 | Concern | Owner |
 | --- | --- |
-| Choosing the wanted level, for example from size on screen | Module that owns the type, such as `render` |
+| Choosing the wanted level, for example from size on screen | Module that owns the type, such as [`render`](render-lod.md#streaming) |
 | Reading, decompression, order, budget | `asset` |
 | Creating and replacing GPU resources | Loader |
 
@@ -244,7 +254,7 @@ public:
 
 - `LoadContext` provides handle, description, the part to load, its level and scratch memory. `prepare` and `finish` run once for the base part and again for each level.
 - `trim` removes all levels finer than the given one. Types without levels do nothing.
-- `finish` returns `Pending` while a GPU upload runs and is called again in the next frame. Copy parts into staging memory of the [`Uploader`](rhi.md#uploads). If it is full, return `Pending` and try again.
+- `finish` returns `Pending` while a GPU upload runs and is called again in the next frame. Textures copy their parts into staging memory of the [`Uploader`](rhi.md#uploads). If it is full, return `Pending` and try again.
 - The system frees the part after `finish` returns `Done`. The description stays until `unload`.
 - `unload` must follow the rules for resources still in use by the GPU.
 
@@ -314,6 +324,7 @@ Implement in this order as part of M06.
 | Dependencies in the manifest | The whole graph is known at once and loads in parallel | Dependencies only in blocks need one read per level of the graph |
 | Records and typed pools | No virtual calls or casts in frequent use. General code works with IDs | A base class is convenient for tools but adds indirection to every access |
 | Groups for lifetime | Matches levels and regions and avoids one counter change per reference | Counted references are automatic but cost work on every copy and hide who keeps an asset |
+| Derived assets with synthetic IDs | Baked data uses normal loading and streaming and stays with its owner | Extra parts of the owner need their own loading path. Real asset files get outdated and clutter projects |
 | Roots decide the contents | Unused assets never ship. A forgotten root is noticed as a missing name | Packaging everything is simple but ships test content |
 | `wg` prefix for all files | Clear ownership, no clash with other programs | Short names such as `.mesh` and `.scene` are used by other engines |
 
