@@ -12,7 +12,7 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 | --- | --- | --- | --- |
 | `schema` | L2 runtime module | `core`, `di`, `math` | Type registry, loading tables, cooked blocks and references |
 | `schema_tools` | Development module | `core` | Parser, checks and C++ generation |
-| `reflection` | Development module | `schema` | Full type descriptions for editors and tools |
+| `reflection` | Development module | `schema` | Full type descriptions and general access to objects for editors and tools |
 | `serialization_tools` | Development module | `reflection` | Read and write YAML and JSON, write cooked blocks |
 | `wmoge_schema_compiler` | Command-line tool | `schema_tools` | Generate files for a module |
 
@@ -59,7 +59,7 @@ struct TextureSlot {
 | `flags Name : u32 { ... }` | Named bits that can be combined |
 | `struct` | Plain group of fields. [Settings](#settings) are structs with a section name |
 | `component` | Struct for [ECS storage](#components) |
-| `asset` | Root of an asset file. Only assets can be the target of `ref` |
+| `asset` | Stored description of an [asset](#assets), the root of its own file. Only assets can be the target of `ref` |
 
 | Field type | Notes |
 | --- | --- |
@@ -117,13 +117,17 @@ Every schema type has up to two C++ forms.
 
 | Form | Example | Used by | Strings and arrays |
 | --- | --- | --- | --- |
-| Cooked | `render::MaterialInstance` | Runtime | Offsets into one memory block. Read-only |
-| Editable | `render::MaterialInstanceSource` | Tools and editor | `std::string`, `std::vector` |
+| Cooked | `render::TextureSlot` | Runtime | Offsets into one memory block. Read-only |
+| Editable | `render::TextureSlotSource` | Tools and editor | `std::string`, `std::vector` |
+
+An `asset` adds the suffix `Desc` to its cooked form, such as `render::MaterialInstanceDesc`. The plain name belongs to the [runtime object](#assets).
 
 **Types with only fixed-size fields and no `editor_only` field have one struct for both forms.** References are the exception, because they differ between the forms.
 
 ```cpp
-struct MaterialInstance {
+class Material;
+
+struct MaterialInstanceDesc {
     schema::AssetRef<Material>       parent;
     schema::CookedArray<TextureSlot> textures;
     f32                              roughness = 0.5f;
@@ -135,6 +139,23 @@ struct MaterialInstance {
 - Order the fields of cooked types by falling alignment to avoid gaps, keeping the schema order otherwise. Write remaining padding as zero, so equal input gives equal bytes.
 - Generate compile-time checks for size, offsets and trivial copying.
 - Commit generated files under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory. Editable types and full descriptions use separate files that belong to a development target. Runtime libraries never contain them.
+
+### Assets
+
+**A schema describes what is stored, not the runtime object.** For `asset Texture`, three C++ types exist.
+
+| Type | Origin | Purpose |
+| --- | --- | --- |
+| `TextureDesc` | Generated | Stored description, such as size, format and mip count |
+| `TextureSource` | Generated | Editable form for tools |
+| `class Texture` | Handwritten | Runtime object with its description and RHI handles |
+
+- The generator only forward-declares `class Texture`. `ref<Texture>` becomes the typed [`AssetRef<Texture>`](#references), whose handle leads to the runtime object.
+- Assets without own runtime behavior, such as a starting inventory, need no handwritten class. Their handle leads to the description.
+- The type name in files stays `wmoge.render.Texture`, without a suffix.
+- Large data such as pixels and vertices is not part of the schema. Packages store it as separate bytes, which can be dropped after the upload to the GPU.
+
+**Runtime assets have no common base class.** The asset system keeps one record per asset with ID, type, state and retain count. Each type has its own pool and one loader that creates and removes its objects. The asset design will define records, loaders and streaming.
 
 ## Tables and registration
 
@@ -198,11 +219,45 @@ A cooked value is one continuous memory block.
 | --- | --- |
 | Editable | The UUID of the asset |
 | Cooked | An index into the asset list of the block |
-| Loaded | A `Handle<T>` |
+| Loaded | A `Handle<T>` to the [runtime object](#assets) |
+
+**References are typed in every form**, so a texture field cannot receive a mesh. The cooked form uses `AssetRef<Texture>` and the editable form `AssetRefSource<Texture>`, which holds the UUID. Reading, cooking and loading also check the type of the referenced asset.
+
+```cpp
+struct TextureSlot {
+    StringId                  name;
+    schema::AssetRef<Texture> texture;
+};
+
+for (const TextureSlot& slot : desc.textures) {
+    const Handle<Texture> texture = slot.texture.handle();
+}
+```
 
 `AssetRef<T>` always occupies eight bytes. After the listed assets have handles, the loader replaces each index in place, before anyone else sees the block. **This is the only change ever made to a cooked block.** Afterwards it is read-only and can be read from any thread.
 
 The owner of the block keeps its assets alive, not each single reference. An `entity` field works the same way. It is an index within the scene and becomes an entity handle when `world` creates the entities.
+
+### Collecting references
+
+Tools and the editor find all references of any object without knowing its C++ type. An `ObjectView` pairs a pointer to editable data with its type description, and `reflection` walks the fields.
+
+```cpp
+reflection::ObjectView object = document.root();
+
+reflection::visit_asset_refs(object, [&](const reflection::AssetRefField& field) {
+    dependencies.add(field.asset_id(), field.asset_type());
+});
+```
+
+- Visit nested structs, fixed and growable arrays and present optional values. Skip null references.
+- `AssetRefField` provides the UUID, expected asset type, field path such as `textures[2].texture`, and whether the field is `editor_only`. Cooking ignores `editor_only` references.
+- The visitor sees every occurrence. `collect_asset_refs` returns each asset once.
+- `AssetRefField::set` replaces a reference after checking its type, for example when an asset is replaced throughout a project. The editor records this for undo.
+- **Cooked blocks need no walk.** Their header already lists every referenced asset.
+- Data that a schema stores only as bytes, such as script data, is invisible to this walk. The tools of its asset type must report the references inside.
+
+The description records which types contain references, directly or nested, so all others are skipped at once.
 
 ## Components
 
@@ -234,6 +289,8 @@ IDs assigned at runtime must not be saved, because they mean nothing in the next
 | Own small language | Types, defaults and attributes are short and readable. Needs a parser and highlighting | YAML needs no parser but several lines per field. FlatBuffers lacks our math types, editor attributes and in-place references |
 | Names as identity | Readable and without extra IDs. A rename needs `was` | UUIDs in schemas survive renames but are noise that people copy by mistake |
 | Editable and cooked forms | Tools can modify data freely, and the runtime loads without parsing. Two types to know | One form would put growable containers into the runtime or make editing awkward |
+| Separate names for description and runtime object | `Texture` stays free for the handwritten class, and handles are typed by it. One more suffix to know | One name for both conflicts. Generated runtime classes would mix stored data with behavior |
+| No base class for runtime assets | Direct access through typed pools without casts or virtual calls. General code works with IDs and records | A base class allows passing any asset by pointer but adds virtual calls and casts to frequent operations |
 | Tables instead of code per type | Little generated code, and a fix applies to every type. Slower, which only affects tools | Generated serializers are faster but much larger |
 | Cooked data never migrates | Loading stays simple and fast. Everything is cooked again after a layout change | Migration at runtime needs old layouts and code in Shipping |
 | References replaced in place | Reading a reference costs nothing extra. The block must be writable while loading | A separate handle table keeps blocks constant but adds a lookup to each access |
