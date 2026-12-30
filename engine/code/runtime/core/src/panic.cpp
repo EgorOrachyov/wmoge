@@ -18,6 +18,14 @@
 #include <charconv>
 #include <cstring>
 
+#if defined(_MSC_VER)
+    #if defined(_CPPUNWIND) || defined(_CPPRTTI)
+        #error WMOGE requires exceptions and native RTTI to be disabled
+    #endif
+#elif defined(__cpp_exceptions) || defined(__cpp_rtti)
+    #error WMOGE requires exceptions and native RTTI to be disabled
+#endif
+
 namespace wmoge::detail {
 
     namespace {

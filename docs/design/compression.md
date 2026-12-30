@@ -49,16 +49,16 @@ const Status status = compression::decompress(
 
 | Function | Contract |
 | --- | --- |
-| `decompress(codec, source, destination)` | Return `Status`. The destination size must equal the original size exactly |
+| `decompress(codec, source, destination)` | Return `Status`. The destination size must equal the original size exactly. Stored sizes that cannot form a block are `CorruptData` |
 | `get_max_compressed_size(codec, size)` | Return `Result<usize>`, the destination size that always suffices |
-| `get_workspace_size(codec)` | Bytes of temporary memory for `compress`, aligned to `DEFAULT_ALIGNMENT` |
+| `get_workspace_size(codec)` | Bytes of temporary memory for `compress`, aligned to `DEFAULT_ALIGNMENT`. Zero if the codec needs none |
 | `compress(codec, source, destination, workspace)` | Return `Result<usize>`, the compressed size |
 | `compress_high(codec, source, destination, workspace)` | Same result format with a denser, much slower search. `get_high_workspace_size` gives its workspace |
 
 - **Memory.** Callers provide every buffer. Source, destination and workspace must not overlap. The LZ4 workspace takes about 16 KiB, or 256 KiB for `compress_high`. Use job scratch or reusable storage. The larger workspace does not fit a default [scratch page](jobs.md#rules-for-job-code), so tools raise the page size.
 - **Small destinations.** If the output does not fit, compression returns `OutOfCapacity`. Offer a destination smaller than the source, and store the block as `None` on failure. This is an ordinary result.
 - **Untrusted input.** Decompression never reads or writes outside the given spans, even for malformed data. Return `CorruptData` if decoding fails or produces a different size. The destination contents are then unspecified and must not be used.
-- **Sizes.** Accept blocks of up to 64 MiB. Empty input is valid for `None` only.
+- **Sizes.** Accept blocks of up to 64 MiB. Empty input is valid for `None` only. Compression returns `InvalidArgument` for unsupported sizes and for a small or misaligned workspace.
 
 All functions are safe to call concurrently with separate buffers.
 

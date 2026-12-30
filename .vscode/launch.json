@@ -45,6 +45,15 @@
             "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_jobs_tests.exe",
             "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE Compression tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_compression_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
         }
     ],
     "compounds": [
@@ -56,7 +65,8 @@
                 "WMOGE Math tests (MSVC Debug)",
                 "WMOGE DI tests (MSVC Debug)",
                 "WMOGE Platform tests (MSVC Debug)",
-                "WMOGE Jobs tests (MSVC Debug)"
+                "WMOGE Jobs tests (MSVC Debug)",
+                "WMOGE Compression tests (MSVC Debug)"
             ]
         }
     ]

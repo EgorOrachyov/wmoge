@@ -20,8 +20,10 @@ namespace wmoge {
         OutOfCapacity,
         Overflow,
         InvalidArgument,
-        SystemError, ///< The OS refused the operation.
-        Cancelled,   ///< The owner withdrew the operation before it finished.
+        SystemError,     ///< The OS refused the operation.
+        Cancelled,       ///< The owner withdrew the operation before it finished.
+        VersionMismatch, ///< Stored data uses an unknown or unsupported format.
+        CorruptData,     ///< Stored data is damaged or inconsistent.
     };
 
     /** @brief Returns a static diagnostic name or "Unknown" for an unrecognized code. */

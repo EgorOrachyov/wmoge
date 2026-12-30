@@ -12,10 +12,12 @@ add_library(wmoge::deps::xxhash ALIAS wmoge_dep_xxhash)
 set_property(TARGET wmoge_dep_xxhash PROPERTY WG_COMPILE_ONLY TRUE)
 target_include_directories(wmoge_dep_xxhash SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/deps/xxhash")
 
-add_library(wmoge_dep_lz4 STATIC deps/lz4/lz4.cpp)
+# The slow encoder only serves cooking. Keep it out of Shipping, and its tables on the stack instead of the heap.
+add_library(wmoge_dep_lz4 STATIC deps/lz4/lz4.cpp $<$<NOT:$<CONFIG:Shipping>>:deps/lz4/lz4hc.cpp>)
 add_library(wmoge::deps::lz4 ALIAS wmoge_dep_lz4)
 _wmoge_configure_vendor(wmoge_dep_lz4)
 set_target_properties(wmoge_dep_lz4 PROPERTIES EXPORT_NAME internal_lz4)
+target_compile_definitions(wmoge_dep_lz4 PRIVATE LZ4HC_HEAPMODE=0)
 target_include_directories(wmoge_dep_lz4 SYSTEM PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4>")
 if(MSVC)
     target_compile_options(wmoge_dep_lz4 PRIVATE ${_wmoge_vendor_exception_flag})

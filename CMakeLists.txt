@@ -17,7 +17,7 @@ add_subdirectory(engine/code/runtime/math)
 add_subdirectory(engine/code/runtime/di)
 add_subdirectory(engine/code/runtime/platform)
 add_subdirectory(engine/code/runtime/jobs)
-add_subdirectory(cmake/smoke/compression)
+add_subdirectory(engine/code/runtime/compression)
 wmoge_resolve_modules()
 
 if(WG_BUILD_SHARED)
