@@ -59,6 +59,8 @@ block()
     endif()
 endblock()
 
+include(cmake/dependencies/glfw.cmake)
+
 if(_wmoge_profile_configs)
     include(cmake/dependencies/tracy.cmake)
 endif()

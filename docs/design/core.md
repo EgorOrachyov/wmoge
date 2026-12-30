@@ -64,7 +64,7 @@ Follow the [error handling conventions](../coding-style.md#errors-and-diagnostic
 | `result.hpp` | `[[nodiscard]] Result<T>` stores an inline union discriminated by `Status`. Construct from a value or genuine failure. Support move-only values. Provide the same success tests, `status()` and reference-qualified `value()`. Guard success without a value and failed value access in every build |
 | `try.hpp` | `WG_TRY(expression)` evaluates a status or code once and returns the original failure from a function returning `Status` or `Result<T>`. Extract results explicitly |
 
-Keep the common vocabulary small. Distinguish `OutOfMemory`, `OutOfCapacity` and arithmetic `Overflow`. Add codes for concrete shared failure modes. Keep operational state, warnings, diagnostic context and subsystem details separate. Exclude default-constructed results, references, `void`, nested results and status payloads. Use `to_string(StatusCode)` for a static name with an unknown fallback.
+Keep the common vocabulary small. Distinguish `OutOfMemory`, `OutOfCapacity` and arithmetic `Overflow`. `SystemError` reports that the OS refused an operation. Add codes for concrete shared failure modes. Keep operational state, warnings, diagnostic context and subsystem details separate. Exclude default-constructed results, references, `void`, nested results and status payloads. Use `to_string(StatusCode)` for a static name with an unknown fallback.
 
 ```cpp
 WG_TRY(validate(desc));
@@ -208,7 +208,7 @@ A designated consumer calls `log::flush()` explicitly. Call `LogSink::write(cons
 | `WG_PROFILE_FUNCTION()` | Enclosing function, closed automatically on return |
 | `WG_PROFILE_SCOPE(name)` | Named lexical region |
 | `WG_PROFILE_FRAME()` | One marker per completed main application frame |
-| `WG_PROFILE_THREAD(name)` | Name a thread during initialization |
+| `WG_PROFILE_THREAD(name)` | Name a thread during initialization. The name is copied and may be dynamic |
 | `WG_PROFILE_VALUE(name, value)` | Numeric plot sample. Signed integers and smaller unsigned values use the signed 64-bit channel. Unsigned 64-bit values use double and may lose integer precision above 2⁵³ |
 
 Use one on-demand client per process. Isolate, budget and measure its allocations and overhead with and without a connection. Defer allocation event forwarding, historical aggregation and overlay integration. RHI owns future GPU command scopes and timestamp handling.

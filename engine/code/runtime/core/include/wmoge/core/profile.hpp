@@ -38,11 +38,14 @@ namespace wmoge::detail {
 
 } // namespace wmoge::detail
 
-/** @brief Keep each zone alive to the end of its lexical scope. Use static names and one zone per line. */
+/**
+ * @brief Keep each zone alive to the end of its lexical scope. Use static names and one zone per line.
+ * Thread names are copied and may be dynamic.
+ */
     #define WG_PROFILE_FUNCTION()         ZoneNamed(TracyConcat(wg_profile_zone_, __LINE__), true)
     #define WG_PROFILE_SCOPE(name)        ZoneNamedN(TracyConcat(wg_profile_zone_, __LINE__), (name), true)
     #define WG_PROFILE_FRAME()            FrameMark
-    #define WG_PROFILE_THREAD(name)       ::tracy::SetThreadName(::wmoge::detail::profile_name(name))
+    #define WG_PROFILE_THREAD(name)       ::tracy::SetThreadName(name)
     #define WG_PROFILE_VALUE(name, value) ::wmoge::detail::profile_value(::wmoge::detail::profile_name(name), (value))
 #else
     #define WG_PROFILE_FUNCTION()         ((void)0)

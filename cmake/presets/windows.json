@@ -12,6 +12,7 @@
                 "rhs": "Windows"
             },
             "cacheVariables": {
+                "CMAKE_C_COMPILER": "cl",
                 "CMAKE_CXX_COMPILER": "cl"
             }
         },
@@ -56,6 +57,7 @@
                 "rhs": "Windows"
             },
             "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang-cl",
                 "CMAKE_CXX_COMPILER": "clang-cl"
             }
         },
@@ -88,7 +90,7 @@
         {
             "name": "windows-msvc-x64-debug-tests",
             "configurePreset": "windows-msvc-x64-debug-tests",
-            "targets": ["wmoge_core_tests", "wmoge_math_tests", "wmoge_di_tests"]
+            "targets": ["wmoge_core_tests", "wmoge_math_tests", "wmoge_di_tests", "wmoge_platform_tests"]
         },
         {
             "name": "windows-msvc-x64-debug",

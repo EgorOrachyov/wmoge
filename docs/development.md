@@ -16,6 +16,8 @@ Use CMake 3.28 or newer and C++20 with language extensions disabled. Disable exc
 
 Target little-endian x64 and ARM64. See [Core configuration defaults](design/core.md#configuration-defaults) for the diagnostic policy. The [generated configuration template](../cmake/config.hpp.in) shows which settings the current build supplies. Prefer Ninja and support Visual Studio and Xcode generators. Share presets in `CMakePresets.json`. Keep local overrides in Git-ignored `CMakeUserPresets.json` and outputs in `build/<preset>/`.
 
+GLFW needs a C compiler and, on Linux, the X11 development packages (`libx11`, `libxrandr`, `libxinerama`, `libxcursor`, `libxi`, `libxkbcommon`) and the Wayland ones (`libwayland`, `wayland-protocols`, `wayland-scanner`, `pkg-config`). A static SDK also needs CMake to find the system thread library.
+
 Run `cmake --list-presets` from a shell with the compiler and Ninja on PATH. On Windows use an x64 developer shell. For example, build and install the minimal linkage sample with
 
 ```sh
@@ -25,6 +27,8 @@ cmake --install build/windows-msvc-x64-development
 ```
 
 Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. With [CPU profiling](#cpu-profiling) enabled, the sample also exercises the five Core profiling macros across the executable and engine boundary. Link `wmoge::engine` for the public [Core dependencies](dependencies.md#core-integrations), including `fmt` and `unordered_dense`. MSVC targets using the engine’s no-unwind policy also set `_HAS_EXCEPTIONS=0` for the standard library. The build leaves the legacy `deps/CMakeLists.txt` inactive.
+
+Run `bin/wmoge_sample_windows` to open three windows and print their events. Close them all to exit.
 
 ### Configurations and linkage
 

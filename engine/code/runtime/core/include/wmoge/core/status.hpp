@@ -20,6 +20,7 @@ namespace wmoge {
         OutOfCapacity,
         Overflow,
         InvalidArgument,
+        SystemError, ///< The OS refused the operation.
     };
 
     /** @brief Returns a static diagnostic name or "Unknown" for an unrecognized code. */

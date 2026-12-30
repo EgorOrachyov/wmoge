@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(wmoge LANGUAGES CXX)
+project(wmoge LANGUAGES C CXX)
 
 include(cmake/wmoge_options.cmake)
 include(cmake/wmoge_platform.cmake)
@@ -15,6 +15,7 @@ endif()
 add_subdirectory(engine/code/runtime/core)
 add_subdirectory(engine/code/runtime/math)
 add_subdirectory(engine/code/runtime/di)
+add_subdirectory(engine/code/runtime/platform)
 add_subdirectory(cmake/smoke/compression)
 wmoge_resolve_modules()
 
@@ -40,6 +41,10 @@ if(WG_BUILD_SAMPLES)
     add_executable(wmoge_exe_sample_build samples/build_check/main.cpp)
     set_target_properties(wmoge_exe_sample_build PROPERTIES OUTPUT_NAME wmoge_sample_build)
     target_link_libraries(wmoge_exe_sample_build PRIVATE wmoge::engine wmoge_compiler)
+
+    add_executable(wmoge_exe_sample_windows samples/windows/main.cpp)
+    set_target_properties(wmoge_exe_sample_windows PROPERTIES OUTPUT_NAME wmoge_sample_windows)
+    target_link_libraries(wmoge_exe_sample_windows PRIVATE wmoge::engine wmoge_compiler)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

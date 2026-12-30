@@ -23,12 +23,15 @@ namespace wmoge {
     private:
         auto& info(u32 i) noexcept { return m_slots[i]; }
         const auto& info(u32 i) const noexcept { return m_slots[i]; }
-        T* slot(u32 i) noexcept { return reinterpret_cast<T*>(m_storage + i * sizeof(T)); }
-        const T* slot(u32 i) const noexcept { return reinterpret_cast<const T*>(m_storage + i * sizeof(T)); }
+        T* slot(u32 i) noexcept { return m_objects + i; }
+        const T* slot(u32 i) const noexcept { return m_objects + i; }
 
     private:
         detail::SlotInfo m_slots[N];
-        alignas(T) byte m_storage[N * sizeof(T)];
+
+        union {
+            T m_objects[N]; ///< Live only in occupied slots.
+        };
     };
 
 } // namespace wmoge

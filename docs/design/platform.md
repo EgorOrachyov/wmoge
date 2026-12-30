@@ -80,7 +80,7 @@ Only Platform creates engine threads. Third-party libraries that create their ow
 
 **Command line.** `CommandLine` borrows an allocator. `initialize(argc, argv)` stores UTF-8 arguments and `arguments()` returns views valid for its lifetime. On Windows, ignore `argv` and convert the native wide command line.
 
-**Paths.** `get_known_path(folder, buffer)` writes an absolute [UTF-8 path with forward slashes](../coding-style.md#strings-and-identity) into a caller buffer and returns `Result<StringView>`. A small buffer yields `OutOfCapacity`. Folders are `Executable`, `UserData`, `UserCache` and `Temporary`. Return base folders without creating anything. The application appends its own name and creates directories through `io`. Native calls cover the executable path, so `whereami` is not needed.
+**Paths.** `get_known_path(folder, buffer)` writes an absolute [UTF-8 path with forward slashes](../coding-style.md#strings-and-identity) into a caller buffer and returns `Result<StringView>`. A small buffer yields `OutOfCapacity`. Folders are `Executable`, `UserData`, `UserCache` and `Temporary`. Return base folders without creating anything. On Windows, `UserData` is the roaming and `UserCache` the local application data folder. The application appends its own name and creates directories through `io`. Native calls cover the executable path, so `whereami` is not needed.
 
 **Dynamic libraries.** `DynamicLibrary::load(path)` returns a move-only owner that unloads on destruction. Require an absolute path and resolve dependencies only from the library's folder and system locations, never the working directory. Resolve symbols immediately and keep them local. `find_symbol(name)` returns null if absent. Plugin loading applies the [unload rules](../architecture.md#plugins).
 
@@ -106,7 +106,7 @@ All operations except `wake_events()` run on the main thread, which is the threa
 
 | Operation | Contract |
 | --- | --- |
-| `create_window(desc)` | Return `Result<WindowHandle>` |
+| `create_window(desc)` | Return `Result<WindowHandle>`. A missing monitor falls back to the primary one |
 | `destroy_window(handle)` | Invalidate the handle at once. Its later events are discarded |
 | `get_window_state(handle)` | Size, framebuffer size, content scale, focus, visibility, mode and minimized or maximized state |
 | `set_title`, `set_size`, `set_mode`, `set_visible` | Request a change. The result arrives as events |
@@ -148,9 +148,11 @@ for (const platform::Event& event : window_system.pump_events()) {
 - **Keys and text are separate.** `Key` names a physical position using US layout names, so WASD works on every layout. Use text events for typing.
 - **Focus loss** produces a focus event followed by releases for all held keys and mouse buttons.
 - **Raw motion** is reported while the cursor is captured and the OS supports it. Otherwise use ordinary movement.
-- **Gamepads** are polled once per pump and compared with the previous state. Their events follow all others. Presses shorter than one pump interval can be missed. Values are unfiltered.
+- **Gamepads** are polled once per pump and compared with the previous state. Their events follow all others. Presses shorter than one pump interval can be missed. Values are unfiltered. Sticks range from -1 to 1 and triggers from 0 to 1.
 
-**Capacity.** Preallocate 1,024 events and 64 KiB of text by default. Near capacity, merge new mouse movement only if the last queued event is movement of the same kind in the same window. Keep the newest position and sum relative motion. Movement never crosses another event, so clicks keep their position. If the queue still fills, drop further events and end the pump with one `EventsLost` event in a reserved slot. `input` then resets its device state so no key stays stuck.
+**Capacity.** Preallocate 1,024 events and 64 KiB of text by default. In the last quarter of the capacity, merge new mouse movement only if the last queued event is movement of the same kind in the same window. Keep the newest position and sum relative motion. Movement never crosses another event, so clicks keep their position. If the queue still fills, drop further events and end the pump with one `EventsLost` event in a reserved slot. `input` then resets its device state so no key stays stuck. Connected gamepads report their connection and state again in the next pump.
+
+Callbacks can also arrive between pumps, for example while creating a window. Collect them in a second buffer of the same size so the returned span stays valid.
 
 **Recording.** The ordered stream is the only input source, so a recorded sequence can replay a session. Recording must copy referenced text.
 
@@ -160,7 +162,7 @@ for (const platform::Event& event : window_system.pump_events()) {
 
 Link the vendored GLFW statically and privately into the engine binary. Only `src/glfw/` includes it. Disable its examples, tests, documentation and install rules, and enable both X11 and Wayland on Linux. Preserve its license in distributions.
 
-Route its allocations through an adapter over the injected allocator. WMOGE allocators have no reallocation, so the adapter stores each block's size in a small aligned prefix and allocates, copies and frees when GLFW asks to grow. Budget it under its own [memory domain](memory.md#domains-and-budgets). Some GLFW event paths allocate, for example for dropped files. Measure them and exempt this domain from steady-state allocation checks. Memory allocated by the OS and display libraries is not tracked.
+Route its allocations through an adapter over the injected allocator. WMOGE allocators have no reallocation, so the adapter stores each block's size in a small aligned prefix and allocates, copies and frees when GLFW asks to grow. GLFW does not check for exhaustion, so treat its allocations as required. Budget it under its own [memory domain](memory.md#domains-and-budgets). Some GLFW event paths allocate, for example for dropped files. Measure them and exempt this domain from steady-state allocation checks. Memory allocated by the OS and display libraries is not tracked.
 
 Translate GLFW errors to one `Status` and one log message. Callbacks only append to the event queue.
 
@@ -168,7 +170,7 @@ Translate GLFW errors to one `Status` and one log message. Callbacks only append
 
 The `WindowSystem` constructor binds its allocator. `initialize` starts GLFW and preallocates the queue. It fails cleanly without a display. `shutdown` requires surfaces to be gone, destroys remaining windows with a warning and stops GLFW.
 
-Return a `Status` for refused OS operations, such as window creation, thread creation or library loading. Treat stale handles, calls from the wrong thread and unjoined threads as programming errors, enforced in every build.
+Return `SystemError` for refused OS operations, such as window creation, thread creation or library loading, and log the native error once. Treat stale handles, calls from the wrong thread and unjoined threads as programming errors, enforced in every build.
 
 ## Decisions
 

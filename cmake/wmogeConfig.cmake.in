@@ -9,7 +9,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "@CMAKE_SYSTEM_NAME@" OR
     return()
 endif()
 set(WG_BUILD_SHARED "@WG_BUILD_SHARED@")
-if(EXISTS "${PACKAGE_PREFIX_DIR}/include/tracy/tracy/Tracy.hpp")
+if(NOT WG_BUILD_SHARED OR EXISTS "${PACKAGE_PREFIX_DIR}/include/tracy/tracy/Tracy.hpp")
     include(CMakeFindDependencyMacro)
     find_dependency(Threads)
 endif()
