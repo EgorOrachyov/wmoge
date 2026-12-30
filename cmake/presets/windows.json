@@ -1,0 +1,132 @@
+{
+    "version": 8,
+    "include": ["base.json"],
+    "configurePresets": [
+        {
+            "name": "windows-msvc-x64",
+            "hidden": true,
+            "inherits": "base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "cl"
+            }
+        },
+        {
+            "name": "windows-msvc-x64-debug",
+            "inherits": "windows-msvc-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "windows-msvc-x64-development",
+            "inherits": "windows-msvc-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Development",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "windows-msvc-x64-shipping",
+            "inherits": "windows-msvc-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Shipping",
+                "WG_BUILD_SHARED": false
+            }
+        },
+        {
+            "name": "windows-clang-cl-x64",
+            "hidden": true,
+            "inherits": "base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "clang-cl"
+            }
+        },
+        {
+            "name": "windows-clang-cl-x64-debug",
+            "inherits": "windows-clang-cl-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "windows-clang-cl-x64-development",
+            "inherits": "windows-clang-cl-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Development",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "windows-clang-cl-x64-shipping",
+            "inherits": "windows-clang-cl-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Shipping",
+                "WG_BUILD_SHARED": false
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "windows-msvc-x64-debug",
+            "configurePreset": "windows-msvc-x64-debug"
+        },
+        {
+            "name": "windows-msvc-x64-development",
+            "configurePreset": "windows-msvc-x64-development"
+        },
+        {
+            "name": "windows-msvc-x64-shipping",
+            "configurePreset": "windows-msvc-x64-shipping"
+        },
+        {
+            "name": "windows-clang-cl-x64-debug",
+            "configurePreset": "windows-clang-cl-x64-debug"
+        },
+        {
+            "name": "windows-clang-cl-x64-development",
+            "configurePreset": "windows-clang-cl-x64-development"
+        },
+        {
+            "name": "windows-clang-cl-x64-shipping",
+            "configurePreset": "windows-clang-cl-x64-shipping"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "windows-msvc-x64-debug",
+            "configurePreset": "windows-msvc-x64-debug"
+        },
+        {
+            "name": "windows-msvc-x64-development",
+            "configurePreset": "windows-msvc-x64-development"
+        },
+        {
+            "name": "windows-msvc-x64-shipping",
+            "configurePreset": "windows-msvc-x64-shipping"
+        },
+        {
+            "name": "windows-clang-cl-x64-debug",
+            "configurePreset": "windows-clang-cl-x64-debug"
+        },
+        {
+            "name": "windows-clang-cl-x64-development",
+            "configurePreset": "windows-clang-cl-x64-development"
+        },
+        {
+            "name": "windows-clang-cl-x64-shipping",
+            "configurePreset": "windows-clang-cl-x64-shipping"
+        }
+    ]
+}

@@ -1,0 +1,71 @@
+{
+    "version": 8,
+    "include": ["base.json"],
+    "configurePresets": [
+        {
+            "name": "macos-clang-arm64",
+            "hidden": true,
+            "inherits": "base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
+            },
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "clang++"
+            }
+        },
+        {
+            "name": "macos-clang-arm64-debug",
+            "inherits": "macos-clang-arm64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "macos-clang-arm64-development",
+            "inherits": "macos-clang-arm64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Development",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "macos-clang-arm64-shipping",
+            "inherits": "macos-clang-arm64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Shipping",
+                "WG_BUILD_SHARED": false
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "macos-clang-arm64-debug",
+            "configurePreset": "macos-clang-arm64-debug"
+        },
+        {
+            "name": "macos-clang-arm64-development",
+            "configurePreset": "macos-clang-arm64-development"
+        },
+        {
+            "name": "macos-clang-arm64-shipping",
+            "configurePreset": "macos-clang-arm64-shipping"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "macos-clang-arm64-debug",
+            "configurePreset": "macos-clang-arm64-debug"
+        },
+        {
+            "name": "macos-clang-arm64-development",
+            "configurePreset": "macos-clang-arm64-development"
+        },
+        {
+            "name": "macos-clang-arm64-shipping",
+            "configurePreset": "macos-clang-arm64-shipping"
+        }
+    ]
+}

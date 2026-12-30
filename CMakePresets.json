@@ -1,0 +1,8 @@
+{
+    "version": 8,
+    "include": [
+        "cmake/presets/windows.json",
+        "cmake/presets/linux.json",
+        "cmake/presets/macos.json"
+    ]
+}

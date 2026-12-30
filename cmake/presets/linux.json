@@ -1,0 +1,132 @@
+{
+    "version": 8,
+    "include": ["base.json"],
+    "configurePresets": [
+        {
+            "name": "linux-clang-x64",
+            "hidden": true,
+            "inherits": "base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "clang++"
+            }
+        },
+        {
+            "name": "linux-clang-x64-debug",
+            "inherits": "linux-clang-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "linux-clang-x64-development",
+            "inherits": "linux-clang-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Development",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "linux-clang-x64-shipping",
+            "inherits": "linux-clang-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Shipping",
+                "WG_BUILD_SHARED": false
+            }
+        },
+        {
+            "name": "linux-gcc-x64",
+            "hidden": true,
+            "inherits": "base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "g++"
+            }
+        },
+        {
+            "name": "linux-gcc-x64-debug",
+            "inherits": "linux-gcc-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "linux-gcc-x64-development",
+            "inherits": "linux-gcc-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Development",
+                "WG_BUILD_SHARED": true
+            }
+        },
+        {
+            "name": "linux-gcc-x64-shipping",
+            "inherits": "linux-gcc-x64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Shipping",
+                "WG_BUILD_SHARED": false
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "linux-clang-x64-debug",
+            "configurePreset": "linux-clang-x64-debug"
+        },
+        {
+            "name": "linux-clang-x64-development",
+            "configurePreset": "linux-clang-x64-development"
+        },
+        {
+            "name": "linux-clang-x64-shipping",
+            "configurePreset": "linux-clang-x64-shipping"
+        },
+        {
+            "name": "linux-gcc-x64-debug",
+            "configurePreset": "linux-gcc-x64-debug"
+        },
+        {
+            "name": "linux-gcc-x64-development",
+            "configurePreset": "linux-gcc-x64-development"
+        },
+        {
+            "name": "linux-gcc-x64-shipping",
+            "configurePreset": "linux-gcc-x64-shipping"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "linux-clang-x64-debug",
+            "configurePreset": "linux-clang-x64-debug"
+        },
+        {
+            "name": "linux-clang-x64-development",
+            "configurePreset": "linux-clang-x64-development"
+        },
+        {
+            "name": "linux-clang-x64-shipping",
+            "configurePreset": "linux-clang-x64-shipping"
+        },
+        {
+            "name": "linux-gcc-x64-debug",
+            "configurePreset": "linux-gcc-x64-debug"
+        },
+        {
+            "name": "linux-gcc-x64-development",
+            "configurePreset": "linux-gcc-x64-development"
+        },
+        {
+            "name": "linux-gcc-x64-shipping",
+            "configurePreset": "linux-gcc-x64-shipping"
+        }
+    ]
+}

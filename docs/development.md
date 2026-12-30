@@ -16,6 +16,16 @@ Use CMake 3.28 or newer and C++20 with language extensions disabled. Disable exc
 
 Target x64 and ARM64. Prefer Ninja and support Visual Studio and Xcode generators. Share presets in `CMakePresets.json`. Keep local overrides in Git-ignored `CMakeUserPresets.json` and outputs in `build/<preset>/`.
 
+Run `cmake --list-presets` from a shell with the compiler and Ninja on PATH. On Windows use an x64 developer shell. For example, build and install the minimal linkage sample with
+
+```sh
+cmake --preset windows-msvc-x64-development
+cmake --build --preset windows-msvc-x64-development
+cmake --install build/windows-msvc-x64-development
+```
+
+Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ4 version through the engine API. The [dependency audit](dependencies.md) covers the remaining vendored sources. The build leaves the legacy `deps/CMakeLists.txt` inactive.
+
 ### Configurations and linkage
 
 | Configuration | Purpose | Default linkage |
@@ -46,6 +56,15 @@ Keep [build outputs](design/build-system.md#09-presets-and-outputs) under `build
 Keep all operations accessible directly through CMake. Provide lightweight Python 3.11+ wrappers under `scripts/` for preset-based builds, cleaning, installation and packaging.
 
 ### Workspace and external games
+
+The [build sample](../samples/build_check/CMakeLists.txt) also works as a standalone consumer. Configure it with the same compiler, configuration and linkage as the SDK. Use separate build directories for each mode.
+
+```sh
+cmake -S samples/build_check -B build/consumer-sdk -G Ninja -DCMAKE_BUILD_TYPE=Development -DCMAKE_PREFIX_PATH="$PWD/build/windows-msvc-x64-development/install"
+cmake --build build/consumer-sdk
+cmake -S samples/build_check -B build/consumer-source -G Ninja -DCMAKE_BUILD_TYPE=Development -DWG_SOURCE_DIR="$PWD"
+cmake --build build/consumer-source
+```
 
 Use one root `CMakeLists.txt` to configure and build the engine, editor, launcher, plugins, tools and samples. Keep per-module targets and let presets select the required subset.
 

@@ -1,6 +1,6 @@
 # WMOGE build system
 
-**Status** — Approved design for the rewrite. Implementation is pending. See the [development guide](../development.md) for developer workflows and [architecture](../architecture.md#runtime-layers) for module boundaries.
+**Status** — Approved design for the rewrite. See the [development guide](../development.md) for developer workflows and [architecture](../architecture.md#runtime-layers) for module boundaries.
 
 ## M01 scope
 
@@ -100,7 +100,7 @@ Keep detection in handwritten `environment.hpp`. Generate `wmoge/core/config.hpp
 
 ## 05. Third-party dependencies
 
-Preserve `deps/` unchanged until explicitly approved. During the audit, classify each library as keep, replace, defer or remove. Create `docs/dependencies.md` then, recording purpose, source URL, pinned revision, license, integration scope and support for runtime use, static distribution and custom allocators.
+Preserve `deps/` unchanged until explicitly approved. Maintain the [dependency audit](../dependencies.md) with each library's classification, purpose, source URL, pinned revision, license, integration scope and support for runtime use, static distribution and custom allocators.
 
 - Require approval for additions. Prefer maintained open-source GitHub projects. Review licenses, preserve attribution and document upstream patches. Follow the [allocator policy](../engineering.md#runtime-contract).
 - Configure only required libraries. Prefer vendored `add_subdirectory()`, use `find_package()` for SDKs and wrap incompatible projects in `cmake/dependencies/<name>.cmake`. Ordinary configuration works offline. Optional pinned `FetchContent` for approved development libraries defaults to off.
