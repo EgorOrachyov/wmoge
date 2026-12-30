@@ -49,7 +49,7 @@ wmoge/
 │   │   ├── runtime/              core, jobs, ecs, rhi, render, world, app, ...
 │   │   └── dev/                  scene_tools, asset_tools, cooking, ddc, ...
 │   ├── assets/                   Shared engine content
-│   ├── config/                   Engine defaults and execution profiles
+│   ├── config/                   Engine execution profiles
 │   └── shaders/                  Engine shaders and shared CPU/GPU declarations
 ├── plugins/
 │   ├── graphics/rhi_vulkan/      Implements the engine RHI
@@ -116,8 +116,8 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L1 | [`plugin`](design/plugin.md) | Plugin resolution, loading, compatibility checks and registration | core, di, platform |
 | L1 | [`rhi`](design/rhi.md) | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
 | L2 Data and resources | [`schema`](design/schema.md) | Runtime type and layout information | core, di, math |
-| L2 | `serialization` | Runtime serialization | core, di, io, schema |
-| L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, di, io, schema, serialization |
+| L2 | [`serialization`](design/serialization.md) | Cooked files, checked byte reader and writer | core, schema |
+| L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, io, schema |
 | L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core, di |
@@ -132,7 +132,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, di, math, ecs, jobs, asset, schema, serialization |
 | L4 | `runtime` | Frame coordination and generic world execution | core, di, jobs, ecs, world, config |
 | L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
-| L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, plugin, schema, config |
+| L4 | `app` | Common application bootstrap, usable independently by tools | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
 Keep all L3 systems independent of ECS. Connect animation and rendering through L4. Keep built-in integration in `simulation` and generic `runtime` independent of L3. Add further systems such as navigation when needed.
@@ -181,7 +181,7 @@ Expose WMOGE values, interfaces, handles, descriptors, views, results and approv
 
 The [plugin design](design/plugin.md) defines the descriptor, startup steps and lifetime behind these rules.
 
-- Each YAML `.wplugin` declares a unique name, version, platforms, dependencies, modules, content namespace and defaults. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends, which DI detects as duplicate services. Allow multiple providers such as importers.
+- Each YAML `.wplugin` declares a unique name, version, platforms, dependencies, modules and content namespace. Default settings belong in the schemas of the plugin. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends, which DI detects as duplicate services. Allow multiple providers such as importers.
 - State plugin dependencies in both CMake and `.wplugin`. Static builds use the first through a generated table, shared builds the second. Expose plugin APIs only through these dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
 - Discover a versioned descriptor via a C-linkage entry point named after the plugin or a generated static table. Validate build compatibility first. Register types, let the application read settings, then register services. Plugins have no startup or shutdown functions of their own and use DI services instead.
 - Register services, types, ECS systems and queries, world storage factories and bindings during initialization only. Avoid static constructors. **Plugin libraries stay loaded until the process exits**, because diagnostics may refer to them. Exclude hot reload and native mods. Plugins can contribute ECS systems and RDG passes. Only engine modules and application executables may define or change the static `JobGraph`.
@@ -221,8 +221,8 @@ The [DI design](design/di.md) defines the API behind these rules.
 
 Start with one application-owned engine instance and multiple worlds. Initialize shared services once per engine instance. Keep the low-level lifecycle and optional application framework independent of process-wide singletons so separate engine instances remain possible later.
 
-1. **Bootstrap.** Follow the [Core lifetime rules](design/core.md#process-lifetime). Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding.
-2. **Configure and resolve.** Read the project descriptor and load the selected plugins. Register types of modules and plugins, load and validate settings and budgets, then register services. Resolve them and provision storage.
+1. **Bootstrap.** Follow the [Core lifetime rules](design/core.md#process-lifetime). Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding. Create the [file system](design/io.md#failures-and-lifetime), which later steps need before DI exists.
+2. **Configure and resolve.** Read the project descriptor and load the selected plugins. Register types of modules and plugins, apply all [settings layers](design/config.md#layers), validate budgets, then register services. Resolve them and provision storage.
 3. **Construct, then initialize.** Construct every required object before initializing any. Constructors cannot assume dependencies are operational. Initialize in dependency order. Track construction, initialization attempts and completions separately.
 4. **Seal and run.** Publish ready roots and freeze bindings. Release resolution metadata in Shipping except necessary lifecycle records. Development may keep a read-only graph for inspection. Prepare execution graphs, mount the selected asset source and its manifest, create initial worlds and start execution. Game, editor and tool profiles select the applicable steps.
 5. **Stop and unwind.** Stop scheduling new work, coordinate cancellation, drain asynchronous users and retire GPU work. Destroy worlds and release their resources before shutting down services in reverse dependency order. Destroy constructed objects in reverse order. Release storage, report leaks and tear down bootstrap facilities. Plugin libraries stay loaded.
@@ -341,7 +341,7 @@ The [Core pool API](design/core.md#handles-and-typed-pools) starts with stable i
 
 The [Schema design](design/schema.md) defines the language, generated types and data formats behind these rules.
 
-**Schema first for persistent data.** Put `.wgschema` files in each owning module's `schemas/`. Define authored assets, serializable gameplay and prefab data, persistent ECS components and appropriate configuration there. Keep algorithms, services, allocators, live resources and transient components in handwritten C++. Map existing math and value types explicitly.
+**Schema first for persistent data.** Put `.wgschema` files in each owning module's `schemas/`. Define authored assets, serializable gameplay and prefab data, persistent ECS components and [settings](design/config.md) there. Keep algorithms, services, allocators, live resources and transient components in handwritten C++. Map existing math and value types explicitly.
 
 Keep the [language](design/schema.md#language) small, declarative and easy to parse. Use WMOGE C++ type names where practical. **Composition only. Schema inheritance is excluded.**
 
@@ -366,7 +366,7 @@ Specify byte order, widths, padding and alignment. Generate checks for size, fie
 ### Metadata, identity and evolution
 
 - Register generated metadata explicitly at module initialization without static constructors. Validate it and freeze the registry before execution. Identify types by their [full name](design/schema.md#identity-and-changes), stored as a `StringId`. Schemas list old names after a rename. The schema compiler can derive a UUID from the name where one is needed.
-- Keep only required type, layout, component and dependency metadata in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation and scripting reflection initially.
+- Keep only required type, layout, component and dependency metadata and the names of settings in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation and scripting reflection initially.
 - Keep authored identifiers stable across moves and renames. Use named fields with explicit rename support. Defer migration functions. Version authored schemas, cooked layouts, processors and packages independently of releases. Never migrate cooked data. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. Design player save compatibility separately.
 - Generate asset dependency lists, compact cooked indices and entity remapping data. Never persist runtime handles. Group world data by component composition where useful, acquire region dependencies in batches, load chunks, resolve references and publish. Separate cooked layouts from live ECS storage where access patterns differ. Keep high-volume components simple, trivially destructible and batch-relocatable without implicit ownership.
 

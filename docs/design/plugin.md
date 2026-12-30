@@ -17,7 +17,7 @@
 | Concern | Owner |
 | --- | --- |
 | Reading `.wplugin` and `.wgame`, selecting plugins, finding their files | `app` |
-| Typed settings | `config` |
+| Typed settings | [`config`](config.md) |
 | Plugin content and its namespace | `io`, `asset` |
 | Service order, startup and shutdown | [`di`](di.md#lifecycle) |
 
@@ -85,7 +85,7 @@ flowchart LR
 1. **Resolve.** The application passes all available plugins and the selected names. Add transitive dependencies, then sort dependencies before dependents, breaking ties by selection order. Report unknown names, duplicates and cycles.
 2. **Load and check.** For each plugin in order, load the library or use the static table, then compare layout version, build ID and name. **Check each plugin before loading the next.** An outdated dependency then produces a clear error instead of a missing symbol in its dependent.
 3. **Register types.** Every plugin adds its [schema types](schema.md#tables-and-registration).
-4. **Read settings.** The application can now read and validate typed settings, including those of plugins.
+4. **Read settings.** The application [applies all settings layers](config.md#startup), including the settings of plugins. Bad lines are logged and do not stop startup.
 5. **Register services.** Every plugin adds its services with its settings. [DI](di.md#registration) copies the settings here, so they must exist by now.
 6. **Build services.** The application constructs and initializes the service graph.
 
@@ -99,7 +99,8 @@ plugin::PluginContext context(services);
 context.offer(type_registry);
 WG_TRY(plugins.register_types(context));
 
-WG_TRY(read_settings(type_registry, settings));
+WG_TRY(settings.initialize(type_registry));
+apply_settings_layers(settings); // Game file, player file, command line
 context.offer(settings);
 WG_TRY(plugins.register_services(context));
 ```
@@ -115,6 +116,8 @@ WG_TRY(plugins.register_services(context));
 `find` uses the [service identity](di.md#service-identity) of the type. This keeps `plugin` independent of higher layers such as `schema` and `config`.
 
 **Offer only what must exist before DI**, which means the type registry and settings. If a plugin cannot work without an object, it returns an error. Otherwise it continues without the feature.
+
+A plugin defines its settings in a schema and reads them with `context.find<config::Settings>()->get<T>()`. Every field has a default, so a plugin needs no settings file.
 
 Everything else goes through DI. A plugin that adds importers, component types or ECS systems registers a service that receives the matching registry and fills it in `initialize`. The plugin must also `require` this service. DI skips services that nobody needs, so the contribution would otherwise be missing without an error.
 

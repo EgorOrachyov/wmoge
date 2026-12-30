@@ -18,7 +18,8 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 
 | Concern | Owner |
 | --- | --- |
-| Loading blocks from files and packages | `serialization`, `asset` |
+| Loading blocks from files and packages | [`serialization`](serialization.md), `asset` |
+| Settings values, files and layers | [`config`](config.md) |
 | Asset identity, residency and handles | `asset` |
 | Component storage and entities | `ecs`, `world` |
 | GPU structs and shader bindings | [Shader declarations](shaders.md#generated-code) |
@@ -56,7 +57,7 @@ struct TextureSlot {
 | --- | --- |
 | `enum Name : u8 { ... }` | Named values, numbered from zero unless given |
 | `flags Name : u32 { ... }` | Named bits that can be combined |
-| `struct` | Plain group of fields. Settings are ordinary structs |
+| `struct` | Plain group of fields. [Settings](#settings) are structs with a section name |
 | `component` | Struct for [ECS storage](#components) |
 | `asset` | Root of an asset file. Only assets can be the target of `ref` |
 
@@ -65,6 +66,7 @@ struct TextureSlot {
 | `bool`, `i8` to `i64`, `u8` to `u64`, `f32`, `f64` | Fixed width |
 | Math types such as `Vec3`, `Quat`, `Transform`, `Color` | Mapped to [Math](math.md) |
 | `string`, `string_id` | UTF-8 text, or a name of which cooking keeps only the hash |
+| `string<64>` | Text with a fixed maximum size in bytes, stored in a `FixedString`. Only in [settings](#settings) for now |
 | `array<T>`, `array<T, 4>` | Growable or fixed length |
 | `optional<T>` | Value that may be absent |
 | `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene |
@@ -85,8 +87,13 @@ The list is fixed. An unknown attribute, or one that does not fit the field type
 | Validation | `range(min, max)`, `min`, `max`, `max_length`, `required` |
 | Editor | `name`, `category`, `unit`, `step`, `hidden`, `multiline` |
 | Data | `editor_only`, `was("OldName")` |
+| Settings | `settings("section")` on a struct, `user` on a field |
 
 Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types.
+
+### Settings
+
+A struct with the `settings` attribute holds typed settings. Its fields are limited to `bool`, numbers, enums and `string<N>`. `user` marks options that players may change. [Configuration](config.md#defining-settings) defines the text form, files and layers.
 
 ## Identity and changes
 
@@ -134,6 +141,7 @@ struct MaterialInstance {
 | Table | Contents | Builds |
 | --- | --- | --- |
 | Loading table | Type name hash, size, alignment, layout hash, and the position of every string, array and reference | All |
+| Settings table | Section, field names, types, offsets, limits, enum names and `user` marks. Only for settings structs | All |
 | Description | Names, field types, offsets, defaults, attributes, documentation and operations for growable arrays | Debug and Development |
 
 Tables are constant data. Each module has a generated function that registers its types with the `TypeRegistry` during startup. Plugins do this in a [separate step](plugin.md#startup) before settings are read. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
@@ -202,7 +210,7 @@ Components are copied as raw memory in large groups. They have one struct for co
 
 | Allowed | Not allowed |
 | --- | --- |
-| Numbers, `bool`, math types, enums, flags, `string_id` | `string` |
+| Numbers, `bool`, math types, enums, flags, `string_id` | `string`, `string<N>` |
 | `ref` and `entity` | `array<T>` of growable length |
 | Fixed arrays such as `array<f32, 4>`, and `optional` values | `editor_only` fields |
 | Structs that follow the same rules | |

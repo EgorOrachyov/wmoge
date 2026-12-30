@@ -191,7 +191,8 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Inline, private, forward declarations | `.inl`, `_internal.hpp`, `_fwd.hpp` |
 | Tests | `_test.cpp`. Reserve `_bench.cpp` for future module benchmarks. |
 | Generated C++ | `.generated.hpp`, `.generated.cpp` |
-| Scripts, CMake helpers, configuration | `generate_project.py`, `wmoge_module.cmake`, `engine_config.yaml` |
+| Scripts, CMake helpers | `generate_project.py`, `wmoge_module.cmake` |
+| Settings, other configuration | `game.cfg`, `frame_graph.yaml` |
 | Schemas, scripts | `mesh_desc.wgschema`, `door_logic.wgscript` |
 | Games, plugins | `night_shift.wgame`, `encounters.wplugin` |
 | Native textures, meshes, materials | `brick_albedo.texture`, `brick_wall.mesh`, `brick_wall.material` |

@@ -23,7 +23,7 @@
 | --- | --- |
 | Packages, manifest, residency and the DDC adapter | `asset` and development modules |
 | Decompression | `compression`, scheduled by the consumer |
-| Parsing and structured streams | `serialization` |
+| Parsing and structured streams | [`serialization`](serialization.md), [`config`](config.md) |
 | File watching | Development modules |
 
 Defer memory mapping, unbuffered access, partial asynchronous writes and network files.
@@ -147,7 +147,11 @@ An interruption can leave a partial file. Tools therefore write a package under 
 
 Return `NotFound`, `AccessDenied`, `EndOfData`, `DiskFull`, `Cancelled` or a general device failure. Absence and cancellation are not logged. Log other failures once with the virtual path and native error. Never retry failed reads automatically, except for interruptions.
 
-`AsyncIo` depends on `FileSystem`. Both preallocate during `initialize` and allocate nothing afterwards. Consumers shut down first, following [DI order](di.md#lifecycle). Each cancels its requests with `cancel_all(queue)` and drains its queue before destroying it. `io::drain(queue, file_system)` wraps the Core operation, discards the results and closes any file whose open completed unclaimed. A consumer that polls a cancelled open must still check for a returned file and close it. Destroying a queue without draining it can be [fatal](core.md#completion-queues). `AsyncIo` then rejects new work, finishes active operations and joins its threads.
+`AsyncIo` depends on `FileSystem`. Both preallocate during `initialize` and allocate nothing afterwards.
+
+**The application creates `FileSystem` during bootstrap**, because it reads project descriptors, plugin definitions and [settings](config.md#startup) before DI builds services. It binds the object with `to_instance` and shuts it down after the service container. Small programs without this need can let `register_services` create it. `io` provides both registrations.
+
+Consumers shut down first, following [DI order](di.md#lifecycle). Each cancels its requests with `cancel_all(queue)` and drains its queue before destroying it. `io::drain(queue, file_system)` wraps the Core operation, discards the results and closes any file whose open completed unclaimed. A consumer that polls a cancelled open must still check for a returned file and close it. Destroying a queue without draining it can be [fatal](core.md#completion-queues). `AsyncIo` then rejects new work, finishes active operations and joins its threads.
 
 Report queue depth, latency per priority, bytes read and thread utilization through [Core profiling](core.md#profiling).
 
@@ -156,6 +160,7 @@ Report queue depth, latency per priority, bytes read and thread utilization thro
 | Choice | Rationale and consequences | Alternatives |
 | --- | --- | --- |
 | Dedicated IO threads behind an asynchronous API | One portable implementation with simple cancellation. Each active operation occupies a thread | Native queues reach greater depth with fewer threads but need separate code per OS, and io_uring is often disabled |
+| `FileSystem` can exist before DI | Startup files use the same paths and errors as all others. The application owns its lifetime | A separate bootstrap reader would duplicate the API |
 | Named roots without overlay | A path has one meaning and needs no search | Layered folders ease overrides but make results depend on mount order. Native paths expose install locations |
 | Asynchronous whole-file replacement | Saves neither stall frames nor end up half written | Blocking saves can stall. General asynchronous writes leave partial files and ordering to callers |
 | Explicit reads without mapping | Disk access is scheduled, budgeted and returns errors | Mapping saves copies but can stall any thread and turns disk errors into crashes |
