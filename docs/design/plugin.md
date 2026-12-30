@@ -16,7 +16,7 @@
 
 | Concern | Owner |
 | --- | --- |
-| Reading `.wplugin` and `.wgame`, selecting plugins, finding their files | `app` |
+| Reading `.wgplugin` and `.wgame`, selecting plugins, finding their files | `app` |
 | Typed settings | [`config`](config.md) |
 | Plugin content and its namespace | `io`, `asset` |
 | Service order, startup and shutdown | [`di`](di.md#lifecycle) |
@@ -27,14 +27,14 @@ Exclude native mods, hot reload, unloading and optional plugin dependencies.
 
 ## Plugin definition
 
-A plugin has one unique name, such as `rhi_vulkan`, which its CMake target, library, entry point and `.wplugin` share. A development part is a separate entry with the suffix `_dev` that depends on its runtime part. Applications with development modules select both.
+A plugin has one unique name, such as `rhi_vulkan`, which its CMake target, library, entry point and `.wgplugin` share. A development part is a separate entry with the suffix `_dev` that depends on its runtime part. Applications with development modules select both.
 
 **Every plugin states its dependencies in both builds.**
 
 | Linkage | Source of dependencies | How they arrive |
 | --- | --- | --- |
 | Static | `wmoge_add_plugin()` in CMake | Table generated for the executable |
-| Shared | `.wplugin` | Read by the application before any library is loaded |
+| Shared | `.wgplugin` | Read by the application before any library is loaded |
 
 The author writes the list twice. A build step compares both and fails if they differ.
 
@@ -188,7 +188,7 @@ The triangle sample of M05 links `rhi_vulkan` directly and calls its registratio
 | Choice | Rationale and consequences | Alternatives |
 | --- | --- | --- |
 | Own L1 module | Plugins depend only on low layers. Tools can load plugins without `app` | Inside `app`, every plugin would depend on L4 |
-| Dependencies from CMake or `.wplugin` | The order is known before loading, and Shipping reads no YAML. Written twice and checked | Dependencies inside the library are known only after loading it |
+| Dependencies from CMake or `.wgplugin` | The order is known before loading, and Shipping reads no YAML. Written twice and checked | Dependencies inside the library are known only after loading it |
 | Two registration steps | Plugin settings can use plugin types | One callback cannot register types before settings are read and services after |
 | `find<T>` for objects before DI | `plugin` stays independent of higher layers. Absence appears at runtime | Typed members would make `plugin` depend on `schema` and `config` |
 | No startup and shutdown functions | DI already orders setup, cleanup and failure. Adding them later only raises the layout version | Optional functions create a second lifecycle beside DI |

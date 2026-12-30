@@ -21,7 +21,7 @@
 | --- | --- |
 | Frame graph, worlds and simulation time | `runtime`, `world` |
 | Windows and raw events | [`platform`](platform.md#window-system) |
-| Reading `.wgame` and `.wplugin` as YAML | Development module `project` |
+| Reading `.wgame` and `.wgplugin` as YAML | Development module `project` |
 | Save games and document recovery | Game, editor |
 
 ## Application interface
@@ -84,7 +84,7 @@ The project folder comes from `--project`, or is the folder of the executable. `
 
 | Program | Loader |
 | --- | --- |
-| Launcher and editor in Debug and Development | Reads `.wgame` and `.wplugin` through the development module `project` |
+| Launcher and editor in Debug and Development | Reads `.wgame` and `.wgplugin` through the development module `project` |
 | Launcher in Shipping | Reads the [cooked](serialization.md#cooked-files) project. Plugins and their dependencies come from the [static table](plugin.md#plugin-definition) |
 | Samples and small tools | None. They fill `ProjectInfo` in C++ |
 

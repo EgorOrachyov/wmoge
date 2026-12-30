@@ -76,7 +76,7 @@ night_shift/
 ├── shaders/                      Game-specific shaders
 ├── CMakeLists.txt                Optional native build against installed WMOGE
 ├── plugins/gameplay/encounters/  Optional game-specific extension
-│   ├── encounters.wplugin        Identity, modules and dependencies
+│   ├── encounters.wgplugin       Identity, modules and dependencies
 │   ├── code/runtime/             Encounter components and systems
 │   └── code/dev/                 Optional encounter authoring tools
 └── .wmoge/                       Local cache and cooked outputs, ignored by Git
@@ -118,7 +118,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 Data and resources | [`schema`](design/schema.md) | Runtime type and layout information | core, di, math |
 | L2 | [`serialization`](design/serialization.md) | Cooked files, checked byte reader and writer | core, schema |
 | L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, io, schema |
-| L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
+| L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, di, rhi, jobs |
@@ -181,8 +181,8 @@ Expose WMOGE values, interfaces, handles, descriptors, views, results and approv
 
 The [plugin design](design/plugin.md) defines the descriptor, startup steps and lifetime behind these rules.
 
-- Each YAML `.wplugin` declares a unique name, version, platforms, dependencies, modules and content namespace. Default settings belong in the schemas of the plugin. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends, which DI detects as duplicate services. Allow multiple providers such as importers.
-- State plugin dependencies in both CMake and `.wplugin`. Static builds use the first through a generated table, shared builds the second. Expose plugin APIs only through these dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
+- Each YAML `.wgplugin` declares a unique name, version, platforms, dependencies, modules and content namespace. Default settings belong in the schemas of the plugin. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends, which DI detects as duplicate services. Allow multiple providers such as importers.
+- State plugin dependencies in both CMake and `.wgplugin`. Static builds use the first through a generated table, shared builds the second. Expose plugin APIs only through these dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
 - Discover a versioned descriptor via a C-linkage entry point named after the plugin or a generated static table. Validate build compatibility first. Register types, let the application read settings, then register services. Plugins have no startup or shutdown functions of their own and use DI services instead.
 - Register services, types, ECS systems and queries, world storage factories and bindings during initialization only. Avoid static constructors. **Plugin libraries stay loaded until the process exits**, because diagnostics may refer to them. Exclude hot reload and native mods. Plugins can contribute ECS systems and RDG passes. Only engine modules and application executables may define or change the static `JobGraph`.
 
@@ -235,7 +235,7 @@ On failure, preserve the original error. Roll back individual acquisitions where
 
 | Form | Contract |
 | --- | --- |
-| Source | `scene_tools` owns `SceneDocument`. YAML `.scene` and `.prefab` assets share a flat node list with parent links. Each node has a stable scene-local `u64` ID, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
+| Source | `scene_tools` owns `SceneDocument`. YAML `.wgscene` and `.wgprefab` assets share a flat node list with parent links. Each node has a stable scene-local `u64` ID, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
 | Composition | Nodes hold components or reference prefab assets. Track nested prefab dependencies and reject cycles. Target field overrides by stable node paths. Defer structural overrides. Authoring chunks for large scenes are independent of streaming regions. |
 | Compiled | One compiler serves offline cooking into compressed packages and on-demand editor conversion. Flatten placed prefabs and hierarchy, keeping required transform relationships. Strip editor data. Group directly loadable component arrays by archetype with a compact component ID table mapped from stable schema IDs. Use indices and fixups without pointers or an authoring tree. |
 | Live | `world` integrates compiled entities in batches. Keep lightweight `SceneInstance` records for unloading. Compile independently spawnable prefabs as assets. |
@@ -372,54 +372,56 @@ Specify byte order, widths, padding and alignment. Generate checks for size, fie
 
 ## Content pipeline
 
+The [asset design](design/asset.md) defines files, cooking, packages and loading.
+
 Engine, plugins and games can each own [content](engineering.md#projects-and-modules). Plugins register asset types, development-only importers and processors, and runtime loaders for cooked data.
 
 | Texture | Mesh | Material | Scene | Prefab |
 | --- | --- | --- | --- | --- |
-| `.texture` | `.mesh` | `.material` | `.scene` | `.prefab` |
+| `.wgtexture` | `.wgmesh` | `.wgmaterial` | `.wgscene` | `.wgprefab` |
 
-See [file conventions](coding-style.md#files) for native asset names and metadata sidecars.
+See [all extensions](design/asset.md#files) and [file conventions](coding-style.md#files).
 
 ```mermaid
 flowchart LR
-    Source[External sources] --> Import[Import] --> Assets[Native assets]
+    Source[Source files] --> Import[Import] --> Assets[Asset files]
     Authored[Authored content] --> Assets
     Assets --> Cook[Validate and cook]
-    Import <--> DDC
+    Source --> Cook
     Cook <--> DDC
     Cook --> Packages[Retail packages]
     Packages --> Load[Async loading]
-    DDC --> Adapter[Editor package adapter] --> Load
+    DDC --> Adapter[Development asset source] --> Load
     Load --> Live[Live resources]
 ```
 
 ### Identity and reimport
 
-- Keep schema-defined native assets under version control. Give each external source and native asset its own YAML sidecar containing its UUID, e.g. `character.fbx.meta` and `character.mesh.meta`. Commit and move each pair together. Reference assets by stable UUID through `PersistentId<T>` independently of paths.
-- Store the stable registered importer type ID and schema-defined polymorphic YAML settings in the source sidecar. Reimport from the original source and saved settings. One source can produce many assets. Persist source-to-output mappings to preserve each output UUID on reimport.
-- **Keep imported data immutable.** Store manual overrides separately so reimport preserves edits. Defer override representation and reconciliation to asset system design.
-- The editor creates sidecars for new files and reports missing metadata for previously registered files. Maintain a rebuildable local asset database for discovery, automatic dependency tracking and reverse lookups.
+- Keep asset files and their sources under version control. Each [asset file](design/asset.md#asset-files) holds its UUID, source, import settings and data. There are no sidecar files. Reference assets by stable UUID through `PersistentId<T>` independently of paths.
+- Import validates a source and creates asset files. It converts nothing. One source can produce many assets, and each names its part. Importing again keeps existing IDs and settings.
+- **Never change source files.** Settings in the asset file control the result. Defer manual edits of imported content.
+- Maintain a rebuildable local index for discovery, automatic dependency tracking and reverse lookups.
 
 ### Cooking and delivery
 
-Cache intermediates and cooked results in the DDC. Rebuild only affected content when sources, settings, dependencies, importer versions or [layout and processor versions](#metadata-identity-and-evolution) change. Use the same target-specific cooking infrastructure for live editor previews and packaging.
+Cache cooked results in the DDC. Rebuild only affected content when sources, settings, inputs or [layout and processor versions](#metadata-identity-and-evolution) change. Use the same target-specific cooking infrastructure for live editor previews and packaging.
 
-Strip sidecars and authoring metadata during cooking. Runtime loaders consume cooked data exclusively.
+Packages contain the [roots](design/asset.md#packages) of a game and everything they reference. Build dependency lists automatically from references. Strip authoring metadata during cooking. Runtime loaders consume cooked data exclusively.
 
 ### Asset manifest and loading
 
-The asset manager uses a manifest covering every asset in the active content set. Keep only the metadata needed to resolve an asset by ID, identify its type and locate its cooked payload. Keep the richer, rebuildable authoring database in development tools.
+The asset manager uses a manifest covering every asset in the active content set. Keep only the metadata needed to resolve an asset by ID, identify its type and locate its cooked payload. The manifest also contains the direct dependencies of each asset, so the runtime loads whole graphs in parallel. An asset is used only after it and its dependencies are loaded.
 
 | Profile | Manifest and storage |
 | --- | --- |
 | Shipping | Ship the manifest and compressed packages. Manifest entries resolve to package locations. Load assets exclusively from packages. |
-| Editor and development | Support loose cooked assets alongside packages. A development-only adapter exposes DDC entries through the same package interface, with one binary file per cooked asset and optional LZ4 compression. Preview changes without building a package. |
+| Editor and development | Support loose cooked assets alongside packages. A development-only adapter exposes DDC entries through the same package interface, with one binary file per cooked asset. Preview changes without building a package. |
 
 Keep DDC access behind the adapter so runtime code stays independent of development modules. Both sources use the same budgeted asynchronous [loading and publication path](#generation-and-loading).
 
 ### User packages
 
-Players can add packages made by others. Settle the details in the asset design. These rules are fixed.
+Players will be able to add packages made by others. The format is [prepared](design/asset.md#user-packages), and a later design settles the details. These rules are fixed.
 
 - **Assets only.** Allow scripts, script data, material instances, textures, meshes and scenes. Exclude native code, new schemas, and new materials or graphs, which need shader compilation.
 - **Known types only.** Reject packages with unknown types or outdated layouts. Cooked data is [never migrated](design/schema.md#identity-and-changes), so packages must be cooked again after a layout change. Authors therefore need the cooking tools.

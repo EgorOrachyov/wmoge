@@ -194,12 +194,12 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Scripts, CMake helpers | `generate_project.py`, `wmoge_module.cmake` |
 | Settings, other configuration | `game.cfg`, `frame_graph.yaml` |
 | Schemas, scripts | `mesh_desc.wgschema`, `door_logic.wgscript` |
-| Games, plugins | `night_shift.wgame`, `encounters.wplugin` |
-| Native textures, meshes, materials | `brick_albedo.texture`, `brick_wall.mesh`, `brick_wall.material` |
-| Scenes and prefabs | `service_hall.scene`, `security_door.prefab` |
-| YAML sidecars | Append `.meta` to the full filename, e.g. `brick_albedo.png.meta` or `brick_albedo.texture.meta` |
+| Games, plugins | `night_shift.wgame`, `encounters.wgplugin` |
+| Texture, mesh and material assets | `brick_albedo.wgtexture`, `brick_wall.wgmesh`, `brick_wall.wgmaterial` |
+| Scenes and prefabs | `service_hall.wgscene`, `security_door.wgprefab` |
+| Package roots | `game.wgroots` |
 
-Use lowercase `snake_case` stems and the listed extensions for native assets under `assets/`. Preserve original formats under `sources/`. Cooked packages have a separate format. See [identity and reimport](architecture.md#identity-and-reimport).
+Use lowercase `snake_case` stems and the listed extensions for native assets under `assets/`. Preserve original formats under `sources/`. The [asset design](design/asset.md#files) lists all extensions, including those of packages.
 
 Use the project banner on first-party C++ files with the applicable copyright year. Preserve existing notices.
 

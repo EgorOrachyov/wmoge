@@ -112,7 +112,7 @@ Preserve `deps/` unchanged until explicitly approved. Maintain the [dependency a
 
 ## 06. Plugins and executables
 
-Each plugin owns a root `CMakeLists.txt` and YAML `.wplugin`. CMake declares build dependencies. The descriptor owns runtime identity, capabilities, content and dependencies. Plugin dependencies appear in both, because static builds use CMake and shared builds the descriptor. A build step compares them without parsing YAML at CMake configure time. The [plugin design](plugin.md) defines loading and registration.
+Each plugin owns a root `CMakeLists.txt` and YAML `.wgplugin`. CMake declares build dependencies. The descriptor owns runtime identity, capabilities, content and dependencies. Plugin dependencies appear in both, because static builds use CMake and shared builds the descriptor. A build step compares them without parsing YAML at CMake configure time. The [plugin design](plugin.md) defines loading and registration.
 
 - `wmoge_add_plugin()` declares a globally unique name, domain, internal modules and explicit module, external and plugin dependencies. Default to private dependencies. Use only public engine APIs. Support multiple modules, development-only and editor-only plugins, and plugins from external games.
 - Name targets `wmoge_plugin_rhi_vulkan` and `wmoge_plugin_rhi_vulkan_dev`, with aliases `wmoge::plugin::rhi_vulkan` and `wmoge::plugin::rhi_vulkan_dev`. Separate compiling a plugin from selecting it for an application.

@@ -20,7 +20,7 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 | --- | --- |
 | Loading blocks from files and packages | [`serialization`](serialization.md), `asset` |
 | Settings values, files and layers | [`config`](config.md) |
-| Asset identity, residency and handles | `asset` |
+| Asset files, identity, loading and handles | [`asset`](asset.md) |
 | Component storage and entities | `ecs`, `world` |
 | GPU structs and shader bindings | [Shader declarations](shaders.md#generated-code) |
 
@@ -86,10 +86,10 @@ The list is fixed. An unknown attribute, or one that does not fit the field type
 | --- | --- |
 | Validation | `range(min, max)`, `min`, `max`, `max_length`, `required` |
 | Editor | `name`, `category`, `unit`, `step`, `hidden`, `multiline` |
-| Data | `editor_only`, `was("OldName")` |
+| Data | `editor_only`, `on_demand`, `was("OldName")` |
 | Settings | `settings("section")` on a struct, `user` on a field |
 
-Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types.
+Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types. `on_demand` marks a reference whose asset is packaged but [not loaded automatically](asset.md#dependency-graph).
 
 ### Settings
 
@@ -155,7 +155,7 @@ struct MaterialInstanceDesc {
 - The type name in files stays `wmoge.render.Texture`, without a suffix.
 - Large data such as pixels and vertices is not part of the schema. Packages store it as separate bytes, which can be dropped after the upload to the GPU.
 
-**Runtime assets have no common base class.** The asset system keeps one record per asset with ID, type, state and retain count. Each type has its own pool and one loader that creates and removes its objects. The asset design will define records, loaders and streaming.
+**Runtime assets have no common base class.** The asset system keeps one record per asset with ID, type, state and retain count. Each type has its own pool and one loader that creates and removes its objects. The [asset design](asset.md#runtime) defines records, loaders and lifetime.
 
 ## Tables and registration
 
@@ -177,6 +177,7 @@ YAML is the main format. JSON files use the same reader. Tools write JSON where 
 
 ```yaml
 type: wmoge.render.MaterialInstance
+id: 7c9e1f52-2b7d-4c3a-b0c4-9e5d1a6f3b20
 version: 1
 data:
   parent: 5b1c0c1e-7a0e-4a52-9a35-0d7c3e2f8a11
@@ -186,6 +187,7 @@ data:
     - { name: albedo, texture: 0f6d2b0a-3f5e-4a0c-8a58-6f0f7a5f9d21 }
 ```
 
+- Asset files also contain an `id`, and imported assets an `import` section. The [asset design](asset.md#asset-files) defines both. Plain structs need neither.
 - Write enums and flags by name and asset references as UUIDs.
 - **Write only fields that differ from their default**, in schema order. Files stay short and show what the author changed. A missing field always means the current default, so changing a default in the schema also changes every file that relies on it.
 - Compare arrays as a whole. If one differs from its default, write all its elements. Each element again omits its own defaults.
@@ -206,7 +208,7 @@ A cooked value is one continuous memory block.
 - Blocks are little-endian and identical on all supported platforms.
 - Compression and checksums belong to the container that stores the block.
 
-**Loading.** Check the header, then follow the loading table to verify that every string, array and reference lies inside the block and is aligned. After this single pass, the runtime reads the data directly without parsing or further allocation. Values in the packages of a game are trusted, because tools validated them and the container verified its checksum. [User packages](../architecture.md#user-packages) also need their values checked. The asset design defines how.
+**Loading.** Check the header, then follow the loading table to verify that every string, array and reference lies inside the block and is aligned. After this single pass, the runtime reads the data directly without parsing or further allocation. Values in the packages of a game are trusted, because tools validated them and the container verified its checksum. [User packages](../architecture.md#user-packages) also need their values checked. A later design defines how.
 
 | Problem | Result |
 | --- | --- |
@@ -251,7 +253,7 @@ reflection::visit_asset_refs(object, [&](const reflection::AssetRefField& field)
 ```
 
 - Visit nested structs, fixed and growable arrays and present optional values. Skip null references.
-- `AssetRefField` provides the UUID, expected asset type, field path such as `textures[2].texture`, and whether the field is `editor_only`. Cooking ignores `editor_only` references.
+- `AssetRefField` provides the UUID, expected asset type, field path such as `textures[2].texture`, and whether the field is `editor_only` or `on_demand`. Cooking ignores `editor_only` references.
 - The visitor sees every occurrence. `collect_asset_refs` returns each asset once.
 - `AssetRefField::set` replaces a reference after checking its type, for example when an asset is replaced throughout a project. The editor records this for undo.
 - **Cooked blocks need no walk.** Their header already lists every referenced asset.

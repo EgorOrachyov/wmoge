@@ -1,0 +1,322 @@
+# Assets
+
+[Architecture](../architecture.md#content-pipeline) · [Schema](schema.md) · [Serialization](serialization.md) · [IO](io.md) · [Compression](compression.md) · [Jobs](jobs.md)
+
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope and dependencies
+
+Assets are the content of a game, such as textures, meshes, materials and scenes. Authors edit asset files. Tools cook them into compact data, and the runtime loads this data from packages.
+
+| Part | Location | Responsibility |
+| --- | --- | --- |
+| `asset` | L2 runtime module | Manifest, packages, loading, lifetime and memory budget |
+| `asset_tools` | Development module | Asset files, import and the local index |
+| `cooking` | Development module | Processors, dependency graph and package building |
+| `ddc` | Development module | Derived data cache |
+
+`asset` depends on `core`, `di`, `io`, `jobs`, `compression`, `schema` and `serialization`. It knows no concrete asset type. Modules such as `render` own their types and provide a [loader](#loaders) and a [processor](#processors) for each.
+
+| Term | Meaning |
+| --- | --- |
+| Source file | Original file from another program, such as `brick.png` |
+| Asset file | Editable YAML file with an ID, such as `brick.wgtexture` |
+| Cooked asset | Result for the runtime, made of a description and optional parts |
+| Level | Part that adds detail to a streamed asset, such as a large mip or a fine LOD |
+| Runtime object | Handwritten object such as `render::Texture` |
+
+## Files
+
+| Group | Extensions |
+| --- | --- |
+| Graphics | `.wgtexture`, `.wgmesh`, `.wgmaterial`, `.wgmatinst` |
+| World | `.wgscene`, `.wgprefab` |
+| Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound`, `.wgfont`, `.wgui` |
+| Scripts | `.wgscript`, and `.wgdata` reserved for script data |
+| Project | `.wgame`, `.wgroots`, `.wgplugin` |
+| Delivery | `.wgpak` for packages, `.wgmanifest` for the manifest |
+| Cache | `.wgcooked` for one cooked asset |
+| Reserved | `.wgmod` for user packages |
+
+Source files keep their own format. Plugins may add asset types with their own `wg` extension. Report two types with the same extension.
+
+### Asset files
+
+**One file holds everything about an asset.** There are no separate metadata files.
+
+```yaml
+# assets/walls/brick.wgtexture
+type: wmoge.render.Texture
+id: 0f6d2b0a-3f5e-4a0c-8a58-6f0f7a5f9d21
+version: 1
+import:
+  importer: wmoge.texture
+  source: sources/walls/brick.png
+  settings:
+    compression: Bc7
+```
+
+| Section | Contents |
+| --- | --- |
+| Header | Type, ID and version |
+| `import` | Importer, source, selected part of the source and settings. Everything needed to import again |
+| `data` | Fields edited in the engine, in the [editable schema form](schema.md#editable-files) |
+
+- Imported assets such as textures usually have only `import`. The processor computes their description, for example size and format. Materials and scenes usually have only `data`.
+- Import settings are ordinary schema structs. The importer determines their type.
+- Paths are relative to the content root of the project, engine or plugin.
+- The ID never changes, even when the file is moved or renamed. References use only the ID.
+
+## Import and editing
+
+**Import** reads and validates a source file, then creates asset files with new IDs. A file with several objects, such as an FBX, creates one asset file per object, and each names its part.
+
+Import converts nothing. Cooking reads the source again, so a changed source needs no separate step. Import again only if the structure changed. This adds new parts, reports missing ones and keeps existing IDs and settings.
+
+**Editing** follows four steps.
+
+1. A change affects only the document in memory. The editor clearly shows it as unsaved.
+2. Saving writes the asset file through [durable replacement](io.md#safe-writes).
+3. The save triggers cooking directly. A file watcher does the same for changes from outside, such as version control or an image editor.
+4. The new version [replaces the old one](#reloading) in the running editor.
+
+If cooking fails, show the error and keep the old version.
+
+**Index.** Tools scan the asset files and keep a local index of ID, type, path and references under `.wmoge/`. It can be deleted and rebuilt at any time. Two files with the same ID, usually after copying a file, are an error. Offer to give one a new ID.
+
+## Cooking
+
+### Processors
+
+Each asset type has one processor in a development module. It reads the asset file and sources, then returns the description and parts.
+
+- A processor has a version. Raise it when its output changes.
+- It declares every input before it runs: source files, additional files and other assets whose content affects the result. It may read nothing else.
+- Processing runs in background tasks and is deterministic.
+- [Reflection](schema.md#collecting-references) collects references from the description. The script system reports those of scripts and script data.
+
+### Derived data cache
+
+The DDC stores finished results under `.wmoge/`, one `.wgcooked` file per asset. The key is a 128-bit fingerprint of everything that affects the result.
+
+| Included in the key |
+| --- |
+| Asset file, contents of all declared inputs |
+| Processor version, [layout hash](schema.md#tables-and-registration), LZ4 version and level |
+| Target platform |
+
+If the key exists, use the stored result. Otherwise cook and store it with a [rebuildable write](io.md#safe-writes). Remember size and modification time of inputs, so unchanged files need no new hash. Damaged entries are cooked again. A cache shared by a team can come later.
+
+### Dependency graph
+
+**The asset graph is built automatically from references.** Nobody maintains lists by hand. Store the direct dependencies of each asset in the manifest.
+
+| Reference | Packaged | Loaded with its owner |
+| --- | --- | --- |
+| Ordinary | Yes | Yes |
+| `[on_demand]` | Yes | No, only when requested |
+| `editor_only` | No | No |
+
+Use `[on_demand]` where loading everything at once is wrong, such as a door that leads to the next level. Reject cycles of ordinary references with the full chain. Cycles through `[on_demand]` are allowed.
+
+### Packages
+
+**Roots** determine what a game contains. A roots file lists scenes and other assets that nothing references.
+
+```yaml
+# assets/game.wgroots
+scenes:
+  - ui/main_menu.wgscene
+  - ui/loading_screen.wgscene
+  - levels/level_1.wgscene
+assets:
+  - { name: ui/cursor, path: ui/cursor.wgtexture }
+```
+
+Cook the roots and everything they reference. Unused assets stay out. An optional `name` lets code find an asset without a reference. Names are unique.
+
+Cooking a package fails if an asset is missing, invalid or has unknown fields. Report all problems together.
+
+## Cooked data
+
+| Piece | Example | Lifetime |
+| --- | --- | --- |
+| Description | [Cooked block](schema.md#cooked-blocks) of `TextureDesc` | While the asset is loaded |
+| Base part | Smallest mips, coarsest LOD | Until the loader has used it |
+| Levels | One large mip, one finer LOD | Until the loader has used them |
+
+**Large assets are never loaded in one go**, neither in the game nor in the editor. Each part is a range of bytes that can be read on its own. The base part is small and makes the asset usable. Levels add detail and are [streamed](#streaming), ordered from coarse to fine. Processors choose the split. Small assets have only a base part, and materials and scenes need no parts at all.
+
+**Manifest.** One [cooked file](serialization.md#cooked-files) describes all packages. It stays in memory while the game runs.
+
+| Table | Contents |
+| --- | --- |
+| Packages | File name, size and build fingerprint |
+| Assets | ID, type, description, parts and dependencies, sorted by ID |
+| Dependencies | Asset index and whether it loads on demand |
+| Pieces | Package and block range of each description and part |
+| Blocks | Offset, stored and original size, codec and checksum |
+| Names | Hash of the public name and asset index |
+
+**Package files** contain a short header and compressed blocks. The header holds the build fingerprint, which must match the manifest. Every piece consists of independent [LZ4 blocks](compression.md#using-blocks) of up to 256 KiB. Build a package under a temporary name and rename it when complete.
+
+## Runtime
+
+```cpp
+asset::AssetGroup group(asset_system);
+group.add(door.target);          // AssetRef<Scene>
+group.add("ui/cursor"_sid);      // Public name
+WG_TRY(group.request());
+
+// In later frames
+if (group.state() == asset::AssetState::Ready) {
+    const Texture& cursor = textures.get(cursor_handle);
+}
+```
+
+### Records and handles
+
+`AssetSystem` keeps one record per manifest entry with state, retain count and handle. **There is no base class for assets.** Each type has its own pool.
+
+| State | Meaning |
+| --- | --- |
+| `Unloaded` | Not in memory |
+| `Loading` | Requested, not usable |
+| `Ready` | The asset and all its ordinary dependencies can be used, at least with their base parts |
+| `Failed` | Loading the asset or a dependency failed |
+
+**An asset must not be used before it is ready.** There are no replacement objects in the game.
+
+- A handle exists from the request on, but only identifies the asset. Its slot holds an empty object until loading finishes. Accessing it earlier is a programming error, checked in Debug and Development.
+- Data that references an asset keeps its slot, even for `[on_demand]` references. The handle therefore stays the same when the asset is loaded, unloaded or [reloaded](#reloading).
+- Assets without their own runtime class use a pool of `asset` that returns the description.
+
+### Loading
+
+| Step | Where | Work |
+| --- | --- | --- |
+| 1. Request | Main thread | Follow the manifest graph, reserve slots and handles for all missing assets |
+| 2. Read | IO threads | Read descriptions and base parts through [`AsyncIo`](io.md#asynchronous-requests), dependencies in parallel |
+| 3. Prepare | Background tasks | Check and decompress blocks, validate the description, fill in handles, call the loader's `prepare` |
+| 4. Finish | Main thread | Call the loader's `finish`, which creates objects and waits for uploads |
+| 5. Publish | Main thread | Mark assets as ready, dependencies first |
+
+`AssetSystem::update()` runs steps 4 and 5 once per frame in the [streaming stage](../architecture.md#runtime-pipeline), within a time budget. Request and release only from the main thread. Nothing blocks a frame.
+
+- An asset already loading or loaded is shared.
+- Requests have the [IO priorities](io.md#scheduling) `High`, `Normal` and `Low`.
+- A fixed budget limits the memory of reads and decompressed parts. Further requests wait.
+- Releasing a group while it loads cancels its queued work. Memory is reused only after running operations end.
+
+### Streaming
+
+An asset becomes ready with its description and base part. Finer levels follow only when something needs them.
+
+| Concern | Owner |
+| --- | --- |
+| Choosing the wanted level, for example from size on screen | Module that owns the type, such as `render` |
+| Reading, decompression, order, budget | `asset` |
+| Creating and replacing GPU resources | Loader |
+
+- `AssetSystem::set_wanted_level(asset, level, priority)` states a wish and returns immediately. The latest wish counts. The asset keeps working with the levels it has.
+- Levels load in order from coarse to fine, so the loaded ones never have gaps. They pass through the same steps as other loads.
+- Changing levels happens at the publish step and keeps the handle.
+- Lowering the wish makes finer levels removable. They stay until memory is needed.
+- If a level fails to load, log an error and keep the current ones. The asset stays ready.
+
+The game and the editor use the same path. Only operations that need full detail, such as a texture preview, ask for the finest level.
+
+### Loaders
+
+A loader connects one asset type to the system. The owning module registers it in the `LoaderRegistry` during [service initialization](di.md#registration).
+
+```cpp
+class AssetLoader {
+public:
+    virtual RawHandle        reserve(AssetIndex asset)         = 0; // Main thread
+    virtual Status           prepare(const LoadContext& load)  = 0; // Background task
+    virtual Result<LoadStep> finish(const LoadContext& load)   = 0; // Main thread
+    virtual void             trim(RawHandle handle, u32 level) = 0; // Main thread
+    virtual void             unload(RawHandle handle)          = 0; // Main thread
+    virtual void             free_slot(RawHandle handle)       = 0; // Main thread
+};
+```
+
+- `LoadContext` provides handle, description, the part to load, its level and scratch memory. `prepare` and `finish` run once for the base part and again for each level.
+- `trim` removes all levels finer than the given one. Types without levels do nothing.
+- `finish` returns `Pending` while a GPU upload runs and is called again in the next frame. Copy parts into staging memory of the [`Uploader`](rhi.md#uploads). If it is full, return `Pending` and try again.
+- The system frees the part after `finish` returns `Done`. The description stays until `unload`.
+- `unload` must follow the rules for resources still in use by the GPU.
+
+### Lifetime and memory
+
+- **`AssetGroup` retains its assets** and releases them together. Use one per level, streaming region or menu.
+- A retained asset also retains its ordinary dependencies.
+- Copying a handle or `AssetRef` retains nothing.
+- Released assets stay cached. When the memory budget is exceeded, first unload those released longest ago, then remove levels finer than wanted. If that is not enough, refuse finer levels until memory is free.
+- Base parts of retained assets are never removed.
+- The budget counts CPU and GPU memory as reported by the loaders. If the base parts of retained assets alone exceed it, log a warning and continue until an allocator or the RHI refuses.
+
+### Failures
+
+If an asset fails, every asset that needs it fails too. The group reports `Failed` with the first cause and the chain of assets. The game decides what to do, such as returning to the menu. Nothing is retried automatically.
+
+| Problem | Result |
+| --- | --- |
+| Unknown ID or name | `NotFound` |
+| Manifest and package do not match, unknown type or old layout | `VersionMismatch` |
+| Wrong checksum or damaged data | `CorruptData` |
+| Read error | Status of `io` |
+
+## Development source
+
+`AssetSource` finds and reads cooked pieces. The rest of the system does not know where they come from.
+
+| Source | Used by | Data |
+| --- | --- | --- |
+| Packages | Shipping, packaged Development builds | Manifest and `.wgpak` |
+| DDC | Editor, launcher in Development | `.wgcooked`, cooked first if needed |
+
+A `.wgcooked` file lists its pieces at the start, so the DDC source also reads single levels. It belongs to the development modules. When the launcher starts a project, it cooks the roots and their dependencies before the game begins. The editor cooks what it opens and what changes.
+
+**Missing assets are tolerated only in the editor.** Its source supplies a visible replacement for the type, such as a checkerboard texture, and marks the asset as missing. If a type has none, the asset fails. The document keeps the original ID, so saving never loses a reference.
+
+### Reloading
+
+1. Cook the changed asset and every asset that uses its content as an input.
+2. Load the description and base part of the new version beside the old one. Levels stream again afterwards.
+3. Replace the object behind the same handle between two frames, then unload the old one.
+
+Users of an asset resolve its handle each time and keep no pointers across frames. A new version may have new dependencies, which load first. Reloading exists only in Debug and Development.
+
+## User packages
+
+[User packages](../architecture.md#user-packages) come later. A `.wgmod` file will contain its own manifest and data. The format allows several manifests. Checking untrusted values, name conflicts and replacing game assets need their own design.
+
+## Delivery
+
+Implement in this order as part of M06.
+
+1. Cooked data, manifest, packages, loading, streaming and lifetime with a simple test type.
+2. Asset files, import, processors, DDC and the development source.
+3. Texture, mesh and material types together with `render`.
+4. Reloading and editor replacements with the editor in M09.
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Everything in the asset file | Half as many files, and nothing can be separated. Source files alone carry no ID | Sidecar files can describe any file but get lost when files move |
+| Import converts nothing | One conversion path, and changed sources are picked up automatically. Cooking needs the source files | Storing imported data avoids sources but adds large files to version control |
+| Large assets always stream | Assets are ready quickly and memory follows what is visible. Detail appears later, and each large type needs a way to replace levels | Loading everything is simpler but wastes memory and delays every scene |
+| No replacements in the game | Ready means usable, so code has no special cases. Loading takes until the base part of the last dependency arrives | Default objects hide missing data and need one version per type |
+| Handles before loading | Descriptions can be completed in the background, and reloading keeps identity. Early access must be checked | Handles after loading force dependencies to load one after another |
+| Dependencies in the manifest | The whole graph is known at once and loads in parallel | Dependencies only in blocks need one read per level of the graph |
+| Records and typed pools | No virtual calls or casts in frequent use. General code works with IDs | A base class is convenient for tools but adds indirection to every access |
+| Groups for lifetime | Matches levels and regions and avoids one counter change per reference | Counted references are automatic but cost work on every copy and hide who keeps an asset |
+| Roots decide the contents | Unused assets never ship. A forgotten root is noticed as a missing name | Packaging everything is simple but ships test content |
+| `wg` prefix for all files | Clear ownership, no clash with other programs | Short names such as `.mesh` and `.scene` are used by other engines |
+
+## References
+
+- [LZ4 block format](https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md)
