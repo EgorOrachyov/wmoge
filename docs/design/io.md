@@ -41,7 +41,7 @@ A path names a root and a location inside it, such as `engine:/shaders/sky.hlsl`
 
 `add_root(desc)` registers a lowercase name, an absolute native folder and an access mode. Applications define the set, with room for 64 roots. Plugins use their content namespace as the name. Tools add a root for a folder given on the command line, so native paths never spread into other modules. A missing native folder is an error, unless a writable root sets `create_if_missing`, which also creates its parent folders. Use this for `user` and `cache`, which do not exist on first launch. `remove_root(name)` requires that no file from it is open and no request refers to it. A mutex protects the table, which is read only when a path is resolved.
 
-Validate every path in all builds. Reject missing or unknown roots, empty segments, `.` and `..`, backslashes, control characters, extra colons and names that Windows reserves, on every platform. A valid path therefore cannot leave its root by spelling. This is not a sandbox, because symbolic links are followed.
+Validate every path in all builds. Reject missing or unknown roots, empty segments, `.` and `..`, backslashes, control characters, extra colons and names that Windows reserves, on every platform. This includes the characters `<>"|?*`, device names such as `con.txt` and segments that end in a period or space. Malformed paths and unknown roots yield `InvalidArgument`. `root:/` names the root folder itself. A valid path therefore cannot leave its root by spelling. This is not a sandbox, because symbolic links are followed.
 
 Paths are [case-preserving UTF-8](../coding-style.md#strings-and-identity). Windows and usually macOS accept a wrong case that fails on Linux. In Debug and Development on those systems, compare the path below the root with its stored spelling when opening a file or reading its information. Return `NotFound` on a mismatch and log both spellings. Shipping skips the check. Native paths are limited to 1,024 UTF-8 bytes in a stack buffer. Longer ones fail with `OutOfCapacity`.
 
@@ -88,7 +88,7 @@ const usize count = m_completions.poll(completions);
 | `OpenDesc` | Opens a path on an IO thread and returns the handle and size. Use for loose development files |
 | `WriteFileDesc` | Replaces a whole file safely |
 
-**Submission.** Requests live in a fixed pool of 4,096 by default. `submit` accepts one descriptor or a batch, optionally returns `IoRequestHandle` values and never blocks on disk. It reserves a request slot and a place in the completion queue. If either is unavailable, it returns `OutOfCapacity` and submits nothing from the batch. Any thread may submit.
+**Submission.** Requests live in a fixed pool of 4,096 by default. `submit` accepts one descriptor or a batch, optionally returns `IoRequestHandle` values and never blocks on disk. It reserves a request slot and a place in the completion queue. If either is unavailable, it returns `OutOfCapacity` and submits nothing from the batch. Malformed descriptors reject the batch with `InvalidArgument`. All requests of a batch use one completion queue. Each slot stores a path of up to 1,024 bytes, so the default pool takes about 5 MiB. Any thread may submit.
 
 **Memory.** Callers provide all buffers and paths. Copy the path at submission. The destination or source belongs to `io` until the completion is polled. Do not read, move or free it earlier, even after cancelling.
 
@@ -104,13 +104,13 @@ Dedicated [Platform threads](platform.md#threads) perform blocking operations. F
 
 - Split reads into chunks of at most 1 MiB. Threads choose the next chunk by priority, then submission order. An urgent read therefore waits for one chunk rather than a whole file.
 - Priorities are `High` for audio and imminent needs, `Normal` for streaming and `Low` for prefetching. `Low` can occupy at most half the threads. After 16 consecutive higher-priority chunks, serve one waiting lower-priority chunk to prevent starvation.
-- An optional byte rate limits `Normal` and `Low` together. `High` ignores the limit but consumes from it.
-- Replace files with the same path one at a time in submission order, regardless of priority, so an older save can never overwrite a newer one. Different files can proceed in parallel.
+- An optional byte rate limits `Normal` and `Low` together. `High` ignores the limit but consumes from it, up to a debt of a tenth of a second so that a burst cannot block the rest for long.
+- Replace files with the same path one at a time in submission order, regardless of priority, so an older save can never overwrite a newer one. Paths that differ only in ASCII case count as the same. Different files can proceed in parallel.
 - File replacement may occupy all threads but one, so a slow flush cannot block every read.
 
 One mutex protects the queues, held only to take or publish work and never during a disk operation. Requests are large enough that contention should not matter. Measure before replacing it.
 
-**Native reads.** Use `pread` on Linux and macOS. On Windows, open files with `FILE_FLAG_OVERLAPPED` and give each thread its own event to wait on. Ordinary synchronous handles serialize all reads of one file, which would defeat multiple threads on a package. Retry interrupted and partial reads. Use the OS file cache. Use extended-length paths on Windows.
+**Native reads.** Use `pread` on Linux and macOS. On Windows, open files with `FILE_FLAG_OVERLAPPED` and give each thread its own event to wait on. Ordinary synchronous handles serialize all reads of one file, which would defeat multiple threads on a package. Reading a cached 256 MiB file in 1 MiB pieces on Windows 11, one overlapped handle grew from 5.6 GiB/s with one thread to 13.2 GiB/s with four. A synchronous handle stayed at 6 GiB/s. Retry interrupted and partial reads. Use the OS file cache. Use extended-length paths on Windows.
 
 A native queue such as IOCP or io_uring can replace the threads behind the same API if measurements show that thread count limits throughput.
 
@@ -127,7 +127,9 @@ Blocking and asynchronous writes share one sequence. The caller selects a `Durab
 | `Durable` (default) | Saves, settings and authored files | The complete old or new contents survive a process crash and power loss, as far as the file system and device honor flushes |
 | `Rebuildable` | Derived data such as DDC entries | The same after a process crash. Power loss can leave missing or damaged contents, so readers must validate them with a checksum and rebuild |
 
-On failure, remove the temporary file and leave the original untouched. A crash can leave a stray temporary file, which its owner may delete later. Retry briefly on Windows when another program, such as a virus scanner, holds the file.
+On failure, remove the temporary file and leave the original untouched. If only the final folder flush fails, the new contents are already in place but may not survive power loss. Temporary names are `.wmoge-<process>-<number>.tmp`. A crash can leave a stray one, which its owner may delete later.
+
+Readers that have the old file open keep reading its old contents. On Windows this needs a rename with POSIX semantics. Fall back to `MoveFileExW` where a file system lacks it, which fails while the file is open. Retry for about a quarter second when another program, such as a virus scanner, holds the file.
 
 Ordering covers asynchronous requests to one path within a process. Do not mix them with blocking writes to the same file. The root must be writable. The source buffer must stay unchanged until completion, so take a snapshot of live game state first. This protects against interrupted writes only. Save formats need their own versioning and checksums.
 

@@ -24,6 +24,10 @@ namespace wmoge {
         Cancelled,       ///< The owner withdrew the operation before it finished.
         VersionMismatch, ///< Stored data uses an unknown or unsupported format.
         CorruptData,     ///< Stored data is damaged or inconsistent.
+        NotFound,        ///< The requested item does not exist. Often an ordinary result.
+        AccessDenied,    ///< Permissions or another user of the item forbid the operation.
+        EndOfData,       ///< The data ended before the request was satisfied.
+        DiskFull,        ///< The device or quota has no space left.
     };
 
     /** @brief Returns a static diagnostic name or "Unknown" for an unrecognized code. */

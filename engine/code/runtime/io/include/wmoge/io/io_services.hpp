@@ -1,0 +1,45 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/export.hpp>
+#include <wmoge/di/service_traits.hpp>
+
+namespace wmoge {
+
+    namespace di {
+        class ServiceRegistry;
+    } // namespace di
+
+    namespace io {
+        class AsyncIo;
+        class FileSystem;
+        struct AsyncIoDesc;
+        struct FileSystemDesc;
+    } // namespace io
+
+    template<>
+    struct di::ServiceTraits<io::FileSystem> {
+        static constexpr StringView NAME = "io.file_system";
+    };
+
+    template<>
+    struct di::ServiceTraits<io::AsyncIo> {
+        static constexpr StringView NAME = "io.async_io";
+    };
+
+} // namespace wmoge
+
+namespace wmoge::io {
+
+    WG_ENGINE_API void register_services(
+        di::ServiceRegistry&  registry,
+        const FileSystemDesc& file_system_desc,
+        const AsyncIoDesc&    async_io_desc
+    );
+
+} // namespace wmoge::io
