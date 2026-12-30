@@ -1,0 +1,25 @@
+{
+    "name": "wmoge-schema",
+    "displayName": "WMOGE Schema",
+    "version": "0.1.0",
+    "engines": {
+        "vscode": "^1.80.0"
+    },
+    "contributes": {
+        "languages": [
+            {
+                "id": "wgschema",
+                "extensions": [
+                    ".wgschema"
+                ]
+            }
+        ],
+        "grammars": [
+            {
+                "language": "wgschema",
+                "scopeName": "source.wgschema",
+                "path": "./wgschema.tmLanguage.json"
+            }
+        ]
+    }
+}

@@ -104,7 +104,7 @@
         {
             "name": "windows-msvc-x64-debug-tests",
             "configurePreset": "windows-msvc-x64-debug-tests",
-            "targets": ["wmoge_core_tests", "wmoge_math_tests", "wmoge_di_tests", "wmoge_platform_tests", "wmoge_jobs_tests", "wmoge_compression_tests", "wmoge_io_tests", "wmoge_rhi_tests"],
+            "targets": ["wmoge_core_tests", "wmoge_math_tests", "wmoge_schema_tests", "wmoge_exe_schema_compiler", "wmoge_di_tests", "wmoge_platform_tests", "wmoge_jobs_tests", "wmoge_compression_tests", "wmoge_io_tests", "wmoge_rhi_tests"],
             "environment": { "CTEST_OUTPUT_ON_FAILURE": "1" }
         },
         {

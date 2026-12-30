@@ -1,0 +1,4 @@
+add_executable(wmoge_exe_schema_compiler src/main.cpp)
+set_target_properties(wmoge_exe_schema_compiler PROPERTIES OUTPUT_NAME wmoge_schema_compiler)
+target_link_libraries(wmoge_exe_schema_compiler PRIVATE wmoge::schema_tools wmoge_compiler)
+install(TARGETS wmoge_exe_schema_compiler RUNTIME DESTINATION bin CONFIGURATIONS Debug Development)

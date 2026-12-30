@@ -34,6 +34,31 @@ Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ
 
 Run `bin/wmoge_sample_windows` to open three windows and print their events. Close them all to exit.
 
+### Schema generation
+
+List a module's `.wgschema` files in `SCHEMAS`. Use the [schema language](design/schema.md#language) and import files relative to the importing file. Each compilation owns its complete import graph. See the [fixture](../engine/code/dev/schema_tools/schemas/sample.wgschema).
+
+```sh
+cmake --build --preset windows-msvc-x64-development --target wmoge_generate
+cmake --build --preset windows-msvc-x64-development --target wmoge_check_generated
+```
+
+Commit the module's `generated/` directory with its inputs. Ordinary builds consume tracked files. The check target compares them without rewriting them and runs in default CI builds. For direct use, run `wmoge_schema_compiler MODULE OUTPUT INPUT... [--check]`. The output directory is normally `generated/`. Set `WG_HOST_TOOLS_DIR` to the directory containing the host executable when cross-compiling.
+
+List every file, including imported schemas. For example, `schemas/render/types.wgschema` in module `graphics` produces these files under `generated/`.
+
+| File | Purpose |
+| --- | --- |
+| `include/wmoge/graphics/render/types.generated.hpp` | Runtime types and layout checks |
+| `include/wmoge/graphics/render/types_source.generated.hpp` | Editable types and descriptions for development builds |
+| `src/render/types.generated.cpp` | Loading and settings tables for this file |
+
+Imports generate matching includes in both headers. Keep imports acyclic. The runtime module helper compiles each generated source and one `src/registration.generated.cpp`. Call `wmoge::schema::register_graphics(registry)` once during startup and freeze the registry after all modules register. The module-wide `registration.names` tracks renames. Remove obsolete outputs when renaming or deleting schemas. The check target reports stale, missing and extra files.
+
+For [assets](design/schema.md#assets), open the generated description with `schema::open_block<TextureDesc>`. Keep `Texture` available for the runtime class. The editable header provides `TextureSource` as an alias of `TextureDesc` when their layouts are identical. A reference stores a typed UUID in the editor and exposes `Handle<Texture>` through `handle()` after loading.
+
+For VS Code highlighting, copy [the extension directory](../tools/schema_compiler/vscode) to your local extensions folder and reload VS Code.
+
 ### Configurations and linkage
 
 | Configuration | Purpose | Default linkage |
@@ -62,7 +87,7 @@ Register modules and list sources explicitly. Avoid globbing and directory disco
 | `WG_ENABLE_LTO` | Optional Shipping link-time optimization. |
 | `WG_ENABLE_SANITIZERS` | `OFF` (default), `ADDRESS` with undefined behavior checks, or `THREAD`. Linux Debug and Development only. |
 
-Keep [build outputs](design/build-system.md#09-presets-and-outputs) under `build/<preset>/`. Ordinary builds use committed portable generated C++ without running the corresponding generators. Regeneration and CI drift checks require matching host tools. When inputs change, run the planned `wmoge_generate` target and commit the regenerated files with their inputs. Keep build-specific artifacts out of Git.
+Keep [build outputs](design/build-system.md#09-presets-and-outputs) under `build/<preset>/`. Ordinary builds use committed portable generated C++ without running the corresponding generators. Regeneration and CI drift checks require matching host tools. When inputs change, run the `wmoge_generate` target and commit the regenerated files with their inputs. Keep build-specific artifacts out of Git.
 
 Keep all operations accessible directly through CMake. Provide lightweight Python 3.11+ wrappers under `scripts/` for preset-based builds, cleaning, installation and packaging.
 
@@ -142,7 +167,7 @@ Use the same presets locally and in CI. Apply identical checks to human and AI-a
 | `docs.yml` | `main` and PRs that change public headers, manual | Generate the [API reference](#api-reference). Publish it only from `main`. |
 | `package.yml` | `build-*` tags, manual | Repeat the checks above except documentation, then [package the SDK](#sdk-packages). |
 
-Add a curated, initially advisory clang-tidy ruleset to `quality.yml` later. Verify generated C++ in CI once its host tools exist.
+Default CI builds with host tools run `wmoge_check_generated`. Add a curated, initially advisory clang-tidy ruleset to `quality.yml` later.
 
 Require successful builds and formatting before merging external contributions. Default to read-only permissions and grant explicit writes only where needed. Pin actions to commit SHAs and downloaded tools to versions, with checksums where available. Cache compiler outputs and dependencies once build times justify it. Upload logs and diagnostics on failure.
 

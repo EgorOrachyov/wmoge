@@ -1,0 +1,36 @@
+{
+    "scopeName": "source.wgschema",
+    "patterns": [
+        {
+            "name": "comment.line.double-slash.wgschema",
+            "match": "//.*$"
+        },
+        {
+            "name": "string.quoted.double.wgschema",
+            "begin": "\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape",
+                    "match": "\\\\."
+                }
+            ]
+        },
+        {
+            "name": "keyword.control.wgschema",
+            "match": "\\b(namespace|import|enum|flags|struct|asset|component)\\b"
+        },
+        {
+            "name": "storage.type.wgschema",
+            "match": "\\b(bool|[iu](8|16|32|64)|f(32|64)|string(_id)?|entity|ref|array|optional|[A-Z]\\w*)\\b"
+        },
+        {
+            "name": "constant.numeric.wgschema",
+            "match": "\\b\\d+(\\.\\d+)?\\b"
+        },
+        {
+            "name": "support.function.wgschema",
+            "match": "\\b(range|min|max|max_length|required|name|category|unit|step|hidden|multiline|editor_only|on_demand|was|settings|user)\\b"
+        }
+    ]
+}

@@ -13,7 +13,9 @@ INPUT                   = docs/doxygen/mainpage.dox \
                           engine/code/runtime/jobs/include \
                           engine/code/runtime/math/include \
                           engine/code/runtime/platform/include \
-                          engine/code/runtime/rhi/include
+                          engine/code/runtime/rhi/include \
+                          engine/code/runtime/schema/include \
+                          engine/code/dev/schema_tools/include
 STRIP_FROM_PATH         = engine/code/runtime/compression/include \
                           engine/code/runtime/core/include \
                           engine/code/runtime/di/include \
@@ -21,7 +23,9 @@ STRIP_FROM_PATH         = engine/code/runtime/compression/include \
                           engine/code/runtime/jobs/include \
                           engine/code/runtime/math/include \
                           engine/code/runtime/platform/include \
-                          engine/code/runtime/rhi/include
+                          engine/code/runtime/rhi/include \
+                          engine/code/runtime/schema/include \
+                          engine/code/dev/schema_tools/include
 STRIP_FROM_INC_PATH     = engine/code/runtime/compression/include \
                           engine/code/runtime/core/include \
                           engine/code/runtime/di/include \
@@ -29,7 +33,9 @@ STRIP_FROM_INC_PATH     = engine/code/runtime/compression/include \
                           engine/code/runtime/jobs/include \
                           engine/code/runtime/math/include \
                           engine/code/runtime/platform/include \
-                          engine/code/runtime/rhi/include
+                          engine/code/runtime/rhi/include \
+                          engine/code/runtime/schema/include \
+                          engine/code/dev/schema_tools/include
 FILE_PATTERNS           = *.hpp
 RECURSIVE               = YES
 EXCLUDE_SYMBOLS         = *::detail *::detail::*

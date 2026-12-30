@@ -1,0 +1,13 @@
+namespace sample;
+
+enum Mode : u8 { Low, High = 3 }
+flags Mask : u32 { Visible, Enabled }
+
+asset Texture {
+    dimensions: Vec2;
+}
+
+struct Slot {
+    label: string;
+    texture: ref<Texture> [on_demand];
+}

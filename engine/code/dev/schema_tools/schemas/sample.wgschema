@@ -1,0 +1,30 @@
+namespace sample;
+import "types.wgschema";
+
+struct RendererSettings [settings("render")] {
+    quality: Mode = High [user];
+    vsync: bool = true [user];
+    scale: f32 = 1.0 [range(0.5, 2), user];
+    title: string<32> = "Night Shift";
+    max_lights: u32 = 4096;
+}
+
+component Placement {
+    position: Vec3;
+    values: array<f32, 4>;
+    parent: entity;
+}
+
+/// Generated test settings.
+asset Settings {
+    mode: Mode = High;
+    name: string_id = "demo";
+    slots: array<Slot>;
+    enabled: optional<bool>;
+    owner: entity;
+    /// Scale factor.
+    scale: f32 = 0.5 [range(0, 1), category("Detail")];
+    bits: array<bool> [editor_only];
+    previews: optional<array<ref<Texture>, 2>> [editor_only];
+    notes: string [editor_only, multiline, was("comment")];
+}

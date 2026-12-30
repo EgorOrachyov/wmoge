@@ -138,7 +138,7 @@ struct MaterialInstanceDesc {
 - Generated types are plain structs without base classes, virtual functions or constructors.
 - Order the fields of cooked types by falling alignment to avoid gaps, keeping the schema order otherwise. Write remaining padding as zero, so equal input gives equal bytes.
 - Generate compile-time checks for size, offsets and trivial copying.
-- Commit generated files under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory. Editable types and full descriptions use separate files that belong to a development target. Runtime libraries never contain them.
+- Commit generated files under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory. Each schema produces its own runtime header, editable header and loading table source. Preserve the path below `schemas/` and translate imports into includes. Editable types and full descriptions belong to development targets. See [schema generation](../development.md#schema-generation).
 
 ### Assets
 
@@ -165,7 +165,7 @@ struct MaterialInstanceDesc {
 | Settings table | Section, field names, types, offsets, limits, enum names and `user` marks. Only for settings structs | All |
 | Description | Names, field types, offsets, defaults, attributes, documentation and operations for growable arrays | Debug and Development |
 
-Tables are constant data. Each module has a generated function that registers its types with the `TypeRegistry` during startup. Plugins do this in a [separate step](plugin.md#startup) before settings are read. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
+Tables are constant data. Each module has one generated function in `registration.generated.cpp` that registers all its schema tables with the `TypeRegistry` during startup. If any table fails, the registry rolls back the entire module. Plugins do this in a [separate step](plugin.md#startup) before settings are read. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
 
 **Generic code uses the description instead of generated code per type.** One property panel can show every type, and one reader handles every file. If a type ever becomes too slow, the generator can produce special code for it.
 
@@ -208,6 +208,8 @@ A cooked value is one continuous memory block.
 - Blocks are little-endian and identical on all supported platforms.
 - Compression and checksums belong to the container that stores the block.
 
+The [runtime representation](../../engine/code/runtime/schema/include/wmoge/schema/schema.hpp) starts on an eight-byte boundary. The 32-byte header records the total byte size and root alignment. Each asset record takes 24 bytes. The root immediately follows the records. Append array and string payloads in depth-first cooked field order, reserving each array's entire inline element range before its children. Align payloads to their element type and use zero offsets for empty ranges. This order lets the loader reject overlapping payloads without scratch storage. Optional values store a presence byte after their inline value.
+
 **Loading.** Check the header, then follow the loading table to verify that every string, array and reference lies inside the block and is aligned. After this single pass, the runtime reads the data directly without parsing or further allocation. Values in the packages of a game are trusted, because tools validated them and the container verified its checksum. [User packages](../architecture.md#user-packages) also need their values checked. A later design defines how.
 
 | Problem | Result |
@@ -236,7 +238,7 @@ for (const TextureSlot& slot : desc.textures) {
 }
 ```
 
-`AssetRef<T>` always occupies eight bytes. After the listed assets have handles, the loader replaces each index in place, before anyone else sees the block. **This is the only change ever made to a cooked block.** Afterwards it is read-only and can be read from any thread.
+`AssetRef<T>` always occupies eight bytes. Asset and entity indices start at one, with zero reserved for null. After the listed assets have handles, the loader replaces each index in place, before anyone else sees the block. **This is the only change ever made to a cooked block.** Afterwards it is read-only and can be read from any thread.
 
 The owner of the block keeps its assets alive, not each single reference. An `entity` field works the same way. It is an index within the scene and becomes an entity handle when `world` creates the entities.
 
