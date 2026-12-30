@@ -1,0 +1,235 @@
+# Schema
+
+[Architecture](../architecture.md#schemas-and-generated-data) · [Core](core.md) · [Math](math.md) · [Build system](build-system.md)
+
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope and dependencies
+
+A schema describes data that is saved, edited or cooked, such as materials, scenes, settings and components. A tool turns `.wgschema` files into C++ types and tables. Everything that reads, writes, edits or loads this data works from the same description.
+
+| Part | Location | Depends on | Responsibility |
+| --- | --- | --- | --- |
+| `schema` | L2 runtime module | `core`, `di`, `math` | Type registry, loading tables, cooked blocks and references |
+| `schema_tools` | Development module | `core` | Parser, checks and C++ generation |
+| `reflection` | Development module | `schema` | Full type descriptions for editors and tools |
+| `serialization_tools` | Development module | `reflection` | Read and write YAML and JSON, write cooked blocks |
+| `wmoge_schema_compiler` | Command-line tool | `schema_tools` | Generate files for a module |
+
+| Concern | Owner |
+| --- | --- |
+| Loading blocks from files and packages | `serialization`, `asset` |
+| Asset identity, residency and handles | `asset` |
+| Component storage and entities | `ecs`, `world` |
+| GPU structs and shader bindings | [Shader declarations](shaders.md#generated-code) |
+
+Exclude inheritance, generic types, unions, maps, scripting and executable code.
+
+## Language
+
+```text
+namespace wmoge.render;
+
+import "render/texture.wgschema";
+
+enum BlendMode : u8 { Opaque, Cutout, Transparent }
+
+/// Overrides the parameters of a material.
+asset MaterialInstance {
+    parent:    ref<Material> [required];
+    blend:     BlendMode = Opaque;
+    /// Zero is a mirror, one is fully rough.
+    roughness: f32 = 0.5 [range(0, 1), category("Surface")];
+    textures:  array<TextureSlot>;
+    comment:   string [editor_only, multiline];
+}
+
+struct TextureSlot {
+    name:    string_id;
+    texture: ref<Texture>;
+}
+```
+
+| Declaration | Meaning |
+| --- | --- |
+| `enum Name : u8 { ... }` | Named values, numbered from zero unless given |
+| `flags Name : u32 { ... }` | Named bits that can be combined |
+| `struct` | Plain group of fields. Settings are ordinary structs |
+| `component` | Struct for [ECS storage](#components) |
+| `asset` | Root of an asset file. Only assets can be the target of `ref` |
+
+| Field type | Notes |
+| --- | --- |
+| `bool`, `i8` to `i64`, `u8` to `u64`, `f32`, `f64` | Fixed width |
+| Math types such as `Vec3`, `Quat`, `Transform`, `Color` | Mapped to [Math](math.md) |
+| `string`, `string_id` | UTF-8 text, or a name of which cooking keeps only the hash |
+| `array<T>`, `array<T, 4>` | Growable or fixed length |
+| `optional<T>` | Value that may be absent |
+| `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene |
+| Enums, flags and structs | By name. Imported ones may need their namespace |
+
+- A field has a name, a type, an optional default and optional attributes. Without a default, the value is zero, empty or absent.
+- Write a map as an array of structs with a key and a value.
+- A struct cannot contain itself, directly or through an array. Use indices for trees and graphs.
+- An array cannot contain another array directly. Put the inner one in a struct.
+- `//` starts a comment. `///` documents the next item and becomes the C++ comment and editor tooltip.
+
+### Attributes
+
+The list is fixed. An unknown attribute, or one that does not fit the field type, is an error.
+
+| Group | Attributes |
+| --- | --- |
+| Validation | `range(min, max)`, `min`, `max`, `max_length`, `required` |
+| Editor | `name`, `category`, `unit`, `step`, `hidden`, `multiline` |
+| Data | `editor_only`, `was("OldName")` |
+
+Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types.
+
+## Identity and changes
+
+**A type is identified by its full name**, such as `wmoge.render.MaterialInstance`. Data stores the `StringId` of this name. Reject names whose hashes collide. The tool can derive a deterministic UUID from the name for systems that need one. Nobody writes UUIDs in schemas.
+
+| Change | Editable files | Cooked data |
+| --- | --- | --- |
+| Add a field | Old files get the default | Cook again |
+| Remove a field | Reported as unknown | Cook again |
+| Rename a field or type | Found through `was` | Cook again |
+| Change a field type | Error if the value does not fit | Cook again |
+
+- Editable files load **by field name**. An unknown field is one that a file contains but the schema does not, usually after a field was removed or misspelled. Report it with its file and line. Loading continues, but cooking fails until the file is corrected. The editor asks before saving a file without it.
+- Cooked data carries a layout hash and is **never migrated**.
+- The tool compares a schema with its last generated output and warns when a name disappears without `was`.
+- Defer migration functions. Editable files already record a version number, so migrations can be added later.
+
+## Generated types
+
+Every schema type has up to two C++ forms.
+
+| Form | Example | Used by | Strings and arrays |
+| --- | --- | --- | --- |
+| Cooked | `render::MaterialInstance` | Runtime | Offsets into one memory block. Read-only |
+| Editable | `render::MaterialInstanceSource` | Tools and editor | `std::string`, `std::vector` |
+
+**Types with only fixed-size fields and no `editor_only` field have one struct for both forms.** References are the exception, because they differ between the forms.
+
+```cpp
+struct MaterialInstance {
+    schema::AssetRef<Material>       parent;
+    schema::CookedArray<TextureSlot> textures;
+    f32                              roughness = 0.5f;
+    BlendMode                        blend     = BlendMode::Opaque;
+};
+```
+
+- Generated types are plain structs without base classes, virtual functions or constructors.
+- Order the fields of cooked types by falling alignment to avoid gaps, keeping the schema order otherwise. Write remaining padding as zero, so equal input gives equal bytes.
+- Generate compile-time checks for size, offsets and trivial copying.
+- Commit generated files under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory. Editable types and full descriptions use separate files that belong to a development target. Runtime libraries never contain them.
+
+## Tables and registration
+
+| Table | Contents | Builds |
+| --- | --- | --- |
+| Loading table | Type name hash, size, alignment, layout hash, and the position of every string, array and reference | All |
+| Description | Names, field types, offsets, defaults, attributes, documentation and operations for growable arrays | Debug and Development |
+
+Tables are constant data. Each module has a generated function that registers its types with the `TypeRegistry` during startup. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
+
+**Generic code uses the description instead of generated code per type.** One property panel can show every type, and one reader handles every file. If a type ever becomes too slow, the generator can produce special code for it.
+
+The layout hash covers field names, types, offsets, enum values and all nested types. Defaults, attributes and comments do not affect it.
+
+## Editable files
+
+YAML is the main format. JSON files use the same reader. Tools write JSON where another program needs it. Defer an editable binary format.
+
+```yaml
+type: wmoge.render.MaterialInstance
+version: 1
+data:
+  parent: 5b1c0c1e-7a0e-4a52-9a35-0d7c3e2f8a11
+  blend: Cutout
+  roughness: 0.7
+  textures:
+    - { name: albedo, texture: 0f6d2b0a-3f5e-4a0c-8a58-6f0f7a5f9d21 }
+```
+
+- Write enums and flags by name and asset references as UUIDs.
+- **Write only fields that differ from their default**, in schema order. Files stay short and show what the author changed. A missing field always means the current default, so changing a default in the schema also changes every file that relies on it.
+- Compare arrays as a whole. If one differs from its default, write all its elements. Each element again omits its own defaults.
+- Report errors with file, line and field path. Continue after an error to report several at once.
+
+## Cooked blocks
+
+A cooked value is one continuous memory block.
+
+| Part | Contents |
+| --- | --- |
+| Header | Type name hash, layout hash, size and alignment |
+| Asset list | UUID and type of every referenced asset, each once |
+| Data | The root struct, followed by its strings and arrays |
+
+- A block contains every field, including those equal to their default.
+- Strings and arrays store a count and a 32-bit offset relative to their own position. A block can be moved in memory and is at most 2 GiB.
+- Blocks are little-endian and identical on all supported platforms.
+- Compression and checksums belong to the container that stores the block.
+
+**Loading.** Check the header, then follow the loading table to verify that every string, array and reference lies inside the block and is aligned. After this single pass, the runtime reads the data directly without parsing or further allocation. Values themselves are trusted, because tools validated them and the container verified its checksum.
+
+| Problem | Result |
+| --- | --- |
+| Different layout hash or unknown type | `VersionMismatch`. Cook again |
+| Invalid offset, count or size | `CorruptData` |
+
+### References
+
+| Stage | An asset reference is |
+| --- | --- |
+| Editable | The UUID of the asset |
+| Cooked | An index into the asset list of the block |
+| Loaded | A `Handle<T>` |
+
+`AssetRef<T>` always occupies eight bytes. After the listed assets have handles, the loader replaces each index in place, before anyone else sees the block. **This is the only change ever made to a cooked block.** Afterwards it is read-only and can be read from any thread.
+
+The owner of the block keeps its assets alive, not each single reference. An `entity` field works the same way. It is an index within the scene and becomes an entity handle when `world` creates the entities.
+
+## Components
+
+Components are copied as raw memory in large groups. They have one struct for cooked data and live storage.
+
+| Allowed | Not allowed |
+| --- | --- |
+| Numbers, `bool`, math types, enums, flags, `string_id` | `string` |
+| `ref` and `entity` | `array<T>` of growable length |
+| Fixed arrays such as `array<f32, 4>`, and `optional` values | `editor_only` fields |
+| Structs that follow the same rules | |
+
+Variable-size data belongs to a **manager**, and the component stores its ID. For example, an inventory manager owns the items, and the component holds an inventory ID. The manager's own data uses ordinary structs or assets.
+
+IDs assigned at runtime must not be saved, because they mean nothing in the next session. Keep such fields in handwritten components. When a scene has to define the content, let the component reference an asset, such as a starting inventory, from which the manager creates the live data.
+
+## Schema compiler
+
+- `wmoge_schema_compiler` uses a small handwritten parser and does not depend on generated code, so it can be built first.
+- Errors show file, line and column with the expected input.
+- Output is deterministic. Unchanged files keep their timestamps.
+- The [module helper](build-system.md#07-generated-code-and-retail-isolation) lists the schemas of a module. `wmoge_generate` updates the committed files, and CI checks that they are current.
+- Provide simple syntax highlighting for VS Code.
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Own small language | Types, defaults and attributes are short and readable. Needs a parser and highlighting | YAML needs no parser but several lines per field. FlatBuffers lacks our math types, editor attributes and in-place references |
+| Names as identity | Readable and without extra IDs. A rename needs `was` | UUIDs in schemas survive renames but are noise that people copy by mistake |
+| Editable and cooked forms | Tools can modify data freely, and the runtime loads without parsing. Two types to know | One form would put growable containers into the runtime or make editing awkward |
+| Tables instead of code per type | Little generated code, and a fix applies to every type. Slower, which only affects tools | Generated serializers are faster but much larger |
+| Cooked data never migrates | Loading stays simple and fast. Everything is cooked again after a layout change | Migration at runtime needs old layouts and code in Shipping |
+| References replaced in place | Reading a reference costs nothing extra. The block must be writable while loading | A separate handle table keeps blocks constant but adds a lookup to each access |
+| Components without dynamic data | Fast loading, compact storage and no ownership. Managers hold variable-size data | Growable fields need allocation and destruction for each entity |
+| Text files store only changed values | Files are short and show the intent of the author. Changing a default affects existing content | Writing all fields protects old content but hides what was changed |
+
+## References
+
+- [FlatBuffers schema language](https://flatbuffers.dev/schema/)

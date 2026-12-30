@@ -110,7 +110,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L1 | [`jobs`](design/jobs.md) | Workers, scheduling and JobGraph execution | core, di, platform |
 | L1 | [`compression`](design/compression.md) | Block compression through codec adapters | core, di |
 | L1 | [`rhi`](design/rhi.md) | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
-| L2 Data and resources | `schema` | Runtime type and layout information | core, di, math |
+| L2 Data and resources | [`schema`](design/schema.md) | Runtime type and layout information | core, di, math |
 | L2 | `serialization` | Runtime serialization | core, di, io, schema |
 | L2 | `config` | Typed cooked settings in Shipping, minimal editable user settings | core, di, io, schema, serialization |
 | L2 | `asset` | Generic packages, residency and streaming. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
@@ -332,11 +332,13 @@ The [Core pool API](design/core.md#handles-and-typed-pools) starts with stable i
 
 ## Schemas and generated data
 
+The [Schema design](design/schema.md) defines the language, generated types and data formats behind these rules.
+
 **Schema first for persistent data.** Put `.wgschema` files in each owning module's `schemas/`. Define authored assets, serializable gameplay and prefab data, persistent ECS components and appropriate configuration there. Keep algorithms, services, allocators, live resources and transient components in handwritten C++. Map existing math and value types explicitly.
 
-Keep the language small, declarative and easy to parse. Take inspiration from FlatBuffers and use WMOGE C++ type names where practical. Favor modern data declarations over C++ grammar. **Composition only. Schema inheritance is excluded.** Exact grammar and attribute spelling remain open.
+Keep the [language](design/schema.md#language) small, declarative and easy to parse. Use WMOGE C++ type names where practical. **Composition only. Schema inheritance is excluded.**
 
-Support fixed-width primitives, mapped values, enums, flags, structs, components, assets, strings, arrays, optional fields, typed asset and object references and defaults. Use attributes for validation, versioning, cooking and editor UI (display names, categories, ranges, tooltips and visibility). Keep validation independent of presentation. Exclude executable behavior, arbitrary templates, constructors, destructors, pointers, native references, process-local identities, platform widths and implementation-specific containers.
+Support fixed-width primitives, mapped values, enums, flags, structs, components, assets, strings, arrays, optional fields, typed asset and object references and defaults. Components contain no strings or growable arrays. Managers own variable-size data. Use attributes for validation, renames, cooking and editor UI (display names, categories, ranges, tooltips and visibility). Keep validation independent of presentation. Exclude maps, unions, executable behavior, arbitrary templates, constructors, destructors, pointers, native references, process-local identities, platform widths and implementation-specific containers.
 
 ### Generation and loading
 
@@ -344,9 +346,9 @@ The offline C++20 schema compiler runs on the build host, including during cross
 
 | Representation | Generation and dependencies |
 | --- | --- |
-| Editable source | Generate editable fields, defaults, YAML, JSON and editable binary serialization, validation, dependency discovery, migration support and rich reflection for tools. |
-| Cooked retail | Generate compact target layouts or specialize through processors. **Strip editor-only fields and metadata during cooking** so retail data loads directly. No source parsing, cooking or schema interpreter in Shipping. |
-| Live resource | Handwrite behavior, device objects, handles and residency state. Generate loading, validation and reference resolution as appropriate. |
+| Editable source | Generate editable types and full type descriptions. General code uses these for YAML and JSON files, validation, dependency discovery and property editing. Text files store only values that differ from their default. |
+| Cooked retail | Generate compact target layouts or specialize through processors. **Strip editor-only fields and metadata during cooking** so retail data loads directly. No source parsing, cooking or field descriptions in Shipping, only small loading tables. |
+| Live resource | Handwrite behavior, device objects, handles and residency state. Resolve references through the loading tables. |
 
 Separate development serializers, reflection and validators from runtime targets through build dependencies. Shared declarations must agree across editor and runtime DLLs. Combine generated infrastructure with specialized mesh, texture, shader, audio, animation and scene processors. Cache derived data in the DDC (Derived Data Cache).
 
@@ -356,9 +358,9 @@ Specify byte order, widths, padding and alignment. Generate checks for size, fie
 
 ### Metadata, identity and evolution
 
-- Register generated metadata explicitly at module initialization without static constructors. Validate it and freeze the registry before execution. Use UUID-based schema identities where persistence requires rename stability, compact registered or generated runtime type IDs and `StringId` for diagnostic names.
+- Register generated metadata explicitly at module initialization without static constructors. Validate it and freeze the registry before execution. Identify types by their [full name](design/schema.md#identity-and-changes), stored as a `StringId`. Schemas list old names after a rename. The schema compiler can derive a UUID from the name where one is needed.
 - Keep only required type, layout, component and dependency metadata in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation and scripting reflection initially.
-- Keep authored identifiers stable across moves and renames. Use named fields with explicit rename and migration support. Version authored schemas, cooked layouts, processors and packages independently of releases. Migrate valuable source data in tools. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. Design player save compatibility separately.
+- Keep authored identifiers stable across moves and renames. Use named fields with explicit rename support. Defer migration functions. Version authored schemas, cooked layouts, processors and packages independently of releases. Never migrate cooked data. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. Design player save compatibility separately.
 - Generate asset dependency lists, compact cooked indices and entity remapping data. Never persist runtime handles. Group world data by component composition where useful, acquire region dependencies in batches, load chunks, resolve references and publish. Separate cooked layouts from live ECS storage where access patterns differ. Keep high-volume components simple, trivially destructible and batch-relocatable without implicit ownership.
 
 ## Content pipeline
