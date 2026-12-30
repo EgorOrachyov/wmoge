@@ -100,7 +100,7 @@ Arrows show permitted dependency direction. The table lists **allowed direct CMa
 
 | Layer | Module | Responsibility | May depend on |
 | --- | --- | --- | --- |
-| L0 Foundation | `core` | Memory, containers, diagnostics, profiling API, allocation-free helpers, private native primitives | — |
+| L0 Foundation | [`core`](design/core.md) | [Memory](design/memory.md), containers, identity, diagnostics, profiling API, allocation-free helpers, private native primitives | — |
 | L0 | `math` | Engine math, geometry, random, SIMD | core |
 | L0 | `di` | Service registration and construction | core |
 | L1 Platform and execution | `platform` | OS services, windows, raw input, timing, threads, headless support | core |
@@ -209,7 +209,7 @@ flowchart LR
 
 Start with one application-owned engine instance and multiple worlds. Initialize shared services once per engine instance. Keep the low-level lifecycle and optional application framework independent of process-wide singletons so separate engine instances remain possible later.
 
-1. **Bootstrap.** Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding.
+1. **Bootstrap.** Follow the [Core lifetime rules](design/core.md#process-lifetime). Establish emergency output, system allocation, tracking, logging and command-line access before composition. Bind these as borrowed instances where needed. Limit directly bound global access to logging, assertions, profiling, memory diagnostics and crash handling. Provide fallbacks before binding and after unbinding.
 2. **Configure and resolve.** Load configuration, register selected modules and plugins, validate settings, budgets and roots, then resolve services and provision storage.
 3. **Construct, then initialize.** Construct every required object before initializing any. Constructors cannot assume dependencies are operational. Initialize in dependency order. Track construction, initialization attempts and completions separately.
 4. **Seal and run.** Publish ready roots and freeze bindings. Release resolution metadata in Shipping except necessary lifecycle records. Development may keep a read-only graph for inspection. Prepare execution graphs, mount the selected asset source and its manifest, create initial worlds and start execution. Game, editor and tool profiles select the applicable steps.
@@ -318,7 +318,7 @@ A handle identifies a resource. Copying it never allocates, changes a reference 
 | `DensePool<T>` | Packed iteration via a slot table. Removal can relocate another object. |
 | `RefCountedPool<T>` | Owner-managed explicit retention. Zero-count policy belongs to the owner. |
 
-Prioritize stable pools. Add specialized variants for concrete consumers. Separate metadata from aligned storage where beneficial. Construct only live slots with `emplace` and end lifetime with `destroy`. Support `reserve`, `clear`, `size`, `capacity` and batch operations as needed. Report exhaustion. Only explicitly configured, budgeted pool growth may acquire pages automatically.
+The [Core pool API](design/core.md#handles-and-typed-pools) starts with stable inline and explicitly provisioned paged pools. An optional identity tag separates public handles from stored backend types. Defer externally supplied backing for `Pool<T>`, automatic growth and specialized variants until justified. Separate metadata from aligned storage where beneficial. Construct only live slots with `emplace` and end lifetime with `destroy`. Support `reserve`, `clear`, `size`, `capacity` and batch operations as needed. Report exhaustion. Only explicitly configured, budgeted pool growth may acquire pages automatically.
 
 - **Borrowing.** Use temporary references, pointers or spans. Document invalidation on mutation and relocation. Resolve once per operation where practical. Prefer direct iteration for bulk work. Pools use external synchronization by default. Publish stable read phases, partition writes or queue changes. Coordinate destruction with readers.
 - **Assets.** `acquire` establishes retained demand, `retain` increments and `release` decrements. Prevent overflow, underflow and destruction with outstanding retains. Track imbalances in development. Use atomics only when needed. Zero demand permits caching until safe eviction. Track residency and pending IO/GPU usage separately. Prefer batch or region retention for ECS streaming.

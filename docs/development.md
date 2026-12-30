@@ -14,7 +14,7 @@ Use CMake 3.28 or newer and C++20 with language extensions disabled. Disable exc
 | Linux | Clang, GCC | Clang x64 |
 | macOS | AppleClang | AppleClang ARM64 |
 
-Target x64 and ARM64. Prefer Ninja and support Visual Studio and Xcode generators. Share presets in `CMakePresets.json`. Keep local overrides in Git-ignored `CMakeUserPresets.json` and outputs in `build/<preset>/`.
+Target little-endian x64 and ARM64. See [Core configuration defaults](design/core.md#configuration-defaults) for the diagnostic policy. The [generated configuration template](../cmake/config.hpp.in) shows which settings the current build supplies. Prefer Ninja and support Visual Studio and Xcode generators. Share presets in `CMakePresets.json`. Keep local overrides in Git-ignored `CMakeUserPresets.json` and outputs in `build/<preset>/`.
 
 Run `cmake --list-presets` from a shell with the compiler and Ninja on PATH. On Windows use an x64 developer shell. For example, build and install the minimal linkage sample with
 

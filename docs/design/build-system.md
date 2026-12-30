@@ -96,7 +96,9 @@ Require standard C++20, UTF-8 source and execution encoding, no exceptions and n
 
 Preserve frame pointers in Debug and Development. Use precise floating-point semantics by default. Localize measured exceptions. Target SSE2 on x64 and NEON on ARM64. Gate optional AVX2 and newer paths on runtime capability checks. Avoid `-march=native` in distribution builds.
 
-Keep detection in handwritten `environment.hpp`. Generate `wmoge/core/config.hpp` per configuration. Define boolean switches as 0 or 1. Select exactly one of `WG_BUILD_DEBUG`, `WG_BUILD_DEVELOPMENT`, `WG_BUILD_SHIPPING`. Publish `WG_BUILD_SHARED` and `WG_ENABLE_` switches for `ASSERTS`, `PROFILING`, `MEMORY_TRACKING`, `VALIDATION`, `LOGGING`, `STATS` and `NON_RETAIL`.
+Keep detection in standalone handwritten [`environment.hpp`](core.md#environment-and-values). Generate `wmoge/core/config.hpp` per configuration and include `environment.hpp` from it. Keep generated `export.hpp` independent. Define boolean switches as 0 or 1. Select exactly one of `WG_BUILD_DEBUG`, `WG_BUILD_DEVELOPMENT`, `WG_BUILD_SHIPPING`. Publish `WG_BUILD_SHARED` and `WG_ENABLE_` switches for `ASSERTS`, `PROFILING`, `MEMORY_TRACKING`, `VALIDATION`, `LOGGING`, `STATS` and `NON_RETAIL`.
+
+The [Core configuration contract](core.md#configuration-defaults) additionally calls for `WG_LOG_MIN_LEVEL` (0 for info, 1 for warnings, 2 for errors) and `WG_USE_TRACY` for backend selection. Generate these consistently for all consumers when integrating logging and profiling. Profiling initially requires Tracy. Exclude its headers and client when disabled.
 
 ## 05. Third-party dependencies
 
@@ -106,6 +108,7 @@ Preserve `deps/` unchanged until explicitly approved. Maintain the [dependency a
 - Configure only required libraries. Prefer vendored `add_subdirectory()`, use `find_package()` for SDKs and wrap incompatible projects in `cmake/dependencies/<name>.cmake`. Ordinary configuration works offline. Optional pinned `FetchContent` for approved development libraries defaults to off.
 - Normalize targets as `wmoge::deps::<name>`. Prefer static linkage with compatible PIC, CRT and ABI. Disable vendor examples, tests, benchmarks and install rules by default. Mark includes `SYSTEM` and isolate first-party flags and formatting.
 - Keep backend libraries private to their implementations and development dependencies out of retail. Require explicit review and a wrapper for public exceptions such as header-only libraries.
+- Apply the [Core integration decisions](../dependencies.md#core-integrations). Propagate required public includes, definitions and link dependencies through the SDK. With Tracy enabled, share one client across instrumented DLLs or link it once into the static application. Keep ordinary Shipping builds free of Tracy.
 
 ## 06. Plugins and executables
 

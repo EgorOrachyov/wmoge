@@ -22,7 +22,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [lua](https://github.com/walterschell/Lua) | `9869d08e90d6` | Defer | Lua 5.4.4 VM | MIT | Scripting plugin | Yes | lua_Alloc |
 | [luabridge](https://github.com/vinniefalco/LuaBridge) | `2018b253875d` | Defer | Lua bindings | MIT | Scripting plugin | Yes | VM only, audit C++ allocations |
 | [lz4](https://github.com/lz4/lz4) | `65cd0beb6a43` | Keep | Block codec 1.9.4 | BSD-2-Clause | Compression | Yes | Caller buffers or LZ4_USER_MEMORY_FUNCTIONS |
-| [magicenum](https://github.com/Neargye/magic_enum) | `cd16e21cb251` | Defer | Enum names | MIT | Tools | Yes | Compile-time views, avoid string helpers |
+| [magicenum](https://github.com/Neargye/magic_enum) | `cd16e21cb251` | Approved | Enum names | MIT | Core | Yes | Private view conversion, avoid allocating helpers |
 | [openalsoft](https://github.com/kcat/openal-soft) | `60552231b92e` | Defer | Spatial audio | LGPL v2 family | Audio plugin | Hold for relinking review | Internal allocations |
 | [rapidyaml](https://github.com/biojppm/rapidyaml) | `a716a23203c9` | Keep | Descriptor parsing | MIT + c4core | Tools | Yes with notices | Callbacks |
 | [robinhood](https://github.com/martinus/robin-hood-hashing) | `a314c5fd4d73` | Replace | Hash tables | MIT | Excluded | Yes | Direct heap use, growth conflicts with reserve contract |
@@ -35,3 +35,16 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [whereami](https://github.com/gpakosz/whereami) | `ce60d24d7aed` | Defer | Executable location | MIT or WTFPL-2.0 | Platform | Yes | Caller buffer, audit scratch |
 | [yamc](https://github.com/yohhoy/yamc) | `096efeac28ea` | Defer | Synchronization | MIT | Platform | Yes | Audit primitive and OS storage |
 | [zlib](https://github.com/madler/zlib) | `36f91f2d2121` | Defer | Deflate streams | Zlib | Tools | Yes | zalloc and zfree |
+
+## Core integrations
+
+These are [Core design](design/core.md) decisions. Only `magicenum` is present in the audited tree among these four libraries. Pin and review new sources, licenses, static linkage, allocator behavior and SDK requirements before adoption. Record patches against the chosen upstream revision. The audit table above describes the existing vendor tree.
+
+| Library | Decision | Integration contract |
+| --- | --- | --- |
+| [magic_enum](https://github.com/Neargye/magic_enum) | Approved private runtime use | Declare `StringView to_string(Enum)` alongside a supported enum. Implement in a translation unit using a static view and an unknown fallback. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling |
+| [unordered_dense](https://github.com/martinus/unordered_dense) | Preferred candidate pending evaluation | Vendor a full copy if adopted. Wrap behind `HashMap` and `HashSet`. Evaluate an `Array` adapter and WMOGE allocation for the separate index. Narrow reserve-path patches are acceptable. Propagate failures through both stores without exceptions, preserve the original table on failure and verify bounded insertion never allocates or rehashes |
+| [{fmt}](https://github.com/fmtlib/fmt) | Preferred candidate pending evaluation | Wrap behind the bounded formatting API. Verify allocation-free operation for supported arguments and formats, including overflow, with exceptions disabled. Keep emergency output independent |
+| [Tracy](https://github.com/wolfpld/tracy) | Approved direct macro wrapping | Public header exposure through `profile.hpp` is approved for profiling builds. Use `wmoge::deps::tracy`, on-demand collection and one client per process. Isolate and measure profiler memory and threading overhead |
+
+Review any public template dependency required by the hash or formatting wrappers. Keep vendor types out of application-facing signatures and supply required headers to installed consumers. Approval of a candidate for evaluation does not establish that it meets the runtime contract.

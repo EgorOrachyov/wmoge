@@ -33,7 +33,7 @@ Keep one authoritative location per decision. Use concise American English, GitH
 | This handbook and [C++ style](coding-style.md) | Design process, layout, language and source conventions |
 | [Architecture](architecture.md) and [Development](development.md) | Engine architecture and, separately, build, validation and CI conventions |
 | [References](references.md) | Shared research, presentations and sources of architectural inspiration |
-| `docs/design/<subsystem>.md` | One living document per significant subsystem, added as needed |
+| [Build system](design/build-system.md), [Core](design/core.md) and [Memory](design/memory.md) | Living subsystem designs under `docs/design/` |
 | [AGENTS.md](../AGENTS.md) | AI development instructions and approval rules |
 
 Group related features in one design. Cover overview, goals, non-goals, requirements, architecture, public API, data structures, ownership and lifetime, thread safety, error handling, performance, dependencies, optional testing notes and references. Omit irrelevant sections. Embed important decisions with status, context, choice, rationale, alternatives and consequences. Avoid standalone records for every decision.
@@ -98,7 +98,7 @@ Use the following optional directories. A content-only game can omit `code/` and
 
 Develop architectural systems internally, including memory and resource management, job scheduling, ECS, reflection, asset management and processing, RHI, render graph, scene and runtime. Prefer maintained open-source repositories for fonts, codecs, mesh and image import, compression, shader compilation, windowing, graphics loaders, physics and testing.
 
-Keep the monorepo's `deps/` tree unchanged pending the dependency audit. For future additions, vendor critical sources, allow pinned acquisition of selected development dependencies and use installed SDKs where required. Pin versions or revisions, review licenses and retain attribution. Evaluate maintenance, reliability, performance, portability, integration cost and transitive dependencies.
+Follow the [dependency audit](dependencies.md) and obtain approval before adding or modifying vendored sources. For future additions, vendor critical sources, allow pinned acquisition of selected development dependencies and use installed SDKs where required. Pin versions or revisions, review licenses and retain attribution. Evaluate maintenance, reliability, performance, portability, integration cost and transitive dependencies.
 
 Use explicit target dependencies and private includes. Keep codecs and compression behind adapters, backend libraries in plugins and importers and source parsers in development targets. Require explicit review and a WMOGE wrapper for public header-only dependencies. Document any necessary upstream patches. Exclude vendored sources from first-party formatting and warning policies.
 
@@ -136,9 +136,9 @@ Target **60 FPS (16.67 ms per frame)** for the showcase. Select reference hardwa
 | Simulation and audio | Entity and chunk occupancy, structural changes, physics time, bodies, contacts, audio time, voices and underruns |
 | Content and memory | Load latency, cache hits, residency, IO throughput, decompression, pending requests and [allocator statistics](#accounting-and-diagnostics) |
 
-Use first-party `WG_PROFILE_*` scopes for functions, named regions, frames and GPU commands. Keep integrations replaceable. Evaluate Tracy first, with RenderDoc and Nsight for graphics investigations. Plan a built-in development overlay independent of external profilers, historical aggregation and JSON or CSV export.
+Use [Core profiling](design/core.md#profiling) for functions, regions, frame markers and numeric plots. Keep Tracy behind first-party macros. RHI owns GPU command instrumentation. Use RenderDoc and Nsight for graphics investigations. Plan a built-in development overlay independent of external profilers, historical aggregation and JSON or CSV export.
 
-Enable CPU/GPU profiling in Development and optionally in Debug and Shipping. Keep statistics in both non-Shipping builds and optionally in Shipping. Check budgets in Development, optionally elsewhere. Keep expensive validation configurable outside Shipping. Disabled instrumentation must incur no unnecessary storage or argument evaluation.
+Enable CPU/GPU profiling in Development and optionally in Debug and Shipping. Keep statistics in both non-Shipping builds and optionally in Shipping. Enforce hard memory limits in every build. Check performance budgets in Development, optionally elsewhere. Keep expensive validation configurable outside Shipping. Disabled instrumentation must incur no unnecessary storage or argument evaluation.
 
 Use runtime diagnostics and sample runs to check for leaks, forbidden allocations, unexpected pool growth, hard budget violations, failed reclamation and retail asset processing. Run applicable existing checks in CI when enabled. Hard violations may assert in development. Soft overruns generate diagnostic events. Keep absolute timings informational on shared runners. Record representative baselines, bottlenecks and before/after results in the issue. Recheck correctness and retain only justified optimizations.
 
@@ -146,23 +146,9 @@ Use runtime diagnostics and sample runs to check for leaks, forbidden allocation
 
 Route every engine heap request through WMOGE. Prohibit direct `new`, `delete`, `malloc`, `free`, `realloc` and native memory calls outside approved memory infrastructure. Expose no reallocation API, hidden fallback or implicit growth. Keep memory blocks (address and byte extent), borrowed views, storage ownership and C++ object lifetime distinct.
 
-Keep general policies here. When designing the memory subsystem, move detailed allocator contracts to `docs/design/memory.md`.
+Follow the [Core memory design](design/memory.md) for allocator selection, alignment, failure handling and object lifetime. Bind persistent allocators explicitly. Use bounded concrete allocators on hot paths. Keep worker stacks bounded and avoid `alloca`, variable-length arrays and input-sized stack buffers. Defer a general-purpose variable-size suballocator until justified.
 
-| Facility | Contract |
-| --- | --- |
-| `SystemAllocator` | Central native heap access. Isolate virtual memory reservation, commitment, decommitment and release behind private L0 primitives. `core` must remain independent of L1 `platform`. |
-| `Allocator` | Injectable interface for individually released storage. Use concrete specialized allocators on hot paths without forcing individual free support. |
-| `PageAllocator` | Recycle aligned logical pages of workload-appropriate sizes. Support bounded provisioning, synchronized shared acquisition and local caches. |
-| `LinearAllocator` | Bump through a supplied `MemoryBlock` without expansion. Reset in bulk. |
-| `StackAllocator`, `FixedStackAllocator<N>` | LIFO or scoped marker rollback over supplied or bounded inline storage. Limit worker stack use. Avoid `alloca`, variable-length arrays and input-sized stack buffers. |
-| `PoolAllocator` | Recycle aligned fixed-size slots. [Typed pools](architecture.md#handles-and-pools) own object lifetimes. |
-| `ScratchAllocator` | Paged temporary storage. Use worker-local cursors and page caches, then the shared provider. No global lock or system call on ordinary allocations. |
-
-Compose allocators over supplied blocks or pages. Defer a general-purpose variable-size suballocator until justified. Default raw alignment to `alignof(std::max_align_t)`. Respect `alignof(T)`, document over-alignment support and request cache-line alignment explicitly. Require nonzero power-of-two alignment. Check byte counts, offset arithmetic and padding for overflow. Handle oversized requests explicitly.
-
-**Required** `allocate()` returns storage or enters the fatal path. **Recoverable** `try_allocate()` returns null on exhaustion. Prefer recoverable paths at subsystem boundaries, including startup and streaming. Propagate `Status` or `Result<T>`. Allow documented eviction, deferral or degradation. Never silently exceed hard budgets.
-
-Typed owners construct and destroy live objects using approved placement utilities. Raw storage release and bulk reset do not run arbitrary destructors. Prefer trivially destructible scratch data and explicitly manage other lifetimes.
+Use recoverable allocation at subsystem boundaries where failure can be handled. Propagate `Status` or `Result<T>` and document eviction, deferral or degradation. Required allocation failure is fatal in every build.
 
 ### Retirement boundaries
 
@@ -181,15 +167,6 @@ Thread-local storage controls allocation locality. The epoch owns the pages. A p
 
 Track all WMOGE-managed allocations in Debug and Development, including those in tools and editor infrastructure. Distinguish system allocation records from aggregate suballocation counters.
 
-Use `sys_alloc.allocate(size, WG_ALLOC_META("vk textures pool"))` or supply alignment before the metadata. Capture a stable label and `std::source_location` (file, function and line) without allocation. Preserve meaningful caller attribution through containers. Associate domains with allocators or contexts.
+Use [allocation metadata](design/memory.md#individually-released-storage) at the requesting call site. Follow [tracking and bootstrap](design/memory.md#tracking-and-bootstrap) for live records, local counters, leak reports and configuration defaults. Thread and frame attribution, per-thread event histories and advanced guard diagnostics are deferred. Development-only STL outside WMOGE infrastructure is exempt.
 
-| Debug and Development | Required coverage |
-| --- | --- |
-| System heap and virtual memory | Track every allocation and release, source, label, size, alignment, allocator, thread, sequence and frame when available. Detect leaks. Include page backing allocations. |
-| Pages, persistent suballocations, pools, linear and frame/job scratch | Account for every operation and bulk reset. Individual traces and source metadata are optional, recommended for persistent allocations. |
-| Fixed inline stack storage | Optional accounting. Development-only STL outside WMOGE infrastructure is exempt. |
-| Shipping | Compile out detailed tracking and metadata by default. Keep failure handling. |
-
-Separate backing memory from logical usage to avoid double counting. Report CPU, GPU and shared memory distinctly. Track per-domain soft thresholds and hard limits, reserved, committed, used, free and peak bytes, counts, failures, page and pool occupancy, scratch use, padding, fragmentation and contention where measurable.
-
-Use preallocated per-thread collection, deferred aggregation and bulk retirement events. Bootstrap the tracker without recursive allocation. Make call stacks, guard regions, poisoning, allocator mismatch and stale epoch checks configurable. Plan for editor inspection of allocator hierarchy, live budgets, leaks, allocation history, source filters and snapshot comparisons.
+Report CPU, GPU and shared memory distinctly. Separate physical observations, [domain charges](design/memory.md#domains-and-budgets) and logical usage. Avoid double counting. Keep hard budget enforcement and release accounting active when detailed tracking is disabled. Collect fragmentation and contention where measurable. Future editor inspection can expose allocator hierarchy, live budgets, leaks, source filters and snapshot comparisons.

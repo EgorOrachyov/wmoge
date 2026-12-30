@@ -46,6 +46,8 @@ The [cross-platform CMake build](docs/development.md#workspace-and-external-game
 | [C++ style](docs/coding-style.md) | Naming, API design, formatting, documentation and implementation conventions |
 | [Development](docs/development.md) | Build, unit testing, validation and GitHub Actions |
 | [Build system design](docs/design/build-system.md) | CMake targets, linkage, code generation and SDK distribution |
+| [Core design](docs/design/core.md) | Foundation APIs, containers, identity and diagnostics |
+| [Memory design](docs/design/memory.md) | Allocators, storage lifetime, tracking and budgets |
 | [Milestones](docs/milestones.md) | Integration goals, prerequisites and parallel work |
 | [AI instructions](AGENTS.md) | Scope, approvals and verification for AI-assisted work |
 | [Contributing](CONTRIBUTING.md) | Branches, commits, issues, reviews and releases |
