@@ -8,10 +8,11 @@
 
 #include "null/null_command_buffer_internal.hpp"
 #include "null/null_resources_internal.hpp"
-#include "resource_pool_internal.hpp"
 
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
+#include <wmoge/rhi/backend/command_checker.hpp>
+#include <wmoge/rhi/backend/resource_pool.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/null_device.hpp>
 
@@ -22,8 +23,12 @@
 
 namespace wmoge::rhi {
 
+    using backend::BufferInfo;
+    using backend::TextureInfo;
+    using backend::TextureViewInfo;
+
     /** @brief Checks all use of the API and completes submitted work immediately. */
-    class NullDevice final : public Device {
+    class NullDevice final : public Device, public backend::CommandResources {
     public:
         explicit NullDevice(MemoryDomainId memory_domain = 0) noexcept;
         ~NullDevice() override;
@@ -78,13 +83,12 @@ namespace wmoge::rhi {
         Result<SwapchainImage> acquire(SwapchainHandle swapchain) noexcept override;
         Status present(Span<const SwapchainHandle> swapchains) noexcept override;
 
-        /** @brief Resolve handles for recording. Stale ones are fatal. The state outlives the frame's recording. */
-        [[nodiscard]] const NullBuffer& get(BufferHandle buffer) const noexcept;
-        [[nodiscard]] const NullTexture& get(TextureHandle texture) const noexcept;
-        [[nodiscard]] const NullTextureView& get(TextureViewHandle view) const noexcept;
-        [[nodiscard]] const NullPipeline& get(GraphicsPipelineHandle pipeline) const noexcept;
-        [[nodiscard]] const NullPipeline& get(ComputePipelineHandle pipeline) const noexcept;
-        void verify(SamplerHandle sampler) const noexcept;
+        BufferInfo get_info(BufferHandle buffer) const noexcept override;
+        TextureInfo get_info(TextureHandle texture) const noexcept override;
+        TextureViewInfo get_info(TextureViewHandle view) const noexcept override;
+        PipelineInfo get_info(GraphicsPipelineHandle pipeline) const noexcept override;
+        PipelineInfo get_info(ComputePipelineHandle pipeline) const noexcept override;
+        void verify(SamplerHandle sampler) const noexcept override;
 
     private:
         struct Notification {
@@ -131,20 +135,20 @@ namespace wmoge::rhi {
         std::array<std::atomic<u64>, 3> m_timelines{};
         DeviceStats m_frame_stats; ///< Current frame. Used by the submitting thread, then by end_frame.
 
-        mutable std::mutex                                   m_mutex; ///< Protects everything below.
-        std::array<u64, 3>                                   m_memory_used{};
-        detail::ResourcePool<NullBuffer, Buffer>             m_buffers;
-        detail::ResourcePool<NullTexture, Texture>           m_textures;
-        detail::ResourcePool<NullTextureView, TextureView>   m_views;
-        detail::ResourcePool<NullSampler, Sampler>           m_samplers;
-        detail::ResourcePool<NullShader, Shader>             m_shaders;
-        detail::ResourcePool<NullPipeline, GraphicsPipeline> m_graphics_pipelines;
-        detail::ResourcePool<NullPipeline, ComputePipeline>  m_compute_pipelines;
-        detail::ResourcePool<NullSwapchain, Swapchain>       m_swapchains;
-        detail::IndexTable                                   m_sampled_table;
-        detail::IndexTable                                   m_sampler_table;
-        Array<RetiredBuffer>                                 m_retired_buffers;
-        Array<u64>                                           m_retired_textures; ///< Sizes in bytes.
+        mutable std::mutex                                    m_mutex; ///< Protects everything below.
+        std::array<u64, 3>                                    m_memory_used{};
+        backend::ResourcePool<NullBuffer, Buffer>             m_buffers;
+        backend::ResourcePool<NullTexture, Texture>           m_textures;
+        backend::ResourcePool<NullTextureView, TextureView>   m_views;
+        backend::ResourcePool<NullSampler, Sampler>           m_samplers;
+        backend::ResourcePool<NullShader, Shader>             m_shaders;
+        backend::ResourcePool<NullPipeline, GraphicsPipeline> m_graphics_pipelines;
+        backend::ResourcePool<NullPipeline, ComputePipeline>  m_compute_pipelines;
+        backend::ResourcePool<NullSwapchain, Swapchain>       m_swapchains;
+        backend::IndexTable                                   m_sampled_table;
+        backend::IndexTable                                   m_sampler_table;
+        Array<RetiredBuffer>                                  m_retired_buffers;
+        Array<u64>                                            m_retired_textures; ///< Sizes in bytes.
         Array<u32>          m_retired_views;    ///< Table slots, zero without the Sampled usage.
         Array<u32>          m_retired_samplers; ///< Table slots.
         Array<Notification> m_notifications;

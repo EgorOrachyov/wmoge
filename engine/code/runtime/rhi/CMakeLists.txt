@@ -1,6 +1,11 @@
 wmoge_add_module(
     NAME rhi DOMAIN runtime LAYER 1
     PUBLIC_HEADERS
+        include/wmoge/rhi/backend/command_checker.hpp
+        include/wmoge/rhi/backend/gpu_profiler.hpp
+        include/wmoge/rhi/backend/pipeline_layout.hpp
+        include/wmoge/rhi/backend/resource_name.hpp
+        include/wmoge/rhi/backend/resource_pool.hpp
         include/wmoge/rhi/barrier.hpp
         include/wmoge/rhi/command_buffer.hpp
         include/wmoge/rhi/debug_name.hpp
@@ -17,15 +22,15 @@ wmoge_add_module(
         include/wmoge/rhi/uploader.hpp
         include/wmoge/rhi/validation.hpp
     PRIVATE_SOURCES
+        src/backend/command_checker.cpp
+        src/backend/gpu_profiler.cpp
         src/format.cpp
         src/log.cpp
         src/log_internal.hpp
-        src/null/null_command_buffer.cpp
         src/null/null_command_buffer_internal.hpp
         src/null/null_device.cpp
         src/null/null_device_internal.hpp
         src/null/null_resources_internal.hpp
-        src/resource_pool_internal.hpp
         src/rhi_services.cpp
         src/stats.cpp
         src/upload_queue.cpp

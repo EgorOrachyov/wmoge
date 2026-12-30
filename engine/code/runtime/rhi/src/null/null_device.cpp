@@ -27,18 +27,6 @@ namespace wmoge::rhi {
         constexpr auto  FRAME_DATA_USAGE =
             BufferUsage::ShaderRead | BufferUsage::Index | BufferUsage::IndirectArguments | BufferUsage::CopySource;
 
-        [[nodiscard]] NullLayout make_layout(const ShaderLayout& layout) noexcept {
-            NullLayout result;
-            result.root_constant_size = layout.root_constant_size;
-            for (const ShaderBinding& binding : layout.bindings) {
-                NullSetLayout& set = result.sets[binding.set - FIRST_RESOURCE_SET];
-                set.slots |= 1u << binding.slot;
-                set.types[binding.slot] = binding.type;
-            }
-
-            return result;
-        }
-
         [[nodiscard]] u64 get_texture_size(const TextureDesc& desc) noexcept {
             u64 size = 0;
             for (u32 mip = 0; mip < desc.mip_count; ++mip) {
@@ -191,7 +179,7 @@ namespace wmoge::rhi {
         charge(desc.memory, desc.size);
         return m_buffers->emplace(
             NullBuffer{
-                .name   = NullName(desc.name),
+                .name   = ResourceName(desc.name),
                 .size   = desc.size,
                 .usage  = desc.usage,
                 .memory = desc.memory,
@@ -246,7 +234,7 @@ namespace wmoge::rhi {
             return StatusCode::OutOfCapacity;
         }
 
-        return m_samplers->emplace(NullSampler{.name = NullName(desc.name), .index = m_sampler_table.acquire()});
+        return m_samplers->emplace(NullSampler{.name = ResourceName(desc.name), .index = m_sampler_table.acquire()});
     }
 
     Result<ShaderHandle> NullDevice::create_shader(const ShaderDesc& desc) noexcept {
@@ -264,7 +252,11 @@ namespace wmoge::rhi {
         }
 
         return m_shaders->emplace(
-            NullShader{.name = NullName(desc.name), .stage = desc.stage, .layout = make_layout(desc.layout)}
+            NullShader{
+                .name   = ResourceName(desc.name),
+                .stage  = desc.stage,
+                .layout = backend::make_layout(desc.layout)
+            }
         );
     }
 
@@ -279,21 +271,23 @@ namespace wmoge::rhi {
         }
 
         NullPipeline pipeline{
-            .name         = NullName(desc.name),
-            .color_count  = static_cast<u32>(desc.color_targets.size()),
-            .depth_format = desc.depth_format,
-            .writes_depth = desc.depth_stencil.writes_depth,
+            .name = ResourceName(desc.name),
+            .info = {
+                .color_count  = static_cast<u32>(desc.color_targets.size()),
+                .depth_format = desc.depth_format,
+                .writes_depth = desc.depth_stencil.writes_depth,
+            },
         };
-        std::ranges::transform(desc.color_targets, pipeline.color_formats.begin(), &ColorTargetDesc::format);
+        std::ranges::transform(desc.color_targets, pipeline.info.color_formats.begin(), &ColorTargetDesc::format);
 
         const std::lock_guard lock(m_mutex);
         const bool            is_mesh  = !desc.mesh_shader.is_null();
         const NullShader&     geometry = m_shaders->get(is_mesh ? desc.mesh_shader : desc.vertex_shader);
         const NullShader*     pixel    = desc.pixel_shader ? &m_shaders->get(desc.pixel_shader) : nullptr;
-        pipeline.is_mesh               = is_mesh;
-        pipeline.layout                = geometry.layout;
+        pipeline.info.is_mesh          = is_mesh;
+        pipeline.info.layout           = geometry.layout;
         if (geometry.stage != (is_mesh ? ShaderStage::Mesh : ShaderStage::Vertex)
-            || (pixel && pixel->stage != ShaderStage::Pixel) || (pixel && !pipeline.layout.merge(pixel->layout))) {
+            || (pixel && pixel->stage != ShaderStage::Pixel) || (pixel && !pipeline.info.layout.merge(pixel->layout))) {
             WG_LOG_ERROR(LOG_RHI, "Shaders of graphics pipeline '{}' do not fit together", desc.name.view());
             return StatusCode::InvalidArgument;
         }
@@ -322,7 +316,9 @@ namespace wmoge::rhi {
             return StatusCode::OutOfCapacity;
         }
 
-        return m_compute_pipelines->emplace(NullPipeline{.name = NullName(desc.name), .layout = shader.layout});
+        return m_compute_pipelines->emplace(
+            NullPipeline{.name = ResourceName(desc.name), .info = {.layout = shader.layout}}
+        );
     }
 
     void NullDevice::destroy(BufferHandle buffer) noexcept {
@@ -374,11 +370,13 @@ namespace wmoge::rhi {
     }
 
     TextureViewHandle NullDevice::get_default_view(TextureHandle texture) const noexcept {
-        return get(texture).default_view;
+        const std::lock_guard lock(m_mutex);
+        return m_textures->get(texture).default_view;
     }
 
     TextureIndex NullDevice::get_shader_index(TextureViewHandle view) const noexcept {
-        const u32 index = get(view).sampled_index;
+        const std::lock_guard lock(m_mutex);
+        const u32             index = m_views->get(view).sampled_index;
         WG_ASSERT(index != 0, "The texture lacks the Sampled usage");
         return {.value = index};
     }
@@ -389,7 +387,8 @@ namespace wmoge::rhi {
     }
 
     Span<byte> NullDevice::get_mapped_data(BufferHandle buffer) const noexcept {
-        const NullBuffer& state = get(buffer);
+        const std::lock_guard lock(m_mutex);
+        const NullBuffer&     state = m_buffers->get(buffer);
         return state.data ? Span<byte>(state.data, static_cast<usize>(state.size)) : Span<byte>{};
     }
 
@@ -419,10 +418,10 @@ namespace wmoge::rhi {
             for (u32 i = 0; i < m_command_buffers_used[list]; ++i) {
                 NullCommandBuffer& command_buffer = m_command_buffers[list * m_command_buffers_per_list + i];
                 WG_ASSERT(
-                    command_buffer.get_state() == NullCommandBuffer::State::Free,
+                    command_buffer.get_checker().get_state() == backend::CommandChecker::State::Free,
                     "Submit or discard every command buffer before its frame ends"
                 );
-                command_buffer.recycle();
+                command_buffer.get_checker().recycle();
             }
 
             m_command_buffers_used[list] = 0;
@@ -478,14 +477,17 @@ namespace wmoge::rhi {
         u32&      used = m_command_buffers_used[list];
         WG_VERIFY(used < m_command_buffers_per_list, "The frame exceeds DeviceDesc::max_command_buffers");
         NullCommandBuffer& command_buffer = m_command_buffers[list * m_command_buffers_per_list + used++];
-        command_buffer.begin();
+        command_buffer.get_checker().begin();
         return command_buffer;
     }
 
     void NullDevice::discard(CommandBuffer& command_buffer) noexcept {
         auto& state = static_cast<NullCommandBuffer&>(command_buffer);
-        WG_ASSERT(state.get_state() == NullCommandBuffer::State::Closed, "Close the command buffer first");
-        state.recycle();
+        WG_ASSERT(
+            state.get_checker().get_state() == backend::CommandChecker::State::Closed,
+            "Close the command buffer first"
+        );
+        state.get_checker().recycle();
     }
 
     Result<SubmitPoint> NullDevice::submit(const SubmitDesc& desc) noexcept {
@@ -494,9 +496,12 @@ namespace wmoge::rhi {
         WG_VERIFY(desc.queue < QueueType::Count);
         for (CommandBuffer* const command_buffer : desc.command_buffers) {
             auto& state = static_cast<NullCommandBuffer&>(*command_buffer);
-            WG_ASSERT(state.get_state() == NullCommandBuffer::State::Closed, "Submit closed command buffers once");
+            WG_ASSERT(
+                state.get_checker().get_state() == backend::CommandChecker::State::Closed,
+                "Submit closed command buffers once"
+            );
             WG_ASSERT(state.get_queue() == desc.queue, "The command buffer was recorded for another queue");
-            state.recycle();
+            state.get_checker().recycle();
         }
 
         if (is_lost()) {
@@ -525,7 +530,7 @@ namespace wmoge::rhi {
         ++m_frame_stats.submissions;
         m_frame_stats.command_buffers += static_cast<u32>(desc.command_buffers.size());
         for (const CommandBuffer* const command_buffer : desc.command_buffers) {
-            m_frame_stats.commands += static_cast<const NullCommandBuffer*>(command_buffer)->get_stats();
+            m_frame_stats.commands += static_cast<const NullCommandBuffer*>(command_buffer)->get_checker().get_stats();
         }
 #endif
         std::atomic<u64>& timeline = m_timelines[static_cast<usize>(desc.queue)];
@@ -583,7 +588,9 @@ namespace wmoge::rhi {
             return image.status();
         }
 
-        return m_swapchains->emplace(NullSwapchain{.name = NullName(desc.name), .info = info, .image = image.value()});
+        return m_swapchains->emplace(
+            NullSwapchain{.name = ResourceName(desc.name), .info = info, .image = image.value()}
+        );
     }
 
     void NullDevice::destroy(SwapchainHandle swapchain) noexcept {
@@ -655,29 +662,32 @@ namespace wmoge::rhi {
         return StatusCode::Ok;
     }
 
-    const NullBuffer& NullDevice::get(BufferHandle buffer) const noexcept {
+    BufferInfo NullDevice::get_info(BufferHandle buffer) const noexcept {
         const std::lock_guard lock(m_mutex);
-        return m_buffers->get(buffer);
+        const NullBuffer&     state = m_buffers->get(buffer);
+        return {.size = state.size, .usage = state.usage};
     }
 
-    const NullTexture& NullDevice::get(TextureHandle texture) const noexcept {
+    TextureInfo NullDevice::get_info(TextureHandle texture) const noexcept {
         const std::lock_guard lock(m_mutex);
-        return m_textures->get(texture);
+        const NullTexture&    state = m_textures->get(texture);
+        return {.desc = state.desc, .is_swapchain = state.is_swapchain};
     }
 
-    const NullTextureView& NullDevice::get(TextureViewHandle view) const noexcept {
-        const std::lock_guard lock(m_mutex);
-        return m_views->get(view);
+    TextureViewInfo NullDevice::get_info(TextureViewHandle view) const noexcept {
+        const std::lock_guard  lock(m_mutex);
+        const NullTextureView& state = m_views->get(view);
+        return {.texture = state.texture, .range = state.range};
     }
 
-    const NullPipeline& NullDevice::get(GraphicsPipelineHandle pipeline) const noexcept {
+    PipelineInfo NullDevice::get_info(GraphicsPipelineHandle pipeline) const noexcept {
         const std::lock_guard lock(m_mutex);
-        return m_graphics_pipelines->get(pipeline);
+        return m_graphics_pipelines->get(pipeline).info;
     }
 
-    const NullPipeline& NullDevice::get(ComputePipelineHandle pipeline) const noexcept {
+    PipelineInfo NullDevice::get_info(ComputePipelineHandle pipeline) const noexcept {
         const std::lock_guard lock(m_mutex);
-        return m_compute_pipelines->get(pipeline);
+        return m_compute_pipelines->get(pipeline).info;
     }
 
     void NullDevice::verify(SamplerHandle sampler) const noexcept {
@@ -787,7 +797,7 @@ namespace wmoge::rhi {
 
         charge(MemoryKind::GpuOnly, size);
         const TextureHandle handle = m_textures->emplace(
-            NullTexture{.name = NullName(desc.name), .desc = desc, .size = size, .is_swapchain = is_swapchain}
+            NullTexture{.name = ResourceName(desc.name), .desc = desc, .size = size, .is_swapchain = is_swapchain}
         );
         NullTexture& texture = m_textures->get(handle);
         texture.desc.name    = {};

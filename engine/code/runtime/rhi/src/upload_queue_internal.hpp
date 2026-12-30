@@ -6,14 +6,13 @@
 
 #pragma once
 
-#include "resource_pool_internal.hpp"
-
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
+#include <wmoge/rhi/backend/resource_pool.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/stats.hpp>
 #include <wmoge/rhi/uploader.hpp>
@@ -99,10 +98,10 @@ namespace wmoge::rhi::detail {
         Span<byte>       m_data;
         u32              m_max_uploads = 0;
 
-        mutable std::mutex           m_mutex; ///< Protects the blocks, ranges, queued uploads and statistics.
-        ResourcePool<Block, Staging> m_blocks;
-        Array<Range>                 m_ranges; ///< Reserved memory ordered by offset.
-        Array<Upload>                m_queued;
+        mutable std::mutex                    m_mutex; ///< Protects the blocks, ranges, queued uploads and statistics.
+        backend::ResourcePool<Block, Staging> m_blocks;
+        Array<Range>                          m_ranges; ///< Reserved memory ordered by offset.
+        Array<Upload>                         m_queued;
 #if WG_ENABLE_STATS
         UploaderStats m_stats; ///< The block count comes from the pool.
 #endif

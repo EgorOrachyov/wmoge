@@ -4,16 +4,14 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-#include "null/null_command_buffer_internal.hpp"
-
-#include "null/null_device_internal.hpp"
+#include <wmoge/rhi/backend/command_checker.hpp>
 
 #include <wmoge/core/assert.hpp>
 #include <wmoge/rhi/validation.hpp>
 
 #include <algorithm>
 
-namespace wmoge::rhi {
+namespace wmoge::rhi::backend {
 
     namespace {
 
@@ -54,13 +52,13 @@ namespace wmoge::rhi {
             return usage;
         }
 
-        [[nodiscard]] Extent3D get_extent(const NullTexture& texture, const NullTextureView& view) noexcept {
+        [[nodiscard]] Extent3D get_extent(const TextureInfo& texture, const TextureViewInfo& view) noexcept {
             return get_mip_extent(texture.desc.extent, view.range.base_mip);
         }
 
     } // namespace
 
-    void NullCommandBuffer::begin() noexcept {
+    void CommandChecker::begin() noexcept {
         WG_VERIFY(m_state == State::Free, "The command buffer is still in use");
         m_state              = State::Recording;
         m_has_pipeline       = false;
@@ -75,16 +73,16 @@ namespace wmoge::rhi {
         m_region_depth       = 0;
     }
 
-    void NullCommandBuffer::close() noexcept {
+    void CommandChecker::close() noexcept {
         WG_ASSERT(m_state == State::Recording, "The command buffer is already closed");
-        WG_ASSERT(m_device.is_lost() || !m_is_rendering, "End rendering before closing the command buffer");
-        WG_ASSERT(m_device.is_lost() || m_region_depth == 0, "End all regions before closing the command buffer");
+        WG_ASSERT(m_resources.is_lost() || !m_is_rendering, "End rendering before closing the command buffer");
+        WG_ASSERT(m_resources.is_lost() || m_region_depth == 0, "End all regions before closing the command buffer");
         m_state = State::Closed;
     }
 
-    void NullCommandBuffer::barrier(Span<const Barrier> barriers) noexcept {
+    bool CommandChecker::barrier(Span<const Barrier> barriers) noexcept {
         if (!can_record_outside_rendering()) {
-            return;
+            return false;
         }
 
         count(m_stats.barriers, barriers.size());
@@ -98,7 +96,7 @@ namespace wmoge::rhi {
 
             [[maybe_unused]] const Flags<ResourceState> states = barrier.before | barrier.after;
             if (barrier.texture) {
-                [[maybe_unused]] const NullTexture& texture = m_device.get(barrier.texture);
+                [[maybe_unused]] const TextureInfo texture = m_resources.get_info(barrier.texture);
                 WG_ASSERT(is_valid_range(barrier.texture_range, texture.desc), "Barrier range exceeds the texture");
                 WG_ASSERT(
                     texture.desc.usage.has_all(get_required_texture_usage(states)),
@@ -109,7 +107,7 @@ namespace wmoge::rhi {
                     "Only swapchain images can be presented"
                 );
             } else if (barrier.buffer) {
-                [[maybe_unused]] const NullBuffer&  buffer = m_device.get(barrier.buffer);
+                [[maybe_unused]] const BufferInfo   buffer = m_resources.get_info(barrier.buffer);
                 [[maybe_unused]] const BufferRange& range  = barrier.buffer_range;
                 WG_ASSERT(
                     is_valid_buffer_range(range.offset, range.size, buffer.size),
@@ -121,11 +119,12 @@ namespace wmoge::rhi {
                 );
             }
         }
+        return true;
     }
 
-    void NullCommandBuffer::begin_rendering(const RenderingDesc& desc) noexcept {
+    bool CommandChecker::begin_rendering(const RenderingDesc& desc) noexcept {
         if (!can_record_outside_rendering()) {
-            return;
+            return false;
         }
 
         WG_ASSERT(m_queue == QueueType::Graphics, "Render on the graphics queue");
@@ -134,9 +133,9 @@ namespace wmoge::rhi {
 
         Extent3D   extent;
         const auto add_attachment = [&](TextureViewHandle handle, [[maybe_unused]] TextureUsage usage) {
-            const NullTextureView& view    = m_device.get(handle);
-            const NullTexture&     texture = m_device.get(view.texture);
-            const Extent3D         size    = get_extent(texture, view);
+            const TextureViewInfo view    = m_resources.get_info(handle);
+            const TextureInfo     texture = m_resources.get_info(view.texture);
+            const Extent3D        size    = get_extent(texture, view);
             WG_ASSERT(texture.desc.usage.has(usage), "The texture lacks the attachment usage");
             WG_ASSERT(extent.width == 0 || extent == size, "Attachments differ in size");
             extent = size;
@@ -157,41 +156,49 @@ namespace wmoge::rhi {
                 || (desc.depth.depth_load == LoadOp::Load && desc.depth.stencil_load != LoadOp::Clear),
             "Read-only depth must be loaded"
         );
+        return true;
     }
 
-    void NullCommandBuffer::end_rendering() noexcept {
+    bool CommandChecker::end_rendering() noexcept {
         if (!can_record()) {
-            return;
+            return false;
         }
 
         WG_ASSERT(m_is_rendering, "Rendering has not begun");
         m_is_rendering = false;
+        return true;
     }
 
-    void NullCommandBuffer::bind_pipeline(GraphicsPipelineHandle pipeline) noexcept {
-        if (can_record()) {
-            WG_ASSERT(m_queue == QueueType::Graphics, "Graphics pipelines need the graphics queue");
-            set_pipeline(m_device.get(pipeline), false);
-        }
-    }
-
-    void NullCommandBuffer::bind_pipeline(ComputePipelineHandle pipeline) noexcept {
-        if (can_record()) {
-            WG_ASSERT(m_queue != QueueType::Transfer, "The transfer queue cannot compute");
-            set_pipeline(m_device.get(pipeline), true);
-        }
-    }
-
-    void NullCommandBuffer::bind_resources(u32 set, Span<const ResourceBinding> bindings) noexcept {
+    bool CommandChecker::bind_pipeline(GraphicsPipelineHandle pipeline) noexcept {
         if (!can_record()) {
-            return;
+            return false;
+        }
+
+        WG_ASSERT(m_queue == QueueType::Graphics, "Graphics pipelines need the graphics queue");
+        set_pipeline(m_resources.get_info(pipeline), false);
+        return true;
+    }
+
+    bool CommandChecker::bind_pipeline(ComputePipelineHandle pipeline) noexcept {
+        if (!can_record()) {
+            return false;
+        }
+
+        WG_ASSERT(m_queue != QueueType::Transfer, "The transfer queue cannot compute");
+        set_pipeline(m_resources.get_info(pipeline), true);
+        return true;
+    }
+
+    bool CommandChecker::bind_resources(u32 set, Span<const ResourceBinding> bindings) noexcept {
+        if (!can_record()) {
+            return false;
         }
 
         const u32 index = set - FIRST_RESOURCE_SET; // Wraps around for set 0.
         WG_VERIFY(index < RESOURCE_SET_COUNT, "Bind resources to set 1 or 2");
         WG_ASSERT(m_has_pipeline, "Bind a pipeline before its resources");
-        const NullSetLayout& layout = m_pipeline.layout.sets[index];
-        u32                  slots  = 0;
+        const SetLayout& layout = m_pipeline.layout.sets[index];
+        u32              slots  = 0;
         for (const ResourceBinding& binding : bindings) {
             check_binding(layout, binding);
             WG_ASSERT((slots & (1u << binding.slot)) == 0, "A slot is bound twice");
@@ -201,11 +208,12 @@ namespace wmoge::rhi {
         WG_ASSERT(slots == layout.slots, "Bind every slot that the pipeline declares in the set");
         m_bound_sets[index] = true;
         count(m_stats.resource_binds);
+        return true;
     }
 
-    void NullCommandBuffer::set_root_constants([[maybe_unused]] Span<const byte> constants) noexcept {
+    bool CommandChecker::set_root_constants([[maybe_unused]] Span<const byte> constants) noexcept {
         if (!can_record()) {
-            return;
+            return false;
         }
 
         WG_ASSERT(m_has_pipeline, "Bind a pipeline before its root constants");
@@ -214,148 +222,191 @@ namespace wmoge::rhi {
             "The size of the root constants differs from the pipeline"
         );
         m_has_root_constants = true;
+        return true;
     }
 
-    void NullCommandBuffer::set_viewport([[maybe_unused]] const Viewport& viewport) noexcept {
-        if (can_record()) {
-            WG_ASSERT(viewport.width > 0.0f && viewport.height > 0.0f, "Empty viewport");
-            WG_ASSERT(
-                viewport.min_depth >= 0.0f && viewport.min_depth <= 1.0f && viewport.max_depth >= 0.0f
-                    && viewport.max_depth <= 1.0f,
-                "The depth range must lie between 0 and 1"
-            );
-            m_has_viewport = true;
+    bool CommandChecker::set_viewport([[maybe_unused]] const Viewport& viewport) noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        WG_ASSERT(viewport.width > 0.0f && viewport.height > 0.0f, "Empty viewport");
+        WG_ASSERT(
+            viewport.min_depth >= 0.0f && viewport.min_depth <= 1.0f && viewport.max_depth >= 0.0f
+                && viewport.max_depth <= 1.0f,
+            "The depth range must lie between 0 and 1"
+        );
+        m_has_viewport = true;
+        return true;
     }
 
-    void NullCommandBuffer::set_scissor(const ScissorRect&) noexcept {
-        if (can_record()) {
-            m_has_scissor = true;
+    bool CommandChecker::set_scissor() noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        m_has_scissor = true;
+        return true;
     }
 
-    void NullCommandBuffer::bind_index_buffer(BufferHandle buffer, u64 offset, IndexFormat format) noexcept {
-        if (can_record()) {
-            const u32 index_size = get_index_size(format);
-            WG_ASSERT(offset % index_size == 0, "Misaligned index buffer offset");
-            check_buffer(buffer, BufferUsage::Index, offset, index_size);
-            m_has_index_buffer = true;
+    bool CommandChecker::bind_index_buffer(BufferHandle buffer, u64 offset, IndexFormat format) noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        const u32 index_size = get_index_size(format);
+        WG_ASSERT(offset % index_size == 0, "Misaligned index buffer offset");
+        check_buffer(buffer, BufferUsage::Index, offset, index_size);
+        m_has_index_buffer = true;
+        return true;
     }
 
-    void NullCommandBuffer::draw(u32, u32, u32, u32) noexcept {
-        if (can_record()) {
-            count(m_stats.draws);
-            check_draw(false);
+    bool CommandChecker::draw() noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        count(m_stats.draws);
+        check_draw(false);
+        return true;
     }
 
-    void NullCommandBuffer::draw_indexed(u32, u32, u32, i32, u32) noexcept {
-        if (can_record()) {
-            count(m_stats.draws);
-            check_indexed_draw();
+    bool CommandChecker::draw_indexed() noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        count(m_stats.draws);
+        check_indexed_draw();
+        return true;
     }
 
-    void NullCommandBuffer::draw_indirect(const IndirectDrawDesc& desc) noexcept {
-        if (can_record()) {
-            count(m_stats.draws);
-            check_draw(false);
-            check_indirect_draw(desc, sizeof(DrawArguments));
+    bool CommandChecker::draw_indirect(const IndirectDrawDesc& desc) noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        count(m_stats.draws);
+        check_draw(false);
+        check_indirect_draw(desc, sizeof(DrawArguments));
+        return true;
     }
 
-    void NullCommandBuffer::draw_indexed_indirect(const IndirectDrawDesc& desc) noexcept {
-        if (can_record()) {
-            count(m_stats.draws);
-            check_indexed_draw();
-            check_indirect_draw(desc, sizeof(DrawIndexedArguments));
+    bool CommandChecker::draw_indexed_indirect(const IndirectDrawDesc& desc) noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        count(m_stats.draws);
+        check_indexed_draw();
+        check_indirect_draw(desc, sizeof(DrawIndexedArguments));
+        return true;
     }
 
-    void NullCommandBuffer::draw_mesh(
+    bool CommandChecker::draw_mesh(
         [[maybe_unused]] u32 group_count_x,
         [[maybe_unused]] u32 group_count_y,
         [[maybe_unused]] u32 group_count_z
     ) noexcept {
-        if (can_record()) {
-            count(m_stats.draws);
-            check_draw(true);
-            [[maybe_unused]] const u64 limit = m_device.get_caps().max_mesh_groups;
-            WG_ASSERT(
-                group_count_x <= limit && group_count_y <= limit && group_count_z <= limit
-                    && static_cast<u64>(group_count_x) * group_count_y <= limit
-                    && static_cast<u64>(group_count_x) * group_count_y * group_count_z <= limit,
-                "Too many mesh shader groups"
-            );
+        if (!can_record()) {
+            return false;
         }
+
+        count(m_stats.draws);
+        check_draw(true);
+        [[maybe_unused]] const u64 limit = m_resources.get_caps().max_mesh_groups;
+        WG_ASSERT(
+            group_count_x <= limit && group_count_y <= limit && group_count_z <= limit
+                && static_cast<u64>(group_count_x) * group_count_y <= limit
+                && static_cast<u64>(group_count_x) * group_count_y * group_count_z <= limit,
+            "Too many mesh shader groups"
+        );
+        return true;
     }
 
-    void NullCommandBuffer::draw_mesh_indirect(const IndirectDrawDesc& desc) noexcept {
-        if (can_record()) {
-            count(m_stats.draws);
-            check_draw(true);
-            check_indirect_draw(desc, sizeof(DispatchArguments));
+    bool CommandChecker::draw_mesh_indirect(const IndirectDrawDesc& desc) noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        count(m_stats.draws);
+        check_draw(true);
+        check_indirect_draw(desc, sizeof(DispatchArguments));
+        return true;
     }
 
-    void NullCommandBuffer::dispatch(
+    bool CommandChecker::dispatch(
         [[maybe_unused]] u32 group_count_x,
         [[maybe_unused]] u32 group_count_y,
         [[maybe_unused]] u32 group_count_z
     ) noexcept {
-        if (can_record_outside_rendering()) {
-            count(m_stats.dispatches);
-            WG_ASSERT(m_has_pipeline && m_is_compute, "Bind a compute pipeline before dispatching");
-            check_pipeline_inputs();
-            WG_ASSERT(
-                std::max({group_count_x, group_count_y, group_count_z}) <= m_device.get_caps().max_dispatch_groups,
-                "Too many thread groups"
-            );
-        }
-    }
-
-    void NullCommandBuffer::dispatch_indirect(BufferHandle arguments, u64 offset) noexcept {
-        if (can_record_outside_rendering()) {
-            count(m_stats.dispatches);
-            WG_ASSERT(m_has_pipeline && m_is_compute, "Bind a compute pipeline before dispatching");
-            check_pipeline_inputs();
-            WG_ASSERT(offset % 4 == 0, "Misaligned indirect arguments");
-            check_buffer(arguments, BufferUsage::IndirectArguments, offset, sizeof(DispatchArguments));
-        }
-    }
-
-    void NullCommandBuffer::copy_buffer(const BufferCopy& copy) noexcept {
-        if (can_record_outside_rendering()) {
-            count(m_stats.copies);
-            check_buffer(copy.source, BufferUsage::CopySource, copy.source_offset, copy.size);
-            check_buffer(copy.destination, BufferUsage::CopyDestination, copy.destination_offset, copy.size);
-            WG_ASSERT(copy.size != WHOLE_SIZE, "Name the size of a buffer copy");
-            WG_ASSERT(
-                copy.source != copy.destination || copy.source_offset + copy.size <= copy.destination_offset
-                    || copy.destination_offset + copy.size <= copy.source_offset,
-                "Copied ranges overlap"
-            );
-        }
-    }
-
-    void NullCommandBuffer::copy_buffer_to_texture(const BufferTextureCopy& copy) noexcept {
-        if (can_record_outside_rendering()) {
-            count(m_stats.copies);
-            check_buffer_texture_copy(copy, BufferUsage::CopySource, TextureUsage::CopyDestination);
-        }
-    }
-
-    void NullCommandBuffer::copy_texture_to_buffer(const BufferTextureCopy& copy) noexcept {
-        if (can_record_outside_rendering()) {
-            count(m_stats.copies);
-            check_buffer_texture_copy(copy, BufferUsage::CopyDestination, TextureUsage::CopySource);
-        }
-    }
-
-    void NullCommandBuffer::copy_texture(const TextureCopy& copy) noexcept {
         if (!can_record_outside_rendering()) {
-            return;
+            return false;
+        }
+
+        count(m_stats.dispatches);
+        WG_ASSERT(m_has_pipeline && m_is_compute, "Bind a compute pipeline before dispatching");
+        check_pipeline_inputs();
+        WG_ASSERT(
+            std::max({group_count_x, group_count_y, group_count_z}) <= m_resources.get_caps().max_dispatch_groups,
+            "Too many thread groups"
+        );
+        return true;
+    }
+
+    bool CommandChecker::dispatch_indirect(BufferHandle arguments, u64 offset) noexcept {
+        if (!can_record_outside_rendering()) {
+            return false;
+        }
+
+        count(m_stats.dispatches);
+        WG_ASSERT(m_has_pipeline && m_is_compute, "Bind a compute pipeline before dispatching");
+        check_pipeline_inputs();
+        WG_ASSERT(offset % 4 == 0, "Misaligned indirect arguments");
+        check_buffer(arguments, BufferUsage::IndirectArguments, offset, sizeof(DispatchArguments));
+        return true;
+    }
+
+    bool CommandChecker::copy_buffer(const BufferCopy& copy) noexcept {
+        if (!can_record_outside_rendering()) {
+            return false;
+        }
+
+        count(m_stats.copies);
+        check_buffer(copy.source, BufferUsage::CopySource, copy.source_offset, copy.size);
+        check_buffer(copy.destination, BufferUsage::CopyDestination, copy.destination_offset, copy.size);
+        WG_ASSERT(copy.size != WHOLE_SIZE, "Name the size of a buffer copy");
+        WG_ASSERT(
+            copy.source != copy.destination || copy.source_offset + copy.size <= copy.destination_offset
+                || copy.destination_offset + copy.size <= copy.source_offset,
+            "Copied ranges overlap"
+        );
+        return true;
+    }
+
+    bool CommandChecker::copy_buffer_to_texture(const BufferTextureCopy& copy) noexcept {
+        if (!can_record_outside_rendering()) {
+            return false;
+        }
+
+        count(m_stats.copies);
+        check_buffer_texture_copy(copy, BufferUsage::CopySource, TextureUsage::CopyDestination);
+        return true;
+    }
+
+    bool CommandChecker::copy_texture_to_buffer(const BufferTextureCopy& copy) noexcept {
+        if (!can_record_outside_rendering()) {
+            return false;
+        }
+
+        count(m_stats.copies);
+        check_buffer_texture_copy(copy, BufferUsage::CopyDestination, TextureUsage::CopySource);
+        return true;
+    }
+
+    bool CommandChecker::copy_texture(const TextureCopy& copy) noexcept {
+        if (!can_record_outside_rendering()) {
+            return false;
         }
 
         count(m_stats.copies);
@@ -369,44 +420,54 @@ namespace wmoge::rhi {
         };
         check_region(destination, TextureUsage::CopyDestination);
         WG_ASSERT(
-            m_device.get(copy.source.texture).desc.format == m_device.get(copy.destination).desc.format,
+            m_resources.get_info(copy.source.texture).desc.format == m_resources.get_info(copy.destination).desc.format,
             "Copied textures differ in format"
         );
+        return true;
     }
 
-    void NullCommandBuffer::fill_buffer(BufferHandle buffer, u64 offset, u64 size, u32) noexcept {
-        if (can_record_outside_rendering()) {
-            count(m_stats.copies);
-            WG_ASSERT(offset % 4 == 0 && (size == WHOLE_SIZE || size % 4 == 0), "Misaligned fill");
-            check_buffer(buffer, BufferUsage::CopyDestination, offset, size);
+    bool CommandChecker::fill_buffer(BufferHandle buffer, u64 offset, u64 size) noexcept {
+        if (!can_record_outside_rendering()) {
+            return false;
         }
+
+        count(m_stats.copies);
+        WG_ASSERT(offset % 4 == 0 && (size == WHOLE_SIZE || size % 4 == 0), "Misaligned fill");
+        check_buffer(buffer, BufferUsage::CopyDestination, offset, size);
+        return true;
     }
 
-    void NullCommandBuffer::begin_region(StringView) noexcept {
-        if (can_record()) {
-            ++m_region_depth;
+    bool CommandChecker::begin_region() noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        ++m_region_depth;
+        return true;
     }
 
-    void NullCommandBuffer::end_region() noexcept {
-        if (can_record()) {
-            WG_ASSERT(m_region_depth != 0, "No region has begun");
-            --m_region_depth;
+    bool CommandChecker::end_region() noexcept {
+        if (!can_record()) {
+            return false;
         }
+
+        WG_ASSERT(m_region_depth != 0, "No region has begun");
+        --m_region_depth;
+        return true;
     }
 
-    bool NullCommandBuffer::can_record() const noexcept {
+    bool CommandChecker::can_record() const noexcept {
         WG_ASSERT(m_state == State::Recording, "The command buffer is not recording");
-        return !m_device.is_lost();
+        return !m_resources.is_lost();
     }
 
-    bool NullCommandBuffer::can_record_outside_rendering() const noexcept {
+    bool CommandChecker::can_record_outside_rendering() const noexcept {
         const bool result = can_record();
         WG_ASSERT(!result || !m_is_rendering, "The command is not allowed during rendering");
         return result;
     }
 
-    void NullCommandBuffer::set_pipeline(const NullPipeline& pipeline, bool is_compute) noexcept {
+    void CommandChecker::set_pipeline(const PipelineInfo& pipeline, bool is_compute) noexcept {
         bool is_compatible = m_has_pipeline && m_is_compute == is_compute;
         for (u32 set = 0; set < RESOURCE_SET_COUNT; ++set) {
             is_compatible     = is_compatible && m_pipeline.layout.sets[set] == pipeline.layout.sets[set];
@@ -419,9 +480,9 @@ namespace wmoge::rhi {
         m_has_root_constants = false;
     }
 
-    void NullCommandBuffer::check_binding(
-        [[maybe_unused]] const NullSetLayout& layout,
-        const ResourceBinding&                binding
+    void CommandChecker::check_binding(
+        [[maybe_unused]] const SetLayout& layout,
+        const ResourceBinding&            binding
     ) const noexcept {
         WG_ASSERT(
             binding.slot < MAX_BINDINGS && (layout.slots & (1u << binding.slot)) != 0
@@ -431,8 +492,9 @@ namespace wmoge::rhi {
         switch (binding.type) {
             case BindingType::SampledTexture:
             case BindingType::WritableTexture: {
-                [[maybe_unused]] const NullTexture& texture = m_device.get(m_device.get(binding.texture).texture);
-                [[maybe_unused]] const bool         is_read = binding.type == BindingType::SampledTexture;
+                [[maybe_unused]] const TextureInfo texture =
+                    m_resources.get_info(m_resources.get_info(binding.texture).texture);
+                [[maybe_unused]] const bool is_read = binding.type == BindingType::SampledTexture;
                 WG_ASSERT(
                     texture.desc.usage.has(is_read ? TextureUsage::Sampled : TextureUsage::Writable),
                     "The texture lacks the usage for its binding"
@@ -446,22 +508,22 @@ namespace wmoge::rhi {
                 check_buffer_binding(binding, BufferUsage::ShaderWrite);
                 break;
             case BindingType::Sampler:
-                m_device.verify(binding.sampler);
+                m_resources.verify(binding.sampler);
                 break;
         }
     }
 
-    void NullCommandBuffer::check_buffer_binding(const ResourceBinding& binding, BufferUsage usage) const noexcept {
+    void CommandChecker::check_buffer_binding(const ResourceBinding& binding, BufferUsage usage) const noexcept {
         check_buffer(binding.buffer, usage, binding.offset, binding.size);
         WG_ASSERT(binding.offset % BUFFER_BINDING_ALIGNMENT == 0, "Misaligned buffer binding");
         WG_ASSERT(
-            std::min(binding.size, m_device.get(binding.buffer).size - binding.offset)
-                <= m_device.get_caps().max_buffer_range,
+            std::min(binding.size, m_resources.get_info(binding.buffer).size - binding.offset)
+                <= m_resources.get_caps().max_buffer_range,
             "The buffer binding is too large"
         );
     }
 
-    void NullCommandBuffer::check_pipeline_inputs() const noexcept {
+    void CommandChecker::check_pipeline_inputs() const noexcept {
         for (u32 set = 0; set < RESOURCE_SET_COUNT; ++set) {
             WG_ASSERT(
                 m_bound_sets[set] || m_pipeline.layout.sets[set].slots == 0,
@@ -475,7 +537,7 @@ namespace wmoge::rhi {
         );
     }
 
-    void NullCommandBuffer::check_draw([[maybe_unused]] bool is_mesh) const noexcept {
+    void CommandChecker::check_draw([[maybe_unused]] bool is_mesh) const noexcept {
         WG_ASSERT(m_is_rendering, "Begin rendering before drawing");
         WG_ASSERT(m_has_pipeline && !m_is_compute, "Bind a graphics pipeline before drawing");
         WG_ASSERT(m_pipeline.is_mesh == is_mesh, "Mesh draws need a mesh shader, other draws a vertex shader");
@@ -493,18 +555,18 @@ namespace wmoge::rhi {
         WG_ASSERT(!m_is_depth_read_only || !m_pipeline.writes_depth, "The pipeline writes read-only depth");
     }
 
-    void NullCommandBuffer::check_indexed_draw() const noexcept {
+    void CommandChecker::check_indexed_draw() const noexcept {
         check_draw(false);
         WG_ASSERT(m_has_index_buffer, "Bind an index buffer before indexed draws");
     }
 
-    void NullCommandBuffer::check_indirect_draw(const IndirectDrawDesc& desc, u32 entry_size) const noexcept {
+    void CommandChecker::check_indirect_draw(const IndirectDrawDesc& desc, u32 entry_size) const noexcept {
         const u32 stride = desc.stride == 0 ? entry_size : desc.stride;
         WG_ASSERT(
             stride >= entry_size && stride % 4 == 0 && desc.offset % 4 == 0 && desc.count_offset % 4 == 0,
             "Misaligned indirect arguments"
         );
-        WG_ASSERT(desc.draw_count <= m_device.get_caps().max_draw_count, "Too many indirect draws");
+        WG_ASSERT(desc.draw_count <= m_resources.get_caps().max_draw_count, "Too many indirect draws");
         if (desc.draw_count != 0) {
             const u64 size = static_cast<u64>(stride) * (desc.draw_count - 1) + entry_size;
             check_buffer(desc.arguments, BufferUsage::IndirectArguments, desc.offset, size);
@@ -515,24 +577,24 @@ namespace wmoge::rhi {
         }
     }
 
-    void NullCommandBuffer::check_buffer(
+    void CommandChecker::check_buffer(
         BufferHandle                 buffer,
         [[maybe_unused]] BufferUsage usage,
         [[maybe_unused]] u64         offset,
         [[maybe_unused]] u64         size
     ) const noexcept {
-        [[maybe_unused]] const NullBuffer& state = m_device.get(buffer);
+        [[maybe_unused]] const BufferInfo state = m_resources.get_info(buffer);
         WG_ASSERT(state.usage.has(usage), "The buffer lacks the usage for the command");
         WG_ASSERT(is_valid_buffer_range(offset, size, state.size), "The range exceeds the buffer");
     }
 
-    void NullCommandBuffer::check_buffer_texture_copy(
+    void CommandChecker::check_buffer_texture_copy(
         const BufferTextureCopy& copy,
         BufferUsage              buffer_usage,
         TextureUsage             texture_usage
     ) const noexcept {
         const Extent3D extent = check_region(copy.region, texture_usage);
-        const Format   format = m_device.get(copy.region.texture).desc.format;
+        const Format   format = m_resources.get_info(copy.region.texture).desc.format;
         const u64 size = get_region_size(format, extent.width, extent.height, extent.depth) * copy.region.layer_count;
         WG_ASSERT(!get_format_info(format).has_stencil, "Copies between buffers and stencil formats are unsupported");
         WG_ASSERT(copy.buffer_offset % 16 == 0, "Misaligned buffer offset");
@@ -540,8 +602,8 @@ namespace wmoge::rhi {
     }
 
     Extent3D
-    NullCommandBuffer::check_region(const TextureRegion& region, [[maybe_unused]] TextureUsage usage) const noexcept {
-        const TextureDesc&                  desc = m_device.get(region.texture).desc;
+    CommandChecker::check_region(const TextureRegion& region, [[maybe_unused]] TextureUsage usage) const noexcept {
+        const TextureDesc                   desc = m_resources.get_info(region.texture).desc;
         [[maybe_unused]] const TextureRange range{region.mip, 1, region.base_layer, region.layer_count};
         WG_ASSERT(desc.usage.has(usage), "The texture lacks the usage for the command");
         WG_ASSERT(region.layer_count != ALL_REMAINING && is_valid_range(range, desc), "The region exceeds the texture");
@@ -566,4 +628,4 @@ namespace wmoge::rhi {
         return extent;
     }
 
-} // namespace wmoge::rhi
+} // namespace wmoge::rhi::backend

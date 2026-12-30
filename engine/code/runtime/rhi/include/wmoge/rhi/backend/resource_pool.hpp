@@ -16,7 +16,7 @@
 #include <wmoge/core/try.hpp>
 #include <wmoge/core/types.hpp>
 
-namespace wmoge::rhi::detail {
+namespace wmoge::rhi::backend {
 
     /** @brief Pool with its own pages and an exact capacity. */
     template<typename T, typename Tag>
@@ -97,4 +97,4 @@ namespace wmoge::rhi::detail {
         u32        m_capacity = 0;
     };
 
-} // namespace wmoge::rhi::detail
+} // namespace wmoge::rhi::backend
