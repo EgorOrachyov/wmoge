@@ -2,6 +2,9 @@
 
 # WMOGE · Write My Own Game Engine
 
+[![Build](https://github.com/EgorOrachyov/wmoge/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/EgorOrachyov/wmoge/actions/workflows/build.yml)
+[![Quality](https://github.com/EgorOrachyov/wmoge/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/EgorOrachyov/wmoge/actions/workflows/quality.yml)
+[![Docs](https://github.com/EgorOrachyov/wmoge/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/EgorOrachyov/wmoge/actions/workflows/docs.yml)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C)
 [![MIT license](https://img.shields.io/badge/license-MIT-238636)](LICENSE.md)
 
