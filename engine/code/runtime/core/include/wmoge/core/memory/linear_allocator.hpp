@@ -17,6 +17,8 @@ namespace wmoge {
     /** @brief Single-owner bump allocator. Reset invalidates all borrows. */
     class LinearAllocator {
     public:
+        LinearAllocator() noexcept = default;
+
         explicit LinearAllocator(MemoryBlock storage) noexcept
             : m_storage(storage) {
             WG_VERIFY(storage.data || !storage.size);
@@ -50,6 +52,13 @@ namespace wmoge {
         void reset() noexcept {
             m_used = 0;
             m_stats.reset();
+        }
+
+        /** @brief Start over with other storage. An empty block leaves no capacity. */
+        void reset(MemoryBlock storage) noexcept {
+            WG_VERIFY(storage.data || !storage.size);
+            m_storage = storage;
+            reset();
         }
 
         [[nodiscard]] usize capacity() const noexcept { return m_storage.size; }

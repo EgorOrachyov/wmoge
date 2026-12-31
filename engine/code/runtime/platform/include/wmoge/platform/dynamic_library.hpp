@@ -17,6 +17,9 @@ namespace wmoge::platform {
     /** @brief Owns a loaded shared library and unloads it on destruction. */
     class DynamicLibrary {
     public:
+        /** @brief Own no library. */
+        DynamicLibrary() noexcept = default;
+
         /**
          * @brief Load from an absolute path. Other paths yield InvalidArgument.
          * Dependencies resolve only from the folder of the library and system locations.

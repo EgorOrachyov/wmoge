@@ -15,9 +15,9 @@
 #include "vulkan_retire_queue_internal.hpp"
 
 #include <wmoge/core/containers/array.hpp>
+#include <wmoge/core/containers/bounded_pool.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/rhi/backend/command_checker.hpp>
-#include <wmoge/rhi/backend/resource_pool.hpp>
 #include <wmoge/rhi/device.hpp>
 
 #include <array>
@@ -94,23 +94,21 @@ namespace wmoge::rhi_vulkan {
          * Lookups for recording take no lock. The storage of the pools never moves, and creating or destroying other
          * resources only touches other slots. Using a resource while it is destroyed is an error of the caller.
          */
-        [[nodiscard]] const VulkanBuffer& get(rhi::BufferHandle buffer) const noexcept {
-            return m_buffers->get(buffer);
-        }
+        [[nodiscard]] const VulkanBuffer& get(rhi::BufferHandle buffer) const noexcept { return m_buffers.get(buffer); }
         [[nodiscard]] const VulkanTexture& get(rhi::TextureHandle texture) const noexcept {
-            return m_textures->get(texture);
+            return m_textures.get(texture);
         }
         [[nodiscard]] const VulkanTextureView& get(rhi::TextureViewHandle view) const noexcept {
-            return m_views->get(view);
+            return m_views.get(view);
         }
         [[nodiscard]] const VulkanSampler& get(rhi::SamplerHandle sampler) const noexcept {
-            return m_samplers->get(sampler);
+            return m_samplers.get(sampler);
         }
         [[nodiscard]] const VulkanPipeline& get(rhi::GraphicsPipelineHandle pipeline) const noexcept {
-            return m_graphics_pipelines->get(pipeline);
+            return m_graphics_pipelines.get(pipeline);
         }
         [[nodiscard]] const VulkanPipeline& get(rhi::ComputePipelineHandle pipeline) const noexcept {
-            return m_compute_pipelines->get(pipeline);
+            return m_compute_pipelines.get(pipeline);
         }
 
         [[nodiscard]] VulkanContext& get_context() noexcept { return m_context; }
@@ -245,28 +243,28 @@ namespace wmoge::rhi_vulkan {
         u64               m_frame_capacity = 0;
         std::atomic<u64>  m_frame_used{0};
 
-        mutable std::mutex                                      m_mutex; ///< Protects everything below.
-        u64                                                     m_frame_number  = 0;
-        u64                                                     m_budget_limit  = 0; ///< From the descriptor.
-        u64                                                     m_memory_budget = 0; ///< Also limited by the driver.
-        std::array<u64, 3>                                      m_memory_used{};
-        rhi::backend::ResourcePool<VulkanBuffer, rhi::Buffer>   m_buffers;
-        rhi::backend::ResourcePool<VulkanTexture, rhi::Texture> m_textures;
-        rhi::backend::ResourcePool<VulkanTextureView, rhi::TextureView>   m_views;
-        rhi::backend::ResourcePool<VulkanSampler, rhi::Sampler>           m_samplers;
-        rhi::backend::ResourcePool<VulkanShader, rhi::Shader>             m_shaders;
-        rhi::backend::ResourcePool<VulkanPipeline, rhi::GraphicsPipeline> m_graphics_pipelines;
-        rhi::backend::ResourcePool<VulkanPipeline, rhi::ComputePipeline>  m_compute_pipelines;
-        rhi::backend::ResourcePool<VulkanSwapchain, rhi::Swapchain>       m_swapchains;
-        VulkanRetireQueue<RetiredBuffer>                                  m_retired_buffers;
-        VulkanRetireQueue<RetiredTexture>                                 m_retired_textures;
-        VulkanRetireQueue<RetiredView>                                    m_retired_views;
-        VulkanRetireQueue<RetiredSampler>                                 m_retired_samplers;
-        VulkanRetireQueue<VkPipeline>                                     m_retired_graphics_pipelines;
-        VulkanRetireQueue<VkPipeline>                                     m_retired_compute_pipelines;
-        Array<Notification>                                               m_notifications;
-        Array<Notification>                                               m_publishing; ///< Only used while publishing.
-        rhi::DeviceStats                                                  m_stats;      ///< Last completed frame.
+        mutable std::mutex                                 m_mutex; ///< Protects everything below.
+        u64                                                m_frame_number  = 0;
+        u64                                                m_budget_limit  = 0; ///< From the descriptor.
+        u64                                                m_memory_budget = 0; ///< Also limited by the driver.
+        std::array<u64, 3>                                 m_memory_used{};
+        BoundedPool<VulkanBuffer, rhi::Buffer>             m_buffers;
+        BoundedPool<VulkanTexture, rhi::Texture>           m_textures;
+        BoundedPool<VulkanTextureView, rhi::TextureView>   m_views;
+        BoundedPool<VulkanSampler, rhi::Sampler>           m_samplers;
+        BoundedPool<VulkanShader, rhi::Shader>             m_shaders;
+        BoundedPool<VulkanPipeline, rhi::GraphicsPipeline> m_graphics_pipelines;
+        BoundedPool<VulkanPipeline, rhi::ComputePipeline>  m_compute_pipelines;
+        BoundedPool<VulkanSwapchain, rhi::Swapchain>       m_swapchains;
+        VulkanRetireQueue<RetiredBuffer>                   m_retired_buffers;
+        VulkanRetireQueue<RetiredTexture>                  m_retired_textures;
+        VulkanRetireQueue<RetiredView>                     m_retired_views;
+        VulkanRetireQueue<RetiredSampler>                  m_retired_samplers;
+        VulkanRetireQueue<VkPipeline>                      m_retired_graphics_pipelines;
+        VulkanRetireQueue<VkPipeline>                      m_retired_compute_pipelines;
+        Array<Notification>                                m_notifications;
+        Array<Notification>                                m_publishing; ///< Only used while publishing.
+        rhi::DeviceStats                                   m_stats;      ///< Last completed frame.
 
         // One list per recording slot and queue type. Each slot uses its own entries, so they need no lock.
         VulkanCommandBuffer*   m_command_buffers          = nullptr;

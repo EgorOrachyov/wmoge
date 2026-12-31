@@ -10,9 +10,10 @@
 #include "null/null_resources_internal.hpp"
 
 #include <wmoge/core/containers/array.hpp>
+#include <wmoge/core/containers/bounded_pool.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/rhi/backend/command_checker.hpp>
-#include <wmoge/rhi/backend/resource_pool.hpp>
+#include <wmoge/rhi/backend/index_table.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/null_device.hpp>
 
@@ -135,24 +136,24 @@ namespace wmoge::rhi {
         std::array<std::atomic<u64>, 3> m_timelines{};
         DeviceStats m_frame_stats; ///< Current frame. Used by the submitting thread, then by end_frame.
 
-        mutable std::mutex                                    m_mutex; ///< Protects everything below.
-        std::array<u64, 3>                                    m_memory_used{};
-        backend::ResourcePool<NullBuffer, Buffer>             m_buffers;
-        backend::ResourcePool<NullTexture, Texture>           m_textures;
-        backend::ResourcePool<NullTextureView, TextureView>   m_views;
-        backend::ResourcePool<NullSampler, Sampler>           m_samplers;
-        backend::ResourcePool<NullShader, Shader>             m_shaders;
-        backend::ResourcePool<NullPipeline, GraphicsPipeline> m_graphics_pipelines;
-        backend::ResourcePool<NullPipeline, ComputePipeline>  m_compute_pipelines;
-        backend::ResourcePool<NullSwapchain, Swapchain>       m_swapchains;
-        backend::IndexTable                                   m_sampled_table;
-        backend::IndexTable                                   m_sampler_table;
-        Array<RetiredBuffer>                                  m_retired_buffers;
-        Array<u64>                                            m_retired_textures; ///< Sizes in bytes.
-        Array<u32>          m_retired_views;    ///< Table slots, zero without the Sampled usage.
-        Array<u32>          m_retired_samplers; ///< Table slots.
-        Array<Notification> m_notifications;
-        Array<Notification> m_publishing; ///< Only used while publishing.
+        mutable std::mutex                          m_mutex; ///< Protects everything below.
+        std::array<u64, 3>                          m_memory_used{};
+        BoundedPool<NullBuffer, Buffer>             m_buffers;
+        BoundedPool<NullTexture, Texture>           m_textures;
+        BoundedPool<NullTextureView, TextureView>   m_views;
+        BoundedPool<NullSampler, Sampler>           m_samplers;
+        BoundedPool<NullShader, Shader>             m_shaders;
+        BoundedPool<NullPipeline, GraphicsPipeline> m_graphics_pipelines;
+        BoundedPool<NullPipeline, ComputePipeline>  m_compute_pipelines;
+        BoundedPool<NullSwapchain, Swapchain>       m_swapchains;
+        backend::IndexTable                         m_sampled_table;
+        backend::IndexTable                         m_sampler_table;
+        Array<RetiredBuffer>                        m_retired_buffers;
+        Array<u64>                                  m_retired_textures; ///< Sizes in bytes.
+        Array<u32>                                  m_retired_views; ///< Table slots, zero without the Sampled usage.
+        Array<u32>                                  m_retired_samplers; ///< Table slots.
+        Array<Notification>                         m_notifications;
+        Array<Notification>                         m_publishing; ///< Only used while publishing.
 
         BufferHandle m_frame_buffer;
         Span<byte>   m_frame_data;

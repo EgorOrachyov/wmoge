@@ -301,7 +301,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 
 ## Implementation and lifetime
 
-**Shared backend code.** Public headers under `include/wmoge/rhi/backend/`, in namespace `wmoge::rhi::backend`, contain what every backend needs: command checks with statistics, pipeline layouts, resource pools, debug names and GPU profiling. Only backends include them. Private files and types of a backend carry its name as a prefix, such as `vulkan_context.cpp` and `VulkanContext`.
+**Shared backend code.** Public headers under `include/wmoge/rhi/backend/`, in namespace `wmoge::rhi::backend`, contain what every backend needs: command checks with statistics, pipeline layouts, bindless index tables, debug names and GPU profiling. Only backends include them. Resources live in the [bounded pools](core.md#handles-and-typed-pools) of Core. Private files and types of a backend carry its name as a prefix, such as `vulkan_context.cpp` and `VulkanContext`.
 
 The Vulkan plugin loads all functions through `volk`. Vulkan-Headers are vendored beside it at the matching version, so building needs no Vulkan SDK. Only the plugin includes them. The Vulkan loader comes from the system, and its absence is an ordinary initialization failure.
 

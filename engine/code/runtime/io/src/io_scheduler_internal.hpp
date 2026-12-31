@@ -10,12 +10,10 @@
 #include "native_file_internal.hpp"
 
 #include <wmoge/core/config.hpp>
+#include <wmoge/core/containers/bounded_pool.hpp>
 #include <wmoge/core/containers/hash_map.hpp>
-#include <wmoge/core/containers/pool.hpp>
 #include <wmoge/core/fixed_string.hpp>
-#include <wmoge/core/memory/page_allocator.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
-#include <wmoge/core/optional.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
@@ -111,6 +109,7 @@ namespace wmoge::io::detail {
         IoScheduler(FileTable& files, SystemAllocator& allocator) noexcept
             : m_files(files),
               m_allocator(allocator),
+              m_requests(allocator),
               m_last_writes(allocator) {}
         ~IoScheduler();
 
@@ -170,24 +169,22 @@ namespace wmoge::io::detail {
     private:
         FileTable&       m_files;
         SystemAllocator& m_allocator;
-        PageAllocator    m_pages;
         IoThread*        m_threads             = nullptr;
         u32              m_thread_count        = 0;
         u32              m_constructed_threads = 0;
-        u32              m_max_requests        = 0;
 
-        mutable std::mutex                      m_mutex; ///< Never held during disk operations.
-        std::condition_variable                 m_wake;
-        Optional<Pool<RequestState, IoRequest>> m_requests;
-        HashMap<u64, RequestState*>             m_last_writes; ///< Newest replacement of each path.
-        std::array<Level, PRIORITY_COUNT>       m_levels;
-        RequestList                             m_cancelled; ///< Waiting for a thread to publish them.
-        u64                                     m_next_sequence = 0;
-        u32                                     m_sleeping      = 0;
-        u32                                     m_active_writes = 0;
-        u32                                     m_active_low    = 0;
-        bool                                    m_is_accepting  = false;
-        bool                                    m_is_stopping   = false;
+        mutable std::mutex                   m_mutex; ///< Never held during disk operations.
+        std::condition_variable              m_wake;
+        BoundedPool<RequestState, IoRequest> m_requests;
+        HashMap<u64, RequestState*>          m_last_writes; ///< Newest replacement of each path.
+        std::array<Level, PRIORITY_COUNT>    m_levels;
+        RequestList                          m_cancelled; ///< Waiting for a thread to publish them.
+        u64                                  m_next_sequence = 0;
+        u32                                  m_sleeping      = 0;
+        u32                                  m_active_writes = 0;
+        u32                                  m_active_low    = 0;
+        bool                                 m_is_accepting  = false;
+        bool                                 m_is_stopping   = false;
 
         u64                 m_byte_rate   = 0;
         f64                 m_byte_budget = 0.0; ///< Negative after a large request.

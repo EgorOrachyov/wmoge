@@ -9,7 +9,6 @@
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/linear_allocator.hpp>
-#include <wmoge/core/optional.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/di/service_binding.hpp>
 
@@ -224,7 +223,7 @@ namespace wmoge::di {
         Array<detail::Root>              m_roots;
         Array<detail::RegistrationError> m_errors;
         void*                            m_value_storage = nullptr;
-        Optional<LinearAllocator>        m_values;
+        LinearAllocator                  m_values;
         usize                            m_dropped_errors = 0;
         bool                             m_over_capacity  = false;
         bool                             m_sealed         = false;

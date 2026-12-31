@@ -22,7 +22,6 @@ namespace wmoge::io::detail {
 
     namespace {
 
-        constexpr usize REQUEST_PAGE_SIZE = 64 * 1'024;
         constexpr usize THREAD_STACK_SIZE = 256 * 1'024;
         constexpr u32   MIN_THREADS       = 2;
         constexpr u32   MAX_THREADS       = 64;
@@ -81,13 +80,10 @@ namespace wmoge::io::detail {
         {
             const std::lock_guard lock(m_mutex);
             m_is_accepting = false;
-            static_cast<void>(WG_ENSURE(
-                !m_requests || m_requests->empty(),
-                "Drain completion queues before shutting down asynchronous IO"
-            ));
-            if (m_requests) {
-                m_requests->for_each([&](IoRequestHandle, RequestState& request) { cancel_waiting(request); });
-            }
+            static_cast<void>(
+                WG_ENSURE(m_requests.empty(), "Drain completion queues before shutting down asynchronous IO")
+            );
+            m_requests.for_each([&](IoRequestHandle, RequestState& request) { cancel_waiting(request); });
 
             m_is_stopping = true;
         }
@@ -108,21 +104,10 @@ namespace wmoge::io::detail {
             return StatusCode::InvalidArgument;
         }
 
-        constexpr usize SLOT_SIZE = sizeof(RequestState) + sizeof(wmoge::detail::SlotInfo);
-        constexpr usize PER_PAGE  = (REQUEST_PAGE_SIZE - alignof(RequestState)) / SLOT_SIZE;
-        const usize     pages     = (desc.max_requests - 1) / PER_PAGE + 1;
-        WG_TRY(m_pages.initialize({
-            .page_size     = REQUEST_PAGE_SIZE,
-            .initial_pages = pages,
-            .max_pages     = pages,
-            .domain        = m_allocator.get_domain(),
-        }));
-        m_requests.emplace(m_pages, m_allocator);
-        WG_TRY(m_requests->try_reserve(desc.max_requests, WG_ALLOC_META("io request pool")));
+        WG_TRY(m_requests.try_reserve(desc.max_requests, WG_ALLOC_META("io request pool")));
         WG_TRY(m_last_writes.try_reserve(desc.max_requests, WG_ALLOC_META("io write order")));
-        m_max_requests = desc.max_requests;
-        m_byte_rate    = desc.byte_rate;
-        m_budget_time  = platform::Clock::now();
+        m_byte_rate   = desc.byte_rate;
+        m_budget_time = platform::Clock::now();
         refill_budget();
         reset_stats();
 
@@ -174,7 +159,7 @@ namespace wmoge::io::detail {
                 return StatusCode::Cancelled;
             }
 
-            if (descs.size() > m_max_requests - m_requests->size()) {
+            if (descs.size() > m_requests.available()) {
                 return StatusCode::OutOfCapacity;
             }
 
@@ -182,8 +167,8 @@ namespace wmoge::io::detail {
             RequestList accepted;
             Status      status;
             for (usize i = 0; i < descs.size() && status.is_ok(); ++i) {
-                const IoRequestHandle handle  = m_requests->emplace();
-                RequestState&         request = m_requests->get(handle);
+                const IoRequestHandle handle  = m_requests.emplace();
+                RequestState&         request = m_requests.get(handle);
                 request.handle                = handle;
                 request.queue                 = queue;
                 request.user_data             = descs[i].user_data;
@@ -201,7 +186,7 @@ namespace wmoge::io::detail {
                 while (RequestState* const request = accepted.front()) {
                     accepted.remove(*request);
                     release_resources(*request);
-                    m_requests->destroy(request->handle);
+                    m_requests.destroy(request->handle);
                 }
 
                 return status;
@@ -240,7 +225,7 @@ namespace wmoge::io::detail {
     void IoScheduler::cancel(IoRequestHandle handle) noexcept {
         {
             const std::lock_guard lock(m_mutex);
-            RequestState* const   request = m_requests->find(handle);
+            RequestState* const   request = m_requests.find(handle);
             if (!request) {
                 return;
             }
@@ -254,7 +239,7 @@ namespace wmoge::io::detail {
     void IoScheduler::cancel_all(const CompletionQueue* queue) noexcept {
         {
             const std::lock_guard lock(m_mutex);
-            m_requests->for_each([&](IoRequestHandle, RequestState& request) {
+            m_requests.for_each([&](IoRequestHandle, RequestState& request) {
                 if (request.queue == queue) {
                     cancel_waiting(request);
                 }
@@ -268,7 +253,7 @@ namespace wmoge::io::detail {
         WG_VERIFY(static_cast<usize>(priority) < PRIORITY_COUNT);
         {
             const std::lock_guard lock(m_mutex);
-            RequestState* const   request = m_requests->find(handle);
+            RequestState* const   request = m_requests.find(handle);
             if (!request || request->priority == priority) {
                 return;
             }
@@ -561,12 +546,12 @@ namespace wmoge::io::detail {
         --stats.queue_depth;
         stats.latency += latency;
         stats.max_latency = std::max(stats.max_latency, latency);
-        WG_PROFILE_VALUE("io queue depth", m_requests->size() - 1);
+        WG_PROFILE_VALUE("io queue depth", m_requests.size() - 1);
         WG_PROFILE_VALUE("io bytes read", m_stats.bytes_read);
 #endif
 
         release_resources(request);
-        m_requests->destroy(request.handle);
+        m_requests.destroy(request.handle);
 
         lock.unlock();
         queue->publish(completion);

@@ -168,8 +168,8 @@ namespace wmoge::shader_tools {
             return "cannot load " + to_utf8(file) + ". Compiling shaders needs " + required;
         }
 
-        m_library.emplace(std::move(library).value());
-        m_create = m_library->find_symbol("DxcCreateInstance");
+        m_library = std::move(library).value();
+        m_create  = m_library.find_symbol("DxcCreateInstance");
         if (m_create == nullptr) {
             return to_utf8(file) + " is not DXC";
         }

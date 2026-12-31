@@ -156,9 +156,9 @@ namespace wmoge::rhi_vulkan {
             return info;
         }
 
-        template<typename ResourcePool>
-        void report_leaks_in(ResourcePool& pool, [[maybe_unused]] StringView type) noexcept {
-            pool->for_each([&](auto, [[maybe_unused]] const auto& resource) {
+        template<typename Pool>
+        void report_leaks_in(const Pool& pool, [[maybe_unused]] StringView type) noexcept {
+            pool.for_each([&](auto, [[maybe_unused]] const auto& resource) {
                 WG_LOG_WARNING(LOG_RHI_VULKAN, "Leaked {} '{}'", type, resource.name.view());
             });
         }
@@ -175,6 +175,14 @@ namespace wmoge::rhi_vulkan {
           m_present_indices(m_allocator),
           m_present_results(m_allocator),
           m_presented(m_allocator),
+          m_buffers(m_allocator),
+          m_textures(m_allocator),
+          m_views(m_allocator),
+          m_samplers(m_allocator),
+          m_shaders(m_allocator),
+          m_graphics_pipelines(m_allocator),
+          m_compute_pipelines(m_allocator),
+          m_swapchains(m_allocator),
           m_retired_buffers(m_allocator),
           m_retired_textures(m_allocator),
           m_retired_views(m_allocator),
@@ -246,10 +254,8 @@ namespace wmoge::rhi_vulkan {
             {
                 const std::lock_guard lock(m_mutex);
                 release_retired(std::numeric_limits<u64>::max());
-                if (m_swapchains.is_initialized()) {
-                    report_leaks();
-                    release_resources();
-                }
+                report_leaks();
+                release_resources();
             }
 
             for (u32 i = 0; i < m_set_allocator_count; ++i) {
@@ -283,14 +289,14 @@ namespace wmoge::rhi_vulkan {
         m_set_allocator_count  = 0;
         m_command_pools.clear();
 
-        m_buffers.shutdown();
-        m_textures.shutdown();
-        m_views.shutdown();
-        m_samplers.shutdown();
-        m_shaders.shutdown();
-        m_graphics_pipelines.shutdown();
-        m_compute_pipelines.shutdown();
-        m_swapchains.shutdown();
+        m_buffers.release();
+        m_textures.release();
+        m_views.release();
+        m_samplers.release();
+        m_shaders.release();
+        m_graphics_pipelines.release();
+        m_compute_pipelines.release();
+        m_swapchains.release();
         m_is_initialized = false;
     }
 
@@ -364,8 +370,8 @@ namespace wmoge::rhi_vulkan {
         m_context.set_name(VK_OBJECT_TYPE_BUFFER, to_object(buffer.handle), desc.name.view());
         {
             const std::lock_guard lock(m_mutex);
-            if (m_buffers.has_space(m_retired_buffers.size())) {
-                return m_buffers->emplace(buffer);
+            if (m_buffers.available() > m_retired_buffers.size()) {
+                return m_buffers.emplace(buffer);
             }
         }
 
@@ -392,7 +398,7 @@ namespace wmoge::rhi_vulkan {
         Status      status = create_native_views(texture, desc.type, rhi::resolve({}, desc), desc.name.view(), views);
         if (status) {
             const std::lock_guard lock(m_mutex);
-            if (m_textures.has_space(m_retired_textures.size()) && has_view_space(desc.usage)) {
+            if (m_textures.available() > m_retired_textures.size() && has_view_space(desc.usage)) {
                 return add_texture(texture, views);
             }
 
@@ -475,9 +481,9 @@ namespace wmoge::rhi_vulkan {
         m_context.set_name(VK_OBJECT_TYPE_SAMPLER, to_object(sampler.handle), desc.name.view());
         {
             const std::lock_guard lock(m_mutex);
-            if (m_samplers.has_space(m_retired_samplers.size()) && m_bindless.has_sampler_space()) {
+            if (m_samplers.available() > m_retired_samplers.size() && m_bindless.has_sampler_space()) {
                 sampler.index = m_bindless.add_sampler(sampler.handle);
-                return m_samplers->emplace(sampler);
+                return m_samplers.emplace(sampler);
             }
         }
 
@@ -506,7 +512,7 @@ namespace wmoge::rhi_vulkan {
         m_context.set_name(VK_OBJECT_TYPE_SHADER_MODULE, to_object(native.value()), desc.name.view());
         {
             const std::lock_guard lock(m_mutex);
-            if (m_shaders.has_space()) {
+            if (!m_shaders.full()) {
                 VulkanShader shader{
                     .name   = rhi::backend::ResourceName(desc.name),
                     .stage  = desc.stage,
@@ -514,7 +520,7 @@ namespace wmoge::rhi_vulkan {
                     .handle = native.value(),
                 };
                 shader.entry_point.assign(desc.entry_point);
-                return m_shaders->emplace(shader);
+                return m_shaders.emplace(shader);
             }
         }
 
@@ -537,8 +543,8 @@ namespace wmoge::rhi_vulkan {
         }
 
         const bool                is_mesh  = !desc.mesh_shader.is_null();
-        const VulkanShader&       geometry = m_shaders->get(is_mesh ? desc.mesh_shader : desc.vertex_shader);
-        const VulkanShader* const pixel    = desc.pixel_shader ? &m_shaders->get(desc.pixel_shader) : nullptr;
+        const VulkanShader&       geometry = m_shaders.get(is_mesh ? desc.mesh_shader : desc.vertex_shader);
+        const VulkanShader* const pixel    = desc.pixel_shader ? &m_shaders.get(desc.pixel_shader) : nullptr;
 
         VulkanPipeline pipeline{
             .name = rhi::backend::ResourceName(desc.name),
@@ -674,8 +680,8 @@ namespace wmoge::rhi_vulkan {
         m_context.set_name(VK_OBJECT_TYPE_PIPELINE, to_object(pipeline.handle), desc.name.view());
         {
             const std::lock_guard lock(m_mutex);
-            if (m_graphics_pipelines.has_space(m_retired_graphics_pipelines.size())) {
-                return m_graphics_pipelines->emplace(pipeline);
+            if (m_graphics_pipelines.available() > m_retired_graphics_pipelines.size()) {
+                return m_graphics_pipelines.emplace(pipeline);
             }
         }
 
@@ -689,7 +695,7 @@ namespace wmoge::rhi_vulkan {
             return StatusCode::DeviceLost;
         }
 
-        const VulkanShader& shader = m_shaders->get(desc.shader);
+        const VulkanShader& shader = m_shaders.get(desc.shader);
         if (shader.stage != rhi::ShaderStage::Compute) {
             WG_LOG_ERROR(LOG_RHI_VULKAN, "Compute pipeline '{}' needs a compute shader", desc.name.view());
             return StatusCode::InvalidArgument;
@@ -730,8 +736,8 @@ namespace wmoge::rhi_vulkan {
         m_context.set_name(VK_OBJECT_TYPE_PIPELINE, to_object(pipeline.handle), desc.name.view());
         {
             const std::lock_guard lock(m_mutex);
-            if (m_compute_pipelines.has_space(m_retired_compute_pipelines.size())) {
-                return m_compute_pipelines->emplace(pipeline);
+            if (m_compute_pipelines.available() > m_retired_compute_pipelines.size()) {
+                return m_compute_pipelines.emplace(pipeline);
             }
         }
 
@@ -741,23 +747,23 @@ namespace wmoge::rhi_vulkan {
 
     void VulkanDevice::destroy(rhi::BufferHandle buffer) noexcept {
         const std::lock_guard lock(m_mutex);
-        const VulkanBuffer&   state = m_buffers->get(buffer);
+        const VulkanBuffer&   state = m_buffers.get(buffer);
         m_retired_buffers.push(
             m_frame_number,
             {.handle = state.handle, .allocation = state.allocation, .charge = state.charge, .memory = state.memory}
         );
-        m_buffers->destroy(buffer);
+        m_buffers.destroy(buffer);
     }
 
     void VulkanDevice::destroy(rhi::TextureHandle texture) noexcept {
         const std::lock_guard lock(m_mutex);
-        const VulkanTexture&  state = m_textures->get(texture);
+        const VulkanTexture&  state = m_textures.get(texture);
         WG_VERIFY(!state.is_swapchain, "The swapchain owns its images");
         for (rhi::TextureViewHandle view = state.first_view; view;) {
-            const VulkanTextureView&     current = m_views->get(view);
+            const VulkanTextureView&     current = m_views.get(view);
             const rhi::TextureViewHandle next    = current.next;
             m_retired_views.push(m_frame_number, {.native = current.native, .sampled_index = current.sampled_index});
-            m_views->destroy(view);
+            m_views.destroy(view);
             view = next;
         }
 
@@ -765,47 +771,47 @@ namespace wmoge::rhi_vulkan {
             m_frame_number,
             {.handle = state.handle, .allocation = state.allocation, .charge = state.charge}
         );
-        m_textures->destroy(texture);
+        m_textures.destroy(texture);
     }
 
     void VulkanDevice::destroy(rhi::TextureViewHandle view) noexcept {
         const std::lock_guard    lock(m_mutex);
-        const VulkanTextureView& state   = m_views->get(view);
-        VulkanTexture&           texture = m_textures->get(state.texture);
+        const VulkanTextureView& state   = m_views.get(view);
+        VulkanTexture&           texture = m_textures.get(state.texture);
         WG_VERIFY(texture.default_view != view, "The default view belongs to the texture");
         if (state.next) {
-            m_views->get(state.next).previous = state.previous;
+            m_views.get(state.next).previous = state.previous;
         }
 
-        (state.previous ? m_views->get(state.previous).next : texture.first_view) = state.next;
+        (state.previous ? m_views.get(state.previous).next : texture.first_view) = state.next;
         m_retired_views.push(m_frame_number, {.native = state.native, .sampled_index = state.sampled_index});
-        m_views->destroy(view);
+        m_views.destroy(view);
     }
 
     void VulkanDevice::destroy(rhi::SamplerHandle sampler) noexcept {
         const std::lock_guard lock(m_mutex);
-        const VulkanSampler&  state = m_samplers->get(sampler);
+        const VulkanSampler&  state = m_samplers.get(sampler);
         m_retired_samplers.push(m_frame_number, {.handle = state.handle, .index = state.index});
-        m_samplers->destroy(sampler);
+        m_samplers.destroy(sampler);
     }
 
     void VulkanDevice::destroy(rhi::ShaderHandle shader) noexcept {
         const std::lock_guard lock(m_mutex);
         m_context.get_table()
-            .vkDestroyShaderModule(m_context.get_device(), m_shaders->get(shader).handle, m_context.get_callbacks());
-        m_shaders->destroy(shader);
+            .vkDestroyShaderModule(m_context.get_device(), m_shaders.get(shader).handle, m_context.get_callbacks());
+        m_shaders.destroy(shader);
     }
 
     void VulkanDevice::destroy(rhi::GraphicsPipelineHandle pipeline) noexcept {
         const std::lock_guard lock(m_mutex);
-        m_retired_graphics_pipelines.push(m_frame_number, m_graphics_pipelines->get(pipeline).handle);
-        m_graphics_pipelines->destroy(pipeline);
+        m_retired_graphics_pipelines.push(m_frame_number, m_graphics_pipelines.get(pipeline).handle);
+        m_graphics_pipelines.destroy(pipeline);
     }
 
     void VulkanDevice::destroy(rhi::ComputePipelineHandle pipeline) noexcept {
         const std::lock_guard lock(m_mutex);
-        m_retired_compute_pipelines.push(m_frame_number, m_compute_pipelines->get(pipeline).handle);
-        m_compute_pipelines->destroy(pipeline);
+        m_retired_compute_pipelines.push(m_frame_number, m_compute_pipelines.get(pipeline).handle);
+        m_compute_pipelines.destroy(pipeline);
     }
 
     rhi::TextureViewHandle VulkanDevice::get_default_view(rhi::TextureHandle texture) const noexcept {
@@ -912,7 +918,7 @@ namespace wmoge::rhi_vulkan {
             }
         }
 
-        m_swapchains->for_each([&](rhi::SwapchainHandle, VulkanSwapchain& swapchain) {
+        m_swapchains.for_each([&](rhi::SwapchainHandle, VulkanSwapchain& swapchain) {
             WG_ASSERT(
                 !swapchain.is_acquired || m_has_failed_submission || is_lost(),
                 "Present every acquired image before the frame ends"
@@ -1016,7 +1022,7 @@ namespace wmoge::rhi_vulkan {
         m_wait_infos.clear();
         for (const rhi::SwapchainHandle handle : desc.swapchains) {
             WG_ASSERT(
-                m_swapchains->get(handle).is_acquired || is_lost(),
+                m_swapchains.get(handle).is_acquired || is_lost(),
                 "Acquire the swapchain before rendering to it"
             );
         }
@@ -1050,7 +1056,7 @@ namespace wmoge::rhi_vulkan {
         }
 
         for (const rhi::SwapchainHandle handle : desc.swapchains) {
-            const VulkanSwapchain& swapchain = m_swapchains->get(handle);
+            const VulkanSwapchain& swapchain = m_swapchains.get(handle);
             if (swapchain.pending_wait != VK_NULL_HANDLE) {
                 m_wait_infos.push_back(make_semaphore_info(swapchain.pending_wait, 0, SWAPCHAIN_STAGES));
             }
@@ -1083,7 +1089,7 @@ namespace wmoge::rhi_vulkan {
         m_submitted[index].store(value, std::memory_order_release);
         m_frame_values[m_frame_slot][index] = value;
         for (const rhi::SwapchainHandle handle : desc.swapchains) {
-            VulkanSwapchain& swapchain = m_swapchains->get(handle);
+            VulkanSwapchain& swapchain = m_swapchains.get(handle);
             swapchain.pending_wait     = VK_NULL_HANDLE;
             swapchain.is_rendered      = true;
         }
@@ -1159,7 +1165,7 @@ namespace wmoge::rhi_vulkan {
             return status;
         }
 
-        if (!m_swapchains.has_space()) {
+        if (m_swapchains.full()) {
             return StatusCode::OutOfCapacity;
         }
 
@@ -1183,23 +1189,23 @@ namespace wmoge::rhi_vulkan {
         }
 
         const std::lock_guard lock(m_mutex);
-        return m_swapchains->emplace(swapchain);
+        return m_swapchains.emplace(swapchain);
     }
 
     void VulkanDevice::destroy(rhi::SwapchainHandle swapchain) noexcept {
         WG_VERIFY(is_main_thread() && !m_is_in_frame, "Destroy swapchains on the main thread outside a frame");
-        VulkanSwapchain& state = m_swapchains->get(swapchain);
+        VulkanSwapchain& state = m_swapchains.get(swapchain);
         static_cast<void>(wait_for_swapchain(state));
 
         const std::lock_guard lock(m_mutex);
         destroy_native(state);
-        m_swapchains->destroy(swapchain);
+        m_swapchains.destroy(swapchain);
     }
 
     Status VulkanDevice::resize(rhi::SwapchainHandle swapchain, u32 width, u32 height) noexcept {
         WG_PROFILE_SCOPE("resize swapchain");
         WG_VERIFY(is_main_thread(), "Resize swapchains on the main thread");
-        VulkanSwapchain& state = m_swapchains->get(swapchain);
+        VulkanSwapchain& state = m_swapchains.get(swapchain);
         if (is_lost()) {
             return StatusCode::DeviceLost;
         }
@@ -1231,13 +1237,13 @@ namespace wmoge::rhi_vulkan {
     }
 
     rhi::SwapchainInfo VulkanDevice::get_swapchain_info(rhi::SwapchainHandle swapchain) const noexcept {
-        return m_swapchains->get(swapchain).info;
+        return m_swapchains.get(swapchain).info;
     }
 
     Result<rhi::SwapchainImage> VulkanDevice::acquire(rhi::SwapchainHandle swapchain) noexcept {
         WG_PROFILE_SCOPE("acquire swapchain image");
         WG_VERIFY(is_main_thread() && m_is_in_frame, "Acquire images on the main thread during a frame");
-        VulkanSwapchain& state = m_swapchains->get(swapchain);
+        VulkanSwapchain& state = m_swapchains.get(swapchain);
         if (is_lost()) {
             return StatusCode::DeviceLost;
         }
@@ -1291,7 +1297,7 @@ namespace wmoge::rhi_vulkan {
         m_present_results.clear();
         m_presented.clear();
         for (const rhi::SwapchainHandle handle : swapchains) {
-            VulkanSwapchain& swapchain = m_swapchains->get(handle);
+            VulkanSwapchain& swapchain = m_swapchains.get(handle);
             WG_VERIFY(swapchain.is_acquired, "Acquire the image before presenting it");
             if (!swapchain.is_rendered && m_has_failed_submission) {
                 continue; // The image has no contents. Ending the frame marks the swapchain as outdated.
@@ -1406,20 +1412,20 @@ namespace wmoge::rhi_vulkan {
     }
 
     void VulkanDevice::verify(rhi::SamplerHandle sampler) const noexcept {
-        WG_VERIFY(m_samplers->is_valid(sampler), "Stale sampler handle");
+        WG_VERIFY(m_samplers.is_valid(sampler), "Stale sampler handle");
     }
 
     Status VulkanDevice::initialize_pools(const rhi::DeviceDesc& desc) noexcept {
         const rhi::ResourceLimits& limits = desc.limits;
         const AllocationMeta       meta   = WG_ALLOC_META("vulkan resources");
-        WG_TRY(m_buffers.initialize(m_allocator, limits.buffers, meta));
-        WG_TRY(m_textures.initialize(m_allocator, limits.textures, meta));
-        WG_TRY(m_views.initialize(m_allocator, limits.texture_views, meta));
-        WG_TRY(m_samplers.initialize(m_allocator, limits.samplers, meta));
-        WG_TRY(m_shaders.initialize(m_allocator, limits.shaders, meta));
-        WG_TRY(m_graphics_pipelines.initialize(m_allocator, limits.graphics_pipelines, meta));
-        WG_TRY(m_compute_pipelines.initialize(m_allocator, limits.compute_pipelines, meta));
-        WG_TRY(m_swapchains.initialize(m_allocator, limits.swapchains, meta));
+        WG_TRY(m_buffers.try_reserve(limits.buffers, meta));
+        WG_TRY(m_textures.try_reserve(limits.textures, meta));
+        WG_TRY(m_views.try_reserve(limits.texture_views, meta));
+        WG_TRY(m_samplers.try_reserve(limits.samplers, meta));
+        WG_TRY(m_shaders.try_reserve(limits.shaders, meta));
+        WG_TRY(m_graphics_pipelines.try_reserve(limits.graphics_pipelines, meta));
+        WG_TRY(m_compute_pipelines.try_reserve(limits.compute_pipelines, meta));
+        WG_TRY(m_swapchains.try_reserve(limits.swapchains, meta));
         WG_TRY(m_retired_buffers.initialize(limits.buffers, meta));
         WG_TRY(m_retired_textures.initialize(limits.textures, meta));
         WG_TRY(m_retired_views.initialize(limits.texture_views, meta));
@@ -1580,24 +1586,24 @@ namespace wmoge::rhi_vulkan {
         const VolkDeviceTable&       vk        = m_context.get_table();
         const VkDevice               device    = m_context.get_device();
         const VkAllocationCallbacks* callbacks = m_context.get_callbacks();
-        m_swapchains->for_each([&](rhi::SwapchainHandle, VulkanSwapchain& swapchain) { destroy_native(swapchain); });
-        m_views->for_each([&](rhi::TextureViewHandle, const VulkanTextureView& view) { destroy_native(view.native); });
-        m_textures->for_each([&](rhi::TextureHandle, const VulkanTexture& texture) {
+        m_swapchains.for_each([&](rhi::SwapchainHandle, VulkanSwapchain& swapchain) { destroy_native(swapchain); });
+        m_views.for_each([&](rhi::TextureViewHandle, const VulkanTextureView& view) { destroy_native(view.native); });
+        m_textures.for_each([&](rhi::TextureHandle, const VulkanTexture& texture) {
             vmaDestroyImage(m_context.get_memory(), texture.handle, texture.allocation);
         });
-        m_buffers->for_each([&](rhi::BufferHandle, const VulkanBuffer& buffer) {
+        m_buffers.for_each([&](rhi::BufferHandle, const VulkanBuffer& buffer) {
             vmaDestroyBuffer(m_context.get_memory(), buffer.handle, buffer.allocation);
         });
-        m_samplers->for_each([&](rhi::SamplerHandle, const VulkanSampler& sampler) {
+        m_samplers.for_each([&](rhi::SamplerHandle, const VulkanSampler& sampler) {
             vk.vkDestroySampler(device, sampler.handle, callbacks);
         });
-        m_shaders->for_each([&](rhi::ShaderHandle, const VulkanShader& shader) {
+        m_shaders.for_each([&](rhi::ShaderHandle, const VulkanShader& shader) {
             vk.vkDestroyShaderModule(device, shader.handle, callbacks);
         });
-        m_graphics_pipelines->for_each([&](rhi::GraphicsPipelineHandle, const VulkanPipeline& pipeline) {
+        m_graphics_pipelines.for_each([&](rhi::GraphicsPipelineHandle, const VulkanPipeline& pipeline) {
             vk.vkDestroyPipeline(device, pipeline.handle, callbacks);
         });
-        m_compute_pipelines->for_each([&](rhi::ComputePipelineHandle, const VulkanPipeline& pipeline) {
+        m_compute_pipelines.for_each([&](rhi::ComputePipelineHandle, const VulkanPipeline& pipeline) {
             vk.vkDestroyPipeline(device, pipeline.handle, callbacks);
         });
     }
@@ -1609,7 +1615,7 @@ namespace wmoge::rhi_vulkan {
         report_leaks_in(m_graphics_pipelines, "graphics pipeline");
         report_leaks_in(m_compute_pipelines, "compute pipeline");
         report_leaks_in(m_swapchains, "swapchain");
-        m_textures->for_each([](rhi::TextureHandle, const VulkanTexture& texture) {
+        m_textures.for_each([](rhi::TextureHandle, const VulkanTexture& texture) {
             if (!texture.is_swapchain) {
                 WG_LOG_WARNING(LOG_RHI_VULKAN, "Leaked texture '{}'", texture.name.view());
             }
@@ -1759,8 +1765,8 @@ namespace wmoge::rhi_vulkan {
     }
 
     rhi::TextureHandle VulkanDevice::add_texture(const VulkanTexture& texture, const NativeViews& views) noexcept {
-        const rhi::TextureHandle handle      = m_textures->emplace(texture);
-        m_textures->get(handle).default_view = add_view(handle, rhi::resolve({}, texture.desc), views);
+        const rhi::TextureHandle handle     = m_textures.emplace(texture);
+        m_textures.get(handle).default_view = add_view(handle, rhi::resolve({}, texture.desc), views);
         return handle;
     }
 
@@ -1769,8 +1775,8 @@ namespace wmoge::rhi_vulkan {
         const rhi::TextureRange& range,
         const NativeViews&       views
     ) noexcept {
-        VulkanTexture&               owner = m_textures->get(texture);
-        const rhi::TextureViewHandle view  = m_views->emplace(
+        VulkanTexture&               owner = m_textures.get(texture);
+        const rhi::TextureViewHandle view  = m_views.emplace(
             VulkanTextureView{
                 .texture     = texture,
                 .range       = range,
@@ -1782,7 +1788,7 @@ namespace wmoge::rhi_vulkan {
             }
         );
         if (owner.first_view) {
-            m_views->get(owner.first_view).previous = view;
+            m_views.get(owner.first_view).previous = view;
         }
 
         owner.first_view = view;
@@ -1790,7 +1796,7 @@ namespace wmoge::rhi_vulkan {
     }
 
     bool VulkanDevice::has_view_space(Flags<rhi::TextureUsage> usage) const noexcept {
-        return m_views.has_space(m_retired_views.size())
+        return m_views.available() > m_retired_views.size()
                && (!usage.has(rhi::TextureUsage::Sampled) || m_bindless.has_texture_space());
     }
 
@@ -2138,7 +2144,7 @@ namespace wmoge::rhi_vulkan {
             ));
             {
                 const std::lock_guard lock(m_mutex);
-                if (m_textures.has_space(m_retired_textures.size()) && has_view_space(usage)) {
+                if (m_textures.available() > m_retired_textures.size() && has_view_space(usage)) {
                     swapchain.images.push_back(add_texture(texture, views));
                     views = {};
                 }
@@ -2157,15 +2163,15 @@ namespace wmoge::rhi_vulkan {
 
     void VulkanDevice::remove_images(VulkanSwapchain& swapchain) noexcept {
         for (const rhi::TextureHandle texture : swapchain.images) {
-            for (rhi::TextureViewHandle view = m_textures->get(texture).first_view; view;) {
-                const VulkanTextureView&     current = m_views->get(view);
+            for (rhi::TextureViewHandle view = m_textures.get(texture).first_view; view;) {
+                const VulkanTextureView&     current = m_views.get(view);
                 const rhi::TextureViewHandle next    = current.next;
                 destroy_native(current.native);
-                m_views->destroy(view);
+                m_views.destroy(view);
                 view = next;
             }
 
-            m_textures->destroy(texture);
+            m_textures.destroy(texture);
         }
 
         for (const VkSemaphore semaphore : swapchain.present_semaphores) {

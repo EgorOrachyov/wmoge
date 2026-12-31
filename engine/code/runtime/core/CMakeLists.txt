@@ -17,6 +17,7 @@ wmoge_add_module(
         include/wmoge/core/containers/array.hpp
         include/wmoge/core/containers/array_buffer.hpp
         include/wmoge/core/containers/array_range.hpp
+        include/wmoge/core/containers/bounded_pool.hpp
         include/wmoge/core/containers/completion_queue.hpp
         include/wmoge/core/containers/fixed_array.hpp
         include/wmoge/core/containers/fixed_pool.hpp

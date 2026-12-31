@@ -89,8 +89,8 @@ namespace wmoge::rhi::detail {
 
     UploadQueue::~UploadQueue() {
         cancel_all(nullptr);
-        if (m_blocks.is_initialized() && !m_blocks->empty()) {
-            WG_LOG_WARNING(LOG_RHI, "{} staging blocks were neither submitted nor cancelled", m_blocks->size());
+        if (!m_blocks.empty()) {
+            WG_LOG_WARNING(LOG_RHI, "{} staging blocks were neither submitted nor cancelled", m_blocks.size());
         }
 
         if (m_staging) {
@@ -104,7 +104,7 @@ namespace wmoge::rhi::detail {
         }
 
         const AllocationMeta meta = WG_ALLOC_META("rhi uploads");
-        WG_TRY(m_blocks.initialize(m_allocator, desc.max_uploads, meta));
+        WG_TRY(m_blocks.try_reserve(desc.max_uploads, meta));
         WG_TRY(m_ranges.try_reserve(desc.max_uploads, meta));
         WG_TRY(m_queued.try_reserve(desc.max_uploads, meta));
         WG_TRY(m_recording.try_reserve(desc.max_uploads, meta));
@@ -133,7 +133,7 @@ namespace wmoge::rhi::detail {
 
         const u64             reserved = (size + STAGING_ALIGNMENT - 1) & ~(STAGING_ALIGNMENT - 1);
         const std::lock_guard lock(m_mutex);
-        if (!m_blocks.has_space()) {
+        if (m_blocks.full()) {
             return StatusCode::OutOfCapacity;
         }
 
@@ -154,7 +154,7 @@ namespace wmoge::rhi::detail {
         m_ranges.push_back({.offset = offset, .size = reserved});
         std::rotate(m_ranges.begin() + static_cast<isize>(position), m_ranges.end() - 1, m_ranges.end());
         return StagingBlock{
-            .handle = m_blocks->emplace(Block{.offset = offset, .size = size}),
+            .handle = m_blocks.emplace(Block{.offset = offset, .size = size}),
             .data   = m_data.subspan(static_cast<usize>(offset), static_cast<usize>(size)),
         };
     }
@@ -206,7 +206,7 @@ namespace wmoge::rhi::detail {
 
     void UploadQueue::cancel(StagingHandle block) noexcept {
         const std::lock_guard lock(m_mutex);
-        WG_VERIFY(!m_blocks->get(block).is_submitted, "The block was already submitted");
+        WG_VERIFY(!m_blocks.get(block).is_submitted, "The block was already submitted");
         release(block);
     }
 
@@ -280,7 +280,7 @@ namespace wmoge::rhi::detail {
 #if WG_ENABLE_STATS
         const std::lock_guard lock(m_mutex);
         UploaderStats         stats = m_stats;
-        stats.block_count           = static_cast<u32>(m_blocks->size());
+        stats.block_count           = static_cast<u32>(m_blocks.size());
         return stats;
 #else
         return {};
@@ -297,7 +297,7 @@ namespace wmoge::rhi::detail {
         }
 
         const std::lock_guard lock(m_mutex);
-        Block&                block = m_blocks->get(upload.block);
+        Block&                block = m_blocks.get(upload.block);
         WG_VERIFY(!block.is_submitted, "The block was already submitted");
         if (used_size > block.size) {
             return StatusCode::InvalidArgument;
@@ -314,20 +314,20 @@ namespace wmoge::rhi::detail {
     }
 
     void UploadQueue::release(StagingHandle block) noexcept {
-        const u64  offset = m_blocks->get(block).offset;
+        const u64  offset = m_blocks.get(block).offset;
         const auto range  = std::ranges::lower_bound(m_ranges, offset, {}, &Range::offset);
 #if WG_ENABLE_STATS
         m_stats.staging_used -= range->size;
 #endif
         m_ranges.remove_at(static_cast<usize>(range - m_ranges.begin()));
-        m_blocks->destroy(block);
+        m_blocks.destroy(block);
     }
 
     void UploadQueue::count_uploaded() noexcept {
 #if WG_ENABLE_STATS
         const std::lock_guard lock(m_mutex);
         for (const Upload& upload : m_recording) {
-            m_stats.uploaded_bytes += m_blocks->get(upload.block).size;
+            m_stats.uploaded_bytes += m_blocks.get(upload.block).size;
         }
 #endif
     }

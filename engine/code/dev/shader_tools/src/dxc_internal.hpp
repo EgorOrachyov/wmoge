@@ -6,7 +6,6 @@
 
 #pragma once
 
-#include <wmoge/core/optional.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/platform/dynamic_library.hpp>
 
@@ -51,9 +50,9 @@ namespace wmoge::shader_tools {
         [[nodiscard]] std::string query_version();
 
     private:
-        Optional<platform::DynamicLibrary> m_library;
-        void*                              m_create = nullptr;
-        std::string                        m_version;
+        platform::DynamicLibrary m_library;
+        void*                    m_create = nullptr;
+        std::string              m_version;
     };
 
 } // namespace wmoge::shader_tools

@@ -8,11 +8,9 @@
 
 #include "native_file_internal.hpp"
 
-#include <wmoge/core/containers/pool.hpp>
+#include <wmoge/core/containers/bounded_pool.hpp>
 #include <wmoge/core/fixed_string.hpp>
-#include <wmoge/core/memory/page_allocator.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
-#include <wmoge/core/optional.hpp>
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/status.hpp>
@@ -66,7 +64,7 @@ namespace wmoge::io::detail {
     class FileTable {
     public:
         explicit FileTable(SystemAllocator& allocator) noexcept
-            : m_allocator(allocator) {}
+            : m_files(allocator) {}
         ~FileTable();
 
         FileTable(const FileTable&)            = delete;
@@ -105,12 +103,9 @@ namespace wmoge::io::detail {
         void destroy_file(FileState& file) noexcept;
 
     private:
-        SystemAllocator&                        m_allocator;
-        PageAllocator                           m_pages;
         mutable std::mutex                      m_mutex; ///< Protects the roots and the pool, never held during IO.
         std::array<Root, FileSystem::MAX_ROOTS> m_roots;
-        Optional<Pool<FileState, File>>         m_files;
-        u32                                     m_max_files = 0;
+        BoundedPool<FileState, File>            m_files;
     };
 
     /** @brief Create a folder and its missing parents. */

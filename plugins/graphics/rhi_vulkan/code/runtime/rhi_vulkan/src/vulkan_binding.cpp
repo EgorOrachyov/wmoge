@@ -40,8 +40,8 @@ namespace wmoge::rhi_vulkan {
 
     Status VulkanBindlessTables::initialize(const rhi::ResourceLimits& limits) noexcept {
         const AllocationMeta meta = WG_ALLOC_META("vulkan bindless tables");
-        WG_TRY(m_textures.initialize(limits.sampled_textures, meta));
-        WG_TRY(m_samplers.initialize(limits.samplers, meta));
+        WG_TRY(m_textures.try_reserve(limits.sampled_textures, meta));
+        WG_TRY(m_samplers.try_reserve(limits.samplers, meta));
         WG_TRY(create_set(limits));
         WG_TRY(create_fallback_texture());
         WG_TRY(create_fallback_sampler());

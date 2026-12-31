@@ -167,9 +167,10 @@ Use it to detect accidental damage in packages, saves and [rebuildable files](io
 | Type under `containers/` | Storage |
 | --- | --- |
 | `FixedPool<T, N, Tag = T>` | Embedded metadata and stable slots. No allocation or fallback |
+| `BoundedPool<T, Tag = T>` | Bind an `Allocator&`. The first `reserve` or `try_reserve` allocates exactly the requested slots at once. Use it when the capacity is fixed at startup |
 | `Pool<T, Tag = T>` | Bind a `PageAllocator&` for stable slots and an `Allocator&` for the page directory. Use explicit `reserve` or `try_reserve` with allocation metadata |
 
-The optional tag lets `Pool<VulkanTexture, Texture>` return `Handle<Texture>` without exposing a backend type. Both pools are non-copyable and non-movable. Manage slot metadata separately from object storage. The first reservation allocates the directory for the provider's maximum page count. Subsequent growth only acquires provisioned pages. Only the backing provider may explicitly expand under the streaming contract. Round capacity to complete pages. On failure preserve capacity and live objects.
+The optional tag lets `Pool<VulkanTexture, Texture>` return `Handle<Texture>` without exposing a backend type. All pools are non-copyable and non-movable. **A pool without slots is valid and empty**, so owners hold it as a plain member without `Optional`. `release` destroys all objects and frees the slots, as does destruction. It also resets generations, so drop old handles first. Manage slot metadata separately from object storage. A `BoundedPool` with slots never grows. For `Pool`, the first reservation allocates the directory for the provider's maximum page count. Subsequent growth only acquires provisioned pages. Only the backing provider may explicitly expand under the streaming contract. Round capacity to complete pages. On failure preserve capacity and live objects.
 
 - `emplace` constructs before publishing a handle. `try_emplace` returns null on exhaustion. Neither grows storage. Query `size`, `capacity`, `available`, `empty` and `full`.
 - `is_valid` checks range, occupancy and generation. `find` allows absence. `get` and `destroy` enforce validity in every build. Synchronize readers with destruction. Growth preserves borrows.

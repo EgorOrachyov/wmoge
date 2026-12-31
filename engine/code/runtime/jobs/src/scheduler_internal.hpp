@@ -8,11 +8,10 @@
 
 #include "worker_group_internal.hpp"
 
-#include <wmoge/core/containers/pool.hpp>
+#include <wmoge/core/containers/bounded_pool.hpp>
 #include <wmoge/core/execution_context.hpp>
 #include <wmoge/core/memory/page_allocator.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
-#include <wmoge/core/optional.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
@@ -72,7 +71,8 @@ namespace wmoge::jobs::detail {
     class Scheduler {
     public:
         explicit Scheduler(SystemAllocator& allocator) noexcept
-            : m_allocator(allocator) {}
+            : m_allocator(allocator),
+              m_tasks(allocator) {}
         ~Scheduler();
 
         Scheduler(const Scheduler&)            = delete;
@@ -98,7 +98,6 @@ namespace wmoge::jobs::detail {
         [[nodiscard]] static JobContext* get_current_context() noexcept;
 
     private:
-        Status create_task_pool(u32 max_tasks) noexcept;
         Status create_workers(const JobSystemDesc& desc) noexcept;
         Status start_threads() noexcept;
         static void run_worker(void* context) noexcept;
@@ -123,24 +122,22 @@ namespace wmoge::jobs::detail {
         void complete_node(NodeState& node) noexcept;
 
     private:
-        SystemAllocator&                m_allocator;
-        PageAllocator                   m_scratch_pages;
-        PageAllocator                   m_task_pages;
-        WorkerGroup                     m_main;       ///< Main-thread nodes, or all nodes in serial mode.
-        WorkerGroup                     m_frame;      ///< Also runs background tasks in shared mode.
-        WorkerGroup                     m_background; ///< Unused in shared mode.
-        WorkerLayout                    m_layout;
-        Worker*                         m_workers           = nullptr; ///< Slot zero belongs to the main thread.
-        u32                             m_worker_count      = 0;       ///< Threads, excluding the main thread.
-        u32                             m_constructed_slots = 0;
-        u64                             m_main_thread       = 0;
-        bool                            m_allow_blocking_io = false;
-        std::atomic<bool>               m_is_executing{false};
-        std::mutex                      m_serial_mutex; ///< One job function at a time in serial mode.
-        std::mutex                      m_task_mutex;   ///< Guards the task pool and admission.
-        Optional<Pool<TaskState, Task>> m_tasks;        ///< Created once its pages exist.
-        u32                             m_max_tasks    = 0;
-        bool                            m_is_accepting = false;
+        SystemAllocator&             m_allocator;
+        PageAllocator                m_scratch_pages;
+        WorkerGroup                  m_main;       ///< Main-thread nodes, or all nodes in serial mode.
+        WorkerGroup                  m_frame;      ///< Also runs background tasks in shared mode.
+        WorkerGroup                  m_background; ///< Unused in shared mode.
+        WorkerLayout                 m_layout;
+        Worker*                      m_workers           = nullptr; ///< Slot zero belongs to the main thread.
+        u32                          m_worker_count      = 0;       ///< Threads, excluding the main thread.
+        u32                          m_constructed_slots = 0;
+        u64                          m_main_thread       = 0;
+        bool                         m_allow_blocking_io = false;
+        std::atomic<bool>            m_is_executing{false};
+        std::mutex                   m_serial_mutex; ///< One job function at a time in serial mode.
+        std::mutex                   m_task_mutex;   ///< Guards the task pool and admission.
+        BoundedPool<TaskState, Task> m_tasks;
+        bool                         m_is_accepting = false;
     };
 
 } // namespace wmoge::jobs::detail

@@ -15,8 +15,8 @@
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
+#include <wmoge/rhi/backend/index_table.hpp>
 #include <wmoge/rhi/backend/pipeline_layout.hpp>
-#include <wmoge/rhi/backend/resource_pool.hpp>
 #include <wmoge/rhi/device.hpp>
 
 #include <mutex>

@@ -329,11 +329,12 @@ A handle identifies a resource. Copying it never allocates, changes a reference 
 | Pool | Storage and contract |
 | --- | --- |
 | `FixedPool<T, N>` | Embedded bounded stable slots. No fallback. |
+| `BoundedPool<T>` | Stable slots in one allocation. Capacity is set once. |
 | `Pool<T>` | Paged stable slots with explicit provisioning by default. Allow fixed externally supplied backing. |
 | `DensePool<T>` | Packed iteration via a slot table. Removal can relocate another object. |
 | `RefCountedPool<T>` | Owner-managed explicit retention. Zero-count policy belongs to the owner. |
 
-The [Core pool API](design/core.md#handles-and-typed-pools) starts with stable inline and explicitly provisioned paged pools. An optional identity tag separates public handles from stored backend types. Defer externally supplied backing for `Pool<T>`, automatic growth and specialized variants until justified. Separate metadata from aligned storage where beneficial. Construct only live slots with `emplace` and end lifetime with `destroy`. Support `reserve`, `clear`, `size`, `capacity` and batch operations as needed. Report exhaustion. Only explicitly configured, budgeted pool growth may acquire pages automatically.
+The [Core pool API](design/core.md#handles-and-typed-pools) starts with stable inline, single-allocation and explicitly provisioned paged pools. An optional identity tag separates public handles from stored backend types. Defer externally supplied backing for `Pool<T>`, automatic growth and specialized variants until justified. Separate metadata from aligned storage where beneficial. Construct only live slots with `emplace` and end lifetime with `destroy`. Support `reserve`, `clear`, `size`, `capacity` and batch operations as needed. Report exhaustion. Only explicitly configured, budgeted pool growth may acquire pages automatically.
 
 - **Borrowing.** Use temporary references, pointers or spans. Document invalidation on mutation and relocation. Resolve once per operation where practical. Prefer direct iteration for bulk work. Pools use external synchronization by default. Publish stable read phases, partition writes or queue changes. Coordinate destruction with readers.
 - **Assets.** `acquire` establishes retained demand, `retain` increments and `release` decrements. Prevent overflow, underflow and destruction with outstanding retains. Track imbalances in development. Use atomics only when needed. Zero demand permits caching until safe eviction. Track residency and pending IO/GPU usage separately. Prefer batch or region retention for ECS streaming.

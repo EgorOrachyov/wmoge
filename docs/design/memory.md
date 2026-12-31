@@ -160,9 +160,9 @@ These concrete allocators have stable addresses, no copy or move operations and 
 
 ### LinearAllocator
 
-`linear_allocator.hpp` binds a borrowed `MemoryBlock` and starts at offset zero. `allocate(size, alignment)` and `try_allocate(size, alignment)` align the actual address and advance by padding plus size. Use default raw alignment when omitted. Failure leaves the cursor unchanged. Empty backing is valid.
+`linear_allocator.hpp` binds a borrowed `MemoryBlock` and starts at offset zero. `allocate(size, alignment)` and `try_allocate(size, alignment)` align the actual address and advance by padding plus size. Use default raw alignment when omitted. Failure leaves the cursor unchanged. Empty backing is valid and the default.
 
-`capacity()`, `used()` and `remaining()` report bytes. Used bytes include padding. Remaining bytes precede any padding for the next request. `reset()` invalidates all borrows and restores the cursor in O(1) without clearing or releasing storage. Keep bump arithmetic in the allocator. Defer stack allocators and marker rollback.
+`capacity()`, `used()` and `remaining()` report bytes. Used bytes include padding. Remaining bytes precede any padding for the next request. `reset()` invalidates all borrows and restores the cursor in O(1) without clearing or releasing storage. `reset(storage)` starts over with another block. Keep bump arithmetic in the allocator. Defer stack allocators and marker rollback.
 
 ### PoolAllocator
 

@@ -22,8 +22,6 @@ namespace wmoge::io::detail {
 
     namespace {
 
-        constexpr usize FILE_PAGE_SIZE = 64 * 1'024;
-
         constinit std::atomic<u64> temporary_file_count{0};
 
         /** @brief Parent folder of a native path. A file system root is empty or a drive. */
@@ -125,11 +123,7 @@ namespace wmoge::io::detail {
     }
 
     FileTable::~FileTable() {
-        if (!m_files) {
-            return;
-        }
-
-        m_files->for_each([](FileHandle, FileState& file) {
+        m_files.for_each([](FileHandle, FileState& file) {
             WG_VERIFY(!file.is_writer, "Close file writers before shutting down the file system");
             WG_VERIFY(file.users == 0, "Finish all reads before shutting down the file system");
             WG_LOG_WARNING(LOG_IO, "'{}' was not closed before shutdown", file.path);
@@ -142,19 +136,7 @@ namespace wmoge::io::detail {
             return StatusCode::InvalidArgument;
         }
 
-        constexpr usize SLOT_SIZE = sizeof(FileState) + sizeof(wmoge::detail::SlotInfo);
-        constexpr usize PER_PAGE  = (FILE_PAGE_SIZE - alignof(FileState)) / SLOT_SIZE;
-        const usize     pages     = (max_files - 1) / PER_PAGE + 1;
-        WG_TRY(m_pages.initialize({
-            .page_size     = FILE_PAGE_SIZE,
-            .initial_pages = pages,
-            .max_pages     = pages,
-            .domain        = m_allocator.get_domain(),
-        }));
-        m_files.emplace(m_pages, m_allocator);
-        WG_TRY(m_files->try_reserve(max_files, WG_ALLOC_META("io file pool")));
-        m_max_files = max_files;
-        return StatusCode::Ok;
+        return m_files.try_reserve(max_files, WG_ALLOC_META("io file pool"));
     }
 
     Status FileTable::add_root(const RootDesc& desc) noexcept {
@@ -313,11 +295,11 @@ namespace wmoge::io::detail {
         native::NativeFile native = native::INVALID_FILE;
         {
             const std::lock_guard lock(m_mutex);
-            FileState&            file = m_files->get(handle);
+            FileState&            file = m_files.get(handle);
             WG_VERIFY(file.users == 0, "The file still has outstanding reads");
             native = file.native;
             --file.root->users;
-            m_files->destroy(handle);
+            m_files.destroy(handle);
         }
 
         static_cast<void>(native::close_file(native));
@@ -325,7 +307,7 @@ namespace wmoge::io::detail {
 
     FileState* FileTable::acquire_file(FileHandle handle) noexcept {
         const std::lock_guard lock(m_mutex);
-        FileState* const      file = m_files->find(handle);
+        FileState* const      file = m_files.find(handle);
         if (file) {
             ++file->users;
         }
@@ -340,7 +322,7 @@ namespace wmoge::io::detail {
 
     u64 FileTable::get_size(FileHandle handle) const noexcept {
         const std::lock_guard lock(m_mutex);
-        return m_files->get(handle).size;
+        return m_files.get(handle).size;
     }
 
     Result<FileState*> FileTable::open_writer(const Location& location, WriterMode mode) noexcept {
@@ -392,18 +374,18 @@ namespace wmoge::io::detail {
         const std::lock_guard lock(m_mutex);
         bool                  is_written = false;
         if (is_writer) {
-            m_files->for_each([&](FileHandle, const FileState& file) {
+            m_files.for_each([&](FileHandle, const FileState& file) {
                 is_written |= file.is_writer && file.path == location.path;
             });
         }
 
-        if (is_written || m_files->size() == m_max_files) {
+        if (is_written || m_files.full()) {
             out_status = is_written ? StatusCode::AccessDenied : StatusCode::OutOfCapacity;
             return nullptr;
         }
 
-        const FileHandle handle = m_files->emplace();
-        FileState&       file   = m_files->get(handle);
+        const FileHandle handle = m_files.emplace();
+        FileState&       file   = m_files.get(handle);
         file.handle             = handle;
         file.root               = location.root;
         file.is_writer          = is_writer;
@@ -415,7 +397,7 @@ namespace wmoge::io::detail {
     void FileTable::destroy_file(FileState& file) noexcept {
         const std::lock_guard lock(m_mutex);
         --file.root->users;
-        m_files->destroy(file.handle);
+        m_files.destroy(file.handle);
     }
 
     native::Outcome create_folders(const native::NativePath& path, bool is_durable) noexcept {

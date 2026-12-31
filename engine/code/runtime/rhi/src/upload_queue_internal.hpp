@@ -8,11 +8,11 @@
 
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/containers/array.hpp>
+#include <wmoge/core/containers/bounded_pool.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
-#include <wmoge/rhi/backend/resource_pool.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/stats.hpp>
 #include <wmoge/rhi/uploader.hpp>
@@ -27,7 +27,7 @@ namespace wmoge::rhi::detail {
     public:
         UploadQueue(Device& device, SystemAllocator& allocator) noexcept
             : m_device(device),
-              m_allocator(allocator),
+              m_blocks(allocator),
               m_ranges(allocator),
               m_queued(allocator),
               m_recording(allocator),
@@ -92,16 +92,15 @@ namespace wmoge::rhi::detail {
         void take(Array<Upload>& uploads, const CompletionQueue* queue) noexcept;
 
     private:
-        Device&          m_device;
-        SystemAllocator& m_allocator;
-        BufferHandle     m_staging;
-        Span<byte>       m_data;
-        u32              m_max_uploads = 0;
+        Device&      m_device;
+        BufferHandle m_staging;
+        Span<byte>   m_data;
+        u32          m_max_uploads = 0;
 
-        mutable std::mutex                    m_mutex; ///< Protects the blocks, ranges, queued uploads and statistics.
-        backend::ResourcePool<Block, Staging> m_blocks;
-        Array<Range>                          m_ranges; ///< Reserved memory ordered by offset.
-        Array<Upload>                         m_queued;
+        mutable std::mutex          m_mutex; ///< Protects the blocks, ranges, queued uploads and statistics.
+        BoundedPool<Block, Staging> m_blocks;
+        Array<Range>                m_ranges; ///< Reserved memory ordered by offset.
+        Array<Upload>               m_queued;
 #if WG_ENABLE_STATS
         UploaderStats m_stats; ///< The block count comes from the pool.
 #endif

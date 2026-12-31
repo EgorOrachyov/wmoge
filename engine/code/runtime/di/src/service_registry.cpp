@@ -61,7 +61,7 @@ namespace wmoge::di {
             return status;
         }
 
-        m_values.emplace(MemoryBlock{static_cast<byte*>(m_value_storage), desc.value_bytes});
+        m_values.reset(MemoryBlock{static_cast<byte*>(m_value_storage), desc.value_bytes});
         return StatusCode::Ok;
     }
 
@@ -76,7 +76,7 @@ namespace wmoge::di {
         m_dependencies.release();
         m_roots.release();
         m_errors.release();
-        m_values.reset();
+        m_values.reset(MemoryBlock{});
         m_allocator.deallocate(m_value_storage);
         m_value_storage  = nullptr;
         m_dropped_errors = 0;
@@ -169,7 +169,7 @@ namespace wmoge::di {
 
     void* ServiceRegistry::allocate_value(const detail::Binding& binding, usize size, usize alignment) noexcept {
         verify_open();
-        void* storage = m_values->try_allocate(size, alignment);
+        void* storage = m_values.try_allocate(size, alignment);
         if (!storage) {
             m_over_capacity = true;
             add_error({detail::RegistrationErrorKind::ValueCapacity, binding.key.name, {}, binding.origin, {}});

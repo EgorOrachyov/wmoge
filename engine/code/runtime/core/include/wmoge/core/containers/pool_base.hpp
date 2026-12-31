@@ -126,6 +126,15 @@ namespace wmoge::detail {
             }
         }
 
+        /** @brief Forget all slots before their storage is freed. Requires an empty pool. */
+        void remove_slots() noexcept {
+            WG_VERIFY(empty());
+            m_first    = NO_SLOT;
+            m_last     = NO_SLOT;
+            m_capacity = 0;
+            m_free     = 0;
+        }
+
     private:
         template<typename Self, typename F>
         static void visit_live(Self& self, F& visit) {

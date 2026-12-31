@@ -24,7 +24,6 @@ namespace wmoge::jobs::detail {
 
         constexpr u32   MAX_WORKERS       = 256;
         constexpr usize WORKER_STACK_SIZE = 512 * 1'024;
-        constexpr usize TASK_PAGE_SIZE    = 64 * 1'024;
 
         constinit thread_local JobContext* current_context = nullptr;
 
@@ -80,9 +79,7 @@ namespace wmoge::jobs::detail {
         {
             const std::lock_guard lock(m_task_mutex);
             m_is_accepting = false;
-            static_cast<void>(
-                WG_ENSURE(!m_tasks || m_tasks->empty(), "Drain background tasks before shutting down the job system")
-            );
+            static_cast<void>(WG_ENSURE(m_tasks.empty(), "Drain background tasks before shutting down the job system"));
         }
 
         m_frame.stop();
@@ -111,7 +108,7 @@ namespace wmoge::jobs::detail {
         m_worker_count      = m_layout.frame_count + m_layout.background_count;
         m_main_thread       = platform::get_current_thread_id();
         m_allow_blocking_io = desc.allow_blocking_io;
-        WG_TRY(create_task_pool(desc.max_tasks));
+        WG_TRY(m_tasks.try_reserve(desc.max_tasks, WG_ALLOC_META("job task pool")));
         WG_TRY(create_workers(desc));
         reset_stats();
         WG_TRY(start_threads());
@@ -167,13 +164,13 @@ namespace wmoge::jobs::detail {
                 return StatusCode::Cancelled;
             }
 
-            if (tasks.size() > m_max_tasks - m_tasks->size() || !queue->try_reserve(tasks.size())) {
+            if (tasks.size() > m_tasks.available() || !queue->try_reserve(tasks.size())) {
                 return StatusCode::OutOfCapacity;
             }
 
             for (usize i = 0; i < tasks.size(); ++i) {
-                const TaskHandle handle = m_tasks->emplace(tasks[i]);
-                TaskState&       task   = m_tasks->get(handle);
+                const TaskHandle handle = m_tasks.emplace(tasks[i]);
+                TaskState&       task   = m_tasks.get(handle);
                 task.handle             = handle;
                 task.work.reset(get_level(WorkKind::Background, task.desc.priority));
                 // A task without items still needs one turn to publish its completion.
@@ -202,7 +199,7 @@ namespace wmoge::jobs::detail {
 
     void Scheduler::cancel(TaskHandle handle) noexcept {
         const std::lock_guard lock(m_task_mutex);
-        if (TaskState* const task = m_tasks->find(handle)) {
+        if (TaskState* const task = m_tasks.find(handle)) {
             task->is_cancelled.store(true);
         }
     }
@@ -258,22 +255,6 @@ namespace wmoge::jobs::detail {
 
     JobContext* Scheduler::get_current_context() noexcept {
         return current_context;
-    }
-
-    Status Scheduler::create_task_pool(u32 max_tasks) noexcept {
-        constexpr usize SLOT_SIZE = sizeof(TaskState) + sizeof(wmoge::detail::SlotInfo);
-        constexpr usize PER_PAGE  = (TASK_PAGE_SIZE - alignof(TaskState)) / SLOT_SIZE;
-        const usize     pages     = (max_tasks - 1) / PER_PAGE + 1;
-        WG_TRY(m_task_pages.initialize({
-            .page_size     = TASK_PAGE_SIZE,
-            .initial_pages = pages,
-            .max_pages     = pages,
-            .domain        = m_allocator.get_domain(),
-        }));
-        m_tasks.emplace(m_task_pages, m_allocator);
-        WG_TRY(m_tasks->try_reserve(max_tasks, WG_ALLOC_META("job task pool")));
-        m_max_tasks = max_tasks;
-        return StatusCode::Ok;
     }
 
     Status Scheduler::create_workers(const JobSystemDesc& desc) noexcept {
@@ -499,7 +480,7 @@ namespace wmoge::jobs::detail {
         CompletionQueue& queue = *task.desc.queue;
         {
             const std::lock_guard lock(m_task_mutex);
-            m_tasks->destroy(completion.task);
+            m_tasks.destroy(completion.task);
         }
 
         queue.publish(completion);

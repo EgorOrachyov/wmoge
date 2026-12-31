@@ -3,9 +3,9 @@ wmoge_add_module(
     PUBLIC_HEADERS
         include/wmoge/rhi/backend/command_checker.hpp
         include/wmoge/rhi/backend/gpu_profiler.hpp
+        include/wmoge/rhi/backend/index_table.hpp
         include/wmoge/rhi/backend/pipeline_layout.hpp
         include/wmoge/rhi/backend/resource_name.hpp
-        include/wmoge/rhi/backend/resource_pool.hpp
         include/wmoge/rhi/barrier.hpp
         include/wmoge/rhi/command_buffer.hpp
         include/wmoge/rhi/debug_name.hpp

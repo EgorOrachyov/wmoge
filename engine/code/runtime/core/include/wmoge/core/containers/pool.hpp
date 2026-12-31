@@ -12,7 +12,10 @@
 
 namespace wmoge {
 
-    /** @brief Stable objects in explicitly acquired pages. Both allocators must outlive the pool. */
+    /**
+     * @brief Stable objects in explicitly acquired pages. Empty until reserved.
+     * Both allocators must outlive the pool. Initialize the pages before the first reservation.
+     */
     template<typename T, typename Tag = T>
     class Pool final : public detail::PoolBase<T, Tag, Pool<T, Tag>> {
         friend class detail::PoolBase<T, Tag, Pool<T, Tag>>;
@@ -21,35 +24,16 @@ namespace wmoge {
     public:
         Pool(PageAllocator& pages, Allocator& directory) noexcept
             : m_pages(pages),
-              m_directory(directory) {
-            const usize bytes = pages.page_size();
-            WG_VERIFY(bytes);
-            if (pages.page_alignment() < alignof(T) || pages.page_alignment() < alignof(Info)) {
-                return;
-            }
-
-            m_per_page = bytes / (sizeof(T) + sizeof(Info));
-            while (m_per_page) {
-                if (try_align_up(m_per_page * sizeof(Info), alignof(T), m_offset)
-                    && m_offset <= bytes - m_per_page * sizeof(T)) {
-                    break;
-                }
-                --m_per_page;
-            }
-        }
-
-        ~Pool() {
-            this->clear();
-            for (usize i = 0; i < m_count; ++i) {
-                m_pages.release(m_blocks[i]);
-            }
-
-            m_directory.deallocate(m_blocks);
-        }
+              m_directory(directory) {}
+        ~Pool() { release(); }
 
         Status try_reserve(usize n, AllocationMeta meta) noexcept {
             if (n <= this->capacity()) {
                 return StatusCode::Ok;
+            }
+
+            if (!m_per_page) {
+                compute_layout();
             }
 
             if (!m_per_page || n > detail::NO_SLOT) {
@@ -97,7 +81,39 @@ namespace wmoge {
 
         void reserve(usize n, AllocationMeta meta) { WG_VERIFY(try_reserve(n, meta)); }
 
+        /** @brief Destroy all objects and return the pages. Drop old handles, as a later reservation may match them. */
+        void release() noexcept {
+            this->clear();
+            this->remove_slots();
+            for (usize i = 0; i < m_count; ++i) {
+                m_pages.release(m_blocks[i]);
+            }
+
+            m_directory.deallocate(m_blocks);
+            m_blocks   = nullptr;
+            m_count    = 0;
+            m_per_page = 0;
+        }
+
     private:
+        /** @brief Fit slots into a page. Leaves none if a page is too small, misaligned or not initialized. */
+        void compute_layout() noexcept {
+            const usize bytes = m_pages.page_size();
+            if (m_pages.page_alignment() < alignof(T) || m_pages.page_alignment() < alignof(Info)) {
+                return;
+            }
+
+            m_per_page = bytes / (sizeof(T) + sizeof(Info));
+            while (m_per_page) {
+                if (try_align_up(m_per_page * sizeof(Info), alignof(T), m_offset)
+                    && m_offset <= bytes - m_per_page * sizeof(T)) {
+                    break;
+                }
+
+                --m_per_page;
+            }
+        }
+
         Info& info(u32 i) noexcept { return reinterpret_cast<Info*>(m_blocks[i / m_per_page].data)[i % m_per_page]; }
 
         const Info& info(u32 i) const noexcept {
