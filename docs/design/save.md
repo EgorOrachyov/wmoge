@@ -74,7 +74,7 @@ save::SaveBlock block = save_system.block();      // Held while a sequence plays
 
 | Step | Where | Work |
 | --- | --- | --- |
-| Capture | At the end of a tick, before the next one | Copy marked fields of all sections into prepared memory |
+| Capture | After all [system lists](runtime.md#frame) of a frame | Copy marked fields of all sections into prepared memory |
 | Encode | Background | Add names and types |
 | Compress, checksum | Background | Fill the final buffer |
 | Write | IO thread | Replace the file [durably](io.md#safe-writes) |

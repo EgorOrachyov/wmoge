@@ -62,12 +62,15 @@ Only adapters for third-party libraries may include `nested.hpp`. Engine and gam
 
 ```mermaid
 flowchart LR
-    Input[input · main thread] --> Sim[simulation · subgraph per world]
-    Sim --> Anim[animation · parallel]
-    Anim --> Extract[extraction · parallel]
-    Extract --> Record[record commands · parallel]
+    Update[update worlds and assets · main thread] --> Sim[simulation · subgraph per world]
+    Update --> Prepare[prepare rendering · parallel]
+    Prepare --> Record[record commands · parallel]
     Record --> Submit[submit · single]
+    Sim --> End[end frame · main thread]
+    Submit --> End
 ```
+
+The [runtime design](runtime.md#frame) defines the jobs of a frame.
 
 | Node | Behavior |
 | --- | --- |
@@ -97,7 +100,7 @@ WG_TRY(registry.add_parallel("animate"_sid, &animate_range, {
 ```
 
 ```yaml
-# Illustrative. The runtime design defines the final schema.
+# Names are illustrative
 graph: frame
 jobs:
   - name: simulate
@@ -109,7 +112,7 @@ jobs:
 ```
 
 - **Registration.** `JobRegistry` is a plain object. `runtime` owns the one for frame jobs, which engine modules and application executables fill during initialization. Plugins cannot. Reject duplicate names. Compiling the first graph from a registry freezes it.
-- **Loading.** `runtime` loads the selected profile, applies project overrides and produces a `JobGraphDesc`, a plain list of nodes and dependencies. Shipping loads the same profile in cooked form. `jobs` never reads files or YAML.
+- **Loading.** `runtime` loads the [selected file](runtime.md#files), where a project file replaces that of the engine, and produces a `JobGraphDesc`, a plain list of nodes and dependencies. Shipping loads the same profile in cooked form. `jobs` never reads files or YAML.
 - **Every graph comes from YAML.** Frame graphs use job profiles and [world graphs](#world-graphs) use the game's system list. A job appears at most once in a graph.
 - **Changes need a restart**, not a rebuild. The topology stays frozen after initialization.
 
@@ -125,13 +128,13 @@ Game YAML already [selects and orders the ECS systems](../architecture.md#world-
 - Dependencies follow from the order of the list and the declared access. Only systems that conflict wait for each other.
 - A parallel system that receives [messages](ecs.md#messages) gets an additional node before it, which groups them by target.
 - Each [synchronization point](../architecture.md#world-execution) becomes a single node ordered after the systems before it and before the systems after it.
-- The `tick` and `frame` lists become separate graphs. Worlds with the same definition share them. Each world has its own instance, which binds its data.
+- The `logic`, `tick` and `frame` [lists](runtime.md#system-lists) become separate graphs. Worlds with the same definition share them. Each world has its own instance, which binds its data.
 - `ecs` validates component access itself, so these nodes carry no [access declarations](#access-declarations).
 - Nodes are named by their position in the list, because registered systems keep no text.
 
-`runtime::WorldGraph` holds both graphs of a definition, and `WorldGraphInstance` runs them for one world with the same result as `ecs::run`. A system finds its messages, commands and chunks as before, so it does not know which of the two runs it.
+`runtime::WorldGraph` holds all graphs of a definition, and `WorldGraphInstance` runs them for one world with the same result as `ecs::run`. A system finds its messages, commands and chunks as before, so it does not know which of the two runs it.
 
-**Ticks.** The `simulate` subgraph node runs each active world's instance once per tick due in this frame, within the runtime's catch-up limit. The first node of a world graph prepares the time step. A second subgraph node runs the `frame` lists after all ticks. Worlds advance independently and never wait for each other between ticks.
+**Lists.** Three subgraph nodes run the lists in sequence. `simulate_logic` runs the `logic` instance of each active world once, or not at all while it is paused. `simulate_ticks` repeats the `tick` instance once per tick [due in this frame](runtime.md#time). `simulate_frame` runs the `frame` lists. The first node of a world graph prepares the time step. Worlds never wait for each other between ticks, only between lists.
 
 ### Execution
 

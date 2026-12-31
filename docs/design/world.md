@@ -19,7 +19,8 @@
 | Concern | Owner |
 | --- | --- |
 | Entities, systems, messages | [`ecs`](ecs.md) |
-| Built-in components except `Transform` and `Parent`, transform updates, link to rendering | `simulation` |
+| When systems run, steps of time | [`runtime`](runtime.md) |
+| Built-in components except `Transform` and `Parent`, transform updates, link to rendering | [`simulation`](simulation.md) |
 | Editable documents, compiler for scenes and prefabs | Development module `scene_tools` |
 | Save file, autosaves | [`save`](save.md) |
 | Quest progress and facts | Game plugin |
@@ -37,6 +38,7 @@ worlds.destroy(world);
 ```
 
 - `WorldManager` is a service and owns any number of worlds, such as game, editor, preview, baking and headless worlds. They share assets, workers and devices, but no entities.
+- Programs with a frame graph create worlds through [`Runtime`](runtime.md#api), which also prepares their job graphs.
 - Each world has one scene, one [`WorldDefinition`](ecs.md#order) and its own clock with pause and speed.
 - `create` returns at once. The world is ready when the scene file and all regions marked `load: Start` are active. If one of them fails, the world has failed. `get_status` keeps this first result.
 - **`WorldManager::update` runs once per frame before `AssetSystem::update`** and after all systems. It applies late commands first, because they can refer to prefabs that the asset system would release, and then loads, adds and unloads regions.
@@ -99,7 +101,7 @@ The list is flat, so moving a node to another parent changes one line. Nodes can
 - A child of a moving node also moves, even if marked `static`. The editor shows a warning.
 - A moving child of a static node starts at its final position without a parent.
 - Cooking fails if parents scale a rotated child unevenly, because a `Transform` cannot store the result.
-- Moving children have a `Parent` and a local transform. A system in `simulation` calculates their world transform in every tick.
+- Moving children have a `Parent` and a local transform. A system in `simulation` calculates their world transform [after logic](simulation.md#order-of-a-frame).
 - Destroying a parent destroys its children. The system `destroy_orphans` does this at the next `sync` after it, so list it behind the systems that destroy objects.
 - Static objects cannot be destroyed individually, only with their region. A crate that can break is therefore not `static`.
 

@@ -1,6 +1,6 @@
 # ECS
 
-[Architecture](../architecture.md#worlds-and-scenes) · [Jobs](jobs.md#world-graphs) · [World](world.md) · [Schema](schema.md#components) · [Render](render.md) · [Plugins](plugin.md) · [Memory](memory.md)
+[Architecture](../architecture.md#worlds-and-scenes) · [Jobs](jobs.md#world-graphs) · [Runtime](runtime.md#system-lists) · [World](world.md) · [Schema](schema.md#components) · [Render](render.md) · [Plugins](plugin.md) · [Memory](memory.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -16,9 +16,9 @@
 
 | Concern | Owner |
 | --- | --- |
-| Running systems on several threads | Adapter in `runtime`, with [`jobs`](jobs.md#world-graphs) |
+| Running systems on several threads, steps of time | Adapter in [`runtime`](runtime.md), with [`jobs`](jobs.md#world-graphs) |
 | Clock, pause, scenes, regions, permanent object IDs, `Transform` and `Parent` | [`world`](world.md) |
-| Other built-in components and systems, transform updates | `simulation` |
+| Other built-in components and systems, transform updates | [`simulation`](simulation.md) |
 | Component layout and editing | [`schema`](schema.md#components) |
 
 `ecs` has no relations between entities, no callbacks on changes and no components with virtual functions or dynamic data. Complex objects belong to a manager in [world data](#world).
@@ -96,22 +96,24 @@ registry.add("move_objects"_sid, &move_objects, {.parallel = Parallel::Chunks});
 
 ## Order
 
-A YAML list defines which systems of a world run, and in which order:
+Three YAML lists define which systems of a world run, and in which order:
 
 ```yaml
 world: game
-tick:                      # Every simulation step
+logic:                     # Once per frame, before the ticks
   - { name: enemy_think, parallel: Entities, grain: 8 }
-  - sync
-  - move_objects
   - apply_damage
-frame:                     # Once per frame, after all steps
+  - sync
+tick:                      # Fixed steps, 0 to 4 times per frame
+  - move_objects
+frame:                     # Once per frame, after all ticks
   - update_camera
   - extract_render
 ```
 
 **Systems behave as if they ran in this order.** Those that do not conflict overlap, which follows from their declared access. Nobody writes dependencies by hand. Two systems conflict if both access the same data and at least one writes it.
 
+- [`runtime`](runtime.md#system-lists) explains when each list runs and what belongs in it. The files can also contain [groups](runtime.md#system-groups).
 - An entry can override level and `grain`.
 - `sync` applies structural changes and has exclusive access to the world.
 - Different worlds use different lists, such as `game`, `edit` and `preview`.
@@ -205,7 +207,7 @@ void apply_damage(
 - Messages of a type with no receiver in the definition are not stored.
 - Physics, VFX events and scripts can use the same messages.
 
-Reading a component is cheaper than sending thousands of messages each tick. Delays are timers in components.
+Reading a component is cheaper than sending thousands of messages each frame. Delays are timers in components.
 
 ## Registry
 
@@ -272,7 +274,7 @@ Operations on many entities, such as `destroy`, `add`, `remove` and `send`, acce
 
 ### Editing
 
-The editor changes single entities at the start of a frame, before any system runs. This also works while the `tick` list is paused, because `frame` keeps running.
+The editor changes single entities at the start of a frame, before any system runs. This also works while the world is paused, because `frame` keeps running.
 
 - Changed values are written in place, so the entity keeps its ID.
 - Added and removed components change the entity directly.
@@ -313,7 +315,7 @@ Steps 1 and 2 need only `core` and `di`, so they can start before M07.
 | --- | --- | --- |
 | Archetypes in chunks | Fast processing and bulk loading. Adding components is expensive | Sparse sets change components cheaply but iterate slower over several of them |
 | Free functions with declared access | Little code, and the schedule cannot be wrong. Template errors can be long | System classes need more code. Separate declarations can be forgotten |
-| One ordered list | Order is visible in one place, and conflicts are always resolved. Parallel execution follows from access | Dependencies by hand allow more freedom but cause missing or contradictory entries |
+| Ordered lists | Order is visible in one place, and conflicts are always resolved. Parallel execution follows from access | Dependencies by hand allow more freedom but cause missing or contradictory entries |
 | Parallel level apart from code | Tuning without changing the system | A fixed level per function is simpler but needs rewriting |
 | Messages without order | Cheap grouping and parallel receivers. No exact replays | A fixed order needs sorting for every receiver |
 | Version numbers for changes | Several readers and ticks without clearing. More memory than flags | Flags need one place that clears them |

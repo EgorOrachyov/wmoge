@@ -129,13 +129,13 @@ Result<app::Step> GameLauncher::step() {
 }
 ```
 
-- **Handle events before the frame graph.** `runtime` cannot depend on `platform`, and window calls belong to the main thread.
+- **Handle events before the frame graph.** [`runtime`](runtime.md) cannot depend on `platform`, and window calls belong to the main thread.
 - A minimized game waits up to 100 ms for events instead of pumping, so it uses little power. Simulation and audio follow the rules of the game.
 - Headless programs skip events and input.
 
 ### Frame clock
 
-`FrameClock` measures the real time between frames. `runtime` and `world` derive application and simulation time from it.
+`FrameClock` measures the real time between frames. [`runtime`](runtime.md#time) derives the steps of each world from it.
 
 - `begin_frame` waits until the next frame is due, then returns the frame number and elapsed time.
 - Limit the elapsed time to 100 ms. A breakpoint, a loading pause or a dragged window then causes no large jump.

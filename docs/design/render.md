@@ -1,6 +1,6 @@
 # Render
 
-[Architecture](../architecture.md#rendering-pipeline) · [Geometry](render-geometry.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [Post-processing](render-post.md) · [VFX](render-vfx.md) · [RDG](rdg.md) · [RHI](rhi.md) · [Shaders](shaders.md)
+[Architecture](../architecture.md#rendering-pipeline) · [Runtime](runtime.md#frame) · [Geometry](render-geometry.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [Post-processing](render-post.md) · [VFX](render-vfx.md) · [RDG](rdg.md) · [RHI](rhi.md) · [Shaders](shaders.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -22,7 +22,7 @@ This document defines the contract of `render` and how a frame works. The other 
 
 | Concern | Owner |
 | --- | --- |
-| Collecting changes from ECS, blending post-process settings | `simulation` |
+| Collecting changes from ECS, blending post-process settings | [`simulation`](simulation.md#collecting-for-rendering) |
 | Loading and unloading scenes and regions | `world` |
 | Poses and final bone matrices | `animation` |
 | Files, loading, memory budget of assets | [`asset`](asset.md) |
@@ -106,10 +106,10 @@ struct MeshInstanceDesc {
 
 **One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
 
-A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones, lights, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It lives in frame scratch memory.
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones, lights, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, post-process settings and debug lines. **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data).
 
 1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
-2. **Apply.** `RenderScene::apply(packet, graph)` runs once per frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
+2. **Apply.** `RenderScene::apply(packet, graph)` runs once in the next frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
 3. **Render.** Each renderer of the frame draws the scene.
 
 ```cpp
@@ -118,10 +118,11 @@ WG_TRY(main_renderer.render(main_context));
 WG_TRY(preview_renderer.render(preview_context));
 ```
 
-- A new object receives its handle at once and appears when the packet is applied.
+- A new object receives its handle at once and appears when the packet is applied. Handles are managed apart from the data that rendering reads, and are reused only after their removal was applied.
+- Samples without `runtime` can fill and apply a packet in the same frame.
 - **Apply every packet**, even if nothing is drawn, for example while the window is minimized. Changes would be lost otherwise.
 - At most one transform per instance and packet. Debug and Development check this.
-- Assets must be [ready](asset.md#records-and-handles) before an instance uses them and stay loaded until it is removed. The scene does not retain them.
+- Assets must be [ready](asset.md#records-and-handles) before an instance uses them and stay loaded until its removal was applied, which [delayed release](asset.md#lifetime-and-memory) ensures. The scene does not retain them.
 - `editor_id` exists only for scenes created for the editor and never reaches the GPU. Picking reads the instance index from the GPU and looks up the ID on the CPU.
 
 **Work of the scene runs once per frame.** Skinning, cloth and particle simulation run inside the first renderer that draws the scene, which should be the main view. Later renderers of the frame reuse the results.
@@ -130,14 +131,13 @@ WG_TRY(preview_renderer.render(preview_context));
 
 | Job | Type | Work |
 | --- | --- | --- |
-| `render_collect` | Parallel | Fill the packet. Belongs to `simulation` |
 | `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
 | `render_prepare` | Parallel | Sort transparent objects, choose shadow tiles and [streaming levels](render-lod.md#streaming) |
 | `render_build` | Single | Call the renderers, compile the graph |
 | `render_record` | Parallel | [Record batches](rdg.md#recording) |
 | `render_submit` | Single | Submit and present |
 
-The [job profile](jobs.md#registration-and-profiles) orders these jobs. The next simulation starts after `render_submit`. A packet contains everything rendering needs from the simulation, so both can overlap later without a new contract.
+The [frame file](runtime.md#files) orders these jobs. They draw the packet of the previous frame **while the next simulation runs**. A packet contains everything rendering needs from the simulation. Systems in the `frame` list [fill it](simulation.md#collecting-for-rendering).
 
 **Passes of `HighDef`**
 
@@ -204,7 +204,7 @@ Only the contracts of later parts are fixed now. Implement nothing before its st
 | Independent of ECS | Samples, tools and previews need no world. Extraction copies changed data | Reading components directly couples rendering to simulation |
 | One instance type | One path for culling, drawing and picking | Separate types for static and skinned meshes double every operation |
 | Fixed limits | Predictable memory and no hitches. The game must tune them | Growing buffers copy large data at unpredictable times |
-| No overlap with simulation at first | Less input delay and simpler debugging. Costs frame rate if both are slow | A render thread hides the cost but adds a frame of delay |
+| Parallel to the next simulation | Both can use nearly the whole frame. Adds [one frame of delay](runtime.md#delay) and a second packet | One after the other has less delay but adds up both times |
 
 ## References
 

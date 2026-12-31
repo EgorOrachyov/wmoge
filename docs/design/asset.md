@@ -281,6 +281,7 @@ public:
 - **`AssetGroup` retains its assets** and releases them together. Use one per scene, [region](world.md#scenes-and-regions) or menu. Each [roaming object](world.md#roaming-objects) also keeps its prefab loaded.
 - A retained asset also retains its ordinary dependencies.
 - Copying a handle or `AssetRef` retains nothing.
+- **A released asset is unloaded at the earliest two updates later**, because rendering [still draws the previous frame](runtime.md#shared-data).
 - Released assets stay cached. When the memory budget is exceeded, first unload those released longest ago, then remove levels finer than wanted. If that is not enough, refuse finer levels until memory is free.
 - Base parts of retained assets are never removed.
 - The budget counts CPU and GPU memory as reported by the loaders. If the base parts of retained assets alone exceed it, log a warning and continue until an allocator or the RHI refuses.

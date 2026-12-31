@@ -73,7 +73,7 @@ Name stages with text instead of numbers, and handle a name that no longer exist
 | Game is saved | The [save section](save.md#sections) of scripting writes the table and global variables |
 
 - Scripts on objects without an `ObjectId` keep nothing.
-- `scripting` is independent of ECS. The systems that connect both belong to `simulation`.
+- `scripting` is independent of ECS. The systems that connect both belong to [`simulation`](simulation.md). They run [once per frame](runtime.md#system-lists) in `logic`.
 
 ## Ideas
 

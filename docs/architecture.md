@@ -49,7 +49,7 @@ wmoge/
 │   │   ├── runtime/              core, jobs, ecs, rhi, render, world, app, ...
 │   │   └── dev/                  scene_tools, asset_tools, cooking, ddc, ...
 │   ├── assets/                   Shared engine content
-│   ├── config/                   Engine execution profiles
+│   ├── runtime/                  Standard frame, world lists and system groups
 │   └── shaders/                  Engine shaders and shared CPU/GPU declarations
 ├── plugins/
 │   ├── graphics/rhi_vulkan/      Implements the engine RHI
@@ -70,7 +70,8 @@ The editor and command-line tools share `engine/code/dev/` so both can cook the 
 ```text
 night_shift/
 ├── night_shift.wgame             Project descriptor and plugin selection
-├── config/                       Game settings and ECS execution profiles
+├── config/                       Game settings
+├── runtime/                      World lists, optional frame and system groups
 ├── sources/                      Original meshes, textures and audio
 ├── assets/                       Scenes, prefabs, materials and script libraries
 ├── shaders/                      Game-specific shaders
@@ -131,8 +132,8 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L3 | `ui` | In-game UI | core, di, math, asset, input |
 | L3 | [`scripting`](design/scripting.md) | Optional script execution contracts | core, di, schema, asset |
 | L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |
-| L4 | `runtime` | Frame coordination and generic world execution | core, di, jobs, ecs, world, config |
-| L4 | `simulation` | Other built-in ECS components, systems, storage, transform hierarchy updates, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
+| L4 | [`runtime`](design/runtime.md) | Frame coordination, time and generic world execution | core, di, jobs, schema, serialization, config, ecs, world |
+| L4 | [`simulation`](design/simulation.md) | Other built-in ECS components, systems, storage, transform hierarchy updates, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
 | L4 | [`app`](design/app.md) | Startup, main loop, serious errors and shutdown for all programs | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
@@ -248,7 +249,7 @@ Edit mode runs transforms and rendering without simulation or game scripts. Keep
 
 ## Execution and synchronization
 
-The main thread owns platform events, lifecycle and frame coordination. Start with one active CPU simulation frame and allow multiple GPU frames in flight. Keep three execution graphs.
+The main thread owns platform events, lifecycle and frame coordination. Render each simulated frame on the CPU [in parallel to the next simulation](design/runtime.md#frame) and allow multiple GPU frames in flight. Keep three execution graphs.
 
 | Graph | Scope and ownership |
 | --- | --- |
@@ -258,19 +259,19 @@ The main thread owns platform events, lifecycle and frame coordination. Start wi
 
 ### Frame execution
 
-Register jobs in C++ with explicit contexts. Declare the nodes and dependencies of the frame graph in [YAML profiles](design/jobs.md#registration-and-profiles) with project overrides, and cook them for Shipping. `runtime` loads the profiles. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
+Register jobs in C++ with explicit contexts. Declare the nodes and dependencies of the frame graph in [YAML files](design/runtime.md#files), which a project can replace, and cook them for Shipping. `runtime` loads the profiles. Validate, compile, preallocate and freeze topology at initialization. Support main-thread, single, parallel, subgraph and external completion nodes. Vary chunk counts using pooled storage. Skip nodes only if required outputs remain valid. Defer fibers and coroutines.
 
 World execution can fan out over active worlds concurrently where safe, with one completion boundary per world. Plugins supply data to existing jobs, register ECS work or submit independent background work. They cannot add or change nodes of the frame graph.
 
 ### World execution
 
-Systems are [free functions](design/ecs.md#systems), including those of plugins. Their parameters declare all access to components, world data and messages. Game YAML selects the active systems in one [ordered list](design/ecs.md#order). Systems behave as if they ran in this order, and those without conflicts overlap. Share immutable definitions and keep all state in the world.
+Systems are [free functions](design/ecs.md#systems), including those of plugins. Their parameters declare all access to components, world data and messages. Game YAML selects the active systems in three [ordered lists](design/ecs.md#order): `logic`, `tick` and `frame`. Systems of a list behave as if they ran in this order, and those without conflicts overlap. Share immutable definitions and keep all state in the world.
 
-Support fixed and variable steps, including multiple simulation ticks before extraction. At initialization, an L4 adapter compiles each world definition into a [job graph](design/jobs.md#world-graphs) with one node per system, whose chunk batches run in parallel. Each world repeats its tick graph once per tick, then runs its frame graph once. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points. Place these points explicitly in the game's YAML system order. Each has exclusive access to its world, and later systems see the changes.
+Run logic once per frame with a variable step and physics in [zero or more fixed ticks](design/runtime.md#system-lists) before extraction. At initialization, an L4 adapter compiles each world definition into a [job graph](design/jobs.md#world-graphs) with one node per system, whose chunk batches run in parallel. Each world runs its logic graph once, repeats its tick graph once per tick, then runs its frame graph once. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points. Place these points explicitly in the game's YAML system order. Each has exclusive access to its world, and later systems see the changes.
 
 ### Background work
 
-Give background work [dedicated workers with a fixed budget](design/jobs.md#workers-and-scheduling) in games, so it cannot delay frames. The editor and tools may share workers between both. Order each kind by High, Normal and Low priority and prevent starvation. Revisit the split with measurements. Budget IO bandwidth, decompression, integration and uploads. Support asynchronous IO completions, dedicated real-time audio where required and an optional render thread. Allow parallel render preparation and command recording in either render mode.
+Give background work [dedicated workers with a fixed budget](design/jobs.md#workers-and-scheduling) in games, so it cannot delay frames. The editor and tools may share workers between both. Order each kind by High, Normal and Low priority and prevent starvation. Revisit the split with measurements. Budget IO bandwidth, decompression, integration and uploads. Support asynchronous IO completions and dedicated real-time audio where required. Prepare rendering and record commands in parallel jobs without a render thread.
 
 Use typed pooled request handles until consumption or release. Check for leaks. Default to completion queues, with polling, callbacks or continuations where appropriate. Defer futures. Publish at safe points and wait for cancellation acknowledgment before reclaiming storage.
 
@@ -285,7 +286,7 @@ Use typed pooled request handles until consumption or release. Check for leaks. 
 
 ## Runtime pipeline
 
-These are logical stages. The application handles the platform stage on the main thread [before the frame graph](design/app.md#frame-loop). `JobGraph` dependencies determine ordering and overlap of the others. Profiles may omit stages, including rendering and presentation for headless execution.
+These are logical stages. The application handles the platform stage on the main thread [before the frame graph](design/app.md#frame-loop). `JobGraph` dependencies determine ordering and overlap of the others. Rendering and presentation handle the packet of the previous frame [while simulation runs](design/runtime.md#frame). Profiles may omit stages, including rendering and presentation for headless execution.
 
 | Stage | Work |
 | --- | --- |
@@ -299,7 +300,7 @@ These are logical stages. The application handles the platform stage on the main
 | Presentation | Present rendered frames. |
 | End frame | Collect statistics, retire completed resources and reclaim scratch only at [safe boundaries](engineering.md#retirement-boundaries). |
 
-Keep real time, application time and per-world simulation time independent. Support variable and fixed steps with configurable catch-up limits. Pausing one world's simulation leaves input, rendering and the application running. Load and unload worlds asynchronously with overlapping lifetimes. Keep the application responsive and able to render loading screens during transitions.
+Keep real time, application time and per-world simulation time independent. Use the [steps and limits](design/runtime.md#time) of the runtime design. Pausing one world's simulation leaves input, rendering and the application running. Load and unload worlds asynchronously with overlapping lifetimes. Keep the application responsive and able to render loading screens during transitions.
 
 ## Rendering pipeline
 
@@ -311,7 +312,7 @@ flowchart LR
 
 The [render design](design/render.md) and its companion documents define the details.
 
-- Extraction systems in `simulation` collect changes in a [frame packet](design/render.md#scene-and-frame-packet) and apply it to a persistent render scene per world. Its data stays on the GPU and only changes are uploaded. Each camera, window or preview has its own renderer.
+- Extraction systems in `simulation` collect changes in a [frame packet](design/render.md#scene-and-frame-packet). The next frame applies it to a persistent render scene per world. Its data stays on the GPU and only changes are uploaded. Each camera, window or preview has its own renderer.
 - `Renderer` is a polymorphic interface with implementations for the game, previews and baking. Effects are built in and controlled by settings. Content customizes the image through materials, VFX and screen effects. [RDG](design/rdg.md) tracks dependencies between passes and manages barriers and temporary resources.
 - Drive rendering from the GPU with bindless textures, large shared buffers, compute shaders, GPU culling and indirect draws. Bind buffers and shader writes through [descriptor sets](design/rhi.md#binding). Upload textures through the [`Uploader`](design/rhi.md#uploads). Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
 - Write engine shaders in HLSL and [compile them offline](design/shaders.md). Generate C++ bindings from their declarations. Users author materials, VFX and screen effects as graphs, from which tools generate HLSL. The runtime never compiles shaders. The game uses [deferred lighting](design/render-lighting.md), previews a simple forward path.

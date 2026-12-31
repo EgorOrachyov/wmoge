@@ -1,0 +1,200 @@
+# Simulation
+
+[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Scripting](scripting.md)
+
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope and dependencies
+
+`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation, audio and scripts. It is an L4 runtime module under `engine/code/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `runtime`, `world`, `ecs` and the L3 modules it connects.
+
+| Concern | Owner |
+| --- | --- |
+| When systems run, steps of time | [`runtime`](runtime.md) |
+| `Transform`, `Parent`, regions, spawning | [`world`](world.md) |
+| Physics, animation, audio, input and rendering themselves | Their L3 modules, which [know nothing about ECS](../architecture.md#runtime-layers) |
+| Enemies, doors, weapons, rules of the game | Game code and plugins |
+
+Physics, animation, audio, input and scripting get their own designs. This document fixes only their place in the frame and the contract with game code.
+
+## Order of a frame
+
+```yaml
+# runtime/worlds/game.yaml
+world: game
+logic:
+  - group: wmoge.begin_logic      # Lifetime
+  - read_player_input             # Game systems have no prefix
+  - group: wmoge.scripts          # Continue waiting scripts
+  - enemy_think
+  - open_doors
+  - group: wmoge.animation_logic  # States, time, wanted movement
+  - sync
+  - group: wmoge.transforms       # Positions of children
+tick:
+  - group: wmoge.begin_tick       # Remember previous positions
+  - group: wmoge.physics
+frame:
+  - update_camera
+  - group: wmoge.interpolation
+  - group: wmoge.poses            # Blend trees and IK
+  - group: wmoge.hit_shapes
+  - group: wmoge.audio
+  - group: wmoge.render_collect
+```
+
+- Game systems belong before `wmoge.animation_logic`, so animation and physics react in the same frame.
+- Groups of modules that a game does not use are left out.
+- The edit world runs `wmoge.transforms` in its `frame` list, because it has no logic.
+
+## Components
+
+| Component | Fields | Milestone |
+| --- | --- | --- |
+| `Lifetime` | Remaining seconds. The entity is destroyed at zero | M07 |
+| `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
+| `Camera` | Field of view, near and far distance | M08 |
+| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows | M08 |
+| `Light` | Type, color, brightness, range, cone angles, casts shadows | M08 |
+
+- **An object has at most 8 materials.** Cooking reports a mesh that needs more. The fixed number keeps the component plain data.
+- Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.
+- Fog, effects, physics, animation and sound follow with their designs.
+
+### Cameras
+
+A scene can contain any number of cameras. **Exactly one is active per world**, and only that one is drawn.
+
+- The world data `ActiveCamera` names the entity. Game code sets it, for example to change to a fixed camera in a corridor.
+- Inactive cameras cost nothing for rendering.
+- Changing the camera [drops the history](render.md#renderer) of the renderer, so the old image leaves no traces. Blending between two cameras is game code that moves a third one.
+- Without a valid active camera, the world is not drawn, and the log contains one warning.
+
+Several views of one world, such as split screen or a security monitor, need an extension later.
+
+## Input
+
+Input reaches a world once per frame, before `logic`. Each press of a button is therefore seen exactly once, regardless of the number of ticks.
+
+```text
+component PlayerInput {
+    move:     Vec2;
+    aim:      Vec3;    // Direction in which the player looks
+    held:     u32;     // One bit per action
+    pressed:  u32;     // Only in the frame of the press
+}
+```
+
+- **Input is data on the entity of the player.** Logic does not know whether it comes from a device, a test or later the network.
+- The program passes the actions of the `input` module to one world, such as the game but not a preview.
+- Presses while the world is paused are dropped, so nobody jumps when the game continues.
+- The game defines this component, because actions differ. The one above is an example.
+
+Names of actions and key bindings belong to the input design.
+
+## Physics
+
+**Logic never moves a physics body directly.** It states what it wants, and the ticks carry it out.
+
+| Logic wants | Contract | With 0 or 2 ticks in a frame |
+| --- | --- | --- |
+| Walk | Wanted velocity. Stays until it changes | Every tick uses it |
+| Jump, push | [Message](ecs.md#messages) | Exactly one tick handles it. It waits if there is none |
+| Move a door or lift | Target position | Physics moves the body there, so it pushes objects correctly |
+| Teleport | Explicit function | Works at once and skips interpolation |
+
+- Physics sends messages in the other direction, such as "entered trigger". Logic handles them **in the next frame**.
+- Logic can cast rays at any time, because physics does not run then.
+- Every `Transform` has one owner. Physics writes those of its bodies and characters, and logic writes all others.
+
+## Animation and hit shapes
+
+| Step | List | Work |
+| --- | --- | --- |
+| 1 | `logic` | Advance states and time, find the wanted movement. Cheap |
+| 2 | `tick` | Physics moves the capsule of the character |
+| 3 | `frame` | Calculate blend trees and IK **once**, at the final position |
+| 4 | `frame` | Copy about 15 bones into hit shapes, such as a sphere for the head and capsules for the limbs |
+
+- **Logic and ray casts use only the hit shapes**, never bones or meshes. The shapes are one frame old, much like the image at which the player aims.
+- Poses and hit shapes work without a renderer, so a headless world has them too.
+
+## Positions for drawing
+
+At 144 FPS, some frames have no tick. An object moved by physics would stand still in them and appear to stutter. Its drawn position therefore lies between the last two ticks:
+
+```text
+component DrawTransform {
+    previous: Transform;    // Before the last tick
+    value:    Transform;    // For camera, sound and rendering
+}
+```
+
+- **`Transform` always holds the exact position.** Interpolation never changes the game.
+- Only bodies moved by physics and children with a `Parent` have a `DrawTransform`. A child takes its drawn position from its parent.
+- Doors and other objects moved by logic change every frame and need no interpolation.
+- New and teleported objects start with both positions equal, so they do not slide across the room.
+- Interpolation shows objects up to one tick late.
+
+## Collecting for rendering
+
+The systems of `wmoge.render_collect` run at the end of `frame`. They are ordinary systems, so they run in parallel and their access is checked.
+
+1. Find new, [changed](ecs.md#changes) and [removed](ecs.md#structural-changes) objects.
+2. Write them, the active camera and the blended post-process settings into the [frame packet](render.md#scene-and-frame-packet). It is reached through world data.
+3. Rendering [applies the packet in the next frame](runtime.md#frame).
+
+- Each world with rendering has its own render scene. A headless world leaves out the group.
+- An object uses `DrawTransform` if it has one, otherwise `Transform`.
+- Static objects are written once and cost nothing afterwards.
+
+## Rules for game code
+
+1. **Multiply by the time step.** Logic never assumes 1/60 s.
+2. **Input is data on the entity of the player.**
+3. **No global player.** Systems visit all entities with the player component, even if there is only one.
+4. **Logic never reads the camera or drawing data**, such as `DrawTransform` or bones. It uses the direction in the input and the hit shapes.
+5. **Random numbers come from a [seed](math.md#random-numbers) in the world**, never from a global generator.
+6. **The state of the game is in components and world data with schemas**, not in static variables. [Saves](save.md) need this as well.
+
+### Multiplayer and replays
+
+Both are out of scope, and nothing is implemented for them. The rules above keep some kinds possible:
+
+| Kind | Possible later |
+| --- | --- |
+| A server decides and sends the state to its clients | Yes. Clients need no identical results, and movement in fixed ticks allows a client to move its own player at once |
+| Replay that records the state | Yes |
+| All computers calculate the same from the inputs | No. Needs exact repetition |
+| Replay that records only inputs | No, for the same reason |
+
+A server would still need networking, sending of marked fields, correction of clients, and game scripts written for several players.
+
+## Failures
+
+| Problem | Result |
+| --- | --- |
+| No valid active camera | The world is not drawn. One warning |
+| Mesh with more than 8 materials | Cooking fails |
+| Render scene full | [As in `render`](render.md#failures). The object stays in the world but is not drawn |
+
+## Delivery
+
+| Milestone | Contents |
+| --- | --- |
+| M07 | `Lifetime`, positions of children, `DrawTransform` with interpolation, their groups |
+| M08 | Cameras, meshes, lights, collecting for rendering |
+| M10 | Input, physics, animation, hit shapes, audio, scripts, each after its design |
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Logic only states wishes to physics | Works with any number of ticks and keeps bodies stable. Reactions arrive one frame later | Moving bodies directly is shorter but makes them pass through walls and depends on the frame rate |
+| Poses once per frame | Blend trees and IK are expensive and run at the final position | Poses in every tick double the cost at 30 FPS |
+| Separate hit shapes | Cheap to update and to hit. Must be set up per character | Rays against meshes or all bones are precise but slow |
+| Separate drawn position | Logic and saves see only exact values. Costs memory for moving objects | Changing `Transform` for drawing mixes both and needs restoring |
+| Collecting as systems | Parallel, checked and visible in the list | A separate frame job needs its own access to every world |
+| Fixed number of materials | Plain data without allocation | A list in shared storage has no limit but needs lifetime rules |
+| One active camera | Simple and enough for the game | A list of views needs a renderer, target and budget for each |
+| Input as data | Easy to test and independent of its source | Reading devices in systems ties logic to one local player |
