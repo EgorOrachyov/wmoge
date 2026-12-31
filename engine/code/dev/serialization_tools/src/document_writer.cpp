@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <cmath>
 #include <vector>
 
@@ -224,9 +223,9 @@ namespace wmoge::serialization_tools {
                 return true;
             }
 
-            f64        number = 0;
-            const auto result = std::from_chars(text.data(), text.data() + text.size(), number);
-            return result.ec == std::errc{} && result.ptr == text.data() + text.size() && std::isfinite(number);
+            // JSON has no numbers with a leading plus.
+            f64 number = 0;
+            return !text.starts_with('+') && parse_float(text, {.kind = ValueKind::Float, .size = sizeof(f64)}, number);
         }
 
         [[nodiscard]] OutputNode to_output(const yaml::Node& node) {
