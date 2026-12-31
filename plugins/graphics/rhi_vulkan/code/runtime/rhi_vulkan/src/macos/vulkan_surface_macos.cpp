@@ -62,7 +62,7 @@ namespace wmoge::rhi_vulkan {
             .sType  = VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT,
             .pNext  = nullptr,
             .flags  = 0,
-            .pLayer = static_cast<const CAMetalLayer*>(layer),
+            .pLayer = static_cast<CAMetalLayer*>(layer),
         };
         return create(instance, &info, callbacks, &surface);
     }

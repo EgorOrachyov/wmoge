@@ -197,8 +197,8 @@ namespace wmoge::rhi::backend {
         const u32 index = set - FIRST_RESOURCE_SET; // Wraps around for set 0.
         WG_VERIFY(index < RESOURCE_SET_COUNT, "Bind resources to set 1 or 2");
         WG_ASSERT(m_has_pipeline, "Bind a pipeline before its resources");
-        const SetLayout& layout = m_pipeline.layout.sets[index];
-        u32              slots  = 0;
+        const SetLayout&     layout = m_pipeline.layout.sets[index];
+        [[maybe_unused]] u32 slots  = 0;
         for (const ResourceBinding& binding : bindings) {
             check_binding(layout, binding);
             WG_ASSERT((slots & (1u << binding.slot)) == 0, "A slot is bound twice");

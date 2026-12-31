@@ -23,7 +23,7 @@ if(MSVC)
     add_link_options(/DEBUG:FULL "$<$<NOT:$<CONFIG:Debug>>:/OPT:REF;/OPT:ICF>")
 else()
     target_compile_options(wmoge_compiler INTERFACE
-        -Wall -Wextra -Wpedantic -Wshadow -Wundef -Wconversion
+        -Wall -Wextra -Wno-missing-field-initializers -Wpedantic -Wshadow -Wundef -Wconversion
         -fno-exceptions -fno-rtti -fno-fast-math -g
         $<$<BOOL:${WG_ENABLE_WARNINGS_AS_ERRORS}>:-Werror>
         $<$<NOT:$<CONFIG:Shipping>>:-fno-omit-frame-pointer>
