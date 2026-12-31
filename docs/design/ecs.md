@@ -73,9 +73,12 @@ registry.add("move_objects"_sid, &move_objects, {.parallel = Parallel::Chunks});
 | `ReadAny<T>`, `WriteAny<T>` | Component of any entity |
 | `ReadWorld<T>`, `WriteWorld<T>` | World data |
 | `Send<M>`, `Receive<M>` | [Messages](#messages) |
+| `Removed<T>` | Last values of [removed components](#structural-changes) |
 
 - **Access through the query needs a declaration**, otherwise the code does not compile. The schedule therefore always matches the code.
-- `query.each` calls a function per entity. `query.chunks()` gives the plain arrays, for example for SIMD.
+- `query.each` calls a function per entity. Arguments follow the order of the words, and an `Entity` may come first. `query.chunks()` gives the plain arrays, for example for SIMD.
+- `query.find` and `query.edit` reach components of any entity, `query.read_data` and `query.write_data` world data.
+- A system without words for the processed entity runs once.
 - `Context` contains the time step, tick number, scratch memory, [commands](#structural-changes) and shared engine services. Services must be safe to use from several threads. `Context` gives no direct access to entities or world data.
 - Systems keep no state in globals or static variables, because several worlds can run at once. Use world data.
 - Matching archetypes are remembered and updated when a new one appears.
@@ -89,7 +92,7 @@ registry.add("move_objects"_sid, &move_objects, {.parallel = Parallel::Chunks});
 | `Chunks` | Several chunks, up to a number of entities | Default |
 | `Entities` | A few entities | Expensive work per entity, such as decisions of enemies |
 
-**The same function works at every level**, because its query covers only the share of its job. `grain` sets the number of entities per job. `WriteAny` and `WriteWorld` require `Single`.
+**The same function works at every level**, because its query covers only the share of its job. `grain` sets the number of entities per job. `WriteAny`, `WriteWorld` and `Removed` require `Single`, and so does `ReadAny` of a component that the system also writes.
 
 ## Order
 
@@ -130,7 +133,7 @@ commands.instantiate(crate_prefab, transforms);    // One copy per transform
 
 Commands are applied in the order of systems and chunks, regardless of the number of threads. A new entity is visible to queries after `sync`.
 
-**Removal.** Some components refer to objects elsewhere, such as a render instance or physics body. If registered with `track_removal`, `sync` keeps their last values in a list. Each reader has its own position in it, so nothing is lost when several ticks run in one frame.
+**Removal.** Some components refer to objects elsewhere, such as a render instance or physics body. If registered with `track_removal`, `sync` keeps their last values in a list. Each reader has its own position in it, so nothing is lost when several ticks run in one frame. Readers declare `Removed<T>` and call `query.each_removed<T>`.
 
 ## Changes
 
@@ -151,7 +154,9 @@ query.each([](const Velocity& velocity, Mut<Transform> transform) {
 });
 ```
 
-Version numbers need no clearing and work for any number of readers. Track only components with many idle entities and an interested reader, such as transforms for [rendering](render.md#scene-and-frame-packet).
+A plain reference such as `Transform&` also works, but marks every visited entity as changed.
+
+Version numbers need no clearing and work for any number of readers. They wrap after 2^32 system runs, so data that nobody wrote for days may be reported as changed once more. Track only components with many idle entities and an interested reader, such as transforms for [rendering](render.md#scene-and-frame-packet).
 
 ## Messages
 
@@ -187,7 +192,7 @@ void apply_damage(
 | Sent after the receiver ran | Processed the next time it runs, never lost |
 | Target destroyed or without the components | Nothing happens |
 | No receiver in this world | Discarded |
-| No target | Sent to the world, received by a `Single` system |
+| No target | Sent with `send_to_world`, received by a `Single` system without component words |
 
 - Results must not depend on the order. If two shots can kill the same enemy, compare the time of the shots.
 - Messages live in pages from a pool that can grow. A page returns to it after the last receiver has read it.
@@ -210,7 +215,7 @@ void register_gameplay(ecs::Registry& registry) {
 ```
 
 - `Registry` is a [service](di.md). The engine and [plugins](plugin.md) fill it during initialization.
-- Names are the identity. Schema components use their full name, and handwritten ones state theirs. Duplicates are an error.
+- Names are the identity. Every registered type has a constant `NAME`. The [schema compiler](schema.md#components) writes the full schema name, and handwritten types state theirs. Duplicates are an error.
 - Component numbers are valid only while the program runs and are never saved.
 - Creating the first `WorldDefinition` freezes the registry. New components and systems need a restart.
 
@@ -230,6 +235,7 @@ world.destroy(enemy);
 ```
 
 - A world contains entities, chunks, world data and messages. It knows no threads.
+- `find` gives read access. `edit` returns a mutable component and marks it as changed.
 - **These functions are allowed only while no system runs**, for example while loading, at `sync` and in tests. Debug and Development check this.
 - **World data** is one object per type, such as gravity or an inventory manager. It is created and destroyed with the world.
 - Tools and scripts use the same operations with a component ID and raw memory. The schema describes the fields.
@@ -273,14 +279,16 @@ In edit mode, the scene document is the source of these changes. In play mode, t
 | Problem | Result |
 | --- | --- |
 | `max_entities` reached | `create` returns null and logs an error. `begin_batch` returns `OutOfCapacity` |
-| No memory for chunks | `begin_batch` returns `OutOfMemory`. For commands and messages it is fatal, because the simulation cannot continue |
+| No memory for chunks | `create` returns null and logs an error. `begin_batch` returns `OutOfMemory`. For component changes, commands and messages it is fatal, because the simulation cannot continue |
+| Block with a wrong size or unknown component | `begin_batch` returns `InvalidArgument` |
+| Reference out of range | `fill` returns `CorruptData`, and the batch must be cancelled. Fatal for prefabs |
 | Invalid list or access | `create_definition` fails with all errors |
 | Direct change while systems run | Programming error, checked in Debug and Development |
 | Component, message or world data not registered | Programming error with its name |
 
 ## Memory and threading
 
-The entity table has a fixed size, so lookups are safe from several threads. Chunks and message pages come from a [page allocator](memory.md#pages-and-virtual-memory) with a budget. Steady frames reuse them and allocate nothing from the heap. Query results, commands and message lists use memory of the world or scratch.
+The entity table has a fixed size, so lookups are safe from several threads. Chunks and message pages come from a [page allocator](memory.md#pages-and-virtual-memory) with a budget and pages of 16 KiB, aligned to 64 bytes. Steady frames reuse them and allocate nothing from the heap. Query results, commands and message lists use memory of the world or scratch.
 
 Several worlds can run at the same time. One world is used either by its running systems or exclusively by its owner.
 

@@ -236,6 +236,12 @@ namespace wmoge::schema_tools::detail {
                             << ";\n";
                     }
                 } else {
+                    if (d.kind == "component") {
+                        out << "    /// Full schema name, which identifies the component.\n"
+                            << "    static constexpr ::wmoge::StringView NAME = " << quote(d.get_full_name())
+                            << ";\n\n";
+                    }
+
                     u32 end = 0;
                     for (auto* m : d.order) {
                         out << comment(m->docs, "    ") << "    " << m->shape.cooked << " " << m->name

@@ -139,6 +139,10 @@ namespace wmoge::schema {
             EXPECT_EQ(m_registry.types().size(), count);
         }
 
+        TEST_F(SchemaTest, ComponentsCarryTheirSchemaName) {
+            EXPECT_EQ(StringId::from_string(sample::Placement::NAME), type_of<sample::Placement>().id);
+        }
+
         TEST_F(SchemaTest, BoundedStringMustFitAndTerminate) {
             const auto& type = type_of<sample::RendererSettings>();
             struct SettingsBlock {

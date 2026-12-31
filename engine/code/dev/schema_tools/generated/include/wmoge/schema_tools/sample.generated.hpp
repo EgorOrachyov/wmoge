@@ -13,6 +13,9 @@
 namespace sample { class Settings; }
 namespace sample {
 struct Placement {
+    /// Full schema name, which identifies the component.
+    static constexpr ::wmoge::StringView NAME = "sample.Placement";
+
     ::wmoge::Vec3 position{};
     std::array<::wmoge::f32, 4> values{};
     ::wmoge::schema::EntityRef parent{};

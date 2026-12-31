@@ -284,7 +284,7 @@ The description records which types contain references, directly or nested, so a
 
 ## Components
 
-Components are copied as raw memory in large groups. They have one struct for cooked data and live storage.
+Components are copied as raw memory in large groups. They have one struct for cooked data and live storage. Its constant `NAME` holds the full schema name, by which [`ecs`](ecs.md#registry) identifies the component.
 
 | Allowed | Not allowed |
 | --- | --- |
