@@ -280,7 +280,6 @@ namespace wmoge::rdg::test {
         constexpr BufferDesc  DATA{.size = 1024};
         constexpr auto        COMPUTE = ShaderStage::Compute;
         constexpr auto        PIXEL   = ShaderStage::Pixel;
-        const auto            NOTHING = [](PassContext&) {};
 
         class RenderGraphTest : public ::testing::Test {
         protected:

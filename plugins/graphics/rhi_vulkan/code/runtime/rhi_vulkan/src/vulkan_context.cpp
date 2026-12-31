@@ -29,7 +29,7 @@ namespace wmoge::rhi_vulkan {
         constinit std::mutex g_loader_mutex;
         constinit u32        g_loader_users = 0;
 
-        constexpr u32 FIRST_LAYER_WITH_MESH_SHADERS = VK_MAKE_API_VERSION(0, 1, 3, 226);
+        [[maybe_unused]] constexpr u32 FIRST_LAYER_WITH_MESH_SHADERS = VK_MAKE_API_VERSION(0, 1, 3, 226);
 
         [[nodiscard]] rhi::AdapterType to_adapter_type(VkPhysicalDeviceType type) noexcept {
             switch (type) {

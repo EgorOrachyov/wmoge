@@ -55,7 +55,7 @@ namespace wmoge::schema_tools {
         [](const void* array) { return static_cast<const std::vector<bool>*>(array)->size(); },
         [](void* array, usize count) { static_cast<std::vector<bool>*>(array)->resize(count); },
         nullptr,
-        [](const void* array, usize index) { return (*static_cast<const std::vector<bool>*>(array))[index]; },
+        [](const void* array, usize index) -> bool { return (*static_cast<const std::vector<bool>*>(array))[index]; },
         [](void* array, usize index, bool value) { (*static_cast<std::vector<bool>*>(array))[index] = value; }
     };
 

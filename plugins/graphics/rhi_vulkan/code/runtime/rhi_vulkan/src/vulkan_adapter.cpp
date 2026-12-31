@@ -199,8 +199,8 @@ namespace wmoge::rhi_vulkan {
             adapter.handle = handle;
             table.vkGetPhysicalDeviceProperties(handle, &adapter.properties);
 
-            MissingFeatures  missing;
-            const StringView name = adapter.properties.deviceName;
+            MissingFeatures                   missing;
+            [[maybe_unused]] const StringView name = adapter.properties.deviceName;
             if (adapter.properties.apiVersion < VK_API_VERSION_1_3) {
                 WG_LOG_WARNING(LOG_RHI_VULKAN, "GPU '{}' is unsuitable. Missing: Vulkan 1.3", name);
                 return false;

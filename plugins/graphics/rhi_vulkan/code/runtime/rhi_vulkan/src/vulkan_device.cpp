@@ -1020,7 +1020,7 @@ namespace wmoge::rhi_vulkan {
         }
 
         m_wait_infos.clear();
-        for (const rhi::SwapchainHandle handle : desc.swapchains) {
+        for ([[maybe_unused]] const rhi::SwapchainHandle handle : desc.swapchains) {
             WG_ASSERT(
                 m_swapchains.get(handle).is_acquired || is_lost(),
                 "Acquire the swapchain before rendering to it"

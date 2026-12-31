@@ -15,7 +15,7 @@ namespace wmoge::rhi::backend {
 
     namespace {
 
-        [[nodiscard]] constexpr bool is_valid_buffer_range(u64 offset, u64 size, u64 total) noexcept {
+        [[nodiscard, maybe_unused]] constexpr bool is_valid_buffer_range(u64 offset, u64 size, u64 total) noexcept {
             return offset < total && size != 0 && (size == WHOLE_SIZE || size <= total - offset);
         }
 
