@@ -81,7 +81,8 @@ namespace wmoge::asset_test {
             EXPECT_EQ(get_item(2).value, 5u);
             EXPECT_EQ(find(4), AssetIndex::Invalid);
             m_system->set_wanted_level(find(2), 2);
-            ASSERT_TRUE(update_until([&] { return get_item(2).parts.size() == 3; }));
+            ASSERT_TRUE(update_until([&] { return m_system->get_loaded_level(find(2)) == 2; }));
+            ASSERT_EQ(get_item(2).parts.size(), 3u);
             EXPECT_EQ(get_item(2).parts[2], make_bytes(601'000, 7));
         }
 
