@@ -197,7 +197,7 @@ Use the same presets locally and in CI. Apply identical checks to human and AI-a
 | Workflow under `.github/workflows/` | Runs on | Responsibility |
 | --- | --- | --- |
 | `build.yml` | `main`, PRs, manual | Run the [build matrix](#build-matrix). Skip changes that only touch documentation. |
-| `quality.yml` | `main`, PRs, manual | Enforce [clang-format 23.1.1](coding-style.md#formatting). |
+| `quality.yml` | `main`, PRs, manual | Enforce [clang-format 23.1.1](coding-style.md#formatting). Skip changes that only touch documentation. |
 | `docs.yml` | `main` and PRs that change public headers, manual | Generate the [API reference](#api-reference). Publish it only from `main`. |
 | `package.yml` | `build-*` tags, manual | Repeat the checks above except documentation, then [package the SDK](#sdk-packages). |
 

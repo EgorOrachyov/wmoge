@@ -3,8 +3,10 @@ name: Quality
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**.md', '.vscode/**']
   pull_request:
     branches: [main]
+    paths-ignore: ['docs/**', '**.md', '.vscode/**']
   workflow_dispatch:
   workflow_call:
 
