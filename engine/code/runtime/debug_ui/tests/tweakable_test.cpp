@@ -21,7 +21,7 @@ namespace wmoge::debug_ui {
             Count,
         };
 
-        [[nodiscard]] constexpr StringView to_string(Mode mode) noexcept {
+        [[nodiscard, maybe_unused]] constexpr StringView to_string(Mode mode) noexcept {
             constexpr StringView NAMES[] = {"Off", "Simple", "Full"};
             return NAMES[static_cast<u32>(mode)];
         }

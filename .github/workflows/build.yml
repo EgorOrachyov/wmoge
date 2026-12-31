@@ -34,9 +34,11 @@ jobs:
           - { os: windows-2022, preset: windows-msvc-x64-development-tests, test: true }
           - { os: windows-2022, preset: windows-msvc-x64-development-static, sdk: true }
           - { os: windows-2022, preset: windows-msvc-x64-shipping }
+          - { os: windows-2022, preset: windows-msvc-x64-shipping-tests, test: true }
           - { os: ubuntu-24.04, preset: linux-clang-x64-development-tests, test: true }
           - { os: ubuntu-24.04, preset: linux-clang-x64-development-static, sdk: true }
           - { os: ubuntu-24.04, preset: linux-clang-x64-shipping }
+          - { os: ubuntu-24.04, preset: linux-clang-x64-shipping-tests, test: true }
           - { os: ubuntu-24.04, preset: linux-clang-x64-debug-asan, test: true }
           - { os: ubuntu-24.04, preset: linux-clang-x64-debug-tsan, test: true }
     steps:

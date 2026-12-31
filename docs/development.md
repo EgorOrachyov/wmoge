@@ -196,7 +196,7 @@ cmake --build --preset windows-msvc-x64-debug-tests
 ctest --preset windows-msvc-x64-debug-tests
 ```
 
-The `<platform>-<compiler>-<arch>-development-tests` presets run the same tests in Development on every platform. CI always runs all existing tests. On Linux, use `linux-clang-x64-debug-asan` and `linux-clang-x64-debug-tsan` for changes to memory, containers or concurrency.
+The `<platform>-<compiler>-<arch>-development-tests` presets run the same tests in Development on every platform. CI always runs all existing tests. The `shipping-tests` presets for Windows MSVC and Linux Clang run the runtime tests without development code, so tests of logs, asserts and debug tools need `#if WG_ENABLE_NON_RETAIL` or a narrower switch. On Linux, use `linux-clang-x64-debug-asan` and `linux-clang-x64-debug-tsan` for changes to memory, containers or concurrency.
 
 **Run the checks before pushing to `main`**, because CI reports problems only afterwards. The script uses Python 3.11+, checks formatting, then builds and runs the tests of the current platform. Install its pinned clang-format once, preferably in a virtual environment.
 
@@ -233,6 +233,7 @@ Use [issue templates](../CONTRIBUTING.md#issues-and-milestones) and the [PR temp
 | `development-tests` | Every run | Every run | Except PRs |
 | `development-static`, with the [external consumer](#workspace-and-external-games) | Every run | Every run | |
 | `shipping`, to check retail isolation | Every run | Every run | Except PRs |
+| `shipping-tests` | Every run | Every run | |
 | `debug-asan`, `debug-tsan` with unit tests | | Every run | |
 
 A manual run can add the remaining Debug presets and Linux GCC. Keep workflow steps thin. Put build logic in CMake and shared steps in `.github/actions/`.

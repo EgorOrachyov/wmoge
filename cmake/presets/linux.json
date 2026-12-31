@@ -71,6 +71,13 @@
             }
         },
         {
+            "name": "linux-clang-x64-shipping-tests",
+            "inherits": "linux-clang-x64-shipping",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true
+            }
+        },
+        {
             "name": "linux-gcc-x64",
             "hidden": true,
             "inherits": "base",
@@ -139,6 +146,10 @@
             "configurePreset": "linux-clang-x64-shipping"
         },
         {
+            "name": "linux-clang-x64-shipping-tests",
+            "configurePreset": "linux-clang-x64-shipping-tests"
+        },
+        {
             "name": "linux-gcc-x64-debug",
             "configurePreset": "linux-gcc-x64-debug"
         },
@@ -183,6 +194,12 @@
         {
             "name": "linux-clang-x64-shipping",
             "configurePreset": "linux-clang-x64-shipping"
+        },
+        {
+            "name": "linux-clang-x64-shipping-tests",
+            "configurePreset": "linux-clang-x64-shipping-tests",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 }
         },
         {
             "name": "linux-gcc-x64-debug",

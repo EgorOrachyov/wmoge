@@ -62,6 +62,13 @@
             }
         },
         {
+            "name": "windows-msvc-x64-shipping-tests",
+            "inherits": "windows-msvc-x64-shipping",
+            "cacheVariables": {
+                "WG_BUILD_TESTS": true
+            }
+        },
+        {
             "name": "windows-clang-cl-x64",
             "hidden": true,
             "inherits": "base",
@@ -128,6 +135,10 @@
             "configurePreset": "windows-msvc-x64-shipping"
         },
         {
+            "name": "windows-msvc-x64-shipping-tests",
+            "configurePreset": "windows-msvc-x64-shipping-tests"
+        },
+        {
             "name": "windows-clang-cl-x64-debug",
             "configurePreset": "windows-clang-cl-x64-debug"
         },
@@ -163,6 +174,12 @@
         {
             "name": "windows-msvc-x64-shipping",
             "configurePreset": "windows-msvc-x64-shipping"
+        },
+        {
+            "name": "windows-msvc-x64-shipping-tests",
+            "configurePreset": "windows-msvc-x64-shipping-tests",
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 }
         },
         {
             "name": "windows-clang-cl-x64-debug",
