@@ -57,8 +57,9 @@ namespace wmoge::runtime {
     public:
         static constexpr StringView PATH = "project:/runtime.wgcooked";
 
-        CookedRuntimeLoader() noexcept = default;
-        ~CookedRuntimeLoader() override { release(); }
+        // Defined in the library, which does not export the virtual table.
+        WG_ENGINE_API CookedRuntimeLoader() noexcept;
+        WG_ENGINE_API ~CookedRuntimeLoader() override;
 
         CookedRuntimeLoader(const CookedRuntimeLoader&)            = delete;
         CookedRuntimeLoader& operator=(const CookedRuntimeLoader&) = delete;

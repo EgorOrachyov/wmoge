@@ -273,6 +273,12 @@ namespace wmoge::input {
         Array<LayoutDesc>        layouts;
     };
 
+    CookedInputLoader::CookedInputLoader() noexcept = default;
+
+    CookedInputLoader::~CookedInputLoader() {
+        release();
+    }
+
     Result<InputFiles> CookedInputLoader::load(io::FileSystem& files, Allocator& allocator) {
         release();
         m_state = std::construct_at(

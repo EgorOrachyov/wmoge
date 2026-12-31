@@ -109,8 +109,9 @@ namespace wmoge::input {
     public:
         static constexpr StringView PATH = "project:/input.wgcooked";
 
-        CookedInputLoader() noexcept = default;
-        ~CookedInputLoader() override { release(); }
+        // Defined in the library, which does not export the virtual table.
+        WG_ENGINE_API CookedInputLoader() noexcept;
+        WG_ENGINE_API ~CookedInputLoader() override;
 
         CookedInputLoader(const CookedInputLoader&)            = delete;
         CookedInputLoader& operator=(const CookedInputLoader&) = delete;

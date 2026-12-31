@@ -66,6 +66,12 @@ namespace wmoge::runtime {
         Array<ecs::WorldDefinitionDesc> worlds;
     };
 
+    CookedRuntimeLoader::CookedRuntimeLoader() noexcept = default;
+
+    CookedRuntimeLoader::~CookedRuntimeLoader() {
+        release();
+    }
+
     Result<RuntimeFiles>
     CookedRuntimeLoader::load(io::FileSystem& files, Allocator& allocator, const RuntimeFileNames& names) {
         release();

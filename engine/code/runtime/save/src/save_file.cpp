@@ -37,7 +37,7 @@ namespace wmoge::save::detail {
             for (u64 i = 0; i < block_count; ++i) {
                 const u32        size = load<u32>(stored.data() + i * sizeof(u32));
                 const Span<byte> block =
-                    target.subspan(i * BLOCK_SIZE, std::min(BLOCK_SIZE, target.size() - i * BLOCK_SIZE));
+                    target.subspan(i * BLOCK_SIZE, std::min<u64>(BLOCK_SIZE, target.size() - i * BLOCK_SIZE));
                 if (size > stored.size() - position || size > block.size()) {
                     return StatusCode::CorruptData;
                 }
@@ -97,7 +97,7 @@ namespace wmoge::save::detail {
 
         for (u64 i = 0; i < block_count; ++i) {
             const Span<const byte> block =
-                data.subspan(i * BLOCK_SIZE, std::min(BLOCK_SIZE, data.size() - i * BLOCK_SIZE));
+                data.subspan(i * BLOCK_SIZE, std::min<u64>(BLOCK_SIZE, data.size() - i * BLOCK_SIZE));
             const usize begin  = m_file.size();
             byte* const target = m_file.grow(max_size.value());
             if (!target) {
