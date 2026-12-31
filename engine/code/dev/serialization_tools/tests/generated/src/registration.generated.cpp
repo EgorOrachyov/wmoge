@@ -2,10 +2,12 @@
 #include <wmoge/serialization_tools_test/fixture.generated.hpp>
 
 namespace wmoge::schema {
-Status register_serialization_tools_test(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::serialization_tools_test::fixture::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_serialization_tools_test(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::serialization_tools_test::fixture::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

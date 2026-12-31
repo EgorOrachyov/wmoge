@@ -3,11 +3,13 @@
 #include <wmoge/schema_tools/types.generated.hpp>
 
 namespace wmoge::schema {
-Status register_schema_tools(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::schema_tools::sample::types,
-        generated::schema_tools::types::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_schema_tools(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::schema_tools::sample::types,
+            generated::schema_tools::types::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

@@ -125,7 +125,7 @@ Use `Settings` and `SettingsStore` from the main thread after startup.
 - **Write only options that the player changed and that differ from the game's value.** New defaults then still reach every untouched option.
 - Never save values from the command line. An option set there counts as a player change only when the menu changes it again.
 - Write the whole file through asynchronous, [durable replacement](io.md#safe-writes). A crash leaves the old or the new file.
-- `SettingsStore` owns one text buffer sized at startup from the settings table. If `save()` is called during a write, write once more afterwards. Call `update()` once per frame to collect the result and start that second write.
+- `SettingsStore` owns one text buffer sized at startup from the settings table. If `save()` is called during a write, write once more afterwards. Call `update()` once per frame to collect the result and start that second write. It also tries again if `io` had no free request slot.
 - Text must survive a line of the file. `store` therefore rejects line breaks and spaces at either end.
 - `shutdown()` waits for a running write and performs an outstanding one.
 - Log a failed save and keep the values for the session. The menu can query the result with `get_save_status()`.

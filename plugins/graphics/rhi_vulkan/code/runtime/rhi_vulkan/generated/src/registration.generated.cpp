@@ -2,10 +2,12 @@
 #include <wmoge/rhi_vulkan/rhi_vulkan_settings.generated.hpp>
 
 namespace wmoge::schema {
-Status register_rhi_vulkan(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::rhi_vulkan::rhi_vulkan_settings::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_rhi_vulkan(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::rhi_vulkan::rhi_vulkan_settings::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

@@ -149,27 +149,27 @@ namespace wmoge::schema_tools {
     /** @brief Description of a field, or of a named enum or flags value. */
     struct MemberDescription {
         StringView              name;
-        const ValueDescription* type;                ///< Type of the field, or the underlying type of an enum.
-        StringView              initial;             ///< Default as written in the schema. Empty if none.
-        StringView              attributes;          ///< Comma-separated attributes in alphabetical order.
-        StringView              documentation;       ///< Lines of the documentation comment.
-        usize                   offset;              ///< Bytes from the start of the editable struct.
-        u32                     cooked_field;        ///< Index in the loading table, or NO_COOKED_FIELD.
-        bool                    contains_asset_refs; ///< Holds asset references directly or in nested values.
-        bool                    editor_only;         ///< Absent from cooked data.
-        bool                    on_demand;           ///< The referenced asset is not loaded automatically.
+        const ValueDescription* type;                    ///< Type of the field, or the underlying type of an enum.
+        StringView              initial{};               ///< Default as written in the schema. Empty if none.
+        StringView              attributes{};            ///< Comma-separated attributes in alphabetical order.
+        StringView              documentation{};         ///< Lines of the documentation comment.
+        usize                   offset              = 0; ///< Bytes from the start of the editable struct.
+        u32                     cooked_field        = NO_COOKED_FIELD; ///< Index in the loading table.
+        bool                    contains_asset_refs = false; ///< Holds asset references directly or in nested values.
+        bool                    editor_only         = false; ///< Absent from cooked data.
+        bool                    on_demand           = false; ///< The referenced asset is not loaded automatically.
     };
 
     /** @brief Description of a schema type for tools and the editor. */
     struct Description {
-        StringView                    name;                ///< Full schema name.
-        StringView                    kind;                ///< Schema keyword, such as `asset`.
-        StringView                    attributes;          ///< Comma-separated attributes in alphabetical order.
-        StringView                    documentation;       ///< Lines of the documentation comment.
-        Span<const MemberDescription> members;             ///< Members in schema order.
-        bool                          contains_asset_refs; ///< Holds asset references directly or in nested values.
-        const ObjectOps*              object;              ///< Null for enums and flags.
-        const schema::Type& (*cooked)() noexcept;          ///< Loading table of the cooked form.
+        StringView                    name;             ///< Full schema name.
+        StringView                    kind;             ///< Schema keyword, such as `asset`.
+        StringView                    attributes{};     ///< Comma-separated attributes in alphabetical order.
+        StringView                    documentation{};  ///< Lines of the documentation comment.
+        Span<const MemberDescription> members{};        ///< Members in schema order.
+        bool             contains_asset_refs = false;   ///< Holds asset references directly or in nested values.
+        const ObjectOps* object              = nullptr; ///< Null for enums and flags.
+        const schema::Type& (*cooked)() noexcept;       ///< Loading table of the cooked form.
     };
 
     /** @brief Return the description of an editable type. Defined by its generated header. */

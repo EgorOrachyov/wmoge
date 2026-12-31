@@ -47,6 +47,19 @@ namespace wmoge::rdg::detail {
             return cells;
         }
 
+        /** @brief Find the resource that is unused for longest. Null if the current graph uses all of them. */
+        template<typename T>
+        [[nodiscard]] T* find_unused(Array<T>& resources) noexcept {
+            T* oldest = nullptr;
+            for (T& resource : resources) {
+                if (resource.cells == nullptr && (oldest == nullptr || resource.last_frame < oldest->last_frame)) {
+                    oldest = &resource;
+                }
+            }
+
+            return oldest;
+        }
+
     } // namespace
 
     ResourcePool::~ResourcePool() {
@@ -133,7 +146,8 @@ namespace wmoge::rdg::detail {
             }
         }
 
-        if (m_textures.full()) {
+        Texture* const replaced = m_textures.full() ? find_unused(m_textures) : nullptr;
+        if (m_textures.full() && replaced == nullptr) {
             return StatusCode::OutOfCapacity;
         }
 
@@ -144,18 +158,24 @@ namespace wmoge::rdg::detail {
 
         const Result<rhi::TextureHandle> handle = m_device.create_texture(desc);
         WG_TRY(handle.status());
-        Texture& texture = m_textures.emplace_back(
-            Texture{
-                .desc       = desc,
-                .handle     = handle.value(),
-                .memory     = get_size(desc),
-                .last_frame = m_frame,
-                .states     = std::move(states),
-                .views      = Array<View>(m_allocator),
-            }
-        );
+        Texture texture{
+            .desc       = desc,
+            .handle     = handle.value(),
+            .memory     = get_size(desc),
+            .last_frame = m_frame,
+            .states     = std::move(states),
+            .views      = Array<View>(m_allocator),
+        };
         texture.desc.name = {};
         m_memory += texture.memory;
+        if (replaced != nullptr) {
+            m_memory -= replaced->memory;
+            m_device.destroy(replaced->handle);
+            *replaced = std::move(texture);
+            return static_cast<u32>(replaced - m_textures.data());
+        }
+
+        m_textures.push_back(std::move(texture));
         return static_cast<u32>(m_textures.size() - 1);
     }
 
@@ -172,15 +192,24 @@ namespace wmoge::rdg::detail {
             return static_cast<u32>(best - m_buffers.data());
         }
 
-        if (m_buffers.full()) {
+        Buffer* const replaced = m_buffers.full() ? find_unused(m_buffers) : nullptr;
+        if (m_buffers.full() && replaced == nullptr) {
             return StatusCode::OutOfCapacity;
         }
 
         const Result<rhi::BufferHandle> handle = m_device.create_buffer(desc);
         WG_TRY(handle.status());
-        Buffer& buffer = m_buffers.emplace_back(Buffer{.desc = desc, .handle = handle.value(), .last_frame = m_frame});
+        Buffer buffer{.desc = desc, .handle = handle.value(), .last_frame = m_frame};
         buffer.desc.name = {};
         m_memory += desc.size;
+        if (replaced != nullptr) {
+            m_memory -= replaced->desc.size;
+            m_device.destroy(replaced->handle);
+            *replaced = buffer;
+            return static_cast<u32>(replaced - m_buffers.data());
+        }
+
+        m_buffers.push_back(buffer);
         return static_cast<u32>(m_buffers.size() - 1);
     }
 

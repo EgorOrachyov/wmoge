@@ -573,6 +573,43 @@ namespace wmoge::rdg::test {
             EXPECT_EQ(m_graph->get_stats().pool_memory, 0u);
         }
 
+        TEST_F(RenderGraphTest, ReplacesUnusedTexturesOfAFullPool) {
+            RenderGraph graph(m_allocator, *m_device);
+            ASSERT_TRUE(graph.initialize({.max_textures = 2, .max_buffers = 2}));
+            const auto run_with = [&](std::initializer_list<u32> sizes) {
+                static_cast<void>(m_device->begin_frame());
+                graph.begin();
+                graph.add_pass(
+                    "pass",
+                    [&](PassBuilder& pass) {
+                        for (const u32 size : sizes) {
+                            TextureDesc desc = COLOR;
+                            desc.extent      = {size, size};
+                            pass.write(graph.create_texture("texture", desc), COMPUTE);
+                            pass.write(graph.create_buffer("buffer", {.size = size}), COMPUTE);
+                        }
+
+                        pass.keep();
+                    },
+                    [](PassContext&) {}
+                );
+                const Status status = graph.compile();
+                if (status) {
+                    graph.record_all(0);
+                    EXPECT_TRUE(graph.submit());
+                }
+
+                m_device->end_frame();
+                return status;
+            };
+            for (u32 size = 16; size < 32; ++size) {
+                EXPECT_TRUE(run_with({size, size + 1})) << size;
+            }
+
+            EXPECT_EQ(run_with({64, 65, 66}), StatusCode::OutOfCapacity);
+            EXPECT_TRUE(run_with({64, 65}));
+        }
+
         TEST_F(RenderGraphTest, ServesSmallerBufferFromLargerOne) {
             ASSERT_TRUE(run([&] {
                 for (const auto& [name, size] : {std::pair("#large", 1024), {"#small", 512}}) {
@@ -780,6 +817,23 @@ namespace wmoge::rdg::test {
                         "resolver",
                         [](PassBuilder& pass) { pass.keep(); },
                         [color](PassContext& context) { static_cast<void>(context.get_texture(color)); }
+                    );
+                    static_cast<void>(m_graph->compile());
+                    m_graph->record_all(0);
+                },
+                exits,
+                ""
+            );
+            EXPECT_EXIT(
+                {
+                    const TextureRef mips = m_graph->create_texture("mips", MIPS);
+                    m_graph->add_pass(
+                        "part",
+                        [&](PassBuilder& pass) {
+                            pass.write(mips, COMPUTE, {.mip_count = 1});
+                            pass.keep();
+                        },
+                        [mips](PassContext& context) { static_cast<void>(context.get_view(mips)); }
                     );
                     static_cast<void>(m_graph->compile());
                     m_graph->record_all(0);

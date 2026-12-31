@@ -2,10 +2,12 @@
 #include <wmoge/config_test/options.generated.hpp>
 
 namespace wmoge::schema {
-Status register_config_test(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::config_test::options::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_config_test(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::config_test::options::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

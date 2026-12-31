@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <semaphore>
 #include <string>
 #include <thread>
 
@@ -60,6 +61,7 @@ namespace wmoge::config {
                     io::register_services(registry, test.m_files, {.thread_count = 2, .max_requests = 8});
                     register_services(registry, settings, {});
                     registry.require<SettingsStore>();
+                    registry.require<io::AsyncIo>();
                     EXPECT_TRUE(container.construct(registry));
                     EXPECT_TRUE(lifecycle.initialize(registry, container));
                     store = &container.get<SettingsStore>();
@@ -186,6 +188,59 @@ namespace wmoge::config {
             }
 
             EXPECT_EQ(read_text(PATH), "render.seed = 199\n");
+        }
+
+        TEST_F(SettingsStoreTest, SavesOnceARequestSlotIsFree) {
+            constexpr u32 THREADS  = 2;
+            constexpr u32 REQUESTS = 8;
+            struct Gate {
+                std::counting_semaphore<> entered{0};
+                std::counting_semaphore<> open{0};
+            } gate;
+
+            ASSERT_TRUE(m_files.write_file("user:/filler", io::test::as_data("filler"), io::Durability::Rebuildable));
+            Session                      session(*this);
+            io::AsyncIo&                 async = session.container.get<io::AsyncIo>();
+            io::CompletionQueue          queue;
+            const Result<io::FileHandle> file = m_files.open("user:/filler");
+            ASSERT_TRUE(file);
+            ASSERT_TRUE(queue.initialize({
+                .allocator = m_allocator,
+                .capacity  = THREADS + REQUESTS,
+                .context   = &gate,
+                .notify    = [](void* context, io::Completion completion) noexcept {
+                    if (completion.user_data) {
+                        static_cast<Gate*>(context)->entered.release();
+                        static_cast<Gate*>(context)->open.acquire();
+                    }
+                },
+            }));
+
+            // Stop both threads, then fill all slots.
+            for (u32 i = 0; i < THREADS; ++i) {
+                ASSERT_TRUE(async.submit(io::ReadDesc{.file = file.value(), .queue = &queue, .user_data = 1}));
+            }
+
+            for (u32 i = 0; i < THREADS; ++i) {
+                gate.entered.acquire();
+            }
+
+            for (u32 i = 0; i < REQUESTS; ++i) {
+                EXPECT_TRUE(async.submit(io::ReadDesc{.file = file.value(), .queue = &queue}));
+            }
+
+            RenderOptions options = session.settings.get<RenderOptions>();
+            options.seed          = 5;
+            EXPECT_TRUE(session.store->store(options));
+            session.store->save();
+            session.store->update();
+            EXPECT_TRUE(session.store->is_saving());
+            gate.open.release(THREADS);
+            session.wait();
+            queue.drain([](const io::Completion&) {});
+            m_files.close(file.value());
+            EXPECT_TRUE(session.store->get_save_status());
+            EXPECT_EQ(read_text(PATH), "render.seed = 5\n");
         }
 
         TEST_F(SettingsStoreTest, ReportsFailedSaves) {

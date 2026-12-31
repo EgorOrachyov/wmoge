@@ -2,25 +2,80 @@
 #include <wmoge/schema_tools/types.generated.hpp>
 
 namespace wmoge::schema {
-namespace generated::schema_tools::types {
-constexpr Field element_3[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-extern constexpr Field fields_Slot[] = {
-    {Kind::Array, 0, 8, 4, 0, StringId::from_hash(0ULL), element_3},
-    {Kind::Asset, 8, 8, 4, 0, StringId::from_hash(9047761882118595002ULL), {}},
-};
-extern constexpr Field fields_Texture[] = {
-    {Kind::Value, 0, 8, 4, 0, StringId::from_hash(0ULL), {}},
-};
-extern constexpr Type types[] = {
-    {StringId::from_hash(378595669830007103ULL), 1160808281139097482ULL, 4, 4, {}, nullptr},
-    {StringId::from_hash(6600243789070846644ULL), 138020241794387551ULL, 1, 1, {}, nullptr},
-    {StringId::from_hash(17394904341966937815ULL), 5726584645667742447ULL, 16, 4, fields_Slot, nullptr},
-    {StringId::from_hash(9047761882118595002ULL), 11359687547942300570ULL, 8, 4, fields_Texture, nullptr},
-};
-}
 
-template<> const Type& type_of<::sample::Mask>() noexcept { return generated::schema_tools::types::types[0]; }
-template<> const Type& type_of<::sample::Mode>() noexcept { return generated::schema_tools::types::types[1]; }
-template<> const Type& type_of<::sample::Slot>() noexcept { return generated::schema_tools::types::types[2]; }
-template<> const Type& type_of<::sample::TextureDesc>() noexcept { return generated::schema_tools::types::types[3]; }
-}
+    namespace generated::schema_tools::types {
+
+        constexpr Field element_Slot_label[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        extern constexpr Field fields_Slot[] = {
+            // label: string
+            {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_Slot_label},
+            // texture: ref<sample.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("sample.Texture"),
+            },
+        };
+
+        extern constexpr Field fields_Texture[] = {
+            // dimensions: Vec2
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 4},
+        };
+
+        extern constexpr Type types[] = {
+            {
+                .id        = StringId::from_string("sample.Mask"),
+                .layout    = 0x101c04fb41a0af8a,
+                .size      = 4,
+                .alignment = 4,
+            },
+            {
+                .id        = StringId::from_string("sample.Mode"),
+                .layout    = 0x1ea58adbbf7ce5f,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("sample.Slot"),
+                .layout    = 0x4f78ea64fd3b62ef,
+                .size      = 16,
+                .alignment = 4,
+                .fields    = fields_Slot,
+            },
+            {
+                .id        = StringId::from_string("sample.Texture"),
+                .layout    = 0x9da5b7a37e876b9a,
+                .size      = 8,
+                .alignment = 4,
+                .fields    = fields_Texture,
+            },
+        };
+
+    } // namespace generated::schema_tools::types
+
+    template<>
+    const Type& type_of<::sample::Mask>() noexcept {
+        return generated::schema_tools::types::types[0];
+    }
+
+    template<>
+    const Type& type_of<::sample::Mode>() noexcept {
+        return generated::schema_tools::types::types[1];
+    }
+
+    template<>
+    const Type& type_of<::sample::Slot>() noexcept {
+        return generated::schema_tools::types::types[2];
+    }
+
+    template<>
+    const Type& type_of<::sample::TextureDesc>() noexcept {
+        return generated::schema_tools::types::types[3];
+    }
+
+} // namespace wmoge::schema

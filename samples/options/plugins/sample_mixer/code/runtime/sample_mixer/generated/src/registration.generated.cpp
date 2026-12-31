@@ -2,10 +2,12 @@
 #include <wmoge/sample_mixer/sample_mixer_settings.generated.hpp>
 
 namespace wmoge::schema {
-Status register_sample_mixer(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::sample_mixer::sample_mixer_settings::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_sample_mixer(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::sample_mixer::sample_mixer_settings::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

@@ -122,13 +122,13 @@ namespace wmoge::schema {
     /** @brief Description of one settings field. */
     struct Setting {
         StringView            name;
-        StringView            type;     ///< Schema type, or the underlying type of an enum.
-        u32                   offset;   ///< Bytes from the start of the settings struct.
-        StringView            minimum;  ///< Exact decimal limit, which avoids rounding. Empty if unbounded.
-        StringView            maximum;  ///< Exact decimal limit or text length. Empty if unbounded.
-        u32                   capacity; ///< Maximum bytes of a string, otherwise zero.
-        bool                  user;     ///< Players may change the value.
-        Span<const EnumValue> values;   ///< Allowed values of an enum, otherwise empty.
+        StringView            type;             ///< Schema type, or the underlying type of an enum.
+        u32                   offset;           ///< Bytes from the start of the settings struct.
+        StringView            minimum{};        ///< Exact decimal limit, which avoids rounding. Empty if unbounded.
+        StringView            maximum{};        ///< Exact decimal limit or text length. Empty if unbounded.
+        u32                   capacity = 0;     ///< Maximum bytes of a string, otherwise zero.
+        bool                  user     = false; ///< Players may change the value.
+        Span<const EnumValue> values{};         ///< Allowed values of an enum, otherwise empty.
     };
 
     /** @brief Settings section stored in one struct. */
@@ -144,7 +144,7 @@ namespace wmoge::schema {
         u64                  layout; ///< Hash of names, types and offsets, including nested types.
         u32                  size;
         u32                  alignment;
-        Span<const Field>    fields;             ///< Fields ordered by offset.
+        Span<const Field>    fields{};           ///< Fields ordered by offset.
         const SettingsTable* settings = nullptr; ///< Null unless the type holds settings.
     };
 

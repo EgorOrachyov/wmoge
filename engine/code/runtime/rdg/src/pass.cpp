@@ -248,18 +248,22 @@ namespace wmoge::rdg {
         const ResourceNode& resource = find_declared(m_pass, m_graph, texture);
         WG_ASSERT(rhi::is_valid_range(range, resource.texture_desc), "The range exceeds the texture");
         const rhi::TextureRange resolved = rhi::resolve(range, resource.texture_desc);
-        if (detail::is_whole(resolved, resource.texture_desc)) {
-            return m_device.get_default_view(resource.texture);
-        }
-
         for (const UseNode* use = m_pass.first_use; use != nullptr; use = use->next) {
-            if (use->resource == &resource && use->view && detail::is_equal(use->range, resolved)) {
+            if (use->resource != &resource || !detail::is_equal(use->range, resolved)) {
+                continue;
+            }
+
+            if (detail::is_whole(resolved, resource.texture_desc)) {
+                return m_device.get_default_view(resource.texture);
+            }
+
+            if (use->view) {
                 return use->view;
             }
         }
 
         WG_RDG_CHECK(
-            !resource.is_imported,
+            !resource.is_imported || detail::is_whole(resolved, resource.texture_desc),
             "Pass '{}' needs a view of a part of '{}' from the owner of the texture",
             m_pass.name.view(),
             resource.name.view()

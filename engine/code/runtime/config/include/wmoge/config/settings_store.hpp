@@ -62,7 +62,10 @@ namespace wmoge::config {
         /** @brief Replace the file without blocking. During a write, request one more afterwards. */
         WG_ENGINE_API void save() noexcept;
 
-        /** @brief Collect the result of a finished write and start an outstanding one. Call once per frame. */
+        /**
+         * @brief Collect the result of a finished write and start an outstanding one. Call once per frame.
+         * Without a free IO request the write stays outstanding.
+         */
         WG_ENGINE_API void update() noexcept;
 
         /** @brief Whether a write is running or outstanding, as of the last update. */

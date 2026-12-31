@@ -13,6 +13,7 @@
 #include <wmoge/io/async_io.hpp>
 
 #include <algorithm>
+#include <thread>
 
 namespace wmoge::config {
 
@@ -38,9 +39,12 @@ namespace wmoge::config {
     void SettingsStore::shutdown() noexcept {
         const auto wait = [this] { m_queue.drain([this](const io::Completion& completion) { finish(completion); }); };
         wait();
-        if (m_outstanding) {
+        while (m_outstanding) {
             write();
             wait();
+            if (m_outstanding) {
+                std::this_thread::yield();
+            }
         }
 
         m_allocator.deallocate(m_text.data());
@@ -78,6 +82,11 @@ namespace wmoge::config {
                 .queue = &m_queue,
             }
         );
+        if (status == StatusCode::OutOfCapacity) {
+            m_outstanding = true; // Other requests use all slots. The next update tries again.
+            return;
+        }
+
         if (status.is_error()) {
             WG_LOG_ERROR(LOG_CONFIG, "cannot save {}: {}", m_path, status);
             m_save_status = status;

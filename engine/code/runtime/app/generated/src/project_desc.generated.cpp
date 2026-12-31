@@ -2,18 +2,49 @@
 #include <wmoge/app/project_desc.generated.hpp>
 
 namespace wmoge::schema {
-namespace generated::app::project_desc {
-constexpr Field element_1[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-constexpr Field element_2[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-constexpr Field element_3[] = {{Kind::Array, 0, 8, 4, 0, StringId::from_hash(0ULL), element_2}};
-extern constexpr Field fields_ProjectDesc[] = {
-    {Kind::Array, 0, 8, 4, 0, StringId::from_hash(0ULL), element_1},
-    {Kind::Array, 8, 8, 4, 0, StringId::from_hash(0ULL), element_3},
-};
-extern constexpr Type types[] = {
-    {StringId::from_hash(17630740691843527589ULL), 3096983438925778349ULL, 16, 4, fields_ProjectDesc, nullptr},
-};
-}
 
-template<> const Type& type_of<::wmoge::app::ProjectDesc>() noexcept { return generated::app::project_desc::types[0]; }
-}
+    namespace generated::app::project_desc {
+
+        constexpr Field element_ProjectDesc_name[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_ProjectDesc_plugins_element[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_ProjectDesc_plugins[] = {
+            {
+                .kind      = Kind::Array,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_ProjectDesc_plugins_element,
+            },
+        };
+
+        extern constexpr Field fields_ProjectDesc[] = {
+            // name: string
+            {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_ProjectDesc_name},
+            // plugins: array<string>
+            {.kind = Kind::Array, .offset = 8, .size = 8, .alignment = 4, .children = element_ProjectDesc_plugins},
+        };
+
+        extern constexpr Type types[] = {
+            {
+                .id        = StringId::from_string("wmoge.app.ProjectDesc"),
+                .layout    = 0x2afab20778704dad,
+                .size      = 16,
+                .alignment = 4,
+                .fields    = fields_ProjectDesc,
+            },
+        };
+
+    } // namespace generated::app::project_desc
+
+    template<>
+    const Type& type_of<::wmoge::app::ProjectDesc>() noexcept {
+        return generated::app::project_desc::types[0];
+    }
+
+} // namespace wmoge::schema

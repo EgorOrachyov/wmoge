@@ -2,32 +2,125 @@
 #include <wmoge/project/plugin_file.generated.hpp>
 
 namespace wmoge::schema {
-namespace generated::project::plugin_file {
-constexpr Field element_3[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-constexpr Field element_4[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-constexpr Field element_5[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(14250960022858191006ULL), {}}};
-constexpr Field element_6[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-constexpr Field element_7[] = {{Kind::Array, 0, 8, 4, 0, StringId::from_hash(0ULL), element_6}};
-constexpr Field element_8[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-constexpr Field element_9[] = {{Kind::Array, 0, 8, 4, 0, StringId::from_hash(0ULL), element_8}};
-constexpr Field element_10[] = {{Kind::Value, 0, 1, 1, 0, StringId::from_hash(0ULL), {}}};
-extern constexpr Field fields_PluginFile[] = {
-    {Kind::Array, 0, 8, 4, 0, StringId::from_hash(0ULL), element_3},
-    {Kind::Array, 8, 8, 4, 0, StringId::from_hash(0ULL), element_4},
-    {Kind::Array, 16, 8, 4, 0, StringId::from_hash(0ULL), element_5},
-    {Kind::Array, 24, 8, 4, 0, StringId::from_hash(0ULL), element_7},
-    {Kind::Array, 32, 8, 4, 0, StringId::from_hash(0ULL), element_9},
-    {Kind::Array, 40, 8, 4, 0, StringId::from_hash(0ULL), element_10},
-    {Kind::Value, 48, 1, 1, 0, StringId::from_hash(17702009939601374434ULL), {}},
-};
-extern constexpr Type types[] = {
-    {StringId::from_hash(14250960022858191006ULL), 16443983545147539863ULL, 1, 1, {}, nullptr},
-    {StringId::from_hash(17702009939601374434ULL), 12439370589372881093ULL, 1, 1, {}, nullptr},
-    {StringId::from_hash(8689024187527769304ULL), 16871964785451508989ULL, 52, 4, fields_PluginFile, nullptr},
-};
-}
 
-template<> const Type& type_of<::wmoge::project::Platform>() noexcept { return generated::project::plugin_file::types[0]; }
-template<> const Type& type_of<::wmoge::project::PluginDomain>() noexcept { return generated::project::plugin_file::types[1]; }
-template<> const Type& type_of<::wmoge::project::PluginFile>() noexcept { return generated::project::plugin_file::types[2]; }
-}
+    namespace generated::project::plugin_file {
+
+        constexpr Field element_PluginFile_name[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_PluginFile_version[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_PluginFile_platforms[] = {
+            {
+                .kind      = Kind::Value,
+                .offset    = 0,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.project.Platform"),
+            },
+        };
+
+        constexpr Field element_PluginFile_dependencies_element[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_PluginFile_dependencies[] = {
+            {
+                .kind      = Kind::Array,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_PluginFile_dependencies_element,
+            },
+        };
+
+        constexpr Field element_PluginFile_modules_element[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_PluginFile_modules[] = {
+            {
+                .kind      = Kind::Array,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_PluginFile_modules_element,
+            },
+        };
+
+        constexpr Field element_PluginFile_content_namespace[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        extern constexpr Field fields_PluginFile[] = {
+            // name: string
+            {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_PluginFile_name},
+            // version: string
+            {.kind = Kind::Array, .offset = 8, .size = 8, .alignment = 4, .children = element_PluginFile_version},
+            // platforms: array<wmoge.project.Platform>
+            {.kind = Kind::Array, .offset = 16, .size = 8, .alignment = 4, .children = element_PluginFile_platforms},
+            // dependencies: array<string>
+            {.kind = Kind::Array, .offset = 24, .size = 8, .alignment = 4, .children = element_PluginFile_dependencies},
+            // modules: array<string>
+            {.kind = Kind::Array, .offset = 32, .size = 8, .alignment = 4, .children = element_PluginFile_modules},
+            // content_namespace: string
+            {
+                .kind      = Kind::Array,
+                .offset    = 40,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_PluginFile_content_namespace,
+            },
+            // domain: wmoge.project.PluginDomain
+            {
+                .kind      = Kind::Value,
+                .offset    = 48,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.project.PluginDomain"),
+            },
+        };
+
+        extern constexpr Type types[] = {
+            {
+                .id        = StringId::from_string("wmoge.project.Platform"),
+                .layout    = 0xe434c3e90ce34197,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.project.PluginDomain"),
+                .layout    = 0xaca185a4f90318c5,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.project.PluginFile"),
+                .layout    = 0xea254294b3bca4fd,
+                .size      = 52,
+                .alignment = 4,
+                .fields    = fields_PluginFile,
+            },
+        };
+
+    } // namespace generated::project::plugin_file
+
+    template<>
+    const Type& type_of<::wmoge::project::Platform>() noexcept {
+        return generated::project::plugin_file::types[0];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::project::PluginDomain>() noexcept {
+        return generated::project::plugin_file::types[1];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::project::PluginFile>() noexcept {
+        return generated::project::plugin_file::types[2];
+    }
+
+} // namespace wmoge::schema

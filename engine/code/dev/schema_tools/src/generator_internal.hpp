@@ -11,7 +11,9 @@
 #include <wmoge/core/types.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <sstream>
+#include <utility>
 
 namespace wmoge::schema_tools::detail {
 
@@ -114,7 +116,7 @@ namespace wmoge::schema_tools::detail {
             }
 
             if (s.name == "f32") {
-                v = "static_cast<float>(" + v + ")";
+                v += "f";
             }
         } else if (s.name == "u64") {
             v += "ULL";
@@ -125,30 +127,188 @@ namespace wmoge::schema_tools::detail {
         return " = " + v;
     }
 
+    constexpr usize COLUMN_LIMIT = 120;
+
+    /** @brief Return the spaces of an indentation level. */
+    inline Text indent(usize level) {
+        return Text(level * 4, ' ');
+    }
+
+    /** @brief Extend text with spaces. */
+    inline Text pad(const Text& text, usize width) {
+        return text + Text(width - text.size(), ' ');
+    }
+
+    /** @brief Format a number that has no meaning for readers, such as a hash. */
+    inline Text to_hex(u64 value) {
+        std::ostringstream out;
+        out << "0x" << std::hex << value;
+        return out.str();
+    }
+
+    /** @brief Line of a struct or enum. */
+    struct Line {
+        Text docs;
+        Text type; ///< Empty for enumerators.
+        Text name;
+        Text value; ///< Initializer, starting with ` = ` or a brace.
+    };
+
+    /** @brief Write lines with aligned names and values. Documentation starts a new group. */
+    inline void write_lines(std::ostream& out, const std::vector<Line>& lines, usize level, char end) {
+        const auto is_assignment = [](const Line& line) { return line.value.starts_with(" = "); };
+        for (usize first = 0, last = 0; first < lines.size(); first = last) {
+            usize type_width = 0;
+            for (last = first; last < lines.size() && (last == first || lines[last].docs.empty()); ++last) {
+                type_width = std::max(type_width, lines[last].type.size());
+            }
+
+            out << comment(lines[first].docs, indent(level));
+            for (usize i = first; i < last; ++i) {
+                usize name_width = lines[i].name.size();
+                if (is_assignment(lines[i])) {
+                    for (usize k = i; k > first && is_assignment(lines[k - 1]); --k) {
+                        name_width = std::max(name_width, lines[k - 1].name.size());
+                    }
+
+                    for (usize k = i + 1; k < last && is_assignment(lines[k]); ++k) {
+                        name_width = std::max(name_width, lines[k].name.size());
+                    }
+                }
+
+                out << indent(level) << (type_width ? pad(lines[i].type, type_width) + " " : Text())
+                    << pad(lines[i].name, name_width) << lines[i].value << end << "\n";
+            }
+        }
+    }
+
+    /** @brief Designated initializer of a struct. Members with default values are left out. */
+    struct Initializer {
+        Text                               note; ///< Comment above the initializer. Empty if none.
+        std::vector<std::pair<Text, Text>> members;
+
+        void add(const Text& name, const Text& value) { members.emplace_back(name, value); }
+
+        /** @brief Add a member unless its value is empty text. */
+        void add_text(const Text& name, const Text& value) {
+            if (!value.empty()) {
+                add(name, quote(value));
+            }
+        }
+
+        /** @brief Add a member that is false by default. */
+        void add_flag(const Text& name, bool value) {
+            if (value) {
+                add(name, "true");
+            }
+        }
+
+        [[nodiscard]] Text format_short() const {
+            Text out;
+            for (const auto& [name, value] : members) {
+                out += (out.empty() ? "{." : ", .") + name + " = " + value;
+            }
+
+            return out + "}";
+        }
+
+        [[nodiscard]] Text format_long(usize level) const {
+            usize width = 0;
+            for (const auto& member : members) {
+                width = std::max(width, member.first.size());
+            }
+
+            Text out = "{\n";
+            for (const auto& [name, value] : members) {
+                out += indent(level + 1) + "." + pad(name, width) + " = " + value + ",\n";
+            }
+
+            return out + indent(level) + "}";
+        }
+    };
+
+    /** @brief Write a constant array. All elements use one line if they fit. Those with a note decide on their own. */
+    inline void write_array(std::ostream& out, const Text& declaration, const std::vector<Initializer>& items) {
+        constexpr usize LEVEL  = 2;
+        const auto      is_fit = [](const Initializer& item) {
+            return indent(LEVEL + 1).size() + item.format_short().size() + 1 <= COLUMN_LIMIT;
+        };
+        const bool are_short = std::all_of(items.begin(), items.end(), is_fit);
+        out << indent(LEVEL) << declaration << "[] = {\n";
+        for (const Initializer& item : items) {
+            if (!item.note.empty()) {
+                out << indent(LEVEL + 1) << "// " << item.note << "\n";
+            }
+
+            const bool is_short = item.note.empty() ? are_short : is_fit(item);
+            out << indent(LEVEL + 1) << (is_short ? item.format_short() : item.format_long(LEVEL + 1)) << ",\n";
+        }
+
+        out << indent(LEVEL) << "};\n\n";
+    }
+
     /** @brief Writes the generated C++ of one schema file. */
     struct Generator {
-        std::ostringstream   runtime;    ///< Header of the cooked types.
-        std::ostringstream   source;     ///< Header of the editable types.
-        std::ostringstream   tables;     ///< Source file of the loading tables.
-        std::ostringstream   metadata;   ///< Descriptions, appended to the editable header.
-        std::map<Text, Text> records;    ///< Field tables by full type name.
-        std::map<Text, Text> described;  ///< Names of the value descriptions by schema type.
-        usize                serial = 0; ///< Suffix of the next generated name.
+        std::ostringstream   runtime;   ///< Header of the cooked types.
+        std::ostringstream   source;    ///< Header of the editable types.
+        std::ostringstream   tables;    ///< Source file of the loading tables.
+        std::ostringstream   metadata;  ///< Descriptions, appended to the editable header.
+        std::map<Text, Text> records;   ///< Field tables by full type name.
+        std::map<Text, Text> described; ///< Names of the value descriptions by schema type.
+        std::set<Text>       names;     ///< Names of all generated constants.
 
-        /** @brief Format a loading instruction and write the tables of its children. */
-        Text instruction(const Shape& s, u32 offset) {
-            Text children = "{}";
+        /** @brief Turn text into an identifier that no other constant uses. */
+        Text make_name(const Text& prefix, const Text& text) {
+            Text name = prefix;
+            for (char c : text) {
+                if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') {
+                    name += c;
+                } else if (!name.ends_with('_')) {
+                    name += '_';
+                }
+            }
+
+            while (name.ends_with('_')) {
+                name.pop_back();
+            }
+
+            Text unique = name;
+            for (u32 i = 2; !names.insert(unique).second; ++i) {
+                unique = name + "_" + std::to_string(i);
+            }
+
+            return unique;
+        }
+
+        /** @brief Create a loading instruction and write the tables of its children. */
+        Initializer make_instruction(const Shape& s, u32 offset, const Text& path) {
+            Text children;
             if (!s.args.empty()) {
-                auto child = instruction(s.args.front(), 0);
-                children   = "element_" + std::to_string(serial++);
-                tables << "constexpr Field " << children << "[] = {" << child << "};\n";
-            } else if (s.kind == "Record") {
+                const Initializer element = make_instruction(s.args.front(), 0, path + "_element");
+                children                  = make_name("element_", path);
+                write_array(tables, "constexpr Field " + children, {element});
+            } else if (s.kind == "Record" && records.at(s.target) != "{}") {
                 children = records.at(s.target);
             }
 
-            return "{Kind::" + s.kind + ", " + std::to_string(offset) + ", " + std::to_string(s.size) + ", "
-                   + std::to_string(s.alignment) + ", " + std::to_string(s.count) + ", StringId::from_hash("
-                   + std::to_string(hash_text(s.target)) + "ULL), " + children + "}";
+            Initializer result;
+            result.add("kind", "Kind::" + s.kind);
+            result.add("offset", std::to_string(offset));
+            result.add("size", std::to_string(s.size));
+            result.add("alignment", std::to_string(s.alignment));
+            if (s.count) {
+                result.add("count", std::to_string(s.count));
+            }
+
+            if (!s.target.empty()) {
+                result.add("target", "StringId::from_string(" + quote(s.target) + ")");
+            }
+
+            if (!children.empty()) {
+                result.add("children", children);
+            }
+
+            return result;
         }
 
         /** @brief Write the description of an editable type once and return its name. */
@@ -160,7 +320,7 @@ namespace wmoge::schema_tools::detail {
 
             const u32 integer = get_integer_size(s.name);
             u32       count   = s.count;
-            Text      kind, element = "nullptr", array = "nullptr", optional = "nullptr", asset, target;
+            Text      kind, element, array, optional, asset, target;
             if (s.name == "bool") {
                 kind = "Bool";
             } else if (integer) {
@@ -190,7 +350,7 @@ namespace wmoge::schema_tools::detail {
             } else if (!s.target.empty()) {
                 const auto& declaration = declarations.at(s.target);
                 kind   = declaration.kind == "enum" ? "Enum" : declaration.kind == "flags" ? "Flags" : "Struct";
-                target = s.source;
+                target = "&description_of<" + s.source + ">";
             } else {
                 Shape number;
                 number.name   = s.name == "ColorSrgb8"                  ? "u8"
@@ -207,87 +367,113 @@ namespace wmoge::schema_tools::detail {
                 element       = "&" + describe(number, declarations);
             }
 
-            const Text name = "value_" + std::to_string(described.size());
-            metadata << "inline constexpr ValueDescription " << name << " = {ValueKind::" << kind << ", " << quote(type)
-                     << ", sizeof(" << s.source << "), " << count << ", " << element << ", " << array << ", "
-                     << optional << ", " << quote(asset) << ", "
-                     << (target.empty() ? Text("nullptr") : "&description_of<" + target + ">") << "};\n";
+            Initializer value;
+            value.add("kind", "ValueKind::" + kind);
+            value.add("name", quote(type));
+            value.add("size", "sizeof(" + s.source + ")");
+            if (count) {
+                value.add("count", std::to_string(count));
+            }
+
+            for (const auto& [name, text] :
+                 {std::pair{"element", element}, std::pair{"array", array}, std::pair{"optional", optional}}) {
+                if (!text.empty()) {
+                    value.add(name, text);
+                }
+            }
+
+            value.add_text("asset_type", asset);
+            if (!target.empty()) {
+                value.add("target", target);
+            }
+
+            const Text name = make_name("value_", type);
+            metadata << indent(2) << "inline constexpr ValueDescription " << name << value.format_long(2) << ";\n\n";
             described.emplace(type, name);
             return name;
         }
 
         /** @brief Write the cooked or editable C++ type. */
         void emit_record(const Decl& d, bool editable) {
-            auto&      out  = editable ? source : runtime;
-            const auto name = editable ? d.get_source_name() : d.get_cooked_name();
-            out << "namespace " << to_cpp_name(d.space) << " {\n" << comment(d.docs);
+            auto&             out  = editable ? source : runtime;
+            const auto        name = editable ? d.get_source_name() : d.get_cooked_name();
+            std::vector<Line> lines;
+            out << comment(d.docs, indent(1));
             if (d.is_enumeration()) {
-                out << "enum class " << d.name << " : ::wmoge::" << d.base << " {\n";
                 for (const auto& m : d.members) {
-                    out << comment(m.docs, "    ") << "    " << m.name << " = "
-                        << (m.value == "-9223372036854775808" ? "(-9223372036854775807LL - 1)" : m.value)
-                        << (d.base == "u64" ? "ULL" : "") << ",\n";
+                    const Text value = m.value == "-9223372036854775808" ? "(-9223372036854775807LL - 1)" : m.value;
+                    lines.push_back({m.docs, {}, m.name, " = " + value + (d.base == "u64" ? "ULL" : "")});
                 }
+
+                out << indent(1) << "enum class " << d.name << " : ::wmoge::" << d.base << " {\n";
+                write_lines(out, lines, 2, ',');
+                out << indent(1) << "};\n\n";
+            } else if (editable) {
+                for (const auto& m : d.members) {
+                    lines.push_back({m.docs, m.shape.source, m.name, literal(m, true)});
+                }
+
+                out << indent(1) << "struct " << name << " {\n";
+                write_lines(out, lines, 2, ';');
+                out << indent(1) << "};\n\n";
             } else {
-                out << "struct " << name << " {\n";
-                if (editable) {
-                    for (const auto& m : d.members) {
-                        out << comment(m.docs, "    ") << "    " << m.shape.source << " " << m.name << literal(m, true)
-                            << ";\n";
-                    }
-                } else {
-                    if (d.kind == "component") {
-                        out << "    /// Full schema name, which identifies the component.\n"
-                            << "    static constexpr ::wmoge::StringView NAME = " << quote(d.get_full_name())
-                            << ";\n\n";
-                    }
-
-                    u32 end = 0;
-                    for (auto* m : d.order) {
-                        out << comment(m->docs, "    ") << "    " << m->shape.cooked << " " << m->name
-                            << literal(*m, false) << ";\n";
-                        end = m->offset + m->shape.size;
-                    }
-
-                    if (end < d.size) {
-                        out << "    ::wmoge::byte _padding[" << d.size - end << "]{};\n";
-                    }
+                out << indent(1) << "struct " << name << " {\n";
+                if (d.kind == "component") {
+                    out << indent(2) << "/// Full schema name, which identifies the component.\n"
+                        << indent(2) << "static constexpr ::wmoge::StringView NAME = " << quote(d.get_full_name())
+                        << ";\n"
+                        << (d.order.empty() ? "" : "\n");
                 }
-            }
 
-            out << "};\n";
-            if (!editable) {
-                out << "static_assert(sizeof(" << name << ") == " << d.size << " && alignof(" << name
-                    << ") == " << d.alignment << " && std::is_trivially_copyable_v<" << name << ">);\n";
+                u32 end = 0;
                 for (auto* m : d.order) {
-                    out << "static_assert(offsetof(" << name << ", " << m->name << ") == " << m->offset << ");\n";
+                    lines.push_back({m->docs, m->shape.cooked, m->name, literal(*m, false)});
+                    end = m->offset + m->shape.size;
                 }
+
+                if (end < d.size) {
+                    lines.push_back({{}, "::wmoge::byte", "_padding[" + std::to_string(d.size - end) + "]", "{}"});
+                }
+
+                write_lines(out, lines, 2, ';');
+                out << indent(1) << "};\n\n";
             }
 
-            out << "}\n\n";
+            if (!editable) {
+                out << indent(1) << "static_assert(sizeof(" << name << ") == " << d.size << ");\n"
+                    << indent(1) << "static_assert(alignof(" << name << ") == " << d.alignment << ");\n"
+                    << indent(1) << "static_assert(std::is_trivially_copyable_v<" << name << ">);\n";
+                for (auto* m : d.order) {
+                    out << indent(1) << "static_assert(offsetof(" << name << ", " << m->name << ") == " << m->offset
+                        << ");\n";
+                }
+
+                out << "\n";
+            }
         }
 
-        /** @brief Write the settings table of a type and return its address, or null for other types. */
-        Text emit_settings(const Decl& d, const Text& id, const std::map<Text, Decl>& declarations) {
+        /** @brief Write the settings table of a type and return its address, or empty text for other types. */
+        Text emit_settings(const Decl& d, const std::map<Text, Decl>& declarations) {
             if (!d.attributes.contains("settings")) {
-                return "nullptr";
+                return {};
             }
 
-            std::ostringstream fields;
+            std::vector<Initializer> fields;
             for (const auto& m : d.members) {
-                const auto& s      = m.shape;
-                Text        values = "{}";
-                Text        type   = s.name;
+                const auto& s = m.shape;
+                Text        values;
+                Text        type = s.name;
                 if (!s.target.empty()) {
                     const auto& enumeration = declarations.at(s.target);
                     type                    = enumeration.base;
-                    values                  = "values_" + id + "_" + m.name;
-                    tables << "constexpr EnumValue " << values << "[] = {\n";
+                    values                  = make_name("values_", d.name + "_" + m.name);
+                    std::vector<Initializer> items;
                     for (const auto& item : enumeration.members) {
-                        tables << "    {" << quote(item.name) << ", " << quote(item.value) << "},\n";
+                        items.emplace_back().add("name", quote(item.name));
+                        items.back().add("value", quote(item.value));
                     }
 
-                    tables << "};\n";
+                    write_array(tables, "constexpr EnumValue " + values, items);
                 }
 
                 Text        low, high;
@@ -309,20 +495,75 @@ namespace wmoge::schema_tools::detail {
                     high = attrs.at("max_length")[0];
                 }
 
-                fields << "    {" << quote(m.name) << ", " << quote(type) << ", " << m.offset << ", " << quote(low)
-                       << ", " << quote(high) << ", " << s.count << ", " << (attrs.contains("user") ? "true" : "false")
-                       << ", " << values << "},\n";
+                Initializer& field = fields.emplace_back();
+                field.add("name", quote(m.name));
+                field.add("type", quote(type));
+                field.add("offset", std::to_string(m.offset));
+                field.add_text("minimum", low);
+                field.add_text("maximum", high);
+                if (s.count) {
+                    field.add("capacity", std::to_string(s.count));
+                }
+
+                field.add_flag("user", attrs.contains("user"));
+                if (!values.empty()) {
+                    field.add("values", values);
+                }
             }
 
+            const Text options = d.members.empty() ? Text("{}") : make_name("options_", d.name);
+            const Text name    = make_name("settings_", d.name);
             if (!d.members.empty()) {
-                tables << "constexpr Setting options_" << id << "[] = {\n" << fields.str() << "};\n";
+                write_array(tables, "constexpr Setting " + options, fields);
             }
 
-            tables << "constexpr SettingsTable settings_" << id << " = {" << d.attributes.at("settings")[0] << ", "
-                   << (d.members.empty() ? "{}" : "options_" + id)
-                   << ", [](void* storage) noexcept { std::construct_at(static_cast<::"
-                   << to_cpp_name(d.get_full_name()) << "*>(storage)); }};\n";
-            return "&settings_" + id;
+            Initializer table;
+            table.add("section", d.attributes.at("settings")[0]);
+            table.add("fields", options);
+            table.add(
+                "initialize",
+                "[](void* storage) noexcept {\n" + indent(4) + "std::construct_at(static_cast<::"
+                    + to_cpp_name(d.get_full_name()) + "*>(storage));\n" + indent(3) + "}"
+            );
+            tables << indent(2) << "constexpr SettingsTable " << name << table.format_long(2) << ";\n\n";
+            return "&" + name;
+        }
+
+        /** @brief Describe the members of a type. */
+        std::vector<Initializer> describe_members(const Decl& d, const std::map<Text, Decl>& declarations) {
+            std::vector<Initializer> result;
+            for (const auto& m : d.members) {
+                Shape shape = m.shape;
+                if (d.is_enumeration()) {
+                    shape.name   = d.base;
+                    shape.source = "::wmoge::" + d.base;
+                }
+
+                Initializer member;
+                member.add("name", quote(m.name));
+                member.add("type", "&" + describe(shape, declarations));
+                member.add_text("initial", m.value);
+                member.add_text("attributes", attributes(m.attributes));
+                member.add_text("documentation", m.docs);
+                if (!d.is_enumeration()) {
+                    member.add(
+                        "offset",
+                        "offsetof(::" + to_cpp_name(d.space) + "::" + d.get_source_name() + ", " + m.name + ")"
+                    );
+                }
+
+                const auto it = std::find(d.order.begin(), d.order.end(), &m);
+                if (it != d.order.end()) {
+                    member.add("cooked_field", std::to_string(it - d.order.begin()));
+                }
+
+                member.add_flag("contains_asset_refs", shape.contains_asset_refs);
+                member.add_flag("editor_only", m.attributes.contains("editor_only"));
+                member.add_flag("on_demand", m.attributes.contains("on_demand"));
+                result.push_back(std::move(member));
+            }
+
+            return result;
         }
 
         /** @brief Generate all three files of one schema. Types must follow those they contain. */
@@ -334,126 +575,171 @@ namespace wmoge::schema_tools::detail {
             const std::vector<const Decl*>& types,
             const std::set<Text>&           imports
         ) {
-            const Text prefix  = "<wmoge/" + module + "/";
-            const Text include = prefix + stem + ".generated.hpp>";
-            runtime << "#pragma once\n#include <wmoge/schema/schema.hpp>\n#include "
-                       "<wmoge/core/fixed_string.hpp>\n#include <wmoge/math/affine.hpp>\n#include "
-                       "<wmoge/math/transform.hpp>\n#include <wmoge/math/color.hpp>\n#include <array>\n#include "
-                       "<cstddef>\n#include <type_traits>\n\n";
-            source << "#pragma once\n#include <wmoge/core/config.hpp>\n#if WG_ENABLE_NON_RETAIL\n#include " << include
-                   << "\n#include <wmoge/schema_tools/description.hpp>\n#include <cstddef>\n#include "
-                      "<optional>\n#include <string>\n#include <vector>\n\n";
+            const Text     prefix           = "<wmoge/" + module + "/";
+            const Text     include          = prefix + stem + ".generated.hpp>";
+            std::set<Text> runtime_includes = {
+                "<wmoge/core/fixed_string.hpp>",
+                "<wmoge/math/affine.hpp>",
+                "<wmoge/math/color.hpp>",
+                "<wmoge/math/transform.hpp>",
+                "<wmoge/schema/schema.hpp>",
+            };
+            std::set<Text> source_includes = {include, "<wmoge/schema_tools/description.hpp>"};
             for (const auto& dependency : imports) {
-                runtime << "#include " << prefix << dependency << ".generated.hpp>\n";
-                source << "#include " << prefix << dependency << "_source.generated.hpp>\n";
+                runtime_includes.insert(prefix + dependency + ".generated.hpp>");
+                source_includes.insert(prefix + dependency + "_source.generated.hpp>");
             }
 
+            runtime << "#pragma once\n\n";
+            for (const auto& item : runtime_includes) {
+                runtime << "#include " << item << "\n";
+            }
+
+            runtime << "\n#include <array>\n#include <cstddef>\n#include <type_traits>\n";
+            source << "#pragma once\n\n#include <wmoge/core/config.hpp>\n\n#if WG_ENABLE_NON_RETAIL\n";
+            for (const auto& item : source_includes) {
+                source << indent(1) << "#include " << item << "\n";
+            }
+
+            source << "\n";
+            for (const auto* item : {"cstddef", "optional", "string", "vector"}) {
+                source << indent(1) << "#include <" << item << ">\n";
+            }
+
+            source << "\n";
+            tables << "#include " << include << "\n";
             if (types.empty()) {
-                source << "#endif\n";
-                tables << "#include " << include << "\n";
+                source << "#endif // WG_ENABLE_NON_RETAIL\n";
                 return;
             }
 
-            const bool has_settings = std::any_of(types.begin(), types.end(), [](const Decl* d) {
-                return d->attributes.contains("settings");
-            });
-
-            tables << "#include " << include << "\n"
-                   << (has_settings ? "#include <memory>\n" : "") << "\nnamespace wmoge::schema {\nnamespace " << scope
-                   << " {\n";
-            std::ostringstream entries, descriptions, accessors, lookups;
-            for (const auto* d : types) {
-                lookups << "template<> inline const Description& description_of<::" << to_cpp_name(d->space)
-                        << "::" << d->get_source_name() << ">() noexcept;\n";
+            if (std::any_of(types.begin(), types.end(), [](const Decl* d) {
+                    return d->attributes.contains("settings");
+                })) {
+                tables << "\n#include <memory>\n";
             }
 
-            metadata << "namespace wmoge::schema_tools {\n"
-                     << lookups.str() << "}\n\nnamespace wmoge::schema_tools::" << scope << " {\n";
-            lookups.str({});
-            usize index = 0;
-            for (auto* d : types) {
+            // A schema file has one namespace.
+            const Text space     = to_cpp_name(types.front()->space);
+            const Text qualified = "::" + space + "::";
+            const bool has_assets =
+                std::any_of(types.begin(), types.end(), [](const Decl* d) { return d->kind == "asset"; });
+            const bool has_sources =
+                std::any_of(types.begin(), types.end(), [](const Decl* d) { return d->split || d->kind == "asset"; });
+            runtime << "\nnamespace " << space << " {\n\n";
+            for (const auto* d : types) {
                 if (d->kind == "asset") {
-                    runtime << "namespace " << to_cpp_name(d->space) << " { class " << d->name << "; }\n";
+                    runtime << indent(1) << "class " << d->name << ";\n";
                 }
             }
 
+            runtime << (has_assets ? "\n" : "");
+            if (has_sources) {
+                source << "namespace " << space << " {\n\n";
+            }
+
+            tables << "\nnamespace wmoge::schema {\n\n" << indent(1) << "namespace " << scope << " {\n\n";
+            std::ostringstream       externs;
+            std::ostringstream       accessors;
+            std::ostringstream       definitions;
+            std::ostringstream       declared_lookups;
+            std::ostringstream       lookups;
+            std::vector<Initializer> entries;
+            std::vector<Initializer> descriptions;
             for (const auto* d : types) {
+                const Text editable = qualified + d->get_source_name();
+                const Text cooked   = qualified + d->get_cooked_name();
+                const Text index    = std::to_string(entries.size());
                 emit_record(*d, false);
                 if (d->split) {
                     emit_record(*d, true);
                 } else if (d->kind == "asset") {
-                    source << "namespace " << to_cpp_name(d->space) << " { using " << d->get_source_name() << " = "
-                           << d->get_cooked_name() << "; }\n";
+                    source << indent(1) << "using " << d->get_source_name() << " = " << d->get_cooked_name() << ";\n\n";
                 }
 
-                const auto         id      = std::to_string(serial++);
-                const Text         record  = d->order.empty() ? "{}" : "fields_" + d->name;
-                const Text         members = d->members.empty() ? "{}" : "members_" + id;
-                std::ostringstream fields;
+                const Text               record = d->order.empty() ? "{}" : "fields_" + d->name;
+                std::vector<Initializer> fields;
                 for (auto* m : d->order) {
-                    fields << "    " << instruction(m->shape, m->offset) << ",\n";
+                    fields.push_back(make_instruction(m->shape, m->offset, d->name + "_" + m->name));
+                    fields.back().note = m->name + ": " + field_type(m->shape);
                 }
 
-                if (!d->order.empty()) {
-                    runtime << "namespace wmoge::schema::" << scope << " { extern const Field " << record << "["
-                            << d->order.size() << "]; }\n";
-                    tables << "extern constexpr Field " << record << "[] = {\n" << fields.str() << "};\n";
+                if (!fields.empty()) {
+                    externs << indent(2) << "extern const Field " << record << "[" << fields.size() << "];\n";
+                    write_array(tables, "extern constexpr Field " + record, fields);
                 }
 
                 records.emplace(d->get_full_name(), record);
-                const Text settings = emit_settings(*d, id, resolver.types);
-                const Text accessor =
-                    "const Type& type_of<::" + to_cpp_name(d->space) + "::" + d->get_cooked_name() + ">() noexcept";
-                runtime << "namespace wmoge::schema { template<> WG_SCHEMA_EXPORT " << accessor << "; }\n";
-                accessors << "template<> " << accessor << " { return " << scope << "::types[" << index++ << "]; }\n";
-                entries << "    {StringId::from_hash(" << hash_text(d->get_full_name()) << "ULL), " << d->hash
-                        << "ULL, " << d->size << ", " << d->alignment << ", " << record << ", " << settings << "},\n";
-                std::ostringstream descriptions_of_members;
-                for (const auto& m : d->members) {
-                    Shape shape = m.shape;
-                    if (d->is_enumeration()) {
-                        shape.name   = d->base;
-                        shape.source = "::wmoge::" + d->base;
-                    }
-
-                    const auto it = std::find(d->order.begin(), d->order.end(), &m);
-                    const Text cooked =
-                        it == d->order.end() ? "NO_COOKED_FIELD" : std::to_string(it - d->order.begin());
-                    const Text offset = d->is_enumeration() ? "0"
-                                                            : "offsetof(::" + to_cpp_name(d->space)
-                                                                  + "::" + d->get_source_name() + ", " + m.name + ")";
-                    descriptions_of_members << "    {" << quote(m.name) << ", &" << describe(shape, resolver.types)
-                                            << ", " << quote(m.value) << ", " << quote(attributes(m.attributes)) << ", "
-                                            << quote(m.docs) << ", " << offset << ", " << cooked << ", "
-                                            << (shape.contains_asset_refs ? "true" : "false") << ", "
-                                            << (m.attributes.contains("editor_only") ? "true" : "false") << ", "
-                                            << (m.attributes.contains("on_demand") ? "true" : "false") << "},\n";
+                const Text   settings = emit_settings(*d, resolver.types);
+                Initializer& entry    = entries.emplace_back();
+                entry.add("id", "StringId::from_string(" + quote(d->get_full_name()) + ")");
+                entry.add("layout", to_hex(d->hash));
+                entry.add("size", std::to_string(d->size));
+                entry.add("alignment", std::to_string(d->alignment));
+                if (!fields.empty()) {
+                    entry.add("fields", record);
                 }
 
+                if (!settings.empty()) {
+                    entry.add("settings", settings);
+                }
+
+                accessors << indent(1) << "template<>\n"
+                          << indent(1) << "WG_SCHEMA_EXPORT const Type& type_of<" << cooked << ">() noexcept;\n\n";
+                definitions << indent(1) << "template<>\n"
+                            << indent(1) << "const Type& type_of<" << cooked << ">() noexcept {\n"
+                            << indent(2) << "return " << scope << "::types[" << index << "];\n"
+                            << indent(1) << "}\n\n";
+
+                Initializer& description = descriptions.emplace_back();
+                description.add("name", quote(d->get_full_name()));
+                description.add("kind", quote(d->kind));
+                description.add_text("attributes", attributes(d->attributes));
+                description.add_text("documentation", d->docs);
                 if (!d->members.empty()) {
-                    metadata << "inline constexpr MemberDescription " << members << "[] = {\n"
-                             << descriptions_of_members.str() << "};\n";
+                    const auto items   = describe_members(*d, resolver.types);
+                    const Text members = make_name("members_", d->name);
+                    write_array(metadata, "inline constexpr MemberDescription " + members, items);
+                    description.add("members", members);
                 }
 
-                const Text space = "::" + to_cpp_name(d->space) + "::";
-                descriptions << "    {" << quote(d->get_full_name()) << ", " << quote(d->kind) << ", "
-                             << quote(attributes(d->attributes)) << ", " << quote(d->docs) << ", " << members << ", "
-                             << (d->contains_asset_refs ? "true" : "false") << ", "
-                             << (d->is_enumeration() ? Text("nullptr")
-                                                     : "&object_ops<" + space + d->get_source_name() + ">")
-                             << ", &::wmoge::schema::type_of<" << space << d->get_cooked_name() << ">},\n";
-                lookups << "template<> inline const Description& description_of<" << space << d->get_source_name()
-                        << ">() noexcept { return " << scope << "::descriptions[" << index - 1 << "]; }\n";
+                description.add_flag("contains_asset_refs", d->contains_asset_refs);
+                if (!d->is_enumeration()) {
+                    description.add("object", "&object_ops<" + editable + ">");
+                }
+
+                description.add("cooked", "&schema::type_of<" + cooked + ">");
+                declared_lookups << indent(1) << "template<>\n"
+                                 << indent(1) << "inline const Description& description_of<" << editable
+                                 << ">() noexcept;\n\n";
+                lookups << indent(1) << "template<>\n"
+                        << indent(1) << "inline const Description& description_of<" << editable << ">() noexcept {\n"
+                        << indent(2) << "return " << scope << "::descriptions[" << index << "];\n"
+                        << indent(1) << "}\n\n";
             }
 
-            const Text function = "register_" + module + "(TypeRegistry& registry) noexcept";
-            runtime << "namespace wmoge::schema::" << scope << " { extern const Type types[" << types.size()
-                    << "]; }\n";
-            runtime << "namespace wmoge::schema { [[nodiscard]] WG_SCHEMA_EXPORT Status " << function << "; }\n";
-            tables << "extern constexpr Type types[] = {\n" << entries.str() << "};\n}\n\n" << accessors.str() << "}\n";
-            source << metadata.str() << "inline constexpr Description descriptions[] = {\n"
-                   << descriptions.str() << "};\n}\n\nnamespace wmoge::schema_tools {\n"
-                   << lookups.str() << "}\n#endif\n";
+            runtime << "} // namespace " << space << "\n\nnamespace wmoge::schema {\n\n"
+                    << indent(1) << "namespace " << scope << " {\n\n"
+                    << externs.str() << indent(2)
+                    << (externs.str().empty() ? "extern const Type types[" : "extern const Type  types[")
+                    << types.size() << "];\n\n"
+                    << indent(1) << "} // namespace " << scope << "\n\n"
+                    << accessors.str() << indent(1) << "[[nodiscard]] WG_SCHEMA_EXPORT Status register_" << module
+                    << "(TypeRegistry& registry) noexcept;\n\n} // namespace wmoge::schema\n";
+
+            write_array(tables, "extern constexpr Type types", entries);
+            tables << indent(1) << "} // namespace " << scope << "\n\n"
+                   << definitions.str() << "} // namespace wmoge::schema\n";
+
+            write_array(metadata, "inline constexpr Description descriptions", descriptions);
+            if (has_sources) {
+                source << "} // namespace " << space << "\n\n";
+            }
+
+            source << "namespace wmoge::schema_tools {\n\n"
+                   << declared_lookups.str() << indent(1) << "namespace " << scope << " {\n\n"
+                   << metadata.str() << indent(1) << "} // namespace " << scope << "\n\n"
+                   << lookups.str() << "} // namespace wmoge::schema_tools\n\n#endif // WG_ENABLE_NON_RETAIL\n";
         }
     };
 

@@ -46,7 +46,7 @@ namespace wmoge::serialization_tools {
             return false;
         }
 
-        /** @brief Fills an object from a parsed file and remembers the line of each field. */
+        /** @brief Fills an object with defaults from a parsed file and remembers the line of each field. */
         class DocumentReader {
         public:
             explicit DocumentReader(Diagnostics& diagnostics)
@@ -59,10 +59,19 @@ namespace wmoge::serialization_tools {
                 Diagnostics found;
                 validate(object, found);
                 for (Diagnostic& item : found.items) {
+                    m_rejected.insert(item.path);
                     if (!has_failed(item.path)) {
                         const u32 line = find_line(item.path);
                         m_diagnostics->add(line, std::move(item.path), std::move(item.message));
                     }
+                }
+
+                // Read again without the rejected values, so they keep their defaults. All problems are known by now.
+                if (!m_rejected.empty()) {
+                    Diagnostics ignored;
+                    m_diagnostics = &ignored;
+                    object.reset();
+                    read_object(node, object);
                 }
             }
 
@@ -94,6 +103,10 @@ namespace wmoge::serialization_tools {
             }
 
             void read_value(const yaml::Node& node, ValueView value) {
+                if (m_rejected.contains(m_path)) {
+                    return;
+                }
+
                 switch (value.kind()) {
                     case ValueKind::Struct:
                         read_object(node, value.object());
@@ -320,6 +333,7 @@ namespace wmoge::serialization_tools {
             std::string                m_path;
             std::map<std::string, u32> m_lines;
             std::set<std::string>      m_failed;
+            std::set<std::string>      m_rejected; ///< Values that violate their type or attributes.
         };
 
     } // namespace

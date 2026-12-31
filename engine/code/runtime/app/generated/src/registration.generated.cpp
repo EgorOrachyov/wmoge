@@ -3,11 +3,13 @@
 #include <wmoge/app/project_desc.generated.hpp>
 
 namespace wmoge::schema {
-Status register_app(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::app::app_settings::types,
-        generated::app::project_desc::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_app(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::app::app_settings::types,
+            generated::app::project_desc::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

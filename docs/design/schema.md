@@ -140,6 +140,7 @@ struct MaterialInstanceDesc {
 - Generated types are plain structs without base classes, virtual functions or constructors.
 - Order the fields of cooked types by falling alignment to avoid gaps, keeping the schema order otherwise. Write remaining padding as zero, so equal input gives equal bytes.
 - Generate compile-time checks for size, offsets and trivial copying.
+- Format the output like handwritten code. Tables use designated initializers without default values and show type names instead of hashes.
 - Commit generated files under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory. Each schema produces its own runtime header, editable header and loading table source. Preserve the path below `schemas/` and translate imports into includes. Editable types and full descriptions belong to development targets. See [schema generation](../development.md#schema-generation).
 
 ### Assets

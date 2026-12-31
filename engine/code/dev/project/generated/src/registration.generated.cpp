@@ -2,10 +2,12 @@
 #include <wmoge/project/plugin_file.generated.hpp>
 
 namespace wmoge::schema {
-Status register_project(TypeRegistry& registry) noexcept {
-    constexpr Span<const Type> tables[] = {
-        generated::project::plugin_file::types,
-    };
-    return registry.add_module(tables);
-}
-}
+
+    Status register_project(TypeRegistry& registry) noexcept {
+        constexpr Span<const Type> tables[] = {
+            generated::project::plugin_file::types,
+        };
+        return registry.add_module(tables);
+    }
+
+} // namespace wmoge::schema

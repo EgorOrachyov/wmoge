@@ -118,7 +118,7 @@ RDG owns them in a pool. After the last pass that uses a texture, a later pass i
 - A texture is reused only if format, size, mip and layer counts and usage are equal. RDG derives the usage from the declarations. A buffer can serve any smaller request.
 - Contents are undefined at first use. Clear or completely overwrite the resource before reading it.
 - RDG adds a barrier between the old and new user, even if their passes are otherwise independent. Without it they could overlap and corrupt each other. The pool remembers the last state across frames for the same reason.
-- Destroy resources that have not been used for eight frames by default, for example after a window was resized.
+- Destroy resources that have not been used for eight frames by default, for example after a window was resized. A full pool replaces the one that is unused for longest.
 
 A temporary resource cannot outlive its frame or be turned into a persistent one.
 

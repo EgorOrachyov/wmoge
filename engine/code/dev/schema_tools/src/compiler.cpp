@@ -211,13 +211,15 @@ namespace wmoge::schema_tools {
                 outputs.emplace(src / (unit.stem + ".generated.cpp"), generator.tables.str());
                 if (!unit.types.empty()) {
                     registration << "#include <wmoge/" << options.module << "/" << unit.stem << ".generated.hpp>\n";
-                    groups << "        " << unit.scope << "::types,\n";
+                    groups << "            " << unit.scope << "::types,\n";
                 }
             }
 
-            registration << "\nnamespace wmoge::schema {\nStatus register_" << options.module
-                         << "(TypeRegistry& registry) noexcept {\n    constexpr Span<const Type> tables[] = {\n"
-                         << groups.str() << "    };\n    return registry.add_module(tables);\n}\n}\n";
+            registration << "\nnamespace wmoge::schema {\n\n"
+                         << "    Status register_" << options.module << "(TypeRegistry& registry) noexcept {\n"
+                         << "        constexpr Span<const Type> tables[] = {\n"
+                         << groups.str() << "        };\n        return registry.add_module(tables);\n    }\n\n"
+                         << "} // namespace wmoge::schema\n";
             outputs.emplace(src / "registration.generated.cpp", registration.str());
             for (auto& [path, content] : outputs) {
                 content.insert(0, Text(SCHEMA_MARKER) + "\n");

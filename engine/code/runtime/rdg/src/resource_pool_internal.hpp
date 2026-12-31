@@ -36,7 +36,10 @@ namespace wmoge::rdg::detail {
         /** @brief Forget which resources an earlier compilation of the frame has assigned. */
         void begin_compile() noexcept;
 
-        /** @brief Assign a free resource, creating one if none fits. The cells start without contents. */
+        /**
+         * @brief Assign a free resource, creating one if none fits. The cells start without contents.
+         * A full pool replaces the resource that is unused for longest.
+         */
         Status acquire(ResourceNode& resource, LinearAllocator& scratch) noexcept;
         void release(const ResourceNode& resource) noexcept;
 

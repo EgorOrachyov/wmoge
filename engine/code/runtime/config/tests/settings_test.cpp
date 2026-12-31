@@ -43,6 +43,17 @@ namespace wmoge::config {
                 return std::exchange(m_sink.text, {});
             }
 
+            /** @brief Check the only message since the last call. Shipping leaves out warnings. */
+            void expect_warning(StringView text, [[maybe_unused]] StringView start = {}) {
+                const std::string log = take_log();
+#if WG_ENABLE_NON_RETAIL
+                EXPECT_TRUE(log.starts_with(start)) << log;
+                EXPECT_NE(log.find(text), std::string::npos) << log;
+#else
+                EXPECT_EQ(log, "") << text;
+#endif
+            }
+
         protected:
             SystemAllocator      m_allocator;
             io::test::TextSink   m_sink;
@@ -65,7 +76,7 @@ namespace wmoge::config {
             Settings                   settings(m_allocator);
             EXPECT_TRUE(settings.initialize(empty));
             settings.apply(Layer::Game, "a.b = 1", "game.cfg");
-            EXPECT_NE(take_log().find("unknown setting 'a.b'"), std::string::npos);
+            expect_warning("unknown setting 'a.b'");
         }
 
         TEST_F(SettingsTest, ParsesEveryTypeAndLineForm) {
@@ -103,9 +114,8 @@ namespace wmoge::config {
         TEST_F(SettingsTest, BadLinesKeepTheEarlierValue) {
             const auto fails = [&](const std::string& line, StringView message) {
                 m_settings.apply(Layer::Game, "\n" + line, "game.cfg");
-                const std::string text = take_log();
-                EXPECT_TRUE(text.starts_with("game.cfg:2: ")) << line << text;
-                EXPECT_NE(text.find(message), std::string::npos) << line << text;
+                SCOPED_TRACE(line);
+                expect_warning(message, "game.cfg:2: ");
             };
             fails("nonsense", "expected section.field = value");
             fails("= 1", "unknown setting");
@@ -144,7 +154,7 @@ namespace wmoge::config {
         TEST_F(SettingsTest, LaterLayersReplaceSingleFields) {
             m_settings.apply(Layer::Game, "render.scale = 0.5\nrender.seed = 1\nrender.max_lights = 10", "game.cfg");
             m_settings.apply(Layer::Player, "render.scale = 0.75\nrender.max_lights = 20", "user.cfg");
-            EXPECT_EQ(take_log(), "user.cfg:2: 'render.max_lights' cannot be set here\n");
+            expect_warning("user.cfg:2: 'render.max_lights' cannot be set here\n");
             EXPECT_EQ(render().scale, 0.75f);
             EXPECT_EQ(render().seed, 1);
             EXPECT_EQ(render().max_lights, 10u);

@@ -264,7 +264,9 @@ test.yaml:8: error: title: length 24 exceeds 16
 test.yaml:12: error: groups[0].slots[0].weight: 2 is greater than 1
 )");
             EXPECT_EQ(object.quality, fixture::Quality::High);
+            EXPECT_EQ(object.title, "Untitled");
             EXPECT_EQ(object.groups.at(0).title, "ok");
+            EXPECT_EQ(object.groups.at(0).slots.at(0).weight, 1.0f);
             EXPECT_EQ(object.placement.translation, Vec3(1.0f, 2.0f, 3.0f));
         }
 
@@ -317,6 +319,10 @@ test.yaml:4: error: mode: a value is required
             EXPECT_NE(parse(""), "");
             EXPECT_NE(parse("[1, 2]"), "");
             EXPECT_NE(parse("a: 1\na: 2\n").find("duplicate key"), std::string::npos);
+            EXPECT_EQ(parse("a: 1\nb: *bold\n"), "test:2: error: unknown alias 'bold'\n");
+            EXPECT_EQ(parse("a: 1\n*bold : 2\n"), "test:2: error: unknown alias 'bold'\n");
+            EXPECT_EQ(parse("a: *late\nb: &late 1\n"), "test:1: error: unknown alias 'late'\n");
+            EXPECT_EQ(parse("a: &loop\n  - 1\n  - *loop\n"), "test:3: error: alias 'loop' contains itself\n");
             EXPECT_NE(parse(id + "version: 1\n").find("type: a value is required"), std::string::npos);
             EXPECT_NE(parse(id + "type: fixture.Document\n").find("version: a value"), std::string::npos);
             EXPECT_NE(parse(id + "type: fixture.Document\nversion: 2\n").find("version '2'"), std::string::npos);
