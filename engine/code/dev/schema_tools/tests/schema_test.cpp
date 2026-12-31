@@ -392,6 +392,104 @@ namespace wmoge::schema {
             EXPECT_NE(schema_tools::compile(options).find("cyclic schema import"), std::string::npos);
         }
 
+        TEST_F(SchemaCompiler, ImportsTypesOfOtherModules) {
+            namespace fs      = std::filesystem;
+            const auto engine = m_directory / "engine/schemas";
+            const auto shared = m_directory / "shared/schemas";
+            const auto game   = m_directory / "game/schemas";
+            const auto output = m_directory / "game/generated";
+            const auto input  = game / "spawner.wgschema";
+            const auto write  = [](const fs::path& path, const std::string& text) {
+                fs::create_directories(path.parent_path());
+                std::ofstream(path) << text;
+            };
+            const auto read = [&](const fs::path& path) {
+                std::ifstream in(output / path);
+                return std::string(std::istreambuf_iterator<char>(in), {});
+            };
+            write(shared / "types.wgschema", "namespace shared; struct Range { from: u32; to: u32; }");
+            write(engine / "scene/prefab.wgschema", "namespace engine; asset Prefab { count: u32; }");
+            write(engine / "area.wgschema", R"(namespace engine;
+                import <shared/types.wgschema>;
+                struct Area { size: f32; range: shared.Range; })");
+            schema_tools::Options options{"game", output, {input}};
+            options.modules       = {{"engine", engine, true}, {"shared", shared, false}};
+            options.export_macro  = "WG_GAME_API";
+            options.export_header = "game/export.hpp";
+
+            // A reference needs no header of the other module.
+            write(input, R"(namespace game;
+                import <engine/scene/prefab.wgschema>;
+                component Spawner { prefab: ref<engine.Prefab>; })");
+            ASSERT_EQ(schema_tools::compile(options), "");
+            const fs::path header = "include/wmoge/game/spawner.generated.hpp";
+            EXPECT_NE(read(header).find("namespace engine {\n\n    class Prefab;\n"), std::string::npos);
+            EXPECT_EQ(read(header).find("<wmoge/engine/"), std::string::npos);
+            EXPECT_NE(read(header).find("#include <game/export.hpp>"), std::string::npos);
+            EXPECT_NE(read(header).find("WG_GAME_API Status register_game("), std::string::npos);
+
+            // A value needs the header and brings its table, including nested ones of modules behind it.
+            write(input, R"(namespace game;
+                import <engine/scene/prefab.wgschema>;
+                import <engine/area.wgschema>;
+                component Spawner { prefab: ref<engine.Prefab>; areas: array<optional<engine.Area>, 2>; })");
+            ASSERT_EQ(schema_tools::compile(options), "");
+            EXPECT_NE(read(header).find("<wmoge/engine/area.generated.hpp>"), std::string::npos);
+            EXPECT_EQ(read(header).find("<wmoge/engine/scene/"), std::string::npos);
+            const auto table = read("src/spawner.generated.cpp");
+            EXPECT_NE(table.find("constexpr Field fields_engine_Area[]"), std::string::npos);
+            EXPECT_NE(table.find("constexpr Field fields_shared_Range[]"), std::string::npos);
+            EXPECT_NE(table.find("static_assert(sizeof(::engine::Area) == 12);"), std::string::npos);
+            EXPECT_EQ(read("registration.names").find("engine"), std::string::npos);
+            EXPECT_EQ(read("src/registration.generated.cpp").find("engine"), std::string::npos);
+            EXPECT_FALSE(fs::exists(output / "src/area.generated.cpp"));
+
+            // A change in the other module makes the generated files outdated.
+            options.check = true;
+            ASSERT_EQ(schema_tools::compile(options), "");
+            write(shared / "types.wgschema", "namespace shared; struct Range { from: u64; to: u32; }");
+            EXPECT_NE(schema_tools::compile(options).find("stale"), std::string::npos);
+        }
+
+        TEST_F(SchemaCompiler, RejectsInvalidModuleImports) {
+            namespace fs      = std::filesystem;
+            const auto engine = m_directory / "engine/schemas";
+            const auto shared = m_directory / "shared/schemas";
+            const auto game   = m_directory / "game/schemas";
+            fs::create_directories(engine);
+            fs::create_directories(shared);
+            fs::create_directories(game);
+            std::ofstream(m_directory / "engine/outside.wgschema") << "namespace engine; struct Outside {}";
+            std::ofstream(shared / "types.wgschema") << "namespace shared; struct Range { from: u32; }";
+            std::ofstream(engine / "area.wgschema")
+                << "namespace engine; import <shared/types.wgschema>; struct Area { range: shared.Range; }";
+            std::ofstream(engine / "back.wgschema")
+                << "namespace engine; import <game/input.wgschema>; struct Back { x: u8; }";
+            const auto            input = game / "input.wgschema";
+            schema_tools::Options options{"game", m_directory / "game/generated", {input}};
+            options.modules = {{"engine", engine, true}, {"shared", shared, false}, {"game", game, false}};
+            const std::pair<const char*, const char*> cases[] = {
+                {"import <shared/types.wgschema>;", "game has no public dependency with schemas named shared"},
+                {"import <other/types.wgschema>;", "game has no public dependency with schemas named other"},
+                {"import <engine/missing.wgschema>;", "missing import engine/missing.wgschema"},
+                {"import <engine/../outside.wgschema>;", "missing import engine/../outside.wgschema"},
+                {"import <game/input.wgschema>;", "use quotes for a file of the same module"},
+                {R"(import "../../engine/schemas/area.wgschema";)", "use <engine/...> for a file of another module"},
+                {"import <engine>;", "expected <module/path.wgschema>"},
+                {"import <engine/area.wgschema;", "expected <module/path.wgschema>"},
+                {"import <engine/area.wgschema>; struct A { x: shared.Range; }", "input.wgschema:2:"},
+            };
+            for (const auto& [text, expected] : cases) {
+                std::ofstream(input) << "namespace game;\n" << text << " struct B { y: u8; }";
+                const auto error = schema_tools::compile(options);
+                EXPECT_NE(error.find(expected), std::string::npos) << text << " " << error;
+                EXPECT_NE(error.find("input.wgschema:2:"), std::string::npos) << text << " " << error;
+            }
+
+            std::ofstream(input) << "namespace game;\nimport <engine/back.wgschema>; struct B { y: u8; }";
+            EXPECT_NE(schema_tools::compile(options).find("cyclic schema import"), std::string::npos);
+        }
+
         TEST_F(SchemaCompiler, RegenerationAndLayoutChanges) {
             namespace fs                = std::filesystem;
             const auto            input = m_directory / "layout.wgschema";

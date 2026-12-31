@@ -23,6 +23,12 @@ namespace wmoge::streaming {
         ::wmoge::u32 requested{};
     };
 
+    /// Drops objects as soon as its region is active.
+    struct SpawnerSource {
+        ::wmoge::schema::AssetRefSource<::wmoge::world::Prefab> prefab{};
+        ::wmoge::u32                                            count = 1;
+    };
+
 } // namespace wmoge::streaming
 
 namespace wmoge::schema_tools {
@@ -34,7 +40,7 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::streaming::DoorSource>() noexcept;
 
     template<>
-    inline const Description& description_of<::wmoge::streaming::Spawner>() noexcept;
+    inline const Description& description_of<::wmoge::streaming::SpawnerSource>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::streaming::Walker>() noexcept;
@@ -99,13 +105,28 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_ref_wmoge_world_Prefab{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.world.Prefab>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::world::Prefab>),
+            .asset_type = "wmoge.world.Prefab",
+        };
+
         inline constexpr MemberDescription members_Spawner[] = {
+            {
+                .name                = "prefab",
+                .type                = &value_ref_wmoge_world_Prefab,
+                .attributes          = "required",
+                .offset              = offsetof(::wmoge::streaming::SpawnerSource, prefab),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
             {
                 .name         = "count",
                 .type         = &value_u32,
                 .initial      = "1",
-                .offset       = offsetof(::wmoge::streaming::Spawner, count),
-                .cooked_field = 0,
+                .offset       = offsetof(::wmoge::streaming::SpawnerSource, count),
+                .cooked_field = 1,
             },
         };
 
@@ -135,12 +156,13 @@ namespace wmoge::schema_tools {
                 .cooked        = &schema::type_of<::wmoge::streaming::Door>,
             },
             {
-                .name          = "wmoge.streaming.Spawner",
-                .kind          = "component",
-                .documentation = " Drops crates as soon as its region is active.\n",
-                .members       = members_Spawner,
-                .object        = &object_ops<::wmoge::streaming::Spawner>,
-                .cooked        = &schema::type_of<::wmoge::streaming::Spawner>,
+                .name                = "wmoge.streaming.Spawner",
+                .kind                = "component",
+                .documentation       = " Drops objects as soon as its region is active.\n",
+                .members             = members_Spawner,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::streaming::SpawnerSource>,
+                .cooked              = &schema::type_of<::wmoge::streaming::Spawner>,
             },
             {
                 .name          = "wmoge.streaming.Walker",
@@ -165,7 +187,7 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::streaming::Spawner>() noexcept {
+    inline const Description& description_of<::wmoge::streaming::SpawnerSource>() noexcept {
         return generated::streaming::streaming::descriptions[2];
     }
 

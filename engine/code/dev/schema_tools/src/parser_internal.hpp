@@ -111,8 +111,9 @@ namespace wmoge::schema_tools::detail {
 
     /** @brief Import statement of a schema file. */
     struct Import {
-        Text path;     ///< Path relative to the importing file.
+        Text path;     ///< Relative to the importing file, or below the schemas of another module.
         Text location; ///< File, line and column for diagnostics.
+        Text module{}; ///< Module in angle brackets. Empty for a file of the same module.
     };
 
     /** @brief Recursive descent parser of one schema file. Stops at the first error. */
@@ -326,6 +327,26 @@ namespace wmoge::schema_tools::detail {
             return s;
         }
 
+        /** @brief Read `module/path>` after an opening bracket, which is the current token. */
+        bool parse_module_import() {
+            const usize begin = pos;
+            while (peek() && peek() != '>' && peek() != '\n') {
+                advance();
+            }
+
+            const Text  text      = input.substr(begin, pos - begin);
+            const usize separator = text.find('/');
+            if (peek() != '>' || separator == Text::npos || !is_identifier(text.substr(0, separator))
+                || separator + 1 == text.size()) {
+                fail("expected <module/path.wgschema>");
+                return false;
+            }
+
+            advance();
+            imports.push_back({text.substr(separator + 1), location, text.substr(0, separator)});
+            return true;
+        }
+
         /** @brief Parse the entire file into imports and declarations. */
         void parse() {
             next();
@@ -334,12 +355,17 @@ namespace wmoge::schema_tools::detail {
             docs.clear();
             expect(";");
             while (accept("import")) {
-                if (!is_quoted(token)) {
+                if (token == "<") {
+                    if (!parse_module_import()) {
+                        return;
+                    }
+                } else if (is_quoted(token)) {
+                    imports.push_back({token.substr(1, token.size() - 2), location});
+                } else {
                     fail("expected import path");
                     return;
                 }
 
-                imports.push_back({token.substr(1, token.size() - 2), location});
                 next();
                 docs.clear();
                 expect(";");

@@ -81,6 +81,27 @@ This example shows the language. The [render design](render-materials.md) define
 - An array cannot contain another array directly. Put the inner one in a struct.
 - `//` starts a comment. `///` documents the next item and becomes the C++ comment and editor tooltip.
 
+### Imports
+
+A file states every schema file it uses. Quotes mean a file of the same module, relative to the importing file. Angle brackets mean a file of another module or plugin, starting with the module name.
+
+```text
+namespace game.encounters;
+
+import "wave.wgschema";
+import <world/scene_data.wgschema>;
+
+component Spawner {
+    prefab: ref<wmoge.world.Prefab>;
+    wave:   Wave;
+}
+```
+
+- **Schemas follow the dependencies of the C++ modules.** A module imports only from its [public dependencies](build-system.md#02-modules-and-validation) in CMake, because its generated headers are public. Plugins import from the engine modules they list and from public plugin dependencies. The [layer rules](../architecture.md#runtime-layers) therefore apply without a second set of rules. The engine never imports from plugins.
+- Imports form a graph without cycles, both between files and between modules.
+- Imports are not passed on. A file that uses a type imports the file that defines it.
+- Types of other modules can be used wherever own types can. Each type is generated and registered only by the module that owns it.
+
 ### Attributes
 
 The list is fixed. An unknown attribute, or one that does not fit the field type, is an error.
@@ -144,6 +165,20 @@ struct MaterialInstanceDesc {
 - Generate compile-time checks for size, offsets and trivial copying.
 - Format the output like handwritten code. Tables use designated initializers without default values and show type names instead of hashes.
 - Commit generated files under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory. Each schema produces its own runtime header, editable header and loading table source. Preserve the path below `schemas/` and translate imports into includes. Editable types and full descriptions belong to development targets. See [schema generation](../development.md#schema-generation).
+
+### Types of other modules
+
+What the generated code needs depends on how a type is used.
+
+| Use | Generated code | Reason |
+| --- | --- | --- |
+| `ref<Prefab>` | Forward declaration of `class Prefab`, no include | Both forms hold only an ID or a handle and use the class as a tag |
+| Struct, enum or flags as a value | Include of the header of the other module | The value is stored inline, so its size and layout must be known |
+
+- **References own nothing**, so no form needs a pointer to the asset. `AssetRefSource<Prefab>` is a UUID, and `AssetRef<Prefab>` becomes a `Handle<Prefab>`. Only code that uses the asset, such as a system that spawns it, includes the header of the runtime class.
+- Editable structs also hold their values directly. A `std::unique_ptr` would avoid the include but make copying, comparing and describing them more complex.
+- **Loading tables are complete within their module.** For an imported struct, the generator writes a private copy of its field table. Windows cannot link constant tables across DLLs. Compile-time checks compare size and offsets with the real type, so outdated generated code does not compile.
+- Generated functions of a plugin use its [own export macro](build-system.md#03-static-and-shared-linkage), so other plugins can import its schemas in shared builds.
 
 ### Assets
 
@@ -308,6 +343,8 @@ IDs assigned at runtime must not be saved, because they mean nothing in the next
 - Errors show file, line and column with the expected input.
 - Output is deterministic. Unchanged files keep their timestamps.
 - The [module helper](build-system.md#07-generated-code-and-retail-isolation) lists the schemas of a module. `wmoge_generate` updates the committed files, and CI checks that they are current.
+- For [imports from other modules](#imports), the module helper passes the schema folders of all dependencies and marks the direct ones. The compiler reports an import from any other module with its file and line. Installed schemas serve games outside the repository in the same way.
+- After a schema changes, `wmoge_generate` also updates the modules that import it.
 - Provide simple syntax highlighting for VS Code.
 
 ## Decisions
@@ -315,6 +352,7 @@ IDs assigned at runtime must not be saved, because they mean nothing in the next
 | Choice | Rationale and consequences | Alternatives |
 | --- | --- | --- |
 | Own small language | Types, defaults and attributes are short and readable. Needs a parser and highlighting | YAML needs no parser but several lines per field. FlatBuffers lacks our math types, editor attributes and in-place references |
+| Imports follow module dependencies | Games can use engine types such as `ref<Prefab>` with the rules they know from C++. Changing a shared struct affects all modules that store it | Names without imports hide dependencies. One compilation for everything would tie plugins to the engine build |
 | Names as identity | Readable and without extra IDs. A rename needs `was` | UUIDs in schemas survive renames but are noise that people copy by mistake |
 | Editable and cooked forms | Tools can modify data freely, and the runtime loads without parsing. Two types to know | One form would put growable containers into the runtime or make editing awkward |
 | Separate names for description and runtime object | `Texture` stays free for the handwritten class, and handles are typed by it. One more suffix to know | One name for both conflicts. Generated runtime classes would mix stored data with behavior |

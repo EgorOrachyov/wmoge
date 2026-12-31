@@ -225,6 +225,7 @@ namespace wmoge::world_test {
             m_registry->add_component<Mesh>();
             m_registry->add_component<Door>();
             m_registry->add_component<Timer>();
+            m_registry->add_component<Spawner>();
             m_registry->add_world_data<Journal>();
             m_registry->add("listen"_sid, &listen, {.parallel = ecs::Parallel::Single});
             m_registry->add("act"_sid, &act, {.parallel = ecs::Parallel::Single});
@@ -323,6 +324,7 @@ namespace wmoge::world_test {
             ASSERT_TRUE(components.add<MeshSource>(diagnostics));
             ASSERT_TRUE(components.add<DoorSource>(diagnostics));
             ASSERT_TRUE(components.add<Timer>(diagnostics));
+            ASSERT_TRUE(components.add<SpawnerSource>(diagnostics));
             const scene_tools::SceneTypes  scene_types(components);
             asset_tools::AssetTypeRegistry types;
             asset_tools::ImporterRegistry  importers;

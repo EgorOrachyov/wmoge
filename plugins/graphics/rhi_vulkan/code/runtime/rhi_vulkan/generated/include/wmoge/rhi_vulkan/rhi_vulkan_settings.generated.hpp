@@ -5,6 +5,7 @@
 #include <wmoge/math/affine.hpp>
 #include <wmoge/math/color.hpp>
 #include <wmoge/math/transform.hpp>
+#include <wmoge/rhi_vulkan/export.hpp>
 #include <wmoge/schema/schema.hpp>
 
 #include <array>
@@ -46,8 +47,8 @@ namespace wmoge::schema {
     } // namespace generated::rhi_vulkan::rhi_vulkan_settings
 
     template<>
-    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::rhi_vulkan::RhiVulkanSettings>() noexcept;
+    WG_RHI_VULKAN_API const Type& type_of<::wmoge::rhi_vulkan::RhiVulkanSettings>() noexcept;
 
-    [[nodiscard]] WG_SCHEMA_EXPORT Status register_rhi_vulkan(TypeRegistry& registry) noexcept;
+    [[nodiscard]] WG_RHI_VULKAN_API Status register_rhi_vulkan(TypeRegistry& registry) noexcept;
 
 } // namespace wmoge::schema

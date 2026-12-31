@@ -6,10 +6,17 @@
 #include <wmoge/math/color.hpp>
 #include <wmoge/math/transform.hpp>
 #include <wmoge/schema/schema.hpp>
+#include <wmoge/world/scene_data.generated.hpp>
 
 #include <array>
 #include <cstddef>
 #include <type_traits>
+
+namespace wmoge::world {
+
+    class Prefab;
+
+} // namespace wmoge::world
 
 namespace wmoge::world_test {
 
@@ -50,6 +57,21 @@ namespace wmoge::world_test {
     static_assert(std::is_trivially_copyable_v<ModelDesc>);
     static_assert(offsetof(ModelDesc, value) == 0);
 
+    /// Uses an asset and a struct of the engine.
+    struct Spawner {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.world_test.Spawner";
+
+        ::wmoge::schema::AssetRef<::wmoge::world::Prefab> prefab{};
+        ::wmoge::world::BoundingBox                       area{};
+    };
+
+    static_assert(sizeof(Spawner) == 32);
+    static_assert(alignof(Spawner) == 4);
+    static_assert(std::is_trivially_copyable_v<Spawner>);
+    static_assert(offsetof(Spawner, prefab) == 0);
+    static_assert(offsetof(Spawner, area) == 8);
+
     /// Decreases with every tick.
     struct Timer {
         /// Full schema name, which identifies the component.
@@ -72,8 +94,9 @@ namespace wmoge::schema {
         extern const Field fields_Door[2];
         extern const Field fields_Mesh[1];
         extern const Field fields_Model[1];
+        extern const Field fields_Spawner[2];
         extern const Field fields_Timer[1];
-        extern const Type  types[4];
+        extern const Type  types[5];
 
     } // namespace generated::world_test::fixture
 
@@ -85,6 +108,9 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::world_test::ModelDesc>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::world_test::Spawner>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::world_test::Timer>() noexcept;

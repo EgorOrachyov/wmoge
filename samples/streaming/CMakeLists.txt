@@ -1,4 +1,4 @@
-wmoge_schema_inputs(streaming "${CMAKE_CURRENT_SOURCE_DIR}" schemas/streaming.wgschema)
+wmoge_schema_inputs(streaming "${CMAKE_CURRENT_SOURCE_DIR}" schemas/streaming.wgschema DEPS world)
 add_executable(wmoge_exe_sample_streaming
     main.cpp
     generated/src/registration.generated.cpp

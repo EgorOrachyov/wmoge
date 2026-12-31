@@ -135,6 +135,52 @@ namespace wmoge::world_test {
             EXPECT_EQ(count(), 1u);
         }
 
+        /** @brief The hall holds a spawner, which alone refers to its prefab. */
+        class SpawnerTest : public WorldTest {
+        protected:
+            void write_project() override {
+                WorldTest::write_project();
+                write_scene_file(
+                    SceneFileKind::Prefab,
+                    "barrel.wgprefab",
+                    3,
+                    "  nodes:\n    - { id: 1, components: { wmoge.world_test.Timer: { value: 70 } } }\n"
+                );
+                write_scene_file(
+                    SceneFileKind::Region,
+                    "hall.wgregion",
+                    14,
+                    "  nodes:\n    - { id: 1, components: { wmoge.world_test.Spawner: { prefab: " + id_text(3)
+                        + ", area: { min: [-1, 0, -2], max: [1, 2, 3] } } } }\n"
+                );
+            }
+        };
+
+        TEST_F(SpawnerTest, ComponentsUseTypesOfOtherModules) {
+            start();
+            World& world = create();
+            ASSERT_TRUE(world.request_region("hall"_sid, RegionState::Active, "test"_sid));
+            ASSERT_TRUE(wait_for(world, "hall"_sid, RegionState::Active));
+            const Spawner* spawner = nullptr;
+            for (u32 index = 0; index < 100 && !spawner; ++index) {
+                spawner = world.get_entities().find<Spawner>(ecs::Entity(index, 1));
+            }
+
+            ASSERT_TRUE(spawner);
+            EXPECT_EQ(spawner->area.min.z, -2.0f);
+            EXPECT_EQ(spawner->area.max.z, 3.0f);
+
+            // The region loaded the prefab, although no root names it.
+            const Handle<Prefab> prefab = spawner->prefab.handle();
+            ecs::Entity          barrel;
+            get_journal(world).action = [&](ecs::Context& context) {
+                barrel = world::spawn(context, prefab, SpawnDesc{});
+            };
+            tick(world);
+            ASSERT_TRUE(world.get_entities().contains(barrel));
+            EXPECT_EQ(world.get_entities().find<Timer>(barrel)->value, 70u);
+        }
+
     } // namespace
 
 } // namespace wmoge::world_test

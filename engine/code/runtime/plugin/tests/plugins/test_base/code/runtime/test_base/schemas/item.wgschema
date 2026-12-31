@@ -1,0 +1,9 @@
+namespace wmoge.test_base;
+
+enum Rarity : u8 { Common, Rare }
+
+struct Item {
+    name:   string;
+    rarity: Rarity;
+    weight: f32;
+}

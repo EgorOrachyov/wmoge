@@ -28,6 +28,38 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
         };
 
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::world::BoundingBox) == 24);
+        static_assert(offsetof(::wmoge::world::BoundingBox, min) == 0);
+        static_assert(offsetof(::wmoge::world::BoundingBox, max) == 12);
+
+        constexpr Field fields_wmoge_world_BoundingBox[] = {
+            // min: Vec3
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+            // max: Vec3
+            {.kind = Kind::Value, .offset = 12, .size = 12, .alignment = 4},
+        };
+
+        extern constexpr Field fields_Spawner[] = {
+            // prefab: ref<wmoge.world.Prefab>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.world.Prefab"),
+            },
+            // area: wmoge.world.BoundingBox
+            {
+                .kind      = Kind::Record,
+                .offset    = 8,
+                .size      = 24,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.world.BoundingBox"),
+                .children  = fields_wmoge_world_BoundingBox,
+            },
+        };
+
         extern constexpr Field fields_Timer[] = {
             // value: u32
             {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
@@ -56,6 +88,13 @@ namespace wmoge::schema {
                 .fields    = fields_Model,
             },
             {
+                .id        = StringId::from_string("wmoge.world_test.Spawner"),
+                .layout    = 0x3a8f592f0a6b7e71,
+                .size      = 32,
+                .alignment = 4,
+                .fields    = fields_Spawner,
+            },
+            {
                 .id        = StringId::from_string("wmoge.world_test.Timer"),
                 .layout    = 0xb3ea5142cd439969,
                 .size      = 4,
@@ -82,8 +121,13 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::world_test::Timer>() noexcept {
+    const Type& type_of<::wmoge::world_test::Spawner>() noexcept {
         return generated::world_test::fixture::types[3];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::world_test::Timer>() noexcept {
+        return generated::world_test::fixture::types[4];
     }
 
 } // namespace wmoge::schema

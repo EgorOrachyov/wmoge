@@ -5,5 +5,8 @@ wmoge.world_test.Mesh
 wmoge.world_test.Mesh.mesh
 wmoge.world_test.Model
 wmoge.world_test.Model.value
+wmoge.world_test.Spawner
+wmoge.world_test.Spawner.area
+wmoge.world_test.Spawner.prefab
 wmoge.world_test.Timer
 wmoge.world_test.Timer.value

@@ -1,6 +1,5 @@
 set(world_fixtures schemas/fixture.wgschema)
-_wmoge_add_generation(world_test wmoge_exe_schema_compiler "${CMAKE_CURRENT_SOURCE_DIR}"
-    world_test generated ${world_fixtures})
+wmoge_schema_inputs(world_test "${CMAKE_CURRENT_SOURCE_DIR}" ${world_fixtures} DEPS world)
 add_executable(wmoge_world_tests
     region_test.cpp
     spawn_test.cpp
@@ -14,7 +13,9 @@ target_link_libraries(wmoge_world_tests PRIVATE
     wmoge::reflection wmoge::schema_tools wmoge_compiler wmoge::deps::gtest_main)
 add_test(NAME wmoge_world_tests COMMAND wmoge_world_tests)
 add_test(NAME wmoge_world_check COMMAND wmoge_exe_schema_compiler world_test generated ${world_fixtures} --check
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    "$<TARGET_PROPERTY:wmoge_generate_world_test,WG_SCHEMA_ARGS>"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMAND_EXPAND_LISTS)
 if(_multi)
     set_tests_properties(wmoge_world_tests wmoge_world_check PROPERTIES DISABLED "$<CONFIG:Shipping>")
 endif()

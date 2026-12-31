@@ -40,16 +40,18 @@ Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Buil
 
 ### Schema generation
 
-List a module's `.wgschema` files in `SCHEMAS`. Use the [schema language](design/schema.md#language) and import files relative to the importing file. Each compilation owns its complete import graph. See the [fixture](../engine/code/dev/schema_tools/schemas/sample.wgschema).
+List a module's `.wgschema` files in `SCHEMAS`. Use the [schema language](design/schema.md#language). Import files of the same module in quotes, relative to the importing file, and files of [other modules](design/schema.md#imports) as `<module/path.wgschema>`. See the [fixture](../engine/code/dev/schema_tools/schemas/sample.wgschema).
 
 ```sh
 cmake --build --preset windows-msvc-x64-development --target wmoge_generate
 cmake --build --preset windows-msvc-x64-development --target wmoge_check_generated
 ```
 
-Commit the module's `generated/` directory with its inputs. Ordinary builds consume tracked files. The check target compares them without rewriting them and runs in default CI builds. For direct use, run `wmoge_schema_compiler MODULE OUTPUT INPUT... [--check]`. The output directory is normally `generated/`. Set `WG_HOST_TOOLS_DIR` to the directory containing the host executable when cross-compiling.
+A module can import from its `PUBLIC_DEPS`, a plugin from its `MODULE_DEPS` and `PUBLIC_PLUGIN_DEPS`. Programs and tests that call `wmoge_schema_inputs` list the modules after `DEPS`. For the first generation of a new schema, run the compiler directly, because CMake needs the listed files to exist.
 
-List every file, including imported schemas. For example, `schemas/render/types.wgschema` in module `graphics` produces these files under `generated/`.
+Commit the module's `generated/` directory with its inputs. Ordinary builds consume tracked files. The check target compares them without rewriting them and runs in default CI builds. For direct use, run `wmoge_schema_compiler MODULE OUTPUT INPUT... [--check]`. Add `--import MODULE=SCHEMAS` for each module that the inputs import from, `--indirect MODULE=SCHEMAS` for modules behind those, and `--export MACRO=HEADER` for plugins. The output directory is normally `generated/`. Set `WG_HOST_TOOLS_DIR` to the directory containing the host executable when cross-compiling.
+
+List every file of the module, including imported ones. For example, `schemas/render/types.wgschema` in module `graphics` produces these files under `generated/`.
 
 | File | Purpose |
 | --- | --- |

@@ -247,8 +247,20 @@ namespace wmoge::schema_tools::detail {
         out << indent(LEVEL) << "};\n\n";
     }
 
+    /** @brief Place of a schema file in the generated code and what it needs from other files. */
+    struct Declaration {
+        Text                           module;
+        Text                           stem;            ///< Path below the schema root without extension.
+        Text                           scope;           ///< C++ namespace of the tables.
+        Text                           export_macro;    ///< Marks functions that other libraries can use.
+        Text                           export_header{}; ///< Header with the macro. Empty if the schema header has it.
+        std::set<Text>                 includes{};      ///< Other schemas as module and path without extension.
+        std::map<Text, std::set<Text>> classes{};       ///< Referenced assets of other modules by namespace.
+    };
+
     /** @brief Writes the generated C++ of one schema file. */
     struct Generator {
+        const Resolver&      resolver;
         std::ostringstream   runtime;   ///< Header of the cooked types.
         std::ostringstream   source;    ///< Header of the editable types.
         std::ostringstream   tables;    ///< Source file of the loading tables.
@@ -280,6 +292,37 @@ namespace wmoge::schema_tools::detail {
             return unique;
         }
 
+        /** @brief Return the field table of a type. Copy it from another module, whose constants cannot be linked. */
+        Text get_record(const Text& type) {
+            if (const auto it = records.find(type); it != records.end()) {
+                return it->second;
+            }
+
+            const Decl& d = resolver.types.at(type);
+            if (d.order.empty()) {
+                return records.emplace(type, "{}").first->second;
+            }
+
+            const Text               name = make_name("fields_", type);
+            const Text               cpp  = "::" + to_cpp_name(d.space) + "::" + d.get_cooked_name();
+            std::vector<Initializer> fields;
+            for (const Member* m : d.order) {
+                fields.push_back(make_instruction(m->shape, m->offset, name.substr(7) + "_" + m->name));
+                fields.back().note = m->name + ": " + field_type(m->shape);
+            }
+
+            tables << indent(2) << "// Copy of a table of another module, which must match its type.\n"
+                   << indent(2) << "static_assert(sizeof(" << cpp << ") == " << d.size << ");\n";
+            for (const Member* m : d.order) {
+                tables << indent(2) << "static_assert(offsetof(" << cpp << ", " << m->name << ") == " << m->offset
+                       << ");\n";
+            }
+
+            tables << "\n";
+            write_array(tables, "constexpr Field " + name, fields);
+            return records.emplace(type, name).first->second;
+        }
+
         /** @brief Create a loading instruction and write the tables of its children. */
         Initializer make_instruction(const Shape& s, u32 offset, const Text& path) {
             Text children;
@@ -287,8 +330,8 @@ namespace wmoge::schema_tools::detail {
                 const Initializer element = make_instruction(s.args.front(), 0, path + "_element");
                 children                  = make_name("element_", path);
                 write_array(tables, "constexpr Field " + children, {element});
-            } else if (s.kind == "Record" && records.at(s.target) != "{}") {
-                children = records.at(s.target);
+            } else if (s.kind == "Record" && get_record(s.target) != "{}") {
+                children = get_record(s.target);
             }
 
             Initializer result;
@@ -569,16 +612,10 @@ namespace wmoge::schema_tools::detail {
         }
 
         /** @brief Generate all three files of one schema. Types must follow those they contain. */
-        void generate(
-            const Text&                     module,
-            const Resolver&                 resolver,
-            const Text&                     stem,
-            const Text&                     scope,
-            const std::vector<const Decl*>& types,
-            const std::set<Text>&           imports
-        ) {
-            const Text     prefix           = "<wmoge/" + module + "/";
-            const Text     include          = prefix + stem + ".generated.hpp>";
+        void generate(const Declaration& context, const std::vector<const Decl*>& types) {
+            const Text&    module           = context.module;
+            const Text&    scope            = context.scope;
+            const Text     include          = "<wmoge/" + module + "/" + context.stem + ".generated.hpp>";
             std::set<Text> runtime_includes = {
                 "<wmoge/core/fixed_string.hpp>",
                 "<wmoge/math/affine.hpp>",
@@ -587,9 +624,13 @@ namespace wmoge::schema_tools::detail {
                 "<wmoge/schema/schema.hpp>",
             };
             std::set<Text> source_includes = {include, "<wmoge/schema_tools/description.hpp>"};
-            for (const auto& dependency : imports) {
-                runtime_includes.insert(prefix + dependency + ".generated.hpp>");
-                source_includes.insert(prefix + dependency + "_source.generated.hpp>");
+            for (const auto& dependency : context.includes) {
+                runtime_includes.insert("<wmoge/" + dependency + ".generated.hpp>");
+                source_includes.insert("<wmoge/" + dependency + "_source.generated.hpp>");
+            }
+
+            if (!context.export_header.empty() && !types.empty()) {
+                runtime_includes.insert("<" + context.export_header + ">");
             }
 
             runtime << "#pragma once\n\n";
@@ -628,6 +669,15 @@ namespace wmoge::schema_tools::detail {
                 std::any_of(types.begin(), types.end(), [](const Decl* d) { return d->kind == "asset"; });
             const bool has_sources =
                 std::any_of(types.begin(), types.end(), [](const Decl* d) { return d->split || d->kind == "asset"; });
+            for (const auto& [other_space, classes] : context.classes) {
+                runtime << "\nnamespace " << to_cpp_name(other_space) << " {\n\n";
+                for (const Text& name : classes) {
+                    runtime << indent(1) << "class " << name << ";\n";
+                }
+
+                runtime << "\n} // namespace " << to_cpp_name(other_space) << "\n";
+            }
+
             runtime << "\nnamespace " << space << " {\n\n";
             for (const auto* d : types) {
                 if (d->kind == "asset") {
@@ -697,7 +747,8 @@ namespace wmoge::schema_tools::detail {
                 }
 
                 accessors << indent(1) << "template<>\n"
-                          << indent(1) << "WG_SCHEMA_EXPORT const Type& type_of<" << cooked << ">() noexcept;\n\n";
+                          << indent(1) << context.export_macro << " const Type& type_of<" << cooked
+                          << ">() noexcept;\n\n";
                 definitions << indent(1) << "template<>\n"
                             << indent(1) << "const Type& type_of<" << cooked << ">() noexcept {\n"
                             << indent(2) << "return " << scope << "::types[" << index << "];\n"
@@ -736,8 +787,9 @@ namespace wmoge::schema_tools::detail {
                     << (externs.str().empty() ? "extern const Type types[" : "extern const Type  types[")
                     << types.size() << "];\n\n"
                     << indent(1) << "} // namespace " << scope << "\n\n"
-                    << accessors.str() << traits.str() << indent(1) << "[[nodiscard]] WG_SCHEMA_EXPORT Status register_"
-                    << module << "(TypeRegistry& registry) noexcept;\n\n} // namespace wmoge::schema\n";
+                    << accessors.str() << traits.str() << indent(1) << "[[nodiscard]] " << context.export_macro
+                    << " Status register_" << module
+                    << "(TypeRegistry& registry) noexcept;\n\n} // namespace wmoge::schema\n";
 
             write_array(tables, "extern constexpr Type types", entries);
             tables << indent(1) << "} // namespace " << scope << "\n\n"

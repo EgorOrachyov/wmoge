@@ -1,0 +1,7 @@
+wmoge.test_base.Item
+wmoge.test_base.Item.name
+wmoge.test_base.Item.rarity
+wmoge.test_base.Item.weight
+wmoge.test_base.Rarity
+wmoge.test_base.Rarity.Common
+wmoge.test_base.Rarity.Rare

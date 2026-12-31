@@ -5,6 +5,7 @@
 #include <wmoge/math/affine.hpp>
 #include <wmoge/math/color.hpp>
 #include <wmoge/math/transform.hpp>
+#include <wmoge/sample_mixer/export.hpp>
 #include <wmoge/schema/schema.hpp>
 
 #include <array>
@@ -34,8 +35,8 @@ namespace wmoge::schema {
     } // namespace generated::sample_mixer::sample_mixer_settings
 
     template<>
-    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::sample_mixer::SampleMixerSettings>() noexcept;
+    WG_SAMPLE_MIXER_API const Type& type_of<::wmoge::sample_mixer::SampleMixerSettings>() noexcept;
 
-    [[nodiscard]] WG_SCHEMA_EXPORT Status register_sample_mixer(TypeRegistry& registry) noexcept;
+    [[nodiscard]] WG_SAMPLE_MIXER_API Status register_sample_mixer(TypeRegistry& registry) noexcept;
 
 } // namespace wmoge::schema

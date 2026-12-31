@@ -3,4 +3,4 @@ id: da2ca317-fe13-4d06-a231-e4e005e43b34
 version: 1
 data:
   nodes:
-    - { id: 1, name: drop, components: { wmoge.streaming.Spawner: { count: 8 } } }
+    - { id: 1, name: drop, components: { wmoge.streaming.Spawner: { prefab: 2ba88441-4505-46fe-a398-182295c101f3, count: 8 } } }

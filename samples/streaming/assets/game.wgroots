@@ -1,4 +1,2 @@
 scenes:
   - hospital.wgscene
-assets:
-  - { name: crate, path: props/crate.wgprefab }

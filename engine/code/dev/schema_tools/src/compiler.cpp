@@ -19,17 +19,76 @@ namespace wmoge::schema_tools {
 
     namespace detail {
 
+        /** @brief Return whether a file is inside a directory. */
+        [[nodiscard]] bool is_below(const fs::path& file, const fs::path& directory) {
+            std::error_code ec;
+            const auto      relative = file.lexically_relative(fs::weakly_canonical(directory, ec));
+            return !relative.empty() && *relative.begin() != "..";
+        }
+
         /** @brief Schema files and types of one compilation. */
         struct Module {
-            Resolver            resolver;
-            std::set<Text>      files;      ///< Parsed files, including imports.
-            std::set<Text>      visiting;   ///< Files being parsed, which detects cycles.
-            std::map<u64, Text> identities; ///< Full type names by hash.
-            std::set<Text>      names;      ///< Full names of all types and members.
-            std::set<Text>      aliases;    ///< Previous full names from `was`.
+            const Options&       options;
+            Resolver             resolver{};
+            std::map<Text, Text> files;      ///< Module of each parsed file, including imports.
+            std::set<Text>       visiting;   ///< Files being parsed, which detects cycles.
+            std::map<u64, Text>  identities; ///< Full type names by hash.
+            std::set<Text>       names;      ///< Full names of all types and members.
+            std::set<Text>       aliases;    ///< Previous full names from `was`.
 
-            /** @brief Parse a file and its imports. Return an empty diagnostic on success. */
-            Text parse(fs::path path) {
+            /** @brief Return whether the compiled module owns a type or file, so that it generates its code. */
+            [[nodiscard]] bool is_own(const Text& file) const { return files.at(file) == options.module; }
+
+            /** @brief Find the schemas of another module, or null if they are unknown. */
+            [[nodiscard]] const ModuleSchemas* find_module(const Text& name) const {
+                for (const ModuleSchemas& other : options.modules) {
+                    if (other.name == name) {
+                        return &other;
+                    }
+                }
+
+                return nullptr;
+            }
+
+            /** @brief Find the file of an import. Return an empty diagnostic on success. */
+            Text locate(const Import& item, const fs::path& importer, const Text& owner, fs::path& out_path) const {
+                std::error_code ec;
+                if (item.module.empty()) {
+                    out_path = fs::canonical(importer.parent_path() / item.path, ec);
+                    if (ec || !fs::is_regular_file(out_path, ec)) {
+                        return item.location + ": missing import " + item.path;
+                    }
+
+                    for (const ModuleSchemas& other : options.modules) {
+                        if (other.name != owner && is_below(out_path, other.directory)) {
+                            return item.location + ": use <" + other.name + "/...> for a file of another module";
+                        }
+                    }
+
+                    return {};
+                }
+
+                const Text name = item.module + "/" + item.path;
+                if (item.module == owner) {
+                    return item.location + ": use quotes for a file of the same module: " + name;
+                }
+
+                // Imported files were already checked with their own module.
+                const ModuleSchemas* const other = find_module(item.module);
+                if (!other || (owner == options.module && !other->is_direct)) {
+                    return item.location + ": " + owner + " has no public dependency with schemas named " + item.module;
+                }
+
+                out_path = fs::canonical(other->directory / item.path, ec);
+                if (ec || !fs::is_regular_file(out_path, ec) || !is_below(out_path, other->directory)) {
+                    return item.location + ": missing import " + name;
+                }
+
+                return {};
+            }
+
+            /** @brief Parse a file of a module and its imports. Return an empty diagnostic on success. */
+            Text parse(fs::path path, const Text& owner) {
                 std::error_code ec;
                 const auto      resolved = fs::canonical(path, ec);
                 if (ec) {
@@ -39,7 +98,7 @@ namespace wmoge::schema_tools {
                 path = resolved;
                 Parser p;
                 p.file = path.generic_string();
-                if (!files.insert(p.file).second) {
+                if (!files.emplace(p.file, owner).second) {
                     return {};
                 }
 
@@ -51,9 +110,9 @@ namespace wmoge::schema_tools {
                 }
 
                 for (const auto& item : p.imports) {
-                    auto imported = fs::canonical(path.parent_path() / item.path, ec);
-                    if (ec || !fs::is_regular_file(imported, ec)) {
-                        return item.location + ": missing import " + item.path;
+                    fs::path imported;
+                    if (auto error = locate(item, path, owner, imported); !error.empty()) {
+                        return error;
                     }
 
                     if (visiting.contains(imported.generic_string())) {
@@ -61,7 +120,7 @@ namespace wmoge::schema_tools {
                     }
 
                     resolver.imports[p.file].insert(imported.generic_string());
-                    auto error = parse(imported);
+                    auto error = parse(imported, item.module.empty() ? owner : item.module);
                     if (!error.empty()) {
                         return error;
                     }
@@ -147,16 +206,49 @@ namespace wmoge::schema_tools {
             return root;
         }
 
+        /** @brief Collect what a field needs from other modules: the header of a value, or the class of a reference. */
+        void add_external_types(const Module& module, const Shape& shape, Declaration& out_context) {
+            for (const Shape& element : shape.args) {
+                add_external_types(module, element, out_context);
+            }
+
+            if (shape.target.empty()) {
+                return;
+            }
+
+            const Decl& type = module.resolver.types.at(shape.target);
+            if (module.is_own(type.file)) {
+                return;
+            }
+
+            if (shape.name == "ref") {
+                out_context.classes[type.space].insert(type.name);
+                return;
+            }
+
+            const ModuleSchemas& owner = *module.find_module(module.files.at(type.file));
+            std::error_code      ec;
+            auto stem = fs::path(type.file).lexically_relative(fs::weakly_canonical(owner.directory, ec));
+            out_context.includes.insert(owner.name + "/" + stem.replace_extension().generic_string());
+        }
+
         /** @brief Generate the contents of all C++ files. Return an empty diagnostic on success. */
         Text generate_files(Module& module, const Options& options, std::map<fs::path, Text>& outputs) {
-            const auto root = schema_root(module.files);
+            std::set<Text> own_files;
+            for (const auto& [file, owner] : module.files) {
+                if (module.is_own(file)) {
+                    own_files.insert(file);
+                }
+            }
+
+            const auto root = schema_root(own_files);
             if (root.empty()) {
                 return "schema inputs need a common directory";
             }
 
             std::map<Text, SchemaFile> files;
             std::set<Text>             paths;
-            for (const auto& file : module.files) {
+            for (const auto& file : own_files) {
                 auto relative = fs::path(file).lexically_relative(root);
                 if (relative.extension() != ".wgschema") {
                     return file + ": expected .wgschema";
@@ -184,7 +276,9 @@ namespace wmoge::schema_tools {
             }
 
             for (const Decl* type : module.resolver.sorted) {
-                files.at(type->file).types.push_back(type);
+                if (module.is_own(type->file)) {
+                    files.at(type->file).types.push_back(type);
+                }
             }
 
             const auto         headers = options.output / "include" / "wmoge" / options.module;
@@ -192,11 +286,26 @@ namespace wmoge::schema_tools {
             std::ostringstream registration;
             std::ostringstream groups;
             for (const auto& [file, unit] : files) {
-                Generator      generator;
-                std::set<Text> imports;
+                Generator   generator{.resolver = module.resolver};
+                Declaration context;
+                context.module        = options.module;
+                context.stem          = unit.stem;
+                context.scope         = unit.scope;
+                context.export_macro  = options.export_macro.empty() ? "WG_SCHEMA_EXPORT" : options.export_macro;
+                context.export_header = options.export_header;
+                for (const Decl* type : unit.types) {
+                    for (const Member& member : type->members) {
+                        add_external_types(module, member.shape, context);
+                    }
+                }
+
                 for (const auto& dependency : module.resolver.imports[file]) {
+                    if (!module.is_own(dependency)) {
+                        continue;
+                    }
+
                     const auto& imported = files.at(dependency);
-                    imports.insert(imported.stem);
+                    context.includes.insert(options.module + "/" + imported.stem);
                     for (const Decl* type : imported.types) {
                         generator.records.emplace(
                             type->get_full_name(),
@@ -205,7 +314,7 @@ namespace wmoge::schema_tools {
                     }
                 }
 
-                generator.generate(options.module, module.resolver, unit.stem, unit.scope, unit.types, imports);
+                generator.generate(context, unit.types);
                 outputs.emplace(headers / (unit.stem + ".generated.hpp"), generator.runtime.str());
                 outputs.emplace(headers / (unit.stem + "_source.generated.hpp"), generator.source.str());
                 outputs.emplace(src / (unit.stem + ".generated.cpp"), generator.tables.str());
@@ -236,16 +345,18 @@ namespace wmoge::schema_tools {
             return "invalid module name";
         }
 
-        Module module;
+        Module module{.options = options};
         auto&  resolver = module.resolver;
         for (const auto& input : options.inputs) {
-            auto error = module.parse(input);
+            auto error = module.parse(input, options.module);
             if (!error.empty()) {
                 return error;
             }
         }
 
-        if (resolver.types.empty()) {
+        if (std::none_of(resolver.types.begin(), resolver.types.end(), [&](const auto& item) {
+                return module.is_own(item.second.file);
+            })) {
             return "expected a schema declaration";
         }
 
@@ -260,6 +371,10 @@ namespace wmoge::schema_tools {
 
             if ((d.split || d.kind == "asset") && resolver.types.contains(key + "Source")) {
                 return d.location + ": conflicting editable type";
+            }
+
+            if (!module.is_own(d.file)) {
+                continue;
             }
 
             if (!module.remember(d.space + ".", d.name, d.attributes)) {

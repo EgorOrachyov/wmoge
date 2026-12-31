@@ -17,13 +17,15 @@ function(_wmoge_add_generation name tool directory)
             COMMAND ${tool} ${args}
             WORKING_DIRECTORY "${directory}"
             DEPENDS ${tool}
-            VERBATIM)
+            VERBATIM COMMAND_EXPAND_LISTS)
         add_dependencies(wmoge_${mode} wmoge_${mode}_${name})
     endforeach()
 endfunction()
 
-# Generate the schemas of a module in a directory with schemas/ and generated/ folders.
+# Generate the schemas of a module in a directory with schemas/ and generated/ folders. The schemas can import those of
+# the modules in DEPS. EXPORT is MACRO=HEADER for generated functions that other libraries use.
 function(wmoge_schema_inputs module directory)
+    cmake_parse_arguments(PARSE_ARGV 2 s "" "EXPORT" "DEPS")
     if(WG_HOST_TOOLS_DIR)
         find_program(schema_compiler wmoge_schema_compiler PATHS "${WG_HOST_TOOLS_DIR}"
             NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH NO_CACHE REQUIRED)
@@ -32,7 +34,44 @@ function(wmoge_schema_inputs module directory)
     else()
         set(schema_compiler wmoge_exe_schema_compiler)
     endif()
-    _wmoge_add_generation(${module} ${schema_compiler} "${directory}" ${module} generated ${ARGN})
+    _wmoge_add_generation(${module} ${schema_compiler} "${directory}" ${module} generated ${s_UNPARSED_ARGUMENTS}
+        "$<TARGET_PROPERTY:wmoge_generate_${module},WG_SCHEMA_ARGS>")
+    if(s_EXPORT)
+        set_property(TARGET wmoge_generate_${module} PROPERTY WG_SCHEMA_ARGS --export ${s_EXPORT})
+    endif()
+    get_property(modules GLOBAL PROPERTY wmoge_schema_modules)
+    if(NOT modules)
+        cmake_language(DEFER DIRECTORY "${wmoge_SOURCE_DIR}" CALL _wmoge_resolve_schemas)
+    endif()
+    set_property(GLOBAL APPEND PROPERTY wmoge_schema_modules ${module})
+    set_property(GLOBAL PROPERTY wmoge_schema_directory_${module} "${directory}/schemas")
+    set_property(GLOBAL PROPERTY wmoge_schema_deps_${module} ${s_DEPS})
+endfunction()
+
+# Tell the compiler of each module where the schemas of its dependencies are, once all modules are declared.
+function(_wmoge_resolve_schemas)
+    get_property(modules GLOBAL PROPERTY wmoge_schema_modules)
+    foreach(module IN LISTS modules)
+        set(option --import)
+        set(visited ${module})
+        get_property(pending GLOBAL PROPERTY wmoge_schema_deps_${module})
+        while(pending)
+            set(next "")
+            foreach(dep IN LISTS pending)
+                get_property(directory GLOBAL PROPERTY wmoge_schema_directory_${dep})
+                if(NOT directory OR dep IN_LIST visited)
+                    continue()
+                endif()
+                list(APPEND visited ${dep})
+                set_property(TARGET wmoge_generate_${module} APPEND PROPERTY WG_SCHEMA_ARGS
+                    ${option} "${dep}=${directory}")
+                get_property(deps GLOBAL PROPERTY wmoge_schema_deps_${dep})
+                list(APPEND next ${deps})
+            endforeach()
+            set(pending ${next})
+            set(option --indirect)
+        endwhile()
+    endforeach()
 endfunction()
 
 # Tools do not exist in Shipping builds, which only multi-config generators can select later.
@@ -58,7 +97,7 @@ function(wmoge_add_module)
     cmake_parse_arguments(PARSE_ARGV 0 m "HEADER_ONLY" "NAME;DOMAIN;LAYER"
         "PUBLIC_HEADERS;PRIVATE_SOURCES;PUBLIC_DEPS;PRIVATE_DEPS;PUBLIC_EXTERNAL_DEPS;PRIVATE_EXTERNAL_DEPS;SCHEMAS")
     if(m_SCHEMAS)
-        wmoge_schema_inputs(${m_NAME} "${CMAKE_CURRENT_SOURCE_DIR}" ${m_SCHEMAS})
+        wmoge_schema_inputs(${m_NAME} "${CMAKE_CURRENT_SOURCE_DIR}" ${m_SCHEMAS} DEPS ${m_PUBLIC_DEPS})
         if(m_DOMAIN STREQUAL "runtime")
             list(APPEND m_PRIVATE_SOURCES generated/src/registration.generated.cpp)
             foreach(schema IN LISTS m_SCHEMAS)

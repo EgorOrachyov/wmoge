@@ -7,5 +7,6 @@ wmoge.streaming.Door.region
 wmoge.streaming.Door.requested
 wmoge.streaming.Spawner
 wmoge.streaming.Spawner.count
+wmoge.streaming.Spawner.prefab
 wmoge.streaming.Walker
 wmoge.streaming.Walker.speed

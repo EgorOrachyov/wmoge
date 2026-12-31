@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-#include <wmoge/asset/asset_group.hpp>
 #include <wmoge/asset/asset_services.hpp>
 #include <wmoge/asset/asset_system.hpp>
 #include <wmoge/cooking/content_cooker.hpp>
@@ -71,8 +70,7 @@ namespace {
     struct Shared {
         static constexpr StringView NAME = "wmoge.streaming.Shared";
 
-        f32                   visitor_position = 0.0f;
-        Handle<world::Prefab> crate;
+        f32 visitor_position = 0.0f;
     };
 
     void walk(
@@ -107,15 +105,12 @@ namespace {
         });
     }
 
-    void drop_crates(
-        ecs::Context&                                                                       context,
-        ecs::Query<ecs::Read<world::Transform>, ecs::Read<Spawner>, ecs::ReadWorld<Shared>> query
-    ) {
+    void drop_crates(ecs::Context& context, ecs::Query<ecs::Read<world::Transform>, ecs::Read<Spawner>> query) {
         query.each([&](ecs::Entity entity, const world::Transform& transform, const Spawner& spawner) {
             for (u32 i = 0; i < spawner.count; ++i) {
                 world::SpawnDesc desc{.transform = transform.value, .same_region_as = entity};
                 desc.transform.translation.z += static_cast<f32>(i);
-                const ecs::Entity crate = world::spawn(context, query.read_data<Shared>().crate, desc);
+                const ecs::Entity crate = world::spawn(context, spawner.prefab.handle(), desc);
                 context.commands().add(crate, Crate{static_cast<f32>(i)});
             }
 
@@ -130,7 +125,7 @@ namespace {
     [[nodiscard]] Status add_components(scene_tools::ComponentRegistry& components) {
         serialization_tools::Diagnostics diagnostics;
         const bool is_ok = components.add<Walker>(diagnostics) && components.add<DoorSource>(diagnostics)
-                           && components.add<Spawner>(diagnostics) && components.add<Crate>(diagnostics);
+                           && components.add<SpawnerSource>(diagnostics) && components.add<Crate>(diagnostics);
         return is_ok ? StatusCode::Ok : StatusCode::InvalidArgument;
     }
 
@@ -227,25 +222,14 @@ namespace {
             return handle.status();
         }
 
-        // The game keeps the prefab loaded while anything can be spawned.
-        asset::AssetGroup prefabs(assets);
-        WG_TRY(prefabs.add("crate"_sid));
-        WG_TRY(prefabs.request());
-        while (prefabs.get_state() == asset::AssetState::Loading) {
-            assets.update();
-            platform::sleep_until(platform::Clock::now() + std::chrono::milliseconds(1));
-        }
-
-        WG_TRY(prefabs.get_failure());
         world::World&               hospital = worlds.get(handle.value());
         runtime::WorldGraph         graph(allocator);
         runtime::WorldGraphInstance systems(allocator);
         WG_TRY(graph.initialize(definition));
         WG_TRY(systems.initialize(graph, hospital.get_entities()));
-        auto& jobs                                       = services.get<jobs::JobSystem>();
-        hospital.get_entities().get_data<Shared>().crate = assets.get_handle<world::Prefab>(assets.find("crate"_sid));
-        RegionState states[std::size(REGIONS)]           = {};
-        bool        was_active[std::size(REGIONS)]       = {};
+        auto&       jobs                           = services.get<jobs::JobSystem>();
+        RegionState states[std::size(REGIONS)]     = {};
+        bool        was_active[std::size(REGIONS)] = {};
         Measurement measurement;
         bool        is_done = false;
         for (u32 frame = 0; frame < MAX_FRAMES && !is_done; ++frame) {

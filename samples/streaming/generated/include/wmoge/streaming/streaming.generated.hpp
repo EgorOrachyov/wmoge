@@ -11,6 +11,12 @@
 #include <cstddef>
 #include <type_traits>
 
+namespace wmoge::world {
+
+    class Prefab;
+
+} // namespace wmoge::world
+
 namespace wmoge::streaming {
 
     struct Crate {
@@ -46,18 +52,20 @@ namespace wmoge::streaming {
     static_assert(offsetof(Door, active_distance) == 12);
     static_assert(offsetof(Door, requested) == 16);
 
-    /// Drops crates as soon as its region is active.
+    /// Drops objects as soon as its region is active.
     struct Spawner {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.streaming.Spawner";
 
-        ::wmoge::u32 count = 1;
+        ::wmoge::schema::AssetRef<::wmoge::world::Prefab> prefab{};
+        ::wmoge::u32                                      count = 1;
     };
 
-    static_assert(sizeof(Spawner) == 4);
+    static_assert(sizeof(Spawner) == 12);
     static_assert(alignof(Spawner) == 4);
     static_assert(std::is_trivially_copyable_v<Spawner>);
-    static_assert(offsetof(Spawner, count) == 0);
+    static_assert(offsetof(Spawner, prefab) == 0);
+    static_assert(offsetof(Spawner, count) == 8);
 
     /// Moves along the x axis.
     struct Walker {
@@ -80,7 +88,7 @@ namespace wmoge::schema {
 
         extern const Field fields_Crate[1];
         extern const Field fields_Door[4];
-        extern const Field fields_Spawner[1];
+        extern const Field fields_Spawner[2];
         extern const Field fields_Walker[1];
         extern const Type  types[4];
 

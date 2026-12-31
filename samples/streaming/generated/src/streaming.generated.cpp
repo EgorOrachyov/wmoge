@@ -22,8 +22,16 @@ namespace wmoge::schema {
         };
 
         extern constexpr Field fields_Spawner[] = {
+            // prefab: ref<wmoge.world.Prefab>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.world.Prefab"),
+            },
             // count: u32
-            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
         };
 
         extern constexpr Field fields_Walker[] = {
@@ -48,8 +56,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.streaming.Spawner"),
-                .layout    = 0x3b0264261ffd3441,
-                .size      = 4,
+                .layout    = 0x871790aabcdafd27,
+                .size      = 12,
                 .alignment = 4,
                 .fields    = fields_Spawner,
             },

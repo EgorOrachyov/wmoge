@@ -1,5 +1,7 @@
 namespace wmoge.streaming;
 
+import <world/scene_data.wgschema>;
+
 /// Moves along the x axis.
 component Walker {
     speed: f32;
@@ -14,8 +16,9 @@ component Door {
     requested: u32;
 }
 
-/// Drops crates as soon as its region is active.
+/// Drops objects as soon as its region is active.
 component Spawner {
+    prefab: ref<wmoge.world.Prefab> [required];
     count: u32 = 1;
 }
 

@@ -17,6 +17,13 @@
             ]
         },
         {
+            "match": "\\b(import)\\s*(<[^>]*>)",
+            "captures": {
+                "1": { "name": "keyword.control.wgschema" },
+                "2": { "name": "string.quoted.other.wgschema" }
+            }
+        },
+        {
             "name": "keyword.control.wgschema",
             "match": "\\b(namespace|import|enum|flags|struct|asset|component)\\b"
         },

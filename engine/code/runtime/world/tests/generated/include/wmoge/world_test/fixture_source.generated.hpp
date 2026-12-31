@@ -5,6 +5,7 @@
 
 #if WG_ENABLE_NON_RETAIL
     #include <wmoge/schema_tools/description.hpp>
+    #include <wmoge/world/scene_data_source.generated.hpp>
     #include <wmoge/world_test/fixture.generated.hpp>
 
     #include <cstddef>
@@ -25,6 +26,12 @@ namespace wmoge::world_test {
 
     using ModelSource = ModelDesc;
 
+    /// Uses an asset and a struct of the engine.
+    struct SpawnerSource {
+        ::wmoge::schema::AssetRefSource<::wmoge::world::Prefab> prefab{};
+        ::wmoge::world::BoundingBox                             area{};
+    };
+
 } // namespace wmoge::world_test
 
 namespace wmoge::schema_tools {
@@ -37,6 +44,9 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::world_test::ModelSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::world_test::SpawnerSource>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::world_test::Timer>() noexcept;
@@ -103,6 +113,36 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_ref_wmoge_world_Prefab{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.world.Prefab>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::world::Prefab>),
+            .asset_type = "wmoge.world.Prefab",
+        };
+
+        inline constexpr ValueDescription value_wmoge_world_BoundingBox{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.world.BoundingBox",
+            .size   = sizeof(::wmoge::world::BoundingBox),
+            .target = &description_of<::wmoge::world::BoundingBox>,
+        };
+
+        inline constexpr MemberDescription members_Spawner[] = {
+            {
+                .name                = "prefab",
+                .type                = &value_ref_wmoge_world_Prefab,
+                .offset              = offsetof(::wmoge::world_test::SpawnerSource, prefab),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "area",
+                .type         = &value_wmoge_world_BoundingBox,
+                .offset       = offsetof(::wmoge::world_test::SpawnerSource, area),
+                .cooked_field = 1,
+            },
+        };
+
         inline constexpr MemberDescription members_Timer[] = {
             {
                 .name         = "value",
@@ -136,6 +176,15 @@ namespace wmoge::schema_tools {
                 .cooked  = &schema::type_of<::wmoge::world_test::ModelDesc>,
             },
             {
+                .name                = "wmoge.world_test.Spawner",
+                .kind                = "component",
+                .documentation       = " Uses an asset and a struct of the engine.\n",
+                .members             = members_Spawner,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::world_test::SpawnerSource>,
+                .cooked              = &schema::type_of<::wmoge::world_test::Spawner>,
+            },
+            {
                 .name          = "wmoge.world_test.Timer",
                 .kind          = "component",
                 .documentation = " Decreases with every tick.\n",
@@ -163,8 +212,13 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::world_test::Timer>() noexcept {
+    inline const Description& description_of<::wmoge::world_test::SpawnerSource>() noexcept {
         return generated::world_test::fixture::descriptions[3];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::world_test::Timer>() noexcept {
+        return generated::world_test::fixture::descriptions[4];
     }
 
 } // namespace wmoge::schema_tools

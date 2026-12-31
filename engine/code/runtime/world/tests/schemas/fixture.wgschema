@@ -1,5 +1,7 @@
 namespace wmoge.world_test;
 
+import <world/scene_data.wgschema>;
+
 asset Model {
     value: u32;
 }
@@ -11,6 +13,12 @@ component Mesh {
 component Door {
     speed: f32 = 1.5;
     panel: entity;
+}
+
+/// Uses an asset and a struct of the engine.
+component Spawner {
+    prefab: ref<wmoge.world.Prefab>;
+    area:   wmoge.world.BoundingBox;
 }
 
 /// Decreases with every tick.

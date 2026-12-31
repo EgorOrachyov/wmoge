@@ -1,0 +1,9 @@
+namespace wmoge.test_feature;
+
+import <test_base/item.wgschema>;
+
+/// Stores types that another plugin library defines.
+struct Chest {
+    key:   Item;
+    items: array<Item>;
+}
