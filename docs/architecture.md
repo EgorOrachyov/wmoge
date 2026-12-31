@@ -178,7 +178,7 @@ Keep [module targets](design/build-system.md#02-modules-and-validation) internal
 
 Local C++ interfaces require matching architecture, compiler, toolchain, runtime library, engine/API versions and compatible build flags and layouts. Hide symbols by default where supported. Export deliberate interfaces per binary using `WG_ENGINE_API`, `WG_DEVELOPMENT_API`, `WG_EDITOR_API`, `WG_PLUGIN_API` and `WG_GAME_API`. These expand to nothing for static linkage. Keep required templates visible and avoid mutable global exports.
 
-Expose WMOGE values, interfaces, handles, descriptors, views, results and approved containers. Keep native and third-party types private except approved interop. Use opaque implementations or PImpl selectively. Never transfer allocating STL ownership across DLLs. Destroy resources in their owning implementation and free through the originating allocator. Share one infrastructure instance per intended domain.
+Expose WMOGE values, interfaces, handles, descriptors, views, results and approved containers. Keep native and third-party types private except approved interop. Use opaque implementations or PImpl selectively. Never transfer allocating STL ownership across DLLs, except between development and editor libraries and development plugins. Their exact [build ID](design/plugin.md#build-compatibility) ensures the same compiler and runtime library. Destroy resources in their owning implementation and free through the originating allocator. Share one infrastructure instance per intended domain.
 
 ### Plugins
 
@@ -382,7 +382,7 @@ Specify byte order, widths, padding and alignment. Generate checks for size, fie
 
 The [asset design](design/asset.md) defines files, cooking, packages and loading.
 
-Engine, plugins and games can each own [content](engineering.md#projects-and-modules). Plugins register asset types, development-only importers and processors, and runtime loaders for cooked data.
+Engine, plugins and games can each own [content](engineering.md#projects-and-modules). Plugins register runtime loaders for cooked data. Their [development parts](design/plugin.md#development-parts) add asset types, importers and processors.
 
 | Texture | Mesh | Material | VFX | Scene | Region | Prefab |
 | --- | --- | --- | --- | --- | --- | --- |

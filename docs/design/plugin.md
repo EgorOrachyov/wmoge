@@ -27,7 +27,7 @@ Exclude native mods, hot reload, unloading and optional plugin dependencies.
 
 ## Plugin definition
 
-A plugin has one unique name, such as `rhi_vulkan`, which its CMake target, library, entry point and `.wgplugin` share. A development part is a separate entry with the suffix `_dev` that depends on its runtime part. Applications with development modules select both.
+A plugin has one unique name, such as `rhi_vulkan`, which its CMake target, library, entry point and `.wgplugin` share. Its optional [development part](#development-parts) is a separate entry with the suffix `_dev`.
 
 **Every plugin states its dependencies in both builds.**
 
@@ -124,6 +124,36 @@ context.offer(settings);
 WG_TRY(plugins.register_services(context));
 ```
 
+## Development parts
+
+A runtime plugin such as `encounters` contains what the game needs. Its development part `encounters_dev` depends on it and adds what only tools need, such as [asset types, importers, processors](asset.md#extensions) and the editable form of components. Plugins without a runtime part, such as `mesh_importer`, use the domain `Dev` and need no suffix.
+
+**A project lists only `encounters`.** Programs with development modules add the development part of every selected plugin and of its dependencies, if it exists. The [cooked project](app.md#project) leaves out plugins of the domains `Dev` and `Editor`, so Shipping never looks for them.
+
+| Program | Loads | Calls |
+| --- | --- | --- |
+| Asset tool | Development parts and development-only plugins, with their dependencies | `register_types` |
+| Launcher in Development, editor | All selected plugins with their development parts. The editor adds those of the domain `Editor` | Both functions |
+| Shipping | Runtime plugins | Both functions |
+
+The asset tool also offers the type registry, because the runtime parts register their schemas there. It registers and builds no services of plugins. Cooking therefore starts no graphics backend or gameplay code and works on a build server.
+
+```cpp
+Status register_types(plugin::PluginContext& context) {
+    if (auto* assets = context.find<cooking::AssetRegistry>()) {
+        WG_TRY(assets->add_type<EncounterSource>("wgencounter"));
+        WG_TRY(assets->add_importer<EncounterImporter>());
+        WG_TRY(assets->add_processor<EncounterSource, EncounterProcessor>());
+    }
+    if (auto* components = context.find<scene_tools::ComponentRegistry>()) {
+        WG_TRY(components->add<SpawnerSource, WaveSource>());
+    }
+    return {};
+}
+```
+
+A missing registry is not an error, because the same plugin also runs in programs that do not cook.
+
 ## Registration context
 
 | Member | Meaning |
@@ -134,11 +164,11 @@ WG_TRY(plugins.register_services(context));
 
 `find` uses the [service identity](di.md#service-identity) of the type. This keeps `plugin` independent of higher layers such as `schema` and `config`.
 
-**Offer only what must exist before DI**, which means the type registry and settings. If a plugin cannot work without an object, it returns an error. Otherwise it continues without the feature.
+**Offer only what must exist before DI.** This means the type registry, the settings and, in programs that cook, the registries for [asset types and components](asset.md#extensions). If a plugin cannot work without an object, it returns an error. Otherwise it continues without the feature.
 
 A plugin defines its settings in a schema and reads them with `context.find<config::Settings>()->get<T>()`. Every field has a default, so a plugin needs no settings file.
 
-Everything else goes through DI. A plugin that adds importers, component types or ECS systems registers a service that receives the matching registry and fills it in `initialize`. The plugin must also `require` this service. DI skips services that nobody needs, so the contribution would otherwise be missing without an error.
+Everything else goes through DI. A plugin that adds ECS components or systems registers a service that receives the matching registry and fills it in `initialize`. The plugin must also `require` this service. DI skips services that nobody needs, so the contribution would otherwise be missing without an error.
 
 ```cpp
 Status register_services(PluginContext& context) {
@@ -200,6 +230,8 @@ Log the plugin, its path, the expected and found values, and the chain of depend
 
 ## Delivery
 
+Development parts follow with [plugins in the asset tool](asset.md#delivery).
+
 The triangle sample of M05 links `rhi_vulkan` directly and calls its registration function. It needs `wmoge_add_plugin()` in CMake but not this module. Implement `plugin` in M04 together with `app`, then add the descriptor to `rhi_vulkan`. The plugin creates the device from its settings in the section `rhi_vulkan`.
 
 ## Decisions
@@ -210,6 +242,8 @@ The triangle sample of M05 links `rhi_vulkan` directly and calls its registratio
 | Dependencies from CMake or `.wgplugin` | The order is known before loading, and Shipping reads no YAML. Written twice and checked | Dependencies inside the library are known only after loading it |
 | Two registration steps | Plugin settings can use plugin types | One callback cannot register types before settings are read and services after |
 | `find<T>` for objects before DI | `plugin` stays independent of higher layers. Absence appears at runtime | Typed members would make `plugin` depend on `schema` and `config` |
+| Tool registries in `register_types` | The asset tool needs no services of plugins and starts no backend. Importers and processors cannot depend on services | Contributing through DI services would force the asset tool to provide everything that any plugin requires |
+| Development parts added automatically | Projects list a plugin once, and Shipping never sees tool code | Listing both is explicit but easy to forget and has to be filtered for Shipping |
 | No startup and shutdown functions | DI already orders setup, cleanup and failure. Adding them later only raises the layout version | Optional functions create a second lifecycle beside DI |
 | Libraries stay loaded | Pointers into plugins never dangle. Memory is returned only at exit | Unloading requires proof that nothing refers to the library |
 | Exact build ID | Detects most mismatches at startup. Local source changes rely on the build system | A stable C interface would hide C++ types and cost far more work |

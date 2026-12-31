@@ -83,7 +83,7 @@ The trailing `values` carry identity that a constructor needs before initializat
 
 **Duplicates and replacement.** A second `bind` for a contract is an error that reports both origins. Only application profiles call `replace`, after registering modules and plugins. It requires an existing binding and can be used once per contract. The replacement keeps the original registration position. This suits null backends and tool profiles.
 
-**Several providers.** Each contract has one provider. Extension points such as asset importers use a domain service like `ImporterRegistry`. Contributors receive it as a dependency and register during initialization. The domain service defines ordering and conflicts, then freezes before execution starts.
+**Several providers.** Each contract has one provider. Extension points such as ECS systems use a domain service like [`ecs::Registry`](ecs.md#registry). Contributors receive it as a dependency and register during initialization. The domain service defines ordering and conflicts, then freezes before execution starts. Asset importers and other parts for tools do not use DI. Plugins add them [before it starts](plugin.md#development-parts).
 
 **Errors.** Fluent calls record errors instead of returning them. `construct` reports all recorded errors and builds nothing.
 

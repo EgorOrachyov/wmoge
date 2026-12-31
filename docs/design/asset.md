@@ -40,7 +40,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | [Saves](save.md#file-format) | `.wgsave`, not an asset |
 | Reserved | `.wgmod` for user packages |
 
-Source files keep their own format. Plugins may add asset types with their own `wg` extension. Report two types with the same extension.
+Source files keep their own format. [Plugins](#extensions) may add asset types with their own `wg` extension.
 
 ### Asset files
 
@@ -86,6 +86,8 @@ If cooking fails, show the error and keep the old version.
 
 **Index.** Tools scan the asset files and keep a local index of ID, type, path and references under `.wmoge/`. It can be deleted and rebuilt at any time. Two files with the same ID, usually after copying a file, are an error. Offer to give one a new ID.
 
+Report every file under `assets/` with an unknown `wg` extension, because the plugin that owns it may be missing. [Roots files](#packages) are the only exception.
+
 ## Cooking
 
 ### Processors
@@ -101,6 +103,24 @@ Each asset type has one processor in a development module. It reads the asset fi
 - Every read goes through the context, which rejects undeclared files and files that changed after their hash was taken.
 - Another asset is available as cooked data. It is cooked first, and assets that need each other's contents are an error.
 - [Reflection](schema.md#collecting-references) collects references from the description. The script system reports those of scripts and script data.
+
+### Extensions
+
+The [development parts of plugins](plugin.md#development-parts) add asset types, importers, processors and components. The asset tool, the editor and the launcher in Development load them in the same way.
+
+| Registry | Module | Contents |
+| --- | --- | --- |
+| `AssetRegistry` | `cooking` | Asset types with their extension, importers and processors |
+| `ComponentRegistry` | `scene_tools` | Editable form of components for [scenes](world.md) |
+
+They are separate, so a texture importer does not depend on scenes.
+
+- The program creates both, adds the types of the engine and offers them to the plugins in [`register_types`](plugin.md#registration-context). They do not change afterwards.
+- `AssetRegistry` creates and owns the importers and processors. They create expensive objects, such as a compiler, on first use.
+- **Importers and processors get no settings or services.** A result that depends on something undeclared would come from the cache although it is outdated. How [baking](render-lod.md#baking-requirements) gets a GPU device is decided when it is implemented.
+- Two plugins with the same type, extension, importer name, component or processor for one type are an error that names both. The program does not start.
+
+In shared builds, the tool and all plugins use the development modules of one [library](build-system.md#03-static-and-shared-linkage). In static builds, plugins are linked, so a game builds its own asset tool with [`wmoge_add_asset_tool()`](build-system.md#06-plugins-and-executables).
 
 ### Derived assets
 
@@ -330,8 +350,9 @@ Implement in this order as part of M06.
 
 1. Cooked data, manifest, packages, loading, streaming and lifetime with a simple test type.
 2. Asset files, import, processors, DDC and the development source.
-3. Texture, mesh and material types together with `render`.
-4. Reloading and editor replacements with the editor in M09.
+3. [Extensions](#extensions): the development library, `AssetRegistry`, plugins in the asset tool and the static asset tool of a game. Verify with a test plugin that has its own asset type, importer and component, in shared and static builds.
+4. Texture, mesh and material types together with `render`.
+5. Reloading and editor replacements with the editor in M09.
 
 ## Decisions
 
@@ -345,6 +366,7 @@ Implement in this order as part of M06.
 | Dependencies in the manifest | The whole graph is known at once and loads in parallel | Dependencies only in blocks need one read per level of the graph |
 | Records and typed pools | No virtual calls or casts in frequent use. General code works with IDs | A base class is convenient for tools but adds indirection to every access |
 | Groups for lifetime | Matches scenes and regions and avoids one counter change per reference | Counted references are automatic but cost work on every copy and hide who keeps an asset |
+| Two registries for extensions | Plugins depend only on what they extend, and one object serves everything about assets | One registry for all would tie every importer to scenes. Four separate ones make plugins ask for each |
 | Derived assets with synthetic IDs | Baked data uses normal loading and streaming and stays with its owner | Extra parts of the owner need their own loading path. Real asset files get outdated and clutter projects |
 | Roots decide the contents | Unused assets never ship. A forgotten root is noticed as a missing name | Packaging everything is simple but ships test content |
 | `wg` prefix for all files | Clear ownership, no clash with other programs | Short names such as `.mesh` and `.scene` are used by other engines |

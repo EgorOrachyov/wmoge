@@ -91,7 +91,7 @@ build/windows-msvc-x64-development/bin/wmoge_asset_tool import games/hospital so
 build/windows-msvc-x64-development/bin/wmoge_asset_tool package games/hospital game.wgroots build/hospital
 ```
 
-Run it without arguments to see all commands. It knows scenes, regions and prefabs. New types and components are registered in [its main file](../tools/asset_tool/src/main.cpp). The commands themselves are the library function `cooking::run_asset_tool`.
+Run it without arguments to see all commands. It knows scenes, regions and prefabs. New types and components are registered in [its main file](../tools/asset_tool/src/main.cpp) until it loads [plugins](design/asset.md#extensions). The commands themselves are the library function `cooking::run_asset_tool`.
 
 ### Projects
 
