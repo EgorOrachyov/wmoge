@@ -431,12 +431,16 @@ namespace wmoge::io::test {
 
         TEST_F(AsyncIoTest, ShutdownCompletesOutstandingRequests) {
             start({.thread_count = 2});
-            Bytes data(1 << 20);
-            for (u32 i = 0; i < 100; ++i) {
-                ASSERT_TRUE(m_async->submit(make_read(data)));
+            constexpr usize COUNT = 100;
+            constexpr usize SIZE  = 256 << 10;
+
+            // Both threads read at the same time, so each request needs its own destination.
+            Bytes data(COUNT * SIZE);
+            for (usize i = 0; i < COUNT; ++i) {
+                ASSERT_TRUE(m_async->submit(make_read(Span<byte>(data).subspan(i * SIZE, SIZE))));
             }
             m_async->shutdown();
-            for (const Completion& result : collect(100)) {
+            for (const Completion& result : collect(COUNT)) {
                 EXPECT_TRUE(result.status.is_ok() || result.status == StatusCode::Cancelled);
             }
         }
