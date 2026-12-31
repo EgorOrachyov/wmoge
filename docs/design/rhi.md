@@ -60,7 +60,7 @@ const Result<rhi::TextureHandle> texture = m_device.create_texture({
 WG_TRY(texture.status());
 ```
 
-- **Views.** Creating a texture also creates its default view. Extra views, such as a single mip, are explicit and end with their texture. Attachments and shader writes use the first mip of a view. Views keep the format of the texture. Buffers have no views and are bound by range.
+- **Views.** Creating a texture also creates its default view. Extra views, such as a single mip, are explicit and end with their texture. Attachments and shader writes use the first mip of a view. Views keep the format of the texture. Buffers have no views and are bound by range. `get_desc(texture)` returns the size, format and usage of any texture, including swapchain images.
 - **Names.** Every descriptor takes a debug name, compiled out in Shipping.
 - **Initial state.** New textures start in the `Undefined` state and their contents are undefined.
 

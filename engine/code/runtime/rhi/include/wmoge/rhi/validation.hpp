@@ -31,6 +31,10 @@ namespace wmoge::rhi {
     WG_ENGINE_API Status validate(const SwapchainDesc& desc) noexcept;
     WG_ENGINE_API Status validate(const Barrier& barrier) noexcept;
 
+    /** @brief Usages that a resource needs to enter all of these states. */
+    [[nodiscard]] WG_ENGINE_API Flags<TextureUsage> get_required_texture_usage(Flags<ResourceState> state) noexcept;
+    [[nodiscard]] WG_ENGINE_API Flags<BufferUsage> get_required_buffer_usage(Flags<ResourceState> state) noexcept;
+
     /** @brief Whether the usages make sense for the format. The GPU can still lack support. */
     [[nodiscard]] WG_ENGINE_API bool is_valid_usage(Format format, Flags<TextureUsage> usage) noexcept;
 

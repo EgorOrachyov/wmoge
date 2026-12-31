@@ -156,6 +156,9 @@ namespace wmoge::rhi {
         virtual void destroy(GraphicsPipelineHandle pipeline) noexcept = 0;
         virtual void destroy(ComputePipelineHandle pipeline) noexcept  = 0;
 
+        /** @brief Properties of a texture, including swapchain images, without its name. */
+        [[nodiscard]] virtual TextureDesc get_desc(TextureHandle texture) const noexcept = 0;
+
         /** @brief View of the whole texture, created with it. */
         [[nodiscard]] virtual TextureViewHandle get_default_view(TextureHandle texture) const noexcept = 0;
 

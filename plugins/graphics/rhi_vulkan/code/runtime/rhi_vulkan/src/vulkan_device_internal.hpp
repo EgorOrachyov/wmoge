@@ -59,6 +59,7 @@ namespace wmoge::rhi_vulkan {
         void destroy(rhi::ComputePipelineHandle pipeline) noexcept override;
 
         using Device::get_shader_index;
+        rhi::TextureDesc get_desc(rhi::TextureHandle texture) const noexcept override { return get_info(texture).desc; }
         rhi::TextureViewHandle get_default_view(rhi::TextureHandle texture) const noexcept override;
         rhi::TextureIndex get_shader_index(rhi::TextureViewHandle view) const noexcept override;
         rhi::SamplerIndex get_shader_index(rhi::SamplerHandle sampler) const noexcept override;

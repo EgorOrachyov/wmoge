@@ -305,6 +305,39 @@ namespace wmoge::rhi {
         return StatusCode::Ok;
     }
 
+    Flags<TextureUsage> get_required_texture_usage(Flags<ResourceState> state) noexcept {
+        Flags<TextureUsage> usage;
+        const auto          require = [&](ResourceState bit, TextureUsage needed) {
+            if (state.has(bit)) {
+                usage |= needed;
+            }
+        };
+        require(ResourceState::CopySource, TextureUsage::CopySource);
+        require(ResourceState::CopyDestination, TextureUsage::CopyDestination);
+        require(ResourceState::ShaderRead, TextureUsage::Sampled);
+        require(ResourceState::ShaderWrite, TextureUsage::Writable);
+        require(ResourceState::RenderTarget, TextureUsage::RenderTarget);
+        require(ResourceState::DepthWrite, TextureUsage::DepthStencil);
+        require(ResourceState::DepthRead, TextureUsage::DepthStencil);
+        return usage;
+    }
+
+    Flags<BufferUsage> get_required_buffer_usage(Flags<ResourceState> state) noexcept {
+        Flags<BufferUsage> usage;
+        const auto         require = [&](ResourceState bit, BufferUsage needed) {
+            if (state.has(bit)) {
+                usage |= needed;
+            }
+        };
+        require(ResourceState::CopySource, BufferUsage::CopySource);
+        require(ResourceState::CopyDestination, BufferUsage::CopyDestination);
+        require(ResourceState::ShaderRead, BufferUsage::ShaderRead);
+        require(ResourceState::ShaderWrite, BufferUsage::ShaderWrite);
+        require(ResourceState::IndexBuffer, BufferUsage::Index);
+        require(ResourceState::IndirectArguments, BufferUsage::IndirectArguments);
+        return usage;
+    }
+
     bool is_valid_usage(Format format, Flags<TextureUsage> usage) noexcept {
         const FormatInfo info     = get_format_info(format);
         const bool       is_color = !info.has_depth && !info.is_compressed();

@@ -86,8 +86,9 @@ The first function runs at once and **declares every resource the pass uses**. T
 | `keep()` | Never remove this pass |
 
 - Shader and copy declarations accept a range of mips and layers, so a pass can read one mip and write the next.
-- **Render targets.** RDG begins and ends rendering around the pass and sets the viewport and scissor to the full target. The pass can change both, for example for a tile of the shadow atlas.
+- **Render targets.** RDG begins and ends rendering around the pass and sets the viewport and scissor to the full target. The pass can change both, for example for a tile of the shadow atlas. Targets use the first mip and take their clear values from the declaration.
 - **Resolving.** `PassContext` turns a `TextureRef` or `BufferRef` into its RHI handle, or into the shader index of a texture. Resolving a resource that the pass did not declare is fatal in Debug and Development.
+- **Views.** `PassContext` also returns the view of a declared range, for example to bind one mip. RDG creates and keeps the views of temporary textures. The owner of an imported texture creates the views of its parts.
 - **Bindless reads.** A material pass that samples a graph texture, such as a shadow atlas, declares the read like any other pass.
 - **No declaration needed.** Resources that stay readable during the whole frame, such as streamed textures and frame data, are used directly.
 

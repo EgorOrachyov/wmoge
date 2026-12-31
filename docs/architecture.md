@@ -121,7 +121,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | [`ecs`](design/ecs.md) | Registry of components, messages and systems, world definitions, entity storage | core, di |
-| L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, di, rhi, jobs |
+| L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, rhi |
 | L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, jobs, asset, shader, rhi, rdg |
 | L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
 | L3 | `physics` | Physics contracts | core, di, math, asset |

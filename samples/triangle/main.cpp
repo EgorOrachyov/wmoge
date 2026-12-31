@@ -14,6 +14,7 @@
 #include <wmoge/platform/platform_services.hpp>
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/platform/window_system.hpp>
+#include <wmoge/rdg/render_graph.hpp>
 #include <wmoge/rhi/command_buffer.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/rhi_services.hpp>
@@ -71,9 +72,11 @@ namespace {
         TriangleSample(Allocator& allocator, platform::WindowSystem& window_system, rhi::Device& device) noexcept
             : m_allocator(allocator),
               m_window_system(window_system),
-              m_device(device) {}
+              m_device(device),
+              m_graph(allocator, device) {}
 
         Status initialize() noexcept {
+            WG_TRY(m_graph.initialize());
             const auto window = m_window_system.create_window({.title = "WMOGE triangle", .size = {960, 540}});
             WG_TRY(window.status());
             m_window = window.value();
@@ -118,6 +121,7 @@ namespace {
         }
 
         void shutdown() noexcept {
+            m_graph.shutdown();
             if (m_pipeline) {
                 m_device.destroy(m_pipeline);
             }
@@ -229,44 +233,43 @@ namespace {
                 return StatusCode::Ok;
             }
 
-            const rhi::TextureHandle texture  = image.value().texture;
-            rhi::CommandBuffer&      commands = m_device.acquire_command_buffer(rhi::QueueType::Graphics, 0);
-            commands.barrier({.texture = texture, .after = rhi::ResourceState::RenderTarget});
-            draw(commands, texture);
-            commands.barrier(
-                {.texture = texture, .before = rhi::ResourceState::RenderTarget, .after = rhi::ResourceState::Present}
-            );
-            commands.close();
-
-            rhi::CommandBuffer* const command_buffers[] = {&commands};
-            const auto point = m_device.submit({.command_buffers = command_buffers, .swapchains = {&m_swapchain, 1}});
-            WG_TRY(point.status());
+            build_graph(image.value().texture);
+            WG_TRY(m_graph.compile());
+            m_graph.record_all(0);
+            WG_TRY(m_graph.submit({.swapchains = {&m_swapchain, 1}}).status());
             return m_device.present({&m_swapchain, 1});
         }
 
-        void draw(rhi::CommandBuffer& commands, rhi::TextureHandle texture) noexcept {
-            WG_RHI_REGION(commands, "triangle");
-            const rhi::SwapchainInfo   info   = m_device.get_swapchain_info(m_swapchain);
-            const f32                  width  = static_cast<f32>(info.width);
-            const f32                  height = static_cast<f32>(info.height);
-            const rhi::ColorAttachment color{
-                .view        = m_device.get_default_view(texture),
-                .load        = rhi::LoadOp::Clear,
-                .clear_color = {0.02f, 0.02f, 0.03f, 1.0f},
+        void build_graph(rhi::TextureHandle image) noexcept {
+            const rhi::SwapchainInfo        info = m_device.get_swapchain_info(m_swapchain);
+            const shaders::triangle::Params params{
+                .aspect_ratio = static_cast<f32>(info.width) / static_cast<f32>(info.height)
             };
-            commands.begin_rendering({.colors = {&color, 1}});
-            commands.set_viewport({.width = width, .height = height});
-            commands.set_scissor({.width = info.width, .height = info.height});
-            commands.bind_pipeline(m_pipeline);
-            commands.set_root_constants(shaders::triangle::Params{.aspect_ratio = width / height});
-            commands.draw(3);
-            commands.end_rendering();
+            m_graph.begin();
+            const rdg::TextureRef output = m_graph.import_texture(
+                "backbuffer",
+                image,
+                {.before = rhi::ResourceState::Undefined, .after = rhi::ResourceState::Present}
+            );
+            m_graph.add_pass(
+                "triangle",
+                [&](rdg::PassBuilder& pass) {
+                    pass.render_target(0, output, rhi::LoadOp::Clear, {0.02f, 0.02f, 0.03f, 1.0f});
+                },
+                [params, pipeline = m_pipeline](rdg::PassContext& context) {
+                    rhi::CommandBuffer& commands = context.get_command_buffer();
+                    commands.bind_pipeline(pipeline);
+                    commands.set_root_constants(params);
+                    commands.draw(3);
+                }
+            );
         }
 
     private:
         Allocator&                  m_allocator;
         platform::WindowSystem&     m_window_system;
         rhi::Device&                m_device;
+        rdg::RenderGraph            m_graph;
         platform::WindowHandle      m_window;
         rhi::SwapchainHandle        m_swapchain;
         rhi::GraphicsPipelineHandle m_pipeline;

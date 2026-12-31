@@ -60,6 +60,7 @@ namespace wmoge::rhi {
         void destroy(ComputePipelineHandle pipeline) noexcept override;
 
         using Device::get_shader_index;
+        TextureDesc get_desc(TextureHandle texture) const noexcept override { return get_info(texture).desc; }
         TextureViewHandle get_default_view(TextureHandle texture) const noexcept override;
         TextureIndex get_shader_index(TextureViewHandle view) const noexcept override;
         SamplerIndex get_shader_index(SamplerHandle sampler) const noexcept override;
