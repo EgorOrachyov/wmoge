@@ -24,7 +24,7 @@ A settings type is a [schema](schema.md) struct with a section name.
 struct RendererSettings [settings("render")] {
     shadow_quality: Quality = High [user];
     vsync:          bool = true [user];
-    render_scale:   f32 = 1.0 [range(0.5, 2), user];
+    render_scale:   f32 = 1.0 [range(0.5, 2), user, live];
     max_lights:     u32 = 4096;
 }
 ```
@@ -39,9 +39,10 @@ struct RendererSettings [settings("render")] {
 
 - `settings` names the section. It must be unique. Plugins use their own name.
 - `user` marks fields that players may change. All others belong to the game.
+- `live` marks fields that take effect [while running](#live-settings).
 - Every field has a default, either given or zero. Limits come from the usual [attributes](schema.md#attributes).
 
-The runtime needs names in every build. Generate a **settings table** with section, field names, types, offsets, limits, enum names and `user` marks. It is a few kilobytes and is the only field description in Shipping.
+The runtime needs names in every build. Generate a **settings table** with section, field names, types, offsets, limits, enum names and the marks `user` and `live`. It is a few kilobytes and is the only field description in Shipping.
 
 ## File format
 
@@ -103,7 +104,7 @@ Plugins call `context.find<config::Settings>()` and then use `get` in the same w
 
 ## Changing settings
 
-Services copy their settings at startup. There are no change notifications, so nothing changes unexpectedly during a frame.
+Services copy their settings at startup, except for [live](#live-settings) fields. There are no change notifications, so nothing changes unexpectedly during a frame.
 
 ```cpp
 // Options menu
@@ -114,11 +115,28 @@ renderer.set_vsync(options.vsync);
 settings_store.store(options);
 ```
 
-1. The menu asks the owning service to apply the change. The service offers a function for everything that can change while running. Other options take effect after a restart, and the menu says so.
+1. The menu asks the owning service to apply the change, unless the field is [live](#live-settings). The service offers a function for everything that can change while running. Other options take effect after a restart, and the menu says so.
 2. `store` compares the struct with the current values and accepts changed `user` fields. It checks limits and returns `InvalidArgument` without changing anything if one is violated or another field differs.
 3. `save()` writes the file. Call it when the player confirms or leaves the menu.
 
-Use `Settings` and `SettingsStore` from the main thread after startup.
+Use `Settings` and `SettingsStore` from the main thread after startup, and call `store` only between frames. Only live fields may be read elsewhere.
+
+### Live settings
+
+A `live` field takes effect as soon as it changes. The [debug UI](debug-ui.md) can edit it, and an options menu only needs `store`.
+
+```text
+struct RendererSettings [settings("render")] {
+    render_scale: f32 = 1.0 [range(0.5, 2), user, live];
+    max_lights:   u32 = 4096;                             // Needs a restart
+}
+```
+
+- **The mark is a promise that the code reads the field each time it needs the value.** The compiler cannot check this. A service receives a pointer to its settings, such as `{.settings = &settings.get<RendererSettings>()}`. It stays valid, because `Settings` outlives all services and never moves its values.
+- Code that derives something from a field, such as the size of a buffer, compares it with the value it last used.
+- Values change only between frames or in [`begin_frame`](debug-ui.md#values-that-can-change). Frame jobs read them freely. **Background tasks use a copy.**
+- `live` fits `bool`, enums and numbers. Numbers also need both limits.
+- The debug UI lists all settings, with other fields as read-only. Its changes are treated like those of the command line and are never saved as options of the player. This function exists only in Debug and Development.
 
 ### Saving
 
@@ -137,7 +155,7 @@ Use `Settings` and `SettingsStore` from the main thread after startup.
 | --- | --- |
 | Lifetime | The application owns `Settings` and lends it to DI. It outlives all services |
 | Memory | One block at startup with the game, player and current values of all types. No allocation afterwards |
-| Threads | Load during startup on one thread. Services on other threads use their own copy |
+| Threads | Load during startup on one thread. Frame jobs may read [live](#live-settings) fields. Everything else uses its own copy |
 | Size | A settings file is at most 1 MiB. Ignore a larger one with an error |
 
 ## Decisions
@@ -148,6 +166,6 @@ Use `Settings` and `SettingsStore` from the main thread after startup.
 | Text for player options | Survives game updates, can be repaired by hand and helps with bug reports | Binary structs break with every layout change. Binary names and values need the same lookup without being readable |
 | Few primitive types | Trivial to parse, store and show in a menu | Full schema types need a real parser and allocation |
 | Bad lines are ignored with a log entry | The game always starts. A mistake in `game.cfg` can go unnoticed if nobody reads the log | Stopping is stricter but lets a damaged options file block the game |
-| No change notifications | Clear order and no hidden work. The menu calls each service itself | Callbacks are convenient but run at unclear times and need lifetime rules |
+| No change notifications | Clear order and no hidden work. Services read live fields directly, and the menu calls them for all others | Callbacks are convenient but run at unclear times and need lifetime rules |
 | `FileSystem` created before DI | Descriptors, plugins and settings can be read during bootstrap. `io` needs a registration that accepts an existing object | A separate bootstrap file reader would duplicate paths and errors |
 | Readable `game.cfg` in Shipping | No extra step for the game. Players can change limits, which is acceptable in single-player games | Embedding or packing hides it but adds a build step |

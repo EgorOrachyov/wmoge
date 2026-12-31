@@ -18,7 +18,7 @@ This document defines the contract of `render` and how a frame works. The other 
 
 ## Scope and dependencies
 
-`render` is one L3 runtime module under `engine/code/runtime/render/` and depends on `core`, `di`, `math`, `jobs`, `asset`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
+`render` is one L3 runtime module under `engine/code/runtime/render/` and depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
 
 | Concern | Owner |
 | --- | --- |
@@ -29,6 +29,7 @@ This document defines the contract of `render` and how a frame works. The other 
 | Passes, barriers, temporary resources | [`rdg`](rdg.md) |
 | Import and cooking of textures, meshes, materials and effects | Separate development modules `texture_tools`, `mesh_tools`, `material_tools` and `vfx_tools` |
 | Light, HLOD and impostor baking | Development plugins |
+| Contents, layout and input of the debug UI | [`debug_ui`](debug-ui.md) |
 
 ## Objects
 
@@ -106,7 +107,7 @@ struct MeshInstanceDesc {
 
 **One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
 
-A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones, lights, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, post-process settings and debug lines. **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data).
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones, lights, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, post-process settings and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data).
 
 1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
 2. **Apply.** `RenderScene::apply(packet, graph)` runs once in the next frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
@@ -133,7 +134,7 @@ WG_TRY(preview_renderer.render(preview_context));
 | --- | --- | --- |
 | `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
 | `render_prepare` | Parallel | Sort transparent objects, choose shadow tiles and [streaming levels](render-lod.md#streaming) |
-| `render_build` | Single | Call the renderers, compile the graph |
+| `render_build` | Single | Call the renderers, add the [debug UI](#debug-ui), compile the graph |
 | `render_record` | Parallel | [Record batches](rdg.md#recording) |
 | `render_submit` | Single | Submit and present |
 
@@ -144,17 +145,96 @@ The [frame file](runtime.md#files) orders these jobs. They draw the packet of th
 ```text
 Skinning and cloth → Culling → Depth → VFX simulation → G-buffer
 → Shadows → Ambient occlusion → Probes → Lighting → Reflections → Fog
-→ Transparent → TAA or FSR → Bloom, exposure, tone mapping → Screen effects → UI
+→ Transparent → TAA or FSR → Bloom, exposure, tone mapping → Screen effects → Debug draw → UI
 ```
 
-`Preview` uses depth, forward opaque, transparent and tone mapping.
+`Preview` uses depth, forward opaque, transparent, tone mapping and debug draw.
+
+## Debug draw
+
+[`debug_draw`](debug-draw.md) supplies lines, shapes and text in the world. They arrive in the [frame packet](#scene-and-frame-packet). Every renderer draws them with its own camera, because they belong to a scene. The code is shared in `render`, so each renderer only adds it to its passes.
+
+- **The pass runs on the output after screen effects and before the UI.** Antialiasing, tone mapping and exposure do not change the shapes.
+- One instanced draw call covers all shapes of one kind and depth mode. The vertex shader creates their points, so there are no meshes.
+- Lines become rectangles of the wanted width in pixels, because GPUs do not have to support wide lines.
+- The pixel shader compares with the depth of the scene to hide or dim. This depth has the render resolution and moves slightly with TAA, so a small tolerance avoids flicker.
+- Filled surfaces come first, then lines, then text. Text always faces the camera and has a fixed size in pixels.
+- Without shapes, there is no pass. A failure is logged once and skips it.
+- It has its own shader, `engine/shaders/debug_draw.yaml` with `debug_draw.hlsl`. Text uses the [font of the debug UI](#shader).
+- The pass and the arrays in the packet do not exist in Shipping. The shader stays in the library.
+
+## Debug UI
+
+[`debug_ui`](debug-ui.md) supplies the menu as a list of rectangles and letters. `RenderSystem` draws it, not a renderer. The menu therefore looks the same with every renderer and appears once per window, even with several views.
+
+```cpp
+#if WG_ENABLE_NON_RETAIL
+struct DebugUiContext {
+    rdg::RenderGraph&         graph;
+    RenderTarget              target;      // Window, or the game view of the editor
+    const debug_ui::DrawList& draw_list;   // Valid until the end of the frame
+};
+
+Status RenderSystem::render_debug_ui(const DebugUiContext& context);
+#endif
+```
+
+```cpp
+// render_build, after all renderers
+WG_TRY(main_renderer.render(main_context));
+#if WG_ENABLE_NON_RETAIL
+WG_TRY(render_system.render_debug_ui({graph, window_target, debug_menu.get_draw_list()}));
+#endif
+```
+
+- **It adds one raster pass** named `debug_ui`, which keeps the contents of the target and blends over them. It is the last pass on this target before presentation.
+- **It draws at the resolution of the target.** Render scale, antialiasing, tone mapping and screen effects do not change the text.
+- The list is copied into the [data of the frame](rhi.md#submission-and-frames). One draw call covers all quads, with six vertices per instance.
+- **An empty list adds no pass.**
+- The list belongs to the current frame, unlike the [packet](runtime.md#shared-data), which shows the previous simulation. It is complete before `render_build` and needs no second copy.
+- A failure is logged once and skips the pass. The image of the game is still shown.
+- Lines and shapes in the world are not part of it. They belong to [debug draw](#debug-draw).
+
+### Shader
+
+The debug UI has its own shader, `engine/shaders/debug_ui.yaml` with `debug_ui.hlsl`. It shares no pass, option or pipeline with other shaders and can change without affecting them.
+
+```yaml
+shader: debug_ui
+
+structs:
+  Quad:
+    position: uint      # x and y in pixels, 16 bits each
+    size: uint          # Width and height, 16 bits each
+    color: uint         # sRGB with alpha, 8 bits each
+    glyph: uint         # Character code, zero fills the rectangle
+  Params:
+    pixel_to_clip: float2
+
+constants: Params
+
+bindings:
+  set1:
+    quads: StructuredBuffer<Quad>
+
+passes:
+  debug_ui:
+    vertex: debug_ui_vs
+    pixel: debug_ui_ps
+    state: { topology: triangle_list, cull: none, depth: disabled, blend: alpha }
+```
+
+- The vertex shader reads one quad per instance. The pixel shader tests one bit of the letter, or fills the rectangle.
+- **The font is part of the shader**, in the shared include `debug_font.hlsl`: 95 ASCII letters of 8×16 pixels, about 1.5 KB. No texture or asset is needed, so the menu works while assets load or fail.
+- It is an ordinary engine shader and stays in the library of Shipping, because it is only a few kilobytes. The pass, its pipeline and the menu do not exist there.
+- `RenderSystem` creates the pipeline at startup for the format of the window, and again if this format changes.
 
 ## Settings
 
 | Kind | Examples | Changes |
 | --- | --- | --- |
 | Limits, set by the game | Instances, lights, geometry memory, shadow atlas | After a restart |
-| Player quality, marked `user` | Render scale, VSync, shadow and texture quality | At runtime |
+| Player quality, marked `user`. The render scale is also [`live`](config.md#live-settings) | Render scale, VSync, shadow and texture quality | At runtime |
 | `PostProcessSettings` | Exposure, bloom, antialiasing, ambient occlusion | Every frame, given in the context |
 
 ```text
@@ -165,7 +245,7 @@ struct RendererSettings [settings("render")] {
     geometry_memory_mb:     u32 = 512;
     deformed_memory_mb:     u32 = 64;
     upload_mb_per_frame:    u32 = 8;
-    render_scale:           f32 = 1.0 [range(0.5, 2), user];
+    render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
     shadow_quality:         Quality = High [user];
     texture_quality:        Quality = High [user];
     vsync:                  bool = true [user];
@@ -182,6 +262,7 @@ All limits come from [configuration](config.md) and never grow while running. Wo
 | Geometry memory full | Finer LODs are not loaded. Base parts that do not fit fail to load |
 | Skinned instance without a skin, too few bones or missing skin weights | Programming error, checked in Debug and Development |
 | Graph cannot be built | `render` returns the status and the frame clears its target |
+| Pass of the debug UI or debug draw cannot be added | Logged once, the frame continues without it |
 | Device lost | [Shut down normally](rhi.md#device-loss) |
 
 ## Delivery
@@ -189,7 +270,7 @@ All limits come from [configuration](config.md) and never grow while running. Wo
 | Step | Contents |
 | --- | --- |
 | M06 | `RenderSystem`, `RenderScene`, packets, `Preview`, textures, meshes, materials, one directional light, basic streaming. The sample submits objects from C++ |
-| M08 | Extraction from ECS, `HighDef` with direct draws first, then GPU culling, shadows, lighting, TAA |
+| M08 | Extraction from ECS, `HighDef` with direct draws first, [debug draw](#debug-draw) and [debug UI](#debug-ui), then GPU culling, shadows, lighting, TAA |
 | After M08 | Fog, probes, reflections, VFX, sky, HLOD, impostors, FSR, in the order the game needs them |
 
 Only the contracts of later parts are fixed now. Implement nothing before its step.
@@ -204,6 +285,8 @@ Only the contracts of later parts are fixed now. Implement nothing before its st
 | Independent of ECS | Samples, tools and previews need no world. Extraction copies changed data | Reading components directly couples rendering to simulation |
 | One instance type | One path for culling, drawing and picking | Separate types for static and skinned meshes double every operation |
 | Fixed limits | Predictable memory and no hitches. The game must tune them | Growing buffers copy large data at unpredictable times |
+| Debug UI drawn by `RenderSystem` | One pass for all renderers and views, always on top | Inside each renderer, every implementation would repeat it, and previews would show the menu |
+| Font inside the debug UI shader | Works without assets, textures or uploads. ASCII only | A font texture allows more characters but can be missing exactly when the menu is needed |
 | Parallel to the next simulation | Both can use nearly the whole frame. Adds [one frame of delay](runtime.md#delay) and a second packet | One after the other has less delay but adds up both times |
 
 ## References

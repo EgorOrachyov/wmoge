@@ -111,7 +111,7 @@ Hard enforcement uses synchronized current charges in every build, independent o
 
 During steady-state execution, flag unexpected system allocations and page provisioning in non-Shipping builds. Distinguish frame work from concurrent budgeted streaming through an explicit execution context. This small thread-local Core value states whether the current work may allocate from the heap and whether it may [block on files](io.md#files-and-blocking-operations). A frame index cannot identify the allocating workload. Jobs owns propagation when execution moves between workers.
 
-Use `ExecutionScope` from `wmoge/core/execution_context.hpp` to install an `ExecutionContext` for one chunk. Its destructor restores the previous context. Read `get_execution_context()` for diagnostic checks. Both permissions default to allowed outside a scope. Shipping omits diagnostic thread-local storage.
+Use `ExecutionScope` from `wmoge/core/execution_context.hpp` to install an `ExecutionContext` for one chunk. Its destructor restores the previous context. Read `get_execution_context()` for diagnostic checks. Both permissions default to allowed outside a scope. The [debug UI](debug-ui.md#tweakables) adds a third, `allow_frame_data`, for tweakables and [debug draw](debug-draw.md#threads), which background tasks lack. Shipping omits diagnostic thread-local storage.
 
 | Behavior | Debug and Development | Shipping default |
 | --- | --- | --- |

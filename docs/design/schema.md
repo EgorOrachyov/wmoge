@@ -112,14 +112,14 @@ The list is fixed. An unknown attribute, or one that does not fit the field type
 | Validation | `range(min, max)`, `min`, `max`, `max_length`, `required` |
 | Editor | `name`, `category`, `unit`, `step`, `hidden`, `multiline` |
 | Data | `editor_only`, `on_demand`, `was("OldName")` |
-| Settings | `settings("section")` on a struct, `user` on a field |
+| Settings | `settings("section")` on a struct, `user` and `live` on a field |
 | Saves | `save` on a field of a component or struct, kept in [save games](save.md#marking-fields) |
 
 Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types. `save` does not fit `entity` fields. `on_demand` marks a reference whose asset is packaged but [not loaded automatically](asset.md#dependency-graph).
 
 ### Settings
 
-A struct with the `settings` attribute holds typed settings. Its fields are limited to `bool`, numbers, enums and `string<N>`. `user` marks options that players may change. [Configuration](config.md#defining-settings) defines the text form, files and layers.
+A struct with the `settings` attribute holds typed settings. Its fields are limited to `bool`, numbers, enums and `string<N>`. `user` marks options that players may change, `live` fields that take effect [while running](config.md#live-settings). `live` does not fit strings, and numbers need a `range` with it. [Configuration](config.md#defining-settings) defines the text form, files and layers.
 
 ## Identity and changes
 
@@ -204,7 +204,7 @@ What the generated code needs depends on how a type is used.
 | Table | Contents | Builds |
 | --- | --- | --- |
 | Loading table | Type name hash, size, alignment, layout hash, and the position of every string, array and reference | All |
-| Settings table | Section, field names, types, offsets, limits, enum names and `user` marks. Only for settings structs | All |
+| Settings table | Section, field names, types, offsets, limits, enum names and the marks `user` and `live`. Only for settings structs | All |
 | [Save table](save.md#marking-fields) | Name hashes, old names, types and offsets of fields with `save`. Only for types that have any | All |
 | Description | Names, field types with their elements, offsets, defaults, attributes, documentation and operations for objects, growable arrays and optional values | Debug and Development |
 

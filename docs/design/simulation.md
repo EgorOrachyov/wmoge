@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation, audio and scripts. It is an L4 runtime module under `engine/code/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `runtime`, `world`, `ecs` and the L3 modules it connects.
+`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation, audio and scripts. It is an L4 runtime module under `engine/code/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `debug_draw`, `runtime`, `world`, `ecs` and the L3 modules it connects.
 
 | Concern | Owner |
 | --- | --- |
@@ -150,7 +150,7 @@ component DrawTransform {
 The systems of `wmoge.render_collect` run at the end of `frame`. They are ordinary systems, so they run in parallel and their access is checked.
 
 1. Find new, [changed](ecs.md#changes) and [removed](ecs.md#structural-changes) objects.
-2. Write them, the active camera and the blended post-process settings into the [frame packet](render.md#scene-and-frame-packet). It is reached through world data.
+2. Write them, the active camera and the blended post-process settings into the [frame packet](render.md#scene-and-frame-packet). It is reached through world data. `collect_debug_draw` also copies the shapes of [debug draw](debug-draw.md#into-the-frame-packet).
 3. Rendering [applies the packet in the next frame](runtime.md#frame).
 
 - Each world with rendering has its own render scene. A headless world leaves out the group.

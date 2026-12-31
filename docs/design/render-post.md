@@ -27,7 +27,9 @@ Player quality settings limit these values. For example, low quality can disable
 | Lighting, reflections, fog, transparent objects | Render |
 | TAA or FSR | Render to output |
 | Bloom, exposure, tone mapping, vignette, grain | Output |
+| [Debug draw](render.md#debug-draw), not in Shipping | Output |
 | UI | Output |
+| [Debug UI](render.md#debug-ui), not in Shipping | Output |
 
 `render_scale` sets the relation between both resolutions.
 

@@ -136,7 +136,7 @@ Result<app::Step> GameLauncher::step() {
 
 - **Handle events before the frame graph.** [`runtime`](runtime.md) cannot depend on `platform`, and window calls belong to the main thread.
 - A minimized game waits up to 100 ms for events instead of pumping, so it uses little power. Simulation and audio follow the rules of the game.
-- The [input design](input.md#frame) explains the order of UI, input and worlds.
+- The [input design](input.md#frame) explains the order of debug UI, UI, input and worlds.
 - Headless programs skip events and input.
 
 ### Frame clock

@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`runtime` decides **when** something runs: the jobs of a frame, the systems of each world and the steps of time. It is an L4 runtime module under `engine/code/runtime/runtime/` with the namespace `wmoge::runtime`. It depends on `core`, `di`, `jobs`, `schema`, `serialization`, `config`, `ecs` and `world`.
+`runtime` decides **when** something runs: the jobs of a frame, the systems of each world and the steps of time. It is an L4 runtime module under `engine/code/runtime/runtime/` with the namespace `wmoge::runtime`. It depends on `core`, `di`, `debug_draw`, `debug_ui`, `jobs`, `schema`, `serialization`, `config`, `ecs` and `world`.
 
 | Concern | Owner |
 | --- | --- |
@@ -55,7 +55,7 @@ If each branch takes 10 ms, the frame takes about 10 ms instead of 20, provided 
 
 | Job | Type | Work |
 | --- | --- | --- |
-| `begin_frame` | Main thread | Reset frame scratch, swap [packets](#shared-data), calculate the steps of each world |
+| `begin_frame` | Main thread | Reset frame scratch, swap [packets](#shared-data), update the [debug UI](debug-ui.md#frame), calculate the steps of each world |
 | `update_worlds` | Main thread | [`WorldManager::update`](world.md#worlds): add and remove regions |
 | `update_assets` | Main thread | [`AssetSystem::update`](asset.md#loading): publish and release assets |
 | `simulate_logic`, `simulate_ticks`, `simulate_frame` | Subgraph | Run the [lists](#system-lists) of all active worlds |
@@ -75,7 +75,8 @@ The branches run at the same time and must not share data that changes.
 | --- | --- |
 | Frame packet | Two per render scene. Simulation fills one while rendering reads the other. `begin_frame` swaps them |
 | Memory of a packet | Two frame scratch arenas take turns, so data lives until the end of the next frame |
-| Components and world data | Rendering never reads them. Everything it needs, including cameras and debug lines, is in the packet |
+| Components and world data | Rendering never reads them. Everything it needs, including cameras and [debug draw](debug-draw.md#into-the-frame-packet), is in the packet |
+| [Live settings and tweakables](debug-ui.md#values-that-can-change) | Change only in `begin_frame` or between frames. Background tasks use copies |
 | Assets | Change only in `update_assets` |
 | Released assets | **Removed at the earliest two updates after their release.** Until then, a waiting packet can still use them |
 | Render handles | Simulation reserves and releases them. A handle is reused only after its removal was applied |
@@ -98,6 +99,8 @@ A world has three lists. Each runs its systems [in order](ecs.md#order).
 | `frame` | Once per frame, also while paused | Frame time | Camera, interpolation, bones, audio, collecting for rendering |
 
 **Put a system into `logic` by default.** Use `tick` only if the size of the step changes the result noticeably. Expensive decisions can run less often, for example every fifth frame.
+
+Before each run of a list, the shapes of its previous run are removed from [debug draw](debug-draw.md#lifetime).
 
 Worlds run in parallel. All worlds finish one list before the next one begins.
 
@@ -219,7 +222,7 @@ Both belong to the project, not to the player.
 
 | Milestone | Contents |
 | --- | --- |
-| M07 | `logic` list in `ecs` and `WorldGraph`, files and groups, frame graph with the simulation branch, time, several worlds |
+| M07 | `logic` list in `ecs` and `WorldGraph`, files and groups, frame graph with the simulation branch, time, several worlds, update of the debug UI |
 | M08 | Rendering branch, two packets, delayed removal of assets |
 
 Currently implemented: `WorldGraph` with `tick` and `frame`, without a frame graph.

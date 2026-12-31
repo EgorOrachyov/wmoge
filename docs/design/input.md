@@ -51,6 +51,8 @@ The same key means different things in the game and in a menu, so actions belong
 | `menu` | Visible | No |
 | `debug` | Unchanged | Yes |
 
+The set `debug` is for keys of the game, such as a free camera. The [debug UI](debug-ui.md#input) does not use actions.
+
 - Opening the inventory pushes its set, and closing it removes the set.
 - A press goes to the highest set that uses it. If a set does not let others work, all actions below are released.
 - **A key held while the sets change counts for a `Button` only after its release.** Otherwise, the E that closes a note would open the door behind it. `Axis` and `Axis2D` work again at once, so the player keeps walking.
@@ -195,7 +197,14 @@ input.stop_vibration(heartbeat);
 ```cpp
 for (const platform::Event& event : m_window_system->pump_events()) {
     handle_window_event(event);
-    const bool is_consumed = m_ui.process(event);
+    bool is_consumed = false;
+#if WG_ENABLE_NON_RETAIL
+    is_consumed = m_debug_menu->process(event);
+    if (m_debug_menu->has_taken_control()) {
+        m_input.release_all();
+    }
+#endif
+    is_consumed = is_consumed || m_ui.process(event);
     m_input.process(event, is_consumed);
 }
 m_input.update(time);
@@ -203,8 +212,9 @@ simulation::set_input(world, m_input);
 WG_TRY(m_runtime.execute_frame(time));
 ```
 
-- **The UI sees events first.** A click on "Resume" does not fire a shot, and typing a name does not move the player.
+- **The UI sees events before `input`.** A click on "Resume" does not fire a shot, and typing a name does not move the player.
 - A consumed event starts no action. **Releases always count**, so no key stays stuck.
+- In Debug and Development, the [debug UI](debug-ui.md#input) comes before the UI. `has_taken_control()` is true only for the event that gives it control. `release_all()` then releases all actions and sets all axes to zero, as when the window loses focus.
 - The UI receives clicks and text as events. Moving through menus uses actions such as `menu.accept`.
 - The [simulation design](simulation.md#input) describes how actions reach the systems of a world.
 

@@ -15,7 +15,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | `cooking` | Development module | Processors, dependency graph and package building |
 | `ddc` | Development module | Derived data cache |
 
-`asset` depends on `core`, `di`, `platform`, `io`, `jobs`, `compression`, `schema` and `serialization`. It knows no concrete asset type. Modules such as `render` own their types and provide a [loader](#loaders) and a [processor](#processors) for each.
+`asset` depends on `core`, `di`, `platform`, `debug_ui`, `io`, `jobs`, `compression`, `schema` and `serialization`. It knows no concrete asset type. Modules such as `render` own their types and provide a [loader](#loaders) and a [processor](#processors) for each.
 
 | Term | Meaning |
 | --- | --- |

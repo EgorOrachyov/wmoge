@@ -117,24 +117,26 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L1 | [`compression`](design/compression.md) | Block compression through codec adapters | core, di |
 | L1 | [`plugin`](design/plugin.md) | Plugin resolution, loading, compatibility checks and registration | core, di, platform |
 | L1 | [`rhi`](design/rhi.md) | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
+| L1 | [`debug_ui`](design/debug-ui.md) | Debug menu and tweakables. Empty in Shipping except for constants | core, math, di, platform |
+| L1 | [`debug_draw`](design/debug-draw.md) | Lines, shapes and text in a world for debugging. Does nothing in Shipping | core, math |
 | L2 Data and resources | [`schema`](design/schema.md) | Runtime type and layout information | core, di, math |
 | L2 | [`serialization`](design/serialization.md) | Cooked files, checked byte reader and writer | core, schema |
 | L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, platform, io, schema |
-| L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, platform, io, jobs, compression, schema, serialization |
+| L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, platform, debug_ui, io, jobs, compression, schema, serialization |
 | L2 | [`save`](design/save.md) | Save games, autosaves and their sections | core, di, io, jobs, compression, schema, serialization, config |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | [`ecs`](design/ecs.md) | Registry of components, messages and systems, world definitions, entity storage | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, rhi |
-| L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, jobs, asset, shader, rhi, rdg |
-| L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
-| L3 | `physics` | Physics contracts | core, di, math, asset |
+| L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, debug_draw, debug_ui, jobs, asset, shader, rhi, rdg |
+| L3 | `animation` | Animation evaluation | core, di, math, debug_draw, jobs, asset |
+| L3 | `physics` | Physics contracts | core, di, math, debug_draw, asset |
 | L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
 | L3 | [`input`](design/input.md) | Input actions, layouts and key bindings | core, di, math, platform, io, schema, serialization, config |
 | L3 | `ui` | In-game UI | core, di, math, asset, input |
 | L3 | [`scripting`](design/scripting.md) | Optional script execution contracts | core, di, schema, asset |
 | L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |
-| L4 | [`runtime`](design/runtime.md) | Frame coordination, time and generic world execution | core, di, jobs, schema, serialization, config, ecs, world |
-| L4 | [`simulation`](design/simulation.md) | Other built-in ECS components, systems, storage, transform hierarchy updates, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
+| L4 | [`runtime`](design/runtime.md) | Frame coordination, time and generic world execution | core, di, debug_draw, debug_ui, jobs, schema, serialization, config, ecs, world |
+| L4 | [`simulation`](design/simulation.md) | Other built-in ECS components, systems, storage, transform hierarchy updates, extraction and script bindings | core, di, math, debug_draw, runtime, world, ecs and participating L3 systems as needed |
 | L4 | [`app`](design/app.md) | Startup, main loop, serious errors and shutdown for all programs | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
