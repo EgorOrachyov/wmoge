@@ -36,7 +36,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |
 | Project | `.wgame`, `.wgroots`, `.wgplugin` |
 | Delivery | `.wgpak` for packages, `.wgmanifest` for the manifest |
-| Cache | `.wgcooked` for one cooked asset |
+| Cache | `.wgcooked` for one cooked asset, also used for the [cooked project](app.md#project) |
 | Reserved | `.wgmod` for user packages |
 
 Source files keep their own format. Plugins may add asset types with their own `wg` extension. Report two types with the same extension.

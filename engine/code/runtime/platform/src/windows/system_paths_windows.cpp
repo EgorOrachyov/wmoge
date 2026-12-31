@@ -91,4 +91,28 @@ namespace wmoge::platform {
         return StatusCode::InvalidArgument;
     }
 
+    Result<StringView> get_absolute_path(StringView path, Span<char> buffer) noexcept {
+        if (path.empty() || path.find('\0') != StringView::npos) {
+            return StatusCode::InvalidArgument;
+        }
+
+        wchar_t    wide[native::MAX_PATH_SIZE];
+        const auto converted = native::to_wide(path, wide);
+        if (!converted) {
+            return converted.status();
+        }
+
+        wchar_t     absolute[native::MAX_PATH_SIZE];
+        const DWORD size = GetFullPathNameW(wide, static_cast<DWORD>(native::MAX_PATH_SIZE), absolute, nullptr);
+        if (size == 0) {
+            return StatusCode::InvalidArgument;
+        }
+
+        if (size >= native::MAX_PATH_SIZE) {
+            return StatusCode::OutOfCapacity;
+        }
+
+        return write_path({absolute, size}, buffer);
+    }
+
 } // namespace wmoge::platform

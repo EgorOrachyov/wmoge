@@ -1,0 +1,25 @@
+# Declare a project with <name>.wgame. The explicit target wmoge_projects cooks it for Shipping to projects/<name>/
+# beside the executables and copies its settings. Shipping builds need the cooker from WG_HOST_TOOLS_DIR.
+function(wmoge_add_project name directory)
+    if(WG_HOST_TOOLS_DIR)
+        find_program(project_cooker wmoge_project_cooker PATHS "${WG_HOST_TOOLS_DIR}"
+            NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH NO_CACHE REQUIRED)
+    elseif(CMAKE_CROSSCOMPILING OR CMAKE_BUILD_TYPE STREQUAL "Shipping")
+        return()
+    else()
+        set(project_cooker wmoge_exe_project_cooker)
+    endif()
+
+    cmake_path(ABSOLUTE_PATH directory)
+    set(output "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/projects/${name}")
+    if(NOT TARGET wmoge_projects)
+        add_custom_target(wmoge_projects)
+    endif()
+    add_custom_target(wmoge_projects_${name}
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${output}/config"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${directory}/config" "${output}/config"
+        COMMAND ${project_cooker} "${directory}/${name}.wgame" "${output}/project.wgcooked"
+        DEPENDS ${project_cooker}
+        VERBATIM)
+    add_dependencies(wmoge_projects wmoge_projects_${name})
+endfunction()

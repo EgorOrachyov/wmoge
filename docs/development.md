@@ -80,6 +80,19 @@ cmake --build --preset windows-msvc-x64-development --target wmoge_shaders
 
 For direct use, run `wmoge_shader_compiler` without arguments to see its commands.
 
+### Projects
+
+The [options sample](../samples/options/main.cpp) starts from a `.wgame` file with typed settings and a small plugin. It needs no window or GPU.
+
+```powershell
+build/windows-msvc-x64-development/bin/wmoge_sample_options --project samples/options --store-volume 30
+build/windows-msvc-x64-development/bin/wmoge_sample_options --project samples/options
+```
+
+The second run starts with the stored volume. The sample keeps its data in the user folders of the OS under `WMOGE Options Sample`.
+
+Shipping has no YAML parser and needs a [cooked project](design/app.md#project). `wmoge_add_project(<name> <directory>)` declares one. The explicit target `wmoge_projects` writes `project.wgcooked` and a copy of the settings to `bin/projects/<name>/`. The files are the same for all platforms. Build the target in Development and copy the folder, or point `WG_HOST_TOOLS_DIR` of the Shipping build to the `bin` folder of a Development build.
+
 ### Configurations and linkage
 
 | Configuration | Purpose | Default linkage |

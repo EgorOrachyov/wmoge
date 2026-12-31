@@ -153,6 +153,15 @@
             "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_project_tests.exe",
             "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE App tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_app_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
         }
     ],
     "compounds": [
@@ -176,7 +185,8 @@
                 "WMOGE Serialization tools tests (MSVC Debug)",
                 "WMOGE Config tests (MSVC Debug)",
                 "WMOGE Plugin tests (MSVC Debug)",
-                "WMOGE Project tests (MSVC Debug)"
+                "WMOGE Project tests (MSVC Debug)",
+                "WMOGE App tests (MSVC Debug)"
             ]
         }
     ]

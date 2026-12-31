@@ -16,9 +16,15 @@ namespace wmoge {
     } // namespace di
 
     namespace platform {
+        class CommandLine;
         class WindowSystem;
         struct WindowSystemDesc;
     } // namespace platform
+
+    template<>
+    struct di::ServiceTraits<platform::CommandLine> {
+        static constexpr StringView NAME = "platform.command_line";
+    };
 
     template<>
     struct di::ServiceTraits<platform::WindowSystem> {

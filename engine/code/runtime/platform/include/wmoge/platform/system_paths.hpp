@@ -29,4 +29,10 @@ namespace wmoge::platform {
      */
     [[nodiscard]] WG_ENGINE_API Result<StringView> get_known_path(KnownFolder folder, Span<char> buffer) noexcept;
 
+    /**
+     * @brief Resolve a path given by the user against the working directory and write it like `get_known_path`.
+     * The result does not need to exist.
+     */
+    [[nodiscard]] WG_ENGINE_API Result<StringView> get_absolute_path(StringView path, Span<char> buffer) noexcept;
+
 } // namespace wmoge::platform

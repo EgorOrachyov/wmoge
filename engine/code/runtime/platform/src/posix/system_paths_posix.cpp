@@ -11,7 +11,11 @@
 #include <wmoge/platform/unicode.hpp>
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
+#include <cstring>
+
+#include <unistd.h>
 
 namespace wmoge::platform::native {
 
@@ -56,3 +60,31 @@ namespace wmoge::platform::native {
     }
 
 } // namespace wmoge::platform::native
+
+namespace wmoge::platform {
+
+    Result<StringView> get_absolute_path(StringView path, Span<char> buffer) noexcept {
+        if (path.empty() || path.find('\0') != StringView::npos) {
+            return StatusCode::InvalidArgument;
+        }
+
+        if (path.starts_with('/')) {
+            return native::write_path(path, {}, buffer);
+        }
+
+        char absolute[1025];
+        if (getcwd(absolute, sizeof(absolute)) == nullptr) {
+            return fail_native("Working directory query", errno);
+        }
+
+        const usize folder_size = std::strlen(absolute);
+        if (folder_size + 1 + path.size() > sizeof(absolute)) {
+            return StatusCode::OutOfCapacity;
+        }
+
+        absolute[folder_size] = '/';
+        std::ranges::copy(path, absolute + folder_size + 1);
+        return native::write_path({absolute, folder_size + 1 + path.size()}, {}, buffer);
+    }
+
+} // namespace wmoge::platform

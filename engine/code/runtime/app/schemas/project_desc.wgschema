@@ -1,0 +1,7 @@
+namespace wmoge.app;
+
+/// Contents of a `.wgame` file and of a cooked project.
+struct ProjectDesc {
+    name: string [required];    /// Also the name of the user folders.
+    plugins: array<string>;     /// Without dependencies, which are added automatically.
+}

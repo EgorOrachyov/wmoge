@@ -24,7 +24,7 @@ namespace wmoge::plugin {
         Span<const StringView> dependencies;
     };
 
-    /** @brief All views are borrowed until registration ends. */
+    /** @brief All views are borrowed for the duration of the call. */
     struct PluginLoadDesc {
         Span<const AvailablePlugin> available;
         Span<const StringView>      selected; ///< Without dependencies, which are added automatically.

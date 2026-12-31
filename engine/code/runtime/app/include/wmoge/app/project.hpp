@@ -1,0 +1,64 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/containers/fixed_array.hpp>
+#include <wmoge/core/export.hpp>
+#include <wmoge/core/result.hpp>
+#include <wmoge/core/span.hpp>
+#include <wmoge/core/string_view.hpp>
+#include <wmoge/core/types.hpp>
+#include <wmoge/plugin/plugin_manager.hpp>
+
+namespace wmoge::io {
+    class FileSystem;
+} // namespace wmoge::io
+
+namespace wmoge::app {
+
+    /** @brief Name and plugins of a project. All views are borrowed while the program runs. */
+    struct ProjectInfo {
+        StringView             name;    ///< Also names the user folders.
+        Span<const StringView> plugins; ///< Selected plugins without their dependencies.
+
+        /** @brief All plugins. Library paths may be relative to the folder of the executable. */
+        Span<const plugin::AvailablePlugin> available;
+    };
+
+    /** @brief Reads the project description for programs that open different projects. */
+    class ProjectLoader {
+    public:
+        virtual ~ProjectLoader() = default;
+
+        /** @brief Read the project through the roots `project` and `engine`. The loader owns what the views refer to. */
+        [[nodiscard]] virtual Result<ProjectInfo> load(io::FileSystem& files) = 0;
+    };
+
+    /**
+     * @brief Reads the cooked project, which needs no YAML parser.
+     * Plugins and their dependencies come from the table of the executable.
+     */
+    class CookedProjectLoader final : public ProjectLoader {
+    public:
+        static constexpr StringView PATH          = "project:/project.wgcooked";
+        static constexpr usize      MAX_FILE_SIZE = 16 * 1024;
+        static constexpr usize      MAX_PLUGINS   = 128;
+
+        explicit CookedProjectLoader(Span<const plugin::AvailablePlugin> available) noexcept
+            : m_available(available) {}
+
+        [[nodiscard]] WG_ENGINE_API Result<ProjectInfo> load(io::FileSystem& files) override;
+
+    private:
+        static constexpr usize ALIGNMENT = 64;
+
+        Span<const plugin::AvailablePlugin> m_available;
+        FixedArray<StringView, MAX_PLUGINS> m_plugins;
+        byte m_memory[MAX_FILE_SIZE + ALIGNMENT]; ///< Holds the file at an aligned address.
+    };
+
+} // namespace wmoge::app

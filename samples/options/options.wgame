@@ -1,0 +1,5 @@
+type: wmoge.app.ProjectDesc
+version: 1
+data:
+  name: WMOGE Options Sample
+  plugins: [sample_mixer]

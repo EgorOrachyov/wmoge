@@ -1,0 +1,5 @@
+namespace wmoge.options;
+
+struct OptionsSettings [settings("options")] {
+    volume: u32 = 80 [user, range(0, 100)];  /// Percent.
+}

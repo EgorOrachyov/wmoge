@@ -42,6 +42,25 @@ namespace wmoge::platform {
             }
         }
 
+        TEST(PlatformPaths, ResolvesPathsAgainstTheWorkingDirectory) {
+            char       folder[1025];
+            char       buffer[1025];
+            const auto base = get_absolute_path(".", folder);
+            ASSERT_TRUE(base);
+            EXPECT_TRUE(is_absolute(base.value()));
+
+            const auto child = get_absolute_path("projects/caf\xC3\xA9/", buffer);
+            ASSERT_TRUE(child);
+            EXPECT_TRUE(child.value().ends_with("/projects/caf\xC3\xA9")) << child.value();
+
+            char       again[1025];
+            const auto same = get_absolute_path(child.value(), again);
+            ASSERT_TRUE(same);
+            EXPECT_EQ(same.value(), child.value());
+            EXPECT_EQ(get_absolute_path("", buffer).status(), StatusCode::InvalidArgument);
+            EXPECT_EQ(get_absolute_path("projects", {buffer, 4}).status(), StatusCode::OutOfCapacity);
+        }
+
         TEST(PlatformCommandLine, ReturnsTerminatedArguments) {
             SystemAllocator   allocator;
             CommandLine       command_line(allocator);

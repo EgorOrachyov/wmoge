@@ -1,0 +1,5 @@
+type: wmoge.project.PluginFile
+version: 1
+data:
+  name: sample_mixer
+  modules: [sample_mixer]

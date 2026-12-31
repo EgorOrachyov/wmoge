@@ -12,8 +12,9 @@
 | --- | --- | --- |
 | `application.hpp` | `Application`, `ApplicationDesc`, `run` | What a program implements and how it starts |
 | `application_context.hpp` | `ApplicationContext` | Access to bootstrap objects and exit requests |
-| `project.hpp` | `ProjectInfo`, `ProjectLoader` | Project name and plugins |
+| `project.hpp` | `ProjectInfo`, `ProjectLoader`, `CookedProjectLoader` | Project name and plugins |
 | `frame_clock.hpp` | `FrameClock` | Frame time and frame limit |
+| `app_services.hpp` | Service identities | Lets services depend on the context and project |
 
 `app` does not know `runtime`, `rhi` or `input`. Programs that need them combine them in their own `Application`. The same startup therefore serves games, the editor, samples, headless runs and command-line tools.
 
@@ -56,7 +57,7 @@ int main(int argc, char** argv) {
 
 All functions run on the main thread. The launcher, editor, tools and samples implement this interface directly. There are no engine base classes for these kinds of programs. Share code between them through ordinary helpers.
 
-`ApplicationContext` gives access to the allocator, file system, settings, command line and project. It also offers `request_exit()`. The host lends these objects to DI as well, so services receive them as ordinary dependencies.
+`ApplicationContext` gives access to the allocator, file system, settings, command line and project. It also offers `request_exit()`. The host lends these objects and the type registry to DI as well, so services receive them as ordinary dependencies. It also registers [`AsyncIo`](io.md) and [`SettingsStore`](config.md#changing-settings), which DI creates only if something needs them.
 
 ## Startup
 
@@ -72,27 +73,39 @@ All functions run on the main thread. The launcher, editor, tools and samples im
 | 8. Services | Register services of the application, then of plugins. Construct and initialize them |
 | 9. Start | Call `start` |
 
-The user folders come after the project, because they contain its name, such as `<UserData>/Night Shift/`. The log file is written to `cache:/logs/`.
+The `engine` root is the folder of the executable, where the build places [compiled shaders](shaders.md) and plugins.
+
+The user folders come after the project, because they contain its name, such as `<UserData>/Night Shift/`. The name must therefore be a valid file name on every platform. `ApplicationDesc::user_folder` replaces the folders of the OS, for example in tests. The log file is written to `cache:/logs/`.
 
 **If a step fails, undo only the steps already begun**, in reverse order, and return exit code 1. `stop` runs if `start` was called, even if it failed, so it must accept a partly completed start. The first error is kept and logged.
 
 ### Project
 
-The project folder comes from `--project`, or is the folder of the executable. `ProjectInfo` holds the name, selected plugins and all available plugins with paths and dependencies.
+The project folder comes from `--project <folder>`, or is the folder of the executable. Relative folders start at the working directory. `ProjectInfo` holds the name, selected plugins and all available plugins with paths and dependencies. Library paths may be relative to the folder of the executable, like those of the [generated table](plugin.md#plugin-definition).
 
 **The runtime has no YAML parser**, so the executable supplies a `ProjectLoader`.
 
 | Program | Loader |
 | --- | --- |
-| Launcher and editor in Debug and Development | Reads `.wgame` and `.wgplugin` through the development module `project` |
-| Launcher in Shipping | Reads the [cooked](serialization.md#cooked-files) project. Plugins and their dependencies come from the [static table](plugin.md#plugin-definition) |
+| Launcher and editor in Debug and Development | `project::YamlProjectLoader` reads the `.wgame` file and all `.wgplugin` files below `engine:/plugins/`. Static builds use the plugins of the static table |
+| Launcher in Shipping | `CookedProjectLoader` reads the [cooked](serialization.md#cooked-files) project from `project:/project.wgcooked`. Plugins and their dependencies come from the [static table](plugin.md#plugin-definition) |
 | Samples and small tools | None. They fill `ProjectInfo` in C++ |
+
+```yaml
+type: wmoge.app.ProjectDesc
+version: 1
+data:
+  name: Night Shift
+  plugins: [rhi_vulkan, encounters]   # Dependencies are added automatically
+```
+
+`app` owns this schema, because Shipping reads the cooked form. The tool `wmoge_project_cooker` converts the file. The [options sample](../development.md#projects) shows both ways.
 
 Changing the project or its plugins restarts the program.
 
 ### Logging
 
-A log thread flushes the [Core queue](core.md#formatting-and-logging) about every 50 ms and writes to the console and log file. Main and worker threads therefore never wait for the disk. Keep messages in a 64 KiB buffer until the file is open. Keep the logs of the last five runs. If the file cannot be opened, continue with the console.
+A log thread flushes the [Core queue](core.md#formatting-and-logging) about every 50 ms and writes to the console and log file. Main and worker threads therefore never wait for the disk. Keep messages in a 64 KiB buffer until the file is open. File names contain the program and its start time in UTC. Keep the logs of the last five runs of a program. If the file cannot be opened, continue with the console. Report messages that a full buffer or queue lost.
 
 ## Frame loop
 

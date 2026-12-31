@@ -1,0 +1,5 @@
+namespace wmoge.app;
+
+struct AppSettings [settings("app")] {
+    frame_limit: u32 = 0 [user, range(0, 1000)];  /// Frames per second. Zero means no limit.
+}

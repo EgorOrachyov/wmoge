@@ -1,0 +1,5 @@
+namespace wmoge.sample_mixer;
+
+struct SampleMixerSettings [settings("sample_mixer")] {
+    channels: u32 = 8 [range(1, 64)];
+}
