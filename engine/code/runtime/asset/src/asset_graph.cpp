@@ -12,7 +12,6 @@
 #include <wmoge/core/try.hpp>
 
 #include <algorithm>
-#include <bit>
 
 namespace wmoge::asset::detail {
 
@@ -61,7 +60,7 @@ namespace wmoge::asset::detail {
     }
 
     AssetId AssetGraph::get_id(u32 asset) const noexcept {
-        return AssetId(std::bit_cast<Uuid>(m_assets[asset].id));
+        return AssetId(m_assets[asset].id);
     }
 
     Span<const ManifestDependency> AssetGraph::get_dependencies(u32 asset) const noexcept {
@@ -83,10 +82,9 @@ namespace wmoge::asset::detail {
     }
 
     AssetIndex AssetGraph::find(const Uuid& id) const noexcept {
-        const auto key = std::bit_cast<std::array<u8, 16>>(id);
-        const auto it  = std::ranges::lower_bound(m_assets, key, {}, &ManifestAsset::id);
-        return it != m_assets.end() && it->id == key ? static_cast<AssetIndex>(it - m_assets.begin())
-                                                     : AssetIndex::Invalid;
+        const auto it = std::ranges::lower_bound(m_assets, id, {}, &ManifestAsset::id);
+        return it != m_assets.end() && it->id == id ? static_cast<AssetIndex>(it - m_assets.begin())
+                                                    : AssetIndex::Invalid;
     }
 
     AssetIndex AssetGraph::find(StringId name) const noexcept {

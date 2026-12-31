@@ -16,7 +16,7 @@ namespace wmoge::ddc {
 
     /// Contents of a `.wgcooked` file with an asset.
     struct CookedAssetSource {
-        std::array<::wmoge::u8, 16> id{};
+        ::wmoge::Uuid id{};
         /// Full schema name.
         std::string type{};
         /// Description, base part and levels.
@@ -125,12 +125,10 @@ namespace wmoge::schema_tools {
             },
         };
 
-        inline constexpr ValueDescription value_array_u8_16{
-            .kind    = ValueKind::FixedArray,
-            .name    = "array<u8, 16>",
-            .size    = sizeof(std::array<::wmoge::u8, 16>),
-            .count   = 16,
-            .element = &value_u8,
+        inline constexpr ValueDescription value_uuid{
+            .kind = ValueKind::Uuid,
+            .name = "uuid",
+            .size = sizeof(::wmoge::Uuid),
         };
 
         inline constexpr ValueDescription value_bool{
@@ -142,7 +140,7 @@ namespace wmoge::schema_tools {
         inline constexpr MemberDescription members_CookedDependency[] = {
             {
                 .name         = "id",
-                .type         = &value_array_u8_16,
+                .type         = &value_uuid,
                 .offset       = offsetof(::wmoge::ddc::CookedDependency, id),
                 .cooked_field = 1,
             },
@@ -215,7 +213,7 @@ namespace wmoge::schema_tools {
         inline constexpr MemberDescription members_CookedAsset[] = {
             {
                 .name         = "id",
-                .type         = &value_array_u8_16,
+                .type         = &value_uuid,
                 .offset       = offsetof(::wmoge::ddc::CookedAssetSource, id),
                 .cooked_field = 4,
             },
@@ -252,6 +250,14 @@ namespace wmoge::schema_tools {
             .kind = ValueKind::Signed,
             .name = "i64",
             .size = sizeof(::wmoge::i64),
+        };
+
+        inline constexpr ValueDescription value_array_u8_16{
+            .kind    = ValueKind::FixedArray,
+            .name    = "array<u8, 16>",
+            .size    = sizeof(std::array<::wmoge::u8, 16>),
+            .count   = 16,
+            .element = &value_u8,
         };
 
         inline constexpr MemberDescription members_FileHashEntry[] = {

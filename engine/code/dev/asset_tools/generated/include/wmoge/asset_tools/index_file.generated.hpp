@@ -13,16 +13,6 @@
 
 namespace wmoge::asset_tools {
 
-    /// Asset used by another one.
-    struct IndexReference {
-        std::array<::wmoge::u8, 16> id{};
-    };
-
-    static_assert(sizeof(IndexReference) == 16);
-    static_assert(alignof(IndexReference) == 1);
-    static_assert(std::is_trivially_copyable_v<IndexReference>);
-    static_assert(offsetof(IndexReference, id) == 0);
-
     /// Asset file found by the last scan.
     struct IndexEntry {
         ::wmoge::u64                  size{};
@@ -34,8 +24,8 @@ namespace wmoge::asset_tools {
         ::wmoge::schema::CookedString source{};
         ::wmoge::schema::CookedString part{};
         /// Referenced assets, including those used only by the editor.
-        ::wmoge::schema::CookedArray<::wmoge::asset_tools::IndexReference> references{};
-        std::array<::wmoge::u8, 16>                                        id{};
+        ::wmoge::schema::CookedArray<::wmoge::Uuid> references{};
+        ::wmoge::Uuid                               id{};
     };
 
     static_assert(sizeof(IndexEntry) == 80);
@@ -67,15 +57,11 @@ namespace wmoge::schema {
 
     namespace generated::asset_tools::index_file {
 
-        extern const Field fields_IndexReference[1];
         extern const Field fields_IndexEntry[9];
         extern const Field fields_IndexFile[1];
-        extern const Type  types[3];
+        extern const Type  types[2];
 
     } // namespace generated::asset_tools::index_file
-
-    template<>
-    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::asset_tools::IndexReference>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::asset_tools::IndexEntry>() noexcept;

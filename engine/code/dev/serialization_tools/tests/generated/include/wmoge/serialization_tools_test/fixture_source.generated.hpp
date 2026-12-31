@@ -65,6 +65,8 @@ namespace fixture {
         ::wmoge::Uuid                                                      owner{};
         ::wmoge::Uuid                                                      neighbor{};
         ::wmoge::schema::ObjectId                                          quest{};
+        ::wmoge::Uuid                                                      session{};
+        std::vector<::wmoge::Uuid>                                         devices{};
         std::string                                                        comment{};
         ::wmoge::schema::AssetRefSource<::fixture::Texture>                preview{};
     };
@@ -478,6 +480,20 @@ namespace wmoge::schema_tools {
             .size = sizeof(::wmoge::schema::ObjectId),
         };
 
+        inline constexpr ValueDescription value_uuid{
+            .kind = ValueKind::Uuid,
+            .name = "uuid",
+            .size = sizeof(::wmoge::Uuid),
+        };
+
+        inline constexpr ValueDescription value_array_uuid{
+            .kind    = ValueKind::Array,
+            .name    = "array<uuid>",
+            .size    = sizeof(std::vector<::wmoge::Uuid>),
+            .element = &value_uuid,
+            .array   = &array_ops<::wmoge::Uuid>,
+        };
+
         inline constexpr MemberDescription members_Document[] = {
             {
                 .name                = "base",
@@ -491,13 +507,13 @@ namespace wmoge::schema_tools {
                 .type         = &value_fixture_Quality,
                 .initial      = "High",
                 .offset       = offsetof(::fixture::DocumentSource, quality),
-                .cooked_field = 26,
+                .cooked_field = 27,
             },
             {
                 .name         = "usage",
                 .type         = &value_fixture_Usage,
                 .offset       = offsetof(::fixture::DocumentSource, usage),
-                .cooked_field = 25,
+                .cooked_field = 26,
             },
             {
                 .name         = "name",
@@ -566,7 +582,7 @@ namespace wmoge::schema_tools {
                 .name         = "key_color",
                 .type         = &value_ColorSrgb8,
                 .offset       = offsetof(::fixture::DocumentSource, key_color),
-                .cooked_field = 27,
+                .cooked_field = 28,
             },
             {
                 .name         = "placement",
@@ -667,7 +683,19 @@ namespace wmoge::schema_tools {
                 .name         = "quest",
                 .type         = &value_object,
                 .offset       = offsetof(::fixture::DocumentSource, quest),
-                .cooked_field = 28,
+                .cooked_field = 29,
+            },
+            {
+                .name         = "session",
+                .type         = &value_uuid,
+                .offset       = offsetof(::fixture::DocumentSource, session),
+                .cooked_field = 30,
+            },
+            {
+                .name         = "devices",
+                .type         = &value_array_uuid,
+                .offset       = offsetof(::fixture::DocumentSource, devices),
+                .cooked_field = 25,
             },
             {
                 .name        = "comment",

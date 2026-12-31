@@ -124,6 +124,7 @@ namespace wmoge::schema_tools {
         Asset,       ///< AssetRefSource.
         Entity,      ///< Uuid of an entity, or its node ID.
         Object,      ///< ObjectId of a persistent object.
+        Uuid,        ///< Any other permanent ID.
         Array,       ///< std::vector, accessed through `array`.
         FixedArray,  ///< std::array of `count` elements.
         Optional,    ///< Optional value, accessed through `optional`.

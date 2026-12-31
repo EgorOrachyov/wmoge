@@ -147,6 +147,7 @@ namespace wmoge::serialization_tools {
                         write_entity(at, value.get_id());
                         break;
                     case ValueKind::Object:
+                    case ValueKind::Uuid:
                         store(at, value.get_id());
                         break;
                     case ValueKind::Array:

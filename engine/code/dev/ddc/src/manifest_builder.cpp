@@ -10,7 +10,6 @@
 #include <wmoge/core/format.hpp>
 
 #include <algorithm>
-#include <bit>
 #include <map>
 
 namespace wmoge::ddc {
@@ -87,7 +86,7 @@ namespace wmoge::ddc {
 
             // References are sorted by ID and so are the assets, which keeps the indices sorted.
             for (const CookedDependency& dependency : table.get().dependencies) {
-                const asset::AssetId id(std::bit_cast<Uuid>(dependency.id));
+                const asset::AssetId id(dependency.id);
                 const auto           it = indices.find(id);
                 if (it == indices.end()) {
                     report(fmt::format("asset {} needs {}, which is missing", table.get_id().uuid(), id.uuid()));

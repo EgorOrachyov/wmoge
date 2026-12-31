@@ -15,6 +15,8 @@
 
 namespace wmoge::shaders::sample_types {
 
+    // Structs
+
     struct Light {
         ::wmoge::Vec3 position;
         f32 range = 0;

@@ -20,7 +20,6 @@
 #include <wmoge/serialization_tools/cooking.hpp>
 
 #include <algorithm>
-#include <bit>
 #include <cstddef>
 #include <limits>
 
@@ -81,7 +80,7 @@ namespace wmoge::ddc {
     Status build_cooked_file(const AssetContent& content, std::vector<byte>& out_file) {
         CookedAssetSource table;
         std::vector<byte> data;
-        table.id   = std::bit_cast<Fingerprint>(content.id.uuid());
+        table.id   = content.id.uuid();
         table.type = content.type;
         WG_TRY(add_piece(content.description, table, data));
         for (const std::vector<byte>& part : content.parts) {
@@ -90,9 +89,7 @@ namespace wmoge::ddc {
 
         for (const AssetDependency& dependency : content.dependencies) {
             table.dependencies.push_back(
-                {.type      = dependency.type.hash(),
-                 .id        = std::bit_cast<Fingerprint>(dependency.id.uuid()),
-                 .on_demand = dependency.on_demand}
+                {.type = dependency.type.hash(), .id = dependency.id.uuid(), .on_demand = dependency.on_demand}
             );
         }
 
@@ -119,7 +116,7 @@ namespace wmoge::ddc {
     }
 
     asset::AssetId CookedTable::get_id() const noexcept {
-        return asset::AssetId(std::bit_cast<Uuid>(m_asset->id));
+        return asset::AssetId(m_asset->id);
     }
 
     Status CookedTable::read(io::FileSystem& files, StringView path) {

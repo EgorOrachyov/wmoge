@@ -73,6 +73,7 @@ This example shows the language. The [render design](render-materials.md) define
 | `optional<T>` | Value that may be absent |
 | `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene, region or prefab file, written as its node ID |
 | `object` | Reference to a [persistent object](world.md#persistent-objects) in any file of the scene, stored as its `ObjectId` |
+| `uuid` | Any other permanent ID, stored as a `Uuid` and written as text. Creates no reference |
 | Enums, flags and structs | By name. Imported ones may need their namespace |
 
 - A field has a name, a type, an optional default and optional attributes. Without a default, the value is zero, empty or absent.
@@ -329,7 +330,7 @@ Components are copied as raw memory in large groups. They have one struct for co
 | Allowed | Not allowed |
 | --- | --- |
 | Numbers, `bool`, math types, enums, flags, `string_id` | `string`, `string<N>` |
-| `ref`, `entity` and `object` | `array<T>` of growable length |
+| `ref`, `entity`, `object` and `uuid` | `array<T>` of growable length |
 | Fixed arrays such as `array<f32, 4>`, and `optional` values | `editor_only` fields |
 | Structs that follow the same rules | |
 

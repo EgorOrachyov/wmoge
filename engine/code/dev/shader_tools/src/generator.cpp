@@ -27,7 +27,16 @@ namespace wmoge::shader_tools {
             return value != nullptr ? std::string(value->cpp) : type;
         }
 
+        /** @brief Start a section of a C++ header. */
+        void write_title(std::ostringstream& out, std::string_view title) {
+            out << "    // " << title << "\n\n";
+        }
+
         void write_cpp_structs(std::ostringstream& out, const ShaderDecl& shader) {
+            if (!shader.structs.empty()) {
+                write_title(out, "Structs");
+            }
+
             for (const StructDecl& decl : shader.structs) {
                 out << "    struct " << decl.name << " {\n";
                 for (const StructMember& member : decl.members) {
@@ -117,6 +126,7 @@ namespace wmoge::shader_tools {
                 return;
             }
 
+            write_title(out, "Options");
             for (const OptionDecl& option : shader.options) {
                 if (option.values.empty()) {
                     continue;
@@ -150,6 +160,7 @@ namespace wmoge::shader_tools {
                 return;
             }
 
+            write_title(out, "Passes");
             out << "    /** @brief Changes with the declarations that this header relies on. */\n"
                 << "    inline constexpr u64 INTERFACE_HASH = " << to_hex(shader.interface_hash) << ";\n\n";
             for (const PassDecl& pass : shader.passes) {
@@ -157,12 +168,22 @@ namespace wmoge::shader_tools {
                     << "        .shader         = \"" << shader.name << "\",\n"
                     << "        .pass           = \"" << pass.name << "\",\n"
                     << "        .interface_hash = INTERFACE_HASH,\n    };\n\n";
+            }
+        }
+
+        void write_cpp_variants(std::ostringstream& out, const ShaderDecl& shader) {
+            bool has_title = false;
+            for (const PassDecl& pass : shader.passes) {
                 if (pass.options.empty()) {
                     continue;
                 }
 
-                out << "    /** @brief Option index for ShaderLibrary::find_variant. */\n"
-                    << "    [[nodiscard]] constexpr u32 get_" << to_lower(pass.name)
+                if (!has_title) {
+                    write_title(out, "Option indices for ShaderLibrary::find_variant");
+                    has_title = true;
+                }
+
+                out << "    [[nodiscard]] constexpr u32 get_" << to_lower(pass.name)
                     << "_variant(const Options& options) noexcept {\n        return ";
                 u32 stride = 1;
                 for (usize i = 0; i < pass.options.size(); ++i) {
@@ -246,12 +267,17 @@ namespace wmoge::shader_tools {
 
         out << (shader.includes.empty() ? "" : "\n");
         write_cpp_structs(out, shader);
+        if (!shader.bindings.empty()) {
+            write_title(out, "Binding sets");
+        }
+
         for (u32 i = 0; i < rhi::RESOURCE_SET_COUNT; ++i) {
             write_cpp_set(out, shader, rhi::FIRST_RESOURCE_SET + i);
         }
 
         write_cpp_options(out, shader);
         write_cpp_passes(out, shader);
+        write_cpp_variants(out, shader);
         out << "} // namespace wmoge::shaders::" << shader.name << "\n";
         return out.str();
     }

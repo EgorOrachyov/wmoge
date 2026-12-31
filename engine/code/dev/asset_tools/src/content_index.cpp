@@ -14,8 +14,6 @@
 #include <wmoge/reflection/asset_refs.hpp>
 #include <wmoge/serialization_tools/block_file.hpp>
 
-#include <bit>
-
 namespace wmoge::asset_tools {
 
     namespace {
@@ -98,15 +96,15 @@ namespace wmoge::asset_tools {
 
         for (const IndexEntry& item : index.value()->entries) {
             ContentEntry entry{
-                .id            = asset::AssetId(std::bit_cast<Uuid>(item.id)),
+                .id            = asset::AssetId(item.id),
                 .type          = to_string(item.type),
                 .path          = to_string(item.path),
                 .size          = item.size,
                 .modified_time = item.modified_time,
                 .import        = {to_string(item.importer), to_string(item.source), to_string(item.part)},
             };
-            for (const IndexReference& reference : item.references) {
-                entry.references.push_back(asset::AssetId(std::bit_cast<Uuid>(reference.id)));
+            for (const Uuid& reference : item.references) {
+                entry.references.push_back(asset::AssetId(reference));
             }
 
             m_entries.emplace(entry.path, std::move(entry));
@@ -117,7 +115,7 @@ namespace wmoge::asset_tools {
         IndexFileSource index;
         for (const auto& [entry_path, entry] : m_entries) {
             IndexEntrySource& item = index.entries.emplace_back();
-            item.id                = std::bit_cast<std::array<u8, 16>>(entry.id.uuid());
+            item.id                = entry.id.uuid();
             item.type              = entry.type;
             item.path              = entry_path;
             item.size              = entry.size;
@@ -126,7 +124,7 @@ namespace wmoge::asset_tools {
             item.source            = entry.import.source;
             item.part              = entry.import.part;
             for (const asset::AssetId reference : entry.references) {
-                item.references.push_back({.id = std::bit_cast<std::array<u8, 16>>(reference.uuid())});
+                item.references.push_back(reference.uuid());
             }
         }
 

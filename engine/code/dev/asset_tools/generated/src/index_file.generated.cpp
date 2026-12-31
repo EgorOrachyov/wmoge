@@ -5,22 +5,6 @@ namespace wmoge::schema {
 
     namespace generated::asset_tools::index_file {
 
-        constexpr Field element_IndexReference_id[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
-        };
-
-        extern constexpr Field fields_IndexReference[] = {
-            // id: array<u8, 16>
-            {
-                .kind      = Kind::Fixed,
-                .offset    = 0,
-                .size      = 16,
-                .alignment = 1,
-                .count     = 16,
-                .children  = element_IndexReference_id,
-            },
-        };
-
         constexpr Field element_IndexEntry_type[] = {
             {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
         };
@@ -42,18 +26,7 @@ namespace wmoge::schema {
         };
 
         constexpr Field element_IndexEntry_references[] = {
-            {
-                .kind      = Kind::Record,
-                .offset    = 0,
-                .size      = 16,
-                .alignment = 1,
-                .target    = StringId::from_string("wmoge.asset_tools.IndexReference"),
-                .children  = fields_IndexReference,
-            },
-        };
-
-        constexpr Field element_IndexEntry_id[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 1},
         };
 
         extern constexpr Field fields_IndexEntry[] = {
@@ -71,17 +44,10 @@ namespace wmoge::schema {
             {.kind = Kind::Array, .offset = 40, .size = 8, .alignment = 4, .children = element_IndexEntry_source},
             // part: string
             {.kind = Kind::Array, .offset = 48, .size = 8, .alignment = 4, .children = element_IndexEntry_part},
-            // references: array<wmoge.asset_tools.IndexReference>
+            // references: array<uuid>
             {.kind = Kind::Array, .offset = 56, .size = 8, .alignment = 4, .children = element_IndexEntry_references},
-            // id: array<u8, 16>
-            {
-                .kind      = Kind::Fixed,
-                .offset    = 64,
-                .size      = 16,
-                .alignment = 1,
-                .count     = 16,
-                .children  = element_IndexEntry_id,
-            },
+            // id: uuid
+            {.kind = Kind::Value, .offset = 64, .size = 16, .alignment = 1},
         };
 
         constexpr Field element_IndexFile_entries[] = {
@@ -102,22 +68,15 @@ namespace wmoge::schema {
 
         extern constexpr Type types[] = {
             {
-                .id        = StringId::from_string("wmoge.asset_tools.IndexReference"),
-                .layout    = 0x3494516d88ef418b,
-                .size      = 16,
-                .alignment = 1,
-                .fields    = fields_IndexReference,
-            },
-            {
                 .id        = StringId::from_string("wmoge.asset_tools.IndexEntry"),
-                .layout    = 0x7bb98ead68fab25c,
+                .layout    = 0x5fec62da9e844c4f,
                 .size      = 80,
                 .alignment = 8,
                 .fields    = fields_IndexEntry,
             },
             {
                 .id        = StringId::from_string("wmoge.asset_tools.IndexFile"),
-                .layout    = 0xb607c3417cfbaa1d,
+                .layout    = 0x5a7508e7443d41da,
                 .size      = 8,
                 .alignment = 4,
                 .fields    = fields_IndexFile,
@@ -127,18 +86,13 @@ namespace wmoge::schema {
     } // namespace generated::asset_tools::index_file
 
     template<>
-    const Type& type_of<::wmoge::asset_tools::IndexReference>() noexcept {
+    const Type& type_of<::wmoge::asset_tools::IndexEntry>() noexcept {
         return generated::asset_tools::index_file::types[0];
     }
 
     template<>
-    const Type& type_of<::wmoge::asset_tools::IndexEntry>() noexcept {
-        return generated::asset_tools::index_file::types[1];
-    }
-
-    template<>
     const Type& type_of<::wmoge::asset_tools::IndexFile>() noexcept {
-        return generated::asset_tools::index_file::types[2];
+        return generated::asset_tools::index_file::types[1];
     }
 
 } // namespace wmoge::schema

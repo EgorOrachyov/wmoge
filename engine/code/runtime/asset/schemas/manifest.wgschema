@@ -12,7 +12,7 @@ struct ManifestPackage {
 
 /// Cooked asset. The first piece is the description, followed by the base part and the levels, if any.
 struct ManifestAsset {
-    id:               array<u8, 16>;
+    id:               uuid;
     type:             string_id;
     first_piece:      u32;
     piece_count:      u32;

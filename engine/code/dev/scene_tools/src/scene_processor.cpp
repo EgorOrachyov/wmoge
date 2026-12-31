@@ -107,11 +107,7 @@ namespace wmoge::scene_tools::detail {
 
         void add_assets(const world::EntityDataSource& entities, cooking::CookContext& context) {
             for (const world::ComponentAsset& asset : entities.assets) {
-                context.add_dependency(
-                    asset::AssetId(std::bit_cast<Uuid>(asset.id)),
-                    StringId::from_hash(asset.type),
-                    asset.on_demand
-                );
+                context.add_dependency(asset::AssetId(asset.id), StringId::from_hash(asset.type), asset.on_demand);
             }
         }
 

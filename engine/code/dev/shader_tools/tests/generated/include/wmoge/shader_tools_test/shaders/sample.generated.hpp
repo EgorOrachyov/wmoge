@@ -18,6 +18,8 @@ namespace wmoge::shaders::sample {
 
     using namespace shaders::sample_types;
 
+    // Structs
+
     struct Params {
         ::wmoge::Affine3 view;
         ::wmoge::Vec2 weights[3] = {};
@@ -34,6 +36,8 @@ namespace wmoge::shaders::sample {
     static_assert(offsetof(Params, texture) == 76);
     static_assert(offsetof(Params, sampler_index) == 80);
     static_assert(offsetof(Params, bias) == 84);
+
+    // Binding sets
 
     /** @brief Bindings for CommandBuffer::bind_resources(1, ...). */
     struct Set1 {
@@ -68,6 +72,8 @@ namespace wmoge::shaders::sample {
         }
     };
 
+    // Options
+
     enum class Curve : u32 {
         Aces,
         Agx,
@@ -79,6 +85,8 @@ namespace wmoge::shaders::sample {
         shaders::sample::Curve curve = shaders::sample::Curve::Aces;
     };
 
+    // Passes
+
     /** @brief Changes with the declarations that this header relies on. */
     inline constexpr u64 INTERFACE_HASH = 0xedfb6703ab128213;
 
@@ -88,16 +96,17 @@ namespace wmoge::shaders::sample {
         .interface_hash = INTERFACE_HASH,
     };
 
-    /** @brief Option index for ShaderLibrary::find_variant. */
-    [[nodiscard]] constexpr u32 get_draw_variant(const Options& options) noexcept {
-        return static_cast<u32>(options.fast_path)
-               + static_cast<u32>(options.curve) * 2u;
-    }
-
     inline constexpr shader::PassId UPDATE_PASS{
         .shader         = "sample",
         .pass           = "update",
         .interface_hash = INTERFACE_HASH,
     };
+
+    // Option indices for ShaderLibrary::find_variant
+
+    [[nodiscard]] constexpr u32 get_draw_variant(const Options& options) noexcept {
+        return static_cast<u32>(options.fast_path)
+               + static_cast<u32>(options.curve) * 2u;
+    }
 
 } // namespace wmoge::shaders::sample

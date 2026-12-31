@@ -7,6 +7,7 @@ fixture.Document.big
 fixture.Document.comment
 fixture.Document.corners
 fixture.Document.count
+fixture.Document.devices
 fixture.Document.flags
 fixture.Document.groups
 fixture.Document.key_color
@@ -27,6 +28,7 @@ fixture.Document.preview
 fixture.Document.quality
 fixture.Document.quest
 fixture.Document.ratio
+fixture.Document.session
 fixture.Document.small
 fixture.Document.texts
 fixture.Document.tint

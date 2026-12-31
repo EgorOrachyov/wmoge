@@ -29,7 +29,7 @@
         },
         {
             "name": "storage.type.wgschema",
-            "match": "\\b(bool|[iu](8|16|32|64)|f(32|64)|string(_id)?|entity|object|ref|array|optional|[A-Z]\\w*)\\b"
+            "match": "\\b(bool|[iu](8|16|32|64)|f(32|64)|string(_id)?|entity|object|uuid|ref|array|optional|[A-Z]\\w*)\\b"
         },
         {
             "name": "constant.numeric.wgschema",

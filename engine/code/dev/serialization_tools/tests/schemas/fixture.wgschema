@@ -57,6 +57,8 @@ asset Document [was("Paper")] {
     owner: entity;
     neighbor: entity;
     quest: object;
+    session: uuid;
+    devices: array<uuid>;
     comment: string [editor_only, multiline];
     preview: ref<Texture> [editor_only];
 }

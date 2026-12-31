@@ -378,6 +378,8 @@ namespace wmoge::schema_tools::detail {
                 kind = "Entity";
             } else if (s.name == "object") {
                 kind = "Object";
+            } else if (s.name == "uuid") {
+                kind = "Uuid";
             } else if (s.name == "ref") {
                 kind  = "Asset";
                 asset = s.target;

@@ -38,7 +38,7 @@ struct EntityBlock {
 
 /// Asset used by the components.
 struct ComponentAsset {
-    id:        array<u8, 16>;
+    id:        uuid;
     type:      u64;
     on_demand: bool;
 }

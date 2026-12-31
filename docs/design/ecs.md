@@ -76,6 +76,7 @@ registry.add("move_objects"_sid, &move_objects, {.parallel = Parallel::Chunks});
 | `Removed<T>` | Last values of [removed components](#structural-changes) |
 
 - **Access through the query needs a declaration**, otherwise the code does not compile. The schedule therefore always matches the code.
+- **Name long or shared queries**, such as `using MovingObjects = ecs::Query<Read<Velocity>, Write<Position>>;`. Share one only between systems that need all of its access, because unused access prevents systems from overlapping.
 - `query.each` calls a function per entity. Arguments follow the order of the words, and an `Entity` may come first. `query.chunks()` gives the plain arrays, for example for SIMD.
 - `query.find` and `query.edit` reach components of any entity, `query.read_data` and `query.write_data` world data.
 - A system without words for the processed entity runs once.

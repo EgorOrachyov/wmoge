@@ -23,22 +23,11 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 16, .size = 1, .alignment = 1},
         };
 
-        constexpr Field element_CookedDependency_id[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
-        };
-
         extern constexpr Field fields_CookedDependency[] = {
             // type: u64
             {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
-            // id: array<u8, 16>
-            {
-                .kind      = Kind::Fixed,
-                .offset    = 8,
-                .size      = 16,
-                .alignment = 1,
-                .count     = 16,
-                .children  = element_CookedDependency_id,
-            },
+            // id: uuid
+            {.kind = Kind::Value, .offset = 8, .size = 16, .alignment = 1},
             // on_demand: bool
             {.kind = Kind::Value, .offset = 24, .size = 1, .alignment = 1},
         };
@@ -80,10 +69,6 @@ namespace wmoge::schema {
             },
         };
 
-        constexpr Field element_CookedAsset_id[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
-        };
-
         extern constexpr Field fields_CookedAsset[] = {
             // type: string
             {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_CookedAsset_type},
@@ -99,15 +84,8 @@ namespace wmoge::schema {
                 .alignment = 4,
                 .children  = element_CookedAsset_dependencies,
             },
-            // id: array<u8, 16>
-            {
-                .kind      = Kind::Fixed,
-                .offset    = 32,
-                .size      = 16,
-                .alignment = 1,
-                .count     = 16,
-                .children  = element_CookedAsset_id,
-            },
+            // id: uuid
+            {.kind = Kind::Value, .offset = 32, .size = 16, .alignment = 1},
         };
 
         constexpr Field element_FileHashEntry_path[] = {
@@ -169,14 +147,14 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.ddc.CookedDependency"),
-                .layout    = 0x165c9b3c50ff54,
+                .layout    = 0xca647bf16ba01a2e,
                 .size      = 32,
                 .alignment = 8,
                 .fields    = fields_CookedDependency,
             },
             {
                 .id        = StringId::from_string("wmoge.ddc.CookedAsset"),
-                .layout    = 0x1087378662986511,
+                .layout    = 0x73f501cf419204ec,
                 .size      = 48,
                 .alignment = 4,
                 .fields    = fields_CookedAsset,

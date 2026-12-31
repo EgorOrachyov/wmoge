@@ -21,6 +21,11 @@ namespace wmoge::reflection {
             return kind == ValueKind::String || kind == ValueKind::StringId || kind == ValueKind::FixedString;
         }
 
+        [[nodiscard]] bool is_id(ValueKind kind) noexcept {
+            return kind == ValueKind::Asset || kind == ValueKind::Entity || kind == ValueKind::Object
+                   || kind == ValueKind::Uuid;
+        }
+
         [[nodiscard]] bool is_integer(ValueKind kind) noexcept {
             return kind == ValueKind::Signed || kind == ValueKind::Unsigned || kind == ValueKind::Enum
                    || kind == ValueKind::Flags;
@@ -106,14 +111,14 @@ namespace wmoge::reflection {
     }
 
     Uuid ValueView::get_id() const noexcept {
-        WG_ASSERT(kind() == ValueKind::Asset || kind() == ValueKind::Entity || kind() == ValueKind::Object);
+        WG_ASSERT(is_id(kind()));
         Uuid id;
         std::memcpy(&id, m_data, sizeof(id));
         return id;
     }
 
     void ValueView::set_id(const Uuid& id) const noexcept {
-        WG_ASSERT(kind() == ValueKind::Asset || kind() == ValueKind::Entity || kind() == ValueKind::Object);
+        WG_ASSERT(is_id(kind()));
         std::memcpy(m_data, &id, sizeof(id));
     }
 
@@ -257,6 +262,7 @@ namespace wmoge::reflection {
             case ValueKind::Asset:
             case ValueKind::Entity:
             case ValueKind::Object:
+            case ValueKind::Uuid:
                 return std::memcmp(a.data(), b.data(), a.type().size) == 0;
         }
 

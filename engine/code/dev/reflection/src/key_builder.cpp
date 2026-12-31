@@ -64,6 +64,7 @@ namespace wmoge::reflection {
             case ValueKind::Asset:
             case ValueKind::Entity:
             case ValueKind::Object:
+            case ValueKind::Uuid:
                 add(std::bit_cast<Fingerprint>(value.get_id()));
                 break;
             case ValueKind::Math:

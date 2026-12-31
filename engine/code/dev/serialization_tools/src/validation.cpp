@@ -163,6 +163,7 @@ namespace wmoge::serialization_tools {
                     case ValueKind::Asset:
                     case ValueKind::Entity:
                     case ValueKind::Object:
+                    case ValueKind::Uuid:
                         return !value.get_id();
                     case ValueKind::Optional:
                         return !value.has_value();

@@ -469,7 +469,7 @@ namespace wmoge::cooking {
 
         void Cooker::finish_cook(Node& node) {
             for (const ddc::CookedDependency& dependency : node.table.get().dependencies) {
-                const asset::AssetId id(std::bit_cast<Uuid>(dependency.id));
+                const asset::AssetId id(dependency.id);
                 const Node* const    target   = request(id);
                 const Node* const    family   = node.owner ? node.owner : &node;
                 const bool           is_valid = target && (!target->owner || target->owner == family);
@@ -552,7 +552,7 @@ namespace wmoge::cooking {
                 pending.insert(pending.end(), node.children.begin(), node.children.end());
                 if (node.state == NodeState::Done) {
                     for (const ddc::CookedDependency& dependency : node.table.get().dependencies) {
-                        const auto it = m_nodes.find(asset::AssetId(std::bit_cast<Uuid>(dependency.id)));
+                        const auto it = m_nodes.find(asset::AssetId(dependency.id));
                         if (it != m_nodes.end()) {
                             pending.push_back(it->second.get());
                         }
@@ -578,7 +578,7 @@ namespace wmoge::cooking {
                     }
 
                     const ddc::CookedDependency& dependency = dependencies.view()[step.next++];
-                    const auto                   it = m_nodes.find(asset::AssetId(std::bit_cast<Uuid>(dependency.id)));
+                    const auto                   it         = m_nodes.find(asset::AssetId(dependency.id));
                     if (dependency.on_demand || it == m_nodes.end() || it->second->state != NodeState::Done) {
                         continue;
                     }

@@ -32,12 +32,12 @@ namespace wmoge::asset {
 
     /// Cooked asset. The first piece is the description, followed by the base part and the levels, if any.
     struct ManifestAsset {
-        ::wmoge::StringId           type{};
-        ::wmoge::u32                first_piece{};
-        ::wmoge::u32                piece_count{};
-        ::wmoge::u32                first_dependency{};
-        ::wmoge::u32                dependency_count{};
-        std::array<::wmoge::u8, 16> id{};
+        ::wmoge::StringId type{};
+        ::wmoge::u32      first_piece{};
+        ::wmoge::u32      piece_count{};
+        ::wmoge::u32      first_dependency{};
+        ::wmoge::u32      dependency_count{};
+        ::wmoge::Uuid     id{};
     };
 
     static_assert(sizeof(ManifestAsset) == 40);

@@ -194,9 +194,9 @@ namespace wmoge::scene_tools {
                     m_assets.emplace(std::pair(record.id, record.type.hash()), m_data.assets.size());
                 if (is_new) {
                     world::ComponentAsset& asset = m_data.assets.emplace_back();
-                    std::ranges::copy(record.id.bytes, asset.id.begin());
-                    asset.type      = record.type.hash();
-                    asset.on_demand = true;
+                    asset.id                     = record.id;
+                    asset.type                   = record.type.hash();
+                    asset.on_demand              = true;
                 }
 
                 world::ComponentAsset& asset = m_data.assets[it->second];

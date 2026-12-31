@@ -124,7 +124,7 @@ namespace wmoge::di {
         }
 
         for (const auto& root : registry.m_roots) {
-            m_roots.push_back({root.key.id, contracts[registry.find_binding(root.key.id)]});
+            m_roots.insert(root.key.id, contracts[registry.find_binding(root.key.id)]);
         }
 
         return StatusCode::Ok;
@@ -152,12 +152,9 @@ namespace wmoge::di {
     }
 
     void* ServiceContainer::find_root(StringId id) const noexcept {
-        for (const auto& root : m_roots) {
-            if (root.id == id) {
-                return root.contract;
-            }
-        }
-        WG_PANIC("Only services declared with ServiceRegistry::require are accessible");
+        void* const* const contract = m_roots.find(id);
+        WG_VERIFY(contract, "Only services declared with ServiceRegistry::require are accessible");
+        return *contract;
     }
 
 } // namespace wmoge::di

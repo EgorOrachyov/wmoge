@@ -172,18 +172,10 @@ namespace wmoge::schema_tools {
             },
         };
 
-        inline constexpr ValueDescription value_u8{
-            .kind = ValueKind::Unsigned,
-            .name = "u8",
-            .size = sizeof(::wmoge::u8),
-        };
-
-        inline constexpr ValueDescription value_array_u8_16{
-            .kind    = ValueKind::FixedArray,
-            .name    = "array<u8, 16>",
-            .size    = sizeof(std::array<::wmoge::u8, 16>),
-            .count   = 16,
-            .element = &value_u8,
+        inline constexpr ValueDescription value_uuid{
+            .kind = ValueKind::Uuid,
+            .name = "uuid",
+            .size = sizeof(::wmoge::Uuid),
         };
 
         inline constexpr ValueDescription value_u64{
@@ -201,7 +193,7 @@ namespace wmoge::schema_tools {
         inline constexpr MemberDescription members_ComponentAsset[] = {
             {
                 .name         = "id",
-                .type         = &value_array_u8_16,
+                .type         = &value_uuid,
                 .offset       = offsetof(::wmoge::world::ComponentAsset, id),
                 .cooked_field = 1,
             },
@@ -223,6 +215,12 @@ namespace wmoge::schema_tools {
             .kind = ValueKind::StringId,
             .name = "string_id",
             .size = sizeof(std::string),
+        };
+
+        inline constexpr ValueDescription value_u8{
+            .kind = ValueKind::Unsigned,
+            .name = "u8",
+            .size = sizeof(::wmoge::u8),
         };
 
         inline constexpr ValueDescription value_array_u8{

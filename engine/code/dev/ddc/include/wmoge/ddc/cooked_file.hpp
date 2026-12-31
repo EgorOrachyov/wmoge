@@ -21,7 +21,7 @@
 
 namespace wmoge::ddc {
 
-    inline constexpr u32 COOKED_ASSET_VERSION = 1; ///< Version of the file format, also part of cache keys.
+    inline constexpr u32 COOKED_ASSET_VERSION = 2; ///< Version of the file format, also part of cache keys.
 
     struct AssetDependency {
         asset::AssetId id;

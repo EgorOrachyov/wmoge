@@ -26,12 +26,12 @@ namespace wmoge::asset {
 
     /// Cooked asset. The first piece is the description, followed by the base part and the levels, if any.
     struct ManifestAssetSource {
-        std::array<::wmoge::u8, 16> id{};
-        std::string                 type{};
-        ::wmoge::u32                first_piece{};
-        ::wmoge::u32                piece_count{};
-        ::wmoge::u32                first_dependency{};
-        ::wmoge::u32                dependency_count{};
+        ::wmoge::Uuid id{};
+        std::string   type{};
+        ::wmoge::u32  first_piece{};
+        ::wmoge::u32  piece_count{};
+        ::wmoge::u32  first_dependency{};
+        ::wmoge::u32  dependency_count{};
     };
 
     /// Public name of an asset.
@@ -129,6 +129,12 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_uuid{
+            .kind = ValueKind::Uuid,
+            .name = "uuid",
+            .size = sizeof(::wmoge::Uuid),
+        };
+
         inline constexpr ValueDescription value_string_id{
             .kind = ValueKind::StringId,
             .name = "string_id",
@@ -144,7 +150,7 @@ namespace wmoge::schema_tools {
         inline constexpr MemberDescription members_ManifestAsset[] = {
             {
                 .name         = "id",
-                .type         = &value_array_u8_16,
+                .type         = &value_uuid,
                 .offset       = offsetof(::wmoge::asset::ManifestAssetSource, id),
                 .cooked_field = 5,
             },

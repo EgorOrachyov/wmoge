@@ -180,7 +180,7 @@ namespace wmoge::schema_tools::detail {
                            || (key == "multiline" && type == "string")
                            || (key == "required"
                                && (type == "ref" || type == "optional" || type == "entity" || type == "object"
-                                   || type == "string" || type == "array"))
+                                   || type == "uuid" || type == "string" || type == "array"))
                        )) {
                 return false;
             }
@@ -310,12 +310,12 @@ namespace wmoge::schema_tools::detail {
                     ch.size = ch.alignment = 1;
                     s.args.push_back(ch);
                 }
-            } else if (n == "object") {
+            } else if (n == "object" || n == "uuid") {
                 if (!value.empty()) {
                     return false;
                 }
 
-                s.cooked    = "::wmoge::schema::ObjectId";
+                s.cooked    = n == "uuid" ? "::wmoge::Uuid" : "::wmoge::schema::ObjectId";
                 s.size      = 16;
                 s.alignment = 1;
             } else if (n == "ref" || n == "entity") {

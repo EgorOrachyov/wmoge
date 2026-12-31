@@ -15,12 +15,16 @@
 
 namespace wmoge::shaders::triangle {
 
+    // Structs
+
     struct Params {
         f32 aspect_ratio = 0;
     };
 
     static_assert(sizeof(Params) == 4);
     static_assert(offsetof(Params, aspect_ratio) == 0);
+
+    // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
     inline constexpr u64 INTERFACE_HASH = 0xc82bad44aae94457;

@@ -12,22 +12,11 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 12, .size = 12, .alignment = 4},
         };
 
-        constexpr Field element_ComponentAsset_id[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
-        };
-
         extern constexpr Field fields_ComponentAsset[] = {
             // type: u64
             {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
-            // id: array<u8, 16>
-            {
-                .kind      = Kind::Fixed,
-                .offset    = 8,
-                .size      = 16,
-                .alignment = 1,
-                .count     = 16,
-                .children  = element_ComponentAsset_id,
-            },
+            // id: uuid
+            {.kind = Kind::Value, .offset = 8, .size = 16, .alignment = 1},
             // on_demand: bool
             {.kind = Kind::Value, .offset = 24, .size = 1, .alignment = 1},
         };
@@ -318,7 +307,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.world.ComponentAsset"),
-                .layout    = 0x663b43ba9a52e96,
+                .layout    = 0xee0c46907a66f1d8,
                 .size      = 32,
                 .alignment = 8,
                 .fields    = fields_ComponentAsset,
@@ -339,7 +328,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.world.EntityData"),
-                .layout    = 0xd60f9f7c88b2ab4a,
+                .layout    = 0xad8172e73f0d96d7,
                 .size      = 16,
                 .alignment = 4,
                 .fields    = fields_EntityData,
@@ -374,7 +363,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.world.Prefab"),
-                .layout    = 0xfcf549987b91145f,
+                .layout    = 0xd55eb1ef7e369da6,
                 .size      = 24,
                 .alignment = 4,
                 .fields    = fields_Prefab,
@@ -388,7 +377,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.world.Region"),
-                .layout    = 0x86774a32dcb163b7,
+                .layout    = 0x581a1c02ea201e34,
                 .size      = 32,
                 .alignment = 4,
                 .fields    = fields_Region,
@@ -402,7 +391,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.world.Scene"),
-                .layout    = 0xc58bd6dd1f35ccb9,
+                .layout    = 0xae80910789b6b7dc,
                 .size      = 40,
                 .alignment = 4,
                 .fields    = fields_Scene,

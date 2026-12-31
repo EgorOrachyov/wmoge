@@ -193,7 +193,8 @@ namespace wmoge::serialization_tools {
                         return false;
                     case ValueKind::Asset:
                     case ValueKind::Entity:
-                    case ValueKind::Object: {
+                    case ValueKind::Object:
+                    case ValueKind::Uuid: {
                         Uuid       id;
                         const bool is_node = value.kind() == ValueKind::Entity && !node.quoted;
                         if (!is_null(node) && !(is_node && parse_node_id(node.value, id))

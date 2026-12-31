@@ -107,7 +107,7 @@ Service resolution failed: missing binding
 
 Return a `Status` and log details once through the bootstrap logger. Include source locations according to the [Core configuration](core.md#configuration-defaults).
 
-`get<T>()` returns a root as `T&`. Only contracts declared with `require` are accessible, and this is enforced in every build. The list of roots therefore shows every direct access in one place. Application code uses it to start the main loop. Never pass the container to a service.
+`get<T>()` returns a root as `T&` with one hash lookup. Only contracts declared with `require` are accessible, and this is enforced in every build. The list of roots therefore shows every direct access in one place. Application code uses it to start the main loop. Never pass the container to a service.
 
 `destroy()` destroys services in reverse construction order through their concrete types, so contracts need no virtual destructor for DI. It then releases the block. Borrowed instances are untouched. The destructor calls `destroy()`.
 

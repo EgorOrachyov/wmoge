@@ -47,10 +47,10 @@ namespace wmoge::ddc {
     /// Reference that cooked data contains.
     struct CookedDependency {
         /// Hash of the full schema name.
-        ::wmoge::u64                type{};
-        std::array<::wmoge::u8, 16> id{};
-        bool                        on_demand{};
-        ::wmoge::byte               _padding[7]{};
+        ::wmoge::u64  type{};
+        ::wmoge::Uuid id{};
+        bool          on_demand{};
+        ::wmoge::byte _padding[7]{};
     };
 
     static_assert(sizeof(CookedDependency) == 32);
@@ -69,7 +69,7 @@ namespace wmoge::ddc {
         ::wmoge::schema::CookedArray<::wmoge::ddc::CookedBlock> blocks{};
         /// Sorted by ID.
         ::wmoge::schema::CookedArray<::wmoge::ddc::CookedDependency> dependencies{};
-        std::array<::wmoge::u8, 16>                                  id{};
+        ::wmoge::Uuid                                                id{};
     };
 
     static_assert(sizeof(CookedAsset) == 48);

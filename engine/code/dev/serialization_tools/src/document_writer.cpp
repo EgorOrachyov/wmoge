@@ -113,6 +113,7 @@ namespace wmoge::serialization_tools {
                     case ValueKind::Asset:
                     case ValueKind::Entity:
                     case ValueKind::Object:
+                    case ValueKind::Uuid:
                         convert_id(value, out_node);
                         break;
                     case ValueKind::Array:

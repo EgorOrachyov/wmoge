@@ -168,6 +168,10 @@ namespace wmoge::schema {
             },
         };
 
+        constexpr Field element_Document_devices[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 1},
+        };
+
         extern constexpr Field fields_Document[] = {
             // name: string_id
             {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
@@ -251,10 +255,12 @@ namespace wmoge::schema {
             {.kind = Kind::Entity, .offset = 272, .size = 8, .alignment = 4},
             // neighbor: entity
             {.kind = Kind::Entity, .offset = 280, .size = 8, .alignment = 4},
+            // devices: array<uuid>
+            {.kind = Kind::Array, .offset = 288, .size = 8, .alignment = 4, .children = element_Document_devices},
             // usage: fixture.Usage
             {
                 .kind      = Kind::Value,
-                .offset    = 288,
+                .offset    = 296,
                 .size      = 2,
                 .alignment = 2,
                 .target    = StringId::from_string("fixture.Usage"),
@@ -262,15 +268,17 @@ namespace wmoge::schema {
             // quality: fixture.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 290,
+                .offset    = 298,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("fixture.Quality"),
             },
             // key_color: ColorSrgb8
-            {.kind = Kind::Value, .offset = 291, .size = 4, .alignment = 1},
+            {.kind = Kind::Value, .offset = 299, .size = 4, .alignment = 1},
             // quest: object
-            {.kind = Kind::Value, .offset = 295, .size = 16, .alignment = 1},
+            {.kind = Kind::Value, .offset = 303, .size = 16, .alignment = 1},
+            // session: uuid
+            {.kind = Kind::Value, .offset = 319, .size = 16, .alignment = 1},
         };
 
         extern constexpr Field fields_Mesh[] = {
@@ -393,8 +401,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("fixture.Document"),
-                .layout    = 0x138fa334e6a780b9,
-                .size      = 312,
+                .layout    = 0xd7021faeb007721f,
+                .size      = 336,
                 .alignment = 8,
                 .fields    = fields_Document,
             },

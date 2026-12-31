@@ -76,6 +76,8 @@ namespace wmoge::serialization_tools {
             document.owner    = ENTITY;
             document.neighbor = make_node_id(17);
             document.quest    = schema::ObjectId(ASSET);
+            document.session  = TEXTURE_A;
+            document.devices  = {MESH, {}};
             document.comment  = "line 1\nline 2\n";
             document.preview  = ref<fixture::Texture>(TEXTURE_B);
             return document;
@@ -484,6 +486,10 @@ test.yaml:4: error: mode: a value is required
             EXPECT_EQ(desc.owner.handle().hash(), entity_handles[1]);
             EXPECT_EQ(desc.neighbor.handle().hash(), entity_handles[2]);
             EXPECT_EQ(desc.quest.uuid(), ASSET);
+            EXPECT_EQ(desc.session, TEXTURE_A);
+            ASSERT_EQ(desc.devices.count, 2u);
+            EXPECT_EQ(desc.devices.view()[0], MESH);
+            EXPECT_TRUE(desc.devices.view()[1].is_null());
         }
 
         TEST(CookingTest, IgnoresEditorOnlyFieldsAndUnusedBytes) {

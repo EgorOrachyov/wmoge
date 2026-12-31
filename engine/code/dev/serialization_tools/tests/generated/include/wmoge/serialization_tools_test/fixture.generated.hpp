@@ -111,14 +111,16 @@ namespace fixture {
         ::wmoge::schema::Optional<::wmoge::schema::AssetRef<::fixture::Mesh>> maybe_mesh{};
         ::wmoge::schema::EntityRef                                            owner{};
         ::wmoge::schema::EntityRef                                            neighbor{};
+        ::wmoge::schema::CookedArray<::wmoge::Uuid>                           devices{};
         ::fixture::Usage                                                      usage{};
         ::fixture::Quality                                                    quality = ::fixture::Quality::High;
         ::wmoge::ColorSrgb8                                                   key_color{};
         ::wmoge::schema::ObjectId                                             quest{};
+        ::wmoge::Uuid                                                         session{};
         ::wmoge::byte                                                         _padding[1]{};
     };
 
-    static_assert(sizeof(DocumentDesc) == 312);
+    static_assert(sizeof(DocumentDesc) == 336);
     static_assert(alignof(DocumentDesc) == 8);
     static_assert(std::is_trivially_copyable_v<DocumentDesc>);
     static_assert(offsetof(DocumentDesc, name) == 0);
@@ -146,10 +148,12 @@ namespace fixture {
     static_assert(offsetof(DocumentDesc, maybe_mesh) == 260);
     static_assert(offsetof(DocumentDesc, owner) == 272);
     static_assert(offsetof(DocumentDesc, neighbor) == 280);
-    static_assert(offsetof(DocumentDesc, usage) == 288);
-    static_assert(offsetof(DocumentDesc, quality) == 290);
-    static_assert(offsetof(DocumentDesc, key_color) == 291);
-    static_assert(offsetof(DocumentDesc, quest) == 295);
+    static_assert(offsetof(DocumentDesc, devices) == 288);
+    static_assert(offsetof(DocumentDesc, usage) == 296);
+    static_assert(offsetof(DocumentDesc, quality) == 298);
+    static_assert(offsetof(DocumentDesc, key_color) == 299);
+    static_assert(offsetof(DocumentDesc, quest) == 303);
+    static_assert(offsetof(DocumentDesc, session) == 319);
 
     struct MeshDesc {
         ::wmoge::Vec3 bounds{};
@@ -207,7 +211,7 @@ namespace wmoge::schema {
         extern const Field fields_Options[2];
         extern const Field fields_Slot[3];
         extern const Field fields_Group[2];
-        extern const Field fields_Document[29];
+        extern const Field fields_Document[31];
         extern const Field fields_Mesh[1];
         extern const Field fields_Settings[2];
         extern const Field fields_Strict[4];

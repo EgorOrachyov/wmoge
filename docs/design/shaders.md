@@ -110,6 +110,8 @@ cmd.set_root_constants(shaders::tonemap::Params{.exposure = 1.0f, .white_point =
 | `Options` | One member per option, with an enum for lists. Selects a [variant](#options-and-variants) |
 | Pass identifiers and interface hash | Find passes and detect a library that does not match the C++ code |
 
+Headers list structs, binding sets, options, passes and variant functions in this order, each under its own heading.
+
 **Memory layout.** Structs have the same layout in C++ and HLSL. Compile with scalar layout and row-major matrices, following the [math conventions](math.md#conventions). HLSL vectors and matrices map to the matching math types. Use fixed-width numbers and `uint` instead of `bool`. Generated headers check size and offsets at compile time. Scalar layout requires the Vulkan feature `scalarBlockLayout`.
 
 RDG declarations could later be [generated](rdg.md#scope-and-dependencies) from the same bindings.

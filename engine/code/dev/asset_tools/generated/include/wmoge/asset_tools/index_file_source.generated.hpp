@@ -16,17 +16,17 @@ namespace wmoge::asset_tools {
 
     /// Asset file found by the last scan.
     struct IndexEntrySource {
-        std::array<::wmoge::u8, 16> id{};
-        std::string                 type{};
-        std::string                 path{};
-        ::wmoge::u64                size{};
-        ::wmoge::i64                modified_time{};
+        ::wmoge::Uuid id{};
+        std::string   type{};
+        std::string   path{};
+        ::wmoge::u64  size{};
+        ::wmoge::i64  modified_time{};
         /// Origin of an imported asset.
         std::string importer{};
         std::string source{};
         std::string part{};
         /// Referenced assets, including those used only by the editor.
-        std::vector<::wmoge::asset_tools::IndexReference> references{};
+        std::vector<::wmoge::Uuid> references{};
     };
 
     /// Contents of the local index.
@@ -39,9 +39,6 @@ namespace wmoge::asset_tools {
 namespace wmoge::schema_tools {
 
     template<>
-    inline const Description& description_of<::wmoge::asset_tools::IndexReference>() noexcept;
-
-    template<>
     inline const Description& description_of<::wmoge::asset_tools::IndexEntrySource>() noexcept;
 
     template<>
@@ -49,27 +46,10 @@ namespace wmoge::schema_tools {
 
     namespace generated::asset_tools::index_file {
 
-        inline constexpr ValueDescription value_u8{
-            .kind = ValueKind::Unsigned,
-            .name = "u8",
-            .size = sizeof(::wmoge::u8),
-        };
-
-        inline constexpr ValueDescription value_array_u8_16{
-            .kind    = ValueKind::FixedArray,
-            .name    = "array<u8, 16>",
-            .size    = sizeof(std::array<::wmoge::u8, 16>),
-            .count   = 16,
-            .element = &value_u8,
-        };
-
-        inline constexpr MemberDescription members_IndexReference[] = {
-            {
-                .name         = "id",
-                .type         = &value_array_u8_16,
-                .offset       = offsetof(::wmoge::asset_tools::IndexReference, id),
-                .cooked_field = 0,
-            },
+        inline constexpr ValueDescription value_uuid{
+            .kind = ValueKind::Uuid,
+            .name = "uuid",
+            .size = sizeof(::wmoge::Uuid),
         };
 
         inline constexpr ValueDescription value_string{
@@ -90,25 +70,18 @@ namespace wmoge::schema_tools {
             .size = sizeof(::wmoge::i64),
         };
 
-        inline constexpr ValueDescription value_wmoge_asset_tools_IndexReference{
-            .kind   = ValueKind::Struct,
-            .name   = "wmoge.asset_tools.IndexReference",
-            .size   = sizeof(::wmoge::asset_tools::IndexReference),
-            .target = &description_of<::wmoge::asset_tools::IndexReference>,
-        };
-
-        inline constexpr ValueDescription value_array_wmoge_asset_tools_IndexReference{
+        inline constexpr ValueDescription value_array_uuid{
             .kind    = ValueKind::Array,
-            .name    = "array<wmoge.asset_tools.IndexReference>",
-            .size    = sizeof(std::vector<::wmoge::asset_tools::IndexReference>),
-            .element = &value_wmoge_asset_tools_IndexReference,
-            .array   = &array_ops<::wmoge::asset_tools::IndexReference>,
+            .name    = "array<uuid>",
+            .size    = sizeof(std::vector<::wmoge::Uuid>),
+            .element = &value_uuid,
+            .array   = &array_ops<::wmoge::Uuid>,
         };
 
         inline constexpr MemberDescription members_IndexEntry[] = {
             {
                 .name         = "id",
-                .type         = &value_array_u8_16,
+                .type         = &value_uuid,
                 .offset       = offsetof(::wmoge::asset_tools::IndexEntrySource, id),
                 .cooked_field = 8,
             },
@@ -157,7 +130,7 @@ namespace wmoge::schema_tools {
             },
             {
                 .name          = "references",
-                .type          = &value_array_wmoge_asset_tools_IndexReference,
+                .type          = &value_array_uuid,
                 .documentation = " Referenced assets, including those used only by the editor.\n",
                 .offset        = offsetof(::wmoge::asset_tools::IndexEntrySource, references),
                 .cooked_field  = 7,
@@ -190,14 +163,6 @@ namespace wmoge::schema_tools {
 
         inline constexpr Description descriptions[] = {
             {
-                .name          = "wmoge.asset_tools.IndexReference",
-                .kind          = "struct",
-                .documentation = " Asset used by another one.\n",
-                .members       = members_IndexReference,
-                .object        = &object_ops<::wmoge::asset_tools::IndexReference>,
-                .cooked        = &schema::type_of<::wmoge::asset_tools::IndexReference>,
-            },
-            {
                 .name          = "wmoge.asset_tools.IndexEntry",
                 .kind          = "struct",
                 .documentation = " Asset file found by the last scan.\n",
@@ -218,18 +183,13 @@ namespace wmoge::schema_tools {
     } // namespace generated::asset_tools::index_file
 
     template<>
-    inline const Description& description_of<::wmoge::asset_tools::IndexReference>() noexcept {
+    inline const Description& description_of<::wmoge::asset_tools::IndexEntrySource>() noexcept {
         return generated::asset_tools::index_file::descriptions[0];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::asset_tools::IndexEntrySource>() noexcept {
-        return generated::asset_tools::index_file::descriptions[1];
-    }
-
-    template<>
     inline const Description& description_of<::wmoge::asset_tools::IndexFileSource>() noexcept {
-        return generated::asset_tools::index_file::descriptions[2];
+        return generated::asset_tools::index_file::descriptions[1];
     }
 
 } // namespace wmoge::schema_tools

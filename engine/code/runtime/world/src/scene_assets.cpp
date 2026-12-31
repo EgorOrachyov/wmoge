@@ -15,7 +15,6 @@
 #include <wmoge/core/try.hpp>
 #include <wmoge/core/uuid.hpp>
 
-#include <bit>
 #include <cstring>
 #include <memory>
 
@@ -163,7 +162,7 @@ namespace wmoge::world {
             LoadedFile& file   = m_files.get(asset::to_handle<LoadedFile>(load.handle));
             auto*       handle = static_cast<u64*>(file.memory);
             for (const ComponentAsset& entry : m_get_entities(load.description).assets) {
-                const asset::AssetId    id(std::bit_cast<Uuid>(entry.id));
+                const asset::AssetId    id(entry.id);
                 const asset::AssetIndex index = load.system->find(id);
                 const asset::RawHandle  raw   = index == asset::AssetIndex::Invalid
                                                     ? asset::RawHandle{}

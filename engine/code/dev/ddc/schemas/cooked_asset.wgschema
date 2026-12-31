@@ -18,7 +18,7 @@ struct CookedPiece {
 
 /// Reference that cooked data contains.
 struct CookedDependency {
-    id:        array<u8, 16>;
+    id:        uuid;
     /// Hash of the full schema name.
     type:      u64;
     on_demand: bool;
@@ -39,7 +39,7 @@ struct FileHashList {
 
 /// Contents of a `.wgcooked` file with an asset.
 struct CookedAsset {
-    id:           array<u8, 16>;
+    id:           uuid;
     /// Full schema name.
     type:         string;
     /// Description, base part and levels.

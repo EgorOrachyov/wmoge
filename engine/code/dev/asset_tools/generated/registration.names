@@ -10,5 +10,3 @@ wmoge.asset_tools.IndexEntry.source
 wmoge.asset_tools.IndexEntry.type
 wmoge.asset_tools.IndexFile
 wmoge.asset_tools.IndexFile.entries
-wmoge.asset_tools.IndexReference
-wmoge.asset_tools.IndexReference.id

@@ -29,10 +29,6 @@ namespace wmoge::schema {
             },
         };
 
-        constexpr Field element_ManifestAsset_id[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
-        };
-
         extern constexpr Field fields_ManifestAsset[] = {
             // type: string_id
             {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
@@ -44,15 +40,8 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
             // dependency_count: u32
             {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
-            // id: array<u8, 16>
-            {
-                .kind      = Kind::Fixed,
-                .offset    = 24,
-                .size      = 16,
-                .alignment = 1,
-                .count     = 16,
-                .children  = element_ManifestAsset_id,
-            },
+            // id: uuid
+            {.kind = Kind::Value, .offset = 24, .size = 16, .alignment = 1},
         };
 
         extern constexpr Field fields_ManifestDependency[] = {
@@ -184,7 +173,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.asset.ManifestAsset"),
-                .layout    = 0xa54cf4fccf0ab0a3,
+                .layout    = 0xcf1b91b7df30e69d,
                 .size      = 40,
                 .alignment = 8,
                 .fields    = fields_ManifestAsset,
@@ -219,7 +208,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.asset.Manifest"),
-                .layout    = 0x6011dde30ce761ae,
+                .layout    = 0x34bccc58d86f7e23,
                 .size      = 48,
                 .alignment = 4,
                 .fields    = fields_Manifest,

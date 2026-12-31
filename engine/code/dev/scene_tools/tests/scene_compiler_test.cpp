@@ -569,7 +569,7 @@ namespace wmoge::scene_test {
             ASSERT_EQ(region.entities.assets.size(), 2u);
             const auto get_asset = [&](const schema::AssetRef<Model>& reference) {
                 const u64 index = reference.handle().hash();
-                return index ? std::bit_cast<Uuid>(region.entities.assets.at(index - 1).id) : Uuid();
+                return index ? region.entities.assets.at(index - 1).id : Uuid();
             };
             const EntityReader reader(region.entities);
             EXPECT_EQ(get_asset(reader.get<Mesh>(0).mesh), make_id(21).uuid());

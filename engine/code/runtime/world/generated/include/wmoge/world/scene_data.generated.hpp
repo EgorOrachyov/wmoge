@@ -30,10 +30,10 @@ namespace wmoge::world {
 
     /// Asset used by the components.
     struct ComponentAsset {
-        ::wmoge::u64                type{};
-        std::array<::wmoge::u8, 16> id{};
-        bool                        on_demand{};
-        ::wmoge::byte               _padding[7]{};
+        ::wmoge::u64  type{};
+        ::wmoge::Uuid id{};
+        bool          on_demand{};
+        ::wmoge::byte _padding[7]{};
     };
 
     static_assert(sizeof(ComponentAsset) == 32);
