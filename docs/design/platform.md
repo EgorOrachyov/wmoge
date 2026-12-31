@@ -28,12 +28,12 @@
 | File access, directories, mounts and async IO | `io` |
 | File watching | Development modules |
 | Worker threads and scheduling | `jobs` |
-| Device state, dead zones, actions and mapping | `input` |
+| Device state, dead zones, actions and mapping | [`input`](input.md) |
 | Surfaces, swapchains and presentation | [`rhi`](rhi.md#presentation) and its graphics plugins |
 | Argument parsing, entry points and the main loop | `app` or the application |
 | Native heap, virtual memory, debugger and fatal output | [Core](core.md), privately |
 
-Defer clipboard, input method composition, native dialogs, process launching, rumble, exclusive fullscreen and minidumps until a consumer needs them.
+Defer clipboard, input method composition, native dialogs, process launching, exclusive fullscreen and minidumps until a consumer needs them. **Vibration of gamepads needs a patch of GLFW**, which has no function for it. [`input`](input.md#vibration) declares the API without effect.
 
 ## Implementation layout
 
@@ -112,6 +112,7 @@ All operations except `wake_events()` run on the main thread, which is the threa
 | `set_title`, `set_size`, `set_mode`, `set_visible` | Request a change. The result arrives as events |
 | `set_cursor_mode`, `set_cursor_shape` | `Normal`, `Hidden` or `Captured` cursor and standard shapes |
 | `get_native_window(handle)` | Native identifiers for graphics backends |
+| `get_gamepad_info(slot)` | Name and brand of a connected gamepad, for [icons](input.md#devices) |
 | `get_monitors()` | Borrowed monitor descriptions, valid until the next pump |
 | `get_key_name(key, buffer)` | Name under the current keyboard layout, for binding menus |
 | `pump_events()`, `wait_events(timeout)` | Return `Span<const Event>` |

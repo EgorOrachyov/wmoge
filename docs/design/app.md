@@ -118,9 +118,12 @@ A log thread flushes the [Core queue](core.md#formatting-and-logging) about ever
 Result<app::Step> GameLauncher::step() {
     const app::FrameTime time = m_frame_clock.begin_frame();
 
-    const Span<const platform::Event> events = m_window_system->pump_events();
-    handle_window_events(events);
-    m_input->process(events);
+    for (const platform::Event& event : m_window_system->pump_events()) {
+        handle_window_event(event);
+        m_input->process(event, m_ui->process(event)); // The UI can consume events
+    }
+    m_input->update(time);
+    simulation::set_input(m_world, *m_input);
 
     WG_TRY(m_runtime->execute_frame(time));
     if (m_device->is_lost()) {
@@ -133,6 +136,7 @@ Result<app::Step> GameLauncher::step() {
 
 - **Handle events before the frame graph.** [`runtime`](runtime.md) cannot depend on `platform`, and window calls belong to the main thread.
 - A minimized game waits up to 100 ms for events instead of pumping, so it uses little power. Simulation and audio follow the rules of the game.
+- The [input design](input.md#frame) explains the order of UI, input and worlds.
 - Headless programs skip events and input.
 
 ### Frame clock

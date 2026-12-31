@@ -1,6 +1,6 @@
 # Simulation
 
-[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Scripting](scripting.md)
+[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Input](input.md) · [Scripting](scripting.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -15,7 +15,7 @@
 | Physics, animation, audio, input and rendering themselves | Their L3 modules, which [know nothing about ECS](../architecture.md#runtime-layers) |
 | Enemies, doors, weapons, rules of the game | Game code and plugins |
 
-Physics, animation, audio, input and scripting get their own designs. This document fixes only their place in the frame and the contract with game code.
+Physics, animation, audio and scripting get their own designs, and [input](input.md) has one. This document fixes only their place in the frame and the contract with game code.
 
 ## Order of a frame
 
@@ -76,6 +76,15 @@ Several views of one world, such as split screen or a security monitor, need an 
 
 Input reaches a world once per frame, before `logic`. Each press of a button is therefore seen exactly once, regardless of the number of ticks.
 
+The program calls `simulation::set_input(world, input)`, which copies the values of all [actions](input.md#actions) into the world data `WorldInput`. A system of the game turns them into data on the player:
+
+```cpp
+void read_player_input(
+    ecs::Context& context,
+    ecs::Query<ReadWorld<WorldInput>, Write<PlayerInput>, With<Player>> query
+);
+```
+
 ```text
 component PlayerInput {
     move:     Vec2;
@@ -86,11 +95,11 @@ component PlayerInput {
 ```
 
 - **Input is data on the entity of the player.** Logic does not know whether it comes from a device, a test or later the network.
-- The program passes the actions of the `input` module to one world, such as the game but not a preview.
+- Only one world receives input, such as the game but not a preview. In all others, every action is at rest.
+- Tests fill `WorldInput` without any device. Systems never use the `InputSystem` itself.
+- Systems send a message to let the gamepad [vibrate](input.md#vibration).
 - Presses while the world is paused are dropped, so nobody jumps when the game continues.
 - The game defines this component, because actions differ. The one above is an example.
-
-Names of actions and key bindings belong to the input design.
 
 ## Physics
 
@@ -183,8 +192,8 @@ A server would still need networking, sending of marked fields, correction of cl
 | Milestone | Contents |
 | --- | --- |
 | M07 | `Lifetime`, positions of children, `DrawTransform` with interpolation, their groups |
-| M08 | Cameras, meshes, lights, collecting for rendering |
-| M10 | Input, physics, animation, hit shapes, audio, scripts, each after its design |
+| M08 | Cameras, meshes, lights, collecting for rendering, `WorldInput` |
+| M10 | Physics, animation, hit shapes, audio, scripts, each after its design |
 
 ## Decisions
 

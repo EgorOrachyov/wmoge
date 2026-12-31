@@ -72,6 +72,7 @@ night_shift/
 ├── night_shift.wgame             Project descriptor and plugin selection
 ├── config/                       Game settings
 ├── runtime/                      World lists, optional frame and system groups
+├── input/                        Actions and layouts of keys
 ├── sources/                      Original meshes, textures and audio
 ├── assets/                       Scenes, prefabs, materials and script libraries
 ├── shaders/                      Game-specific shaders
@@ -128,7 +129,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
 | L3 | `physics` | Physics contracts | core, di, math, asset |
 | L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
-| L3 | `input` | Input actions and mapping | core, di, math, platform, config |
+| L3 | [`input`](design/input.md) | Input actions, layouts and key bindings | core, di, math, platform, io, schema, serialization, config |
 | L3 | `ui` | In-game UI | core, di, math, asset, input |
 | L3 | [`scripting`](design/scripting.md) | Optional script execution contracts | core, di, schema, asset |
 | L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |

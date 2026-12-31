@@ -14,7 +14,7 @@
 | `settings_store.hpp` | `SettingsStore` service | Saves player options |
 | `config_services.hpp` | — | [Service declaration and registration](di.md#module-integration) |
 
-**Settings are simple named values.** The plugin selection stays in `.wgame`, job graphs in their [YAML files](jobs.md), and larger data in assets. Exclude arrays, nested structs, optional values and references.
+**Settings are simple named values.** The plugin selection stays in `.wgame`, job graphs in their [YAML files](jobs.md), changed keys in the [file of `input`](input.md#file-of-the-player), and larger data in assets. Exclude arrays, nested structs, optional values and references.
 
 ## Defining settings
 

@@ -33,7 +33,7 @@ Keep one authoritative location per decision. Use concise American English, GitH
 | This handbook and [C++ style](coding-style.md) | Design process, layout, language and source conventions |
 | [Architecture](architecture.md) and [Development](development.md) | Engine architecture and, separately, build, validation and CI conventions |
 | [References](references.md) | Shared research, presentations and sources of architectural inspiration |
-| [Build system](design/build-system.md), [Core](design/core.md), [Memory](design/memory.md), [Math](design/math.md), [DI](design/di.md), [Platform](design/platform.md), [IO](design/io.md), [Jobs](design/jobs.md), [Compression](design/compression.md), [Plugins](design/plugin.md), [Schema](design/schema.md), [Serialization](design/serialization.md), [Config](design/config.md), [App](design/app.md), [RHI](design/rhi.md), [RDG](design/rdg.md), [Shaders](design/shaders.md), [Assets](design/asset.md), [ECS](design/ecs.md), [World](design/world.md), [Runtime](design/runtime.md), [Simulation](design/simulation.md), [Saves](design/save.md), [Scripting notes](design/scripting.md) and [Render](design/render.md) with its `render-*` documents | Living subsystem designs under `docs/design/` |
+| [Build system](design/build-system.md), [Core](design/core.md), [Memory](design/memory.md), [Math](design/math.md), [DI](design/di.md), [Platform](design/platform.md), [IO](design/io.md), [Jobs](design/jobs.md), [Compression](design/compression.md), [Plugins](design/plugin.md), [Schema](design/schema.md), [Serialization](design/serialization.md), [Config](design/config.md), [App](design/app.md), [RHI](design/rhi.md), [RDG](design/rdg.md), [Shaders](design/shaders.md), [Assets](design/asset.md), [ECS](design/ecs.md), [World](design/world.md), [Runtime](design/runtime.md), [Simulation](design/simulation.md), [Input](design/input.md), [Saves](design/save.md), [Scripting notes](design/scripting.md) and [Render](design/render.md) with its `render-*` documents | Living subsystem designs under `docs/design/` |
 | [AGENTS.md](../AGENTS.md) | AI development instructions and approval rules |
 
 Group related features in one design. Cover overview, goals, non-goals, requirements, architecture, public API, data structures, ownership and lifetime, thread safety, error handling, performance, dependencies, optional testing notes and references. Omit irrelevant sections. Embed important decisions with status, context, choice, rationale, alternatives and consequences. Avoid standalone records for every decision.
@@ -81,6 +81,7 @@ Use the following optional directories. A content-only game can omit `code/` and
 │       └── CMakeLists.txt
 ├── config/
 ├── runtime/
+├── input/
 ├── sources/
 ├── shaders/
 └── CMakeLists.txt
@@ -91,7 +92,7 @@ Use the following optional directories. A content-only game can omit `code/` and
 - Keep public headers flat by default. Introduce subdirectories when useful and mirror them in `src/`. Private headers live with implementations.
 - Each module has one CMake file and one primary [internal target](design/build-system.md#02-modules-and-validation), e.g. `wmoge_module_core` with alias `wmoge::core`. Optional local test executables use `wmoge_core_tests`.
 - Split modules for meaningful responsibilities, independent reuse or testing, optional features, substantial dependencies, platform implementations or compilation boundaries. Keep the dependency graph acyclic.
-- Keep original external files in `sources/`, engine-native assets in `assets/`, settings in `config/` and [frame and world lists](design/runtime.md#files) in `runtime/`. Place the game's `.wgame` descriptor at its project root. Follow the [asset design](design/asset.md#import-and-editing) for import and editing.
+- Keep original external files in `sources/`, engine-native assets in `assets/`, settings in `config/`, [frame and world lists](design/runtime.md#files) in `runtime/` and [actions and layouts](design/input.md#files) in `input/`. Place the game's `.wgame` descriptor at its project root. Follow the [asset design](design/asset.md#import-and-editing) for import and editing.
 - Keep shader sources and shared CPU/GPU headers in `shaders/` for includes, permutations, reflection and C++ code generation.
 - Commit [portable generated C++](design/build-system.md#07-generated-code-and-retail-isolation) under each owning module's `generated/` directory. Keep build-specific outputs under `build/<preset>/` and project caches, cooked assets, derived data, logs, profiling and temporary files under `.wmoge/`. Ignore these two output trees in Git.
 
