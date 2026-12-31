@@ -58,7 +58,7 @@ A development plugin traces paths in compute shaders. It needs a GPU but no ray 
 4. Mark and fill invalid probes, then store the result.
 5. Capture the [reflection cubemap](render-lighting.md#reflections) of each room.
 
-Baking starts by hand or while packaging. The results are [derived assets](asset.md#derived-assets) of the scene and stream with its regions. The editor marks them as outdated when static objects or lights change.
+Baking starts by hand or while packaging. The results are [derived assets](asset.md#derived-assets) of the scene and stream with its [regions](world.md#loading-regions). The editor marks them as outdated when static objects or lights change.
 
 ## Limits
 

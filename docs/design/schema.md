@@ -71,7 +71,8 @@ This example shows the language. The [render design](render-materials.md) define
 | `string<64>` | Text with a fixed maximum size in bytes, stored in a `FixedString`. Only in [settings](#settings) for now |
 | `array<T>`, `array<T, 4>` | Growable or fixed length |
 | `optional<T>` | Value that may be absent |
-| `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene |
+| `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene, region or prefab file |
+| `object` | Reference to a [persistent object](world.md#persistent-objects) in any file of the scene, stored as its `ObjectId` |
 | Enums, flags and structs | By name. Imported ones may need their namespace |
 
 - A field has a name, a type, an optional default and optional attributes. Without a default, the value is zero, empty or absent.
@@ -90,8 +91,9 @@ The list is fixed. An unknown attribute, or one that does not fit the field type
 | Editor | `name`, `category`, `unit`, `step`, `hidden`, `multiline` |
 | Data | `editor_only`, `on_demand`, `was("OldName")` |
 | Settings | `settings("section")` on a struct, `user` on a field |
+| Saves | `save` on a field of a component or struct, kept in [save games](save.md#marking-fields) |
 
-Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types. `on_demand` marks a reference whose asset is packaged but [not loaded automatically](asset.md#dependency-graph).
+Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types. `save` does not fit `entity` fields. `on_demand` marks a reference whose asset is packaged but [not loaded automatically](asset.md#dependency-graph).
 
 ### Settings
 
@@ -166,6 +168,7 @@ struct MaterialInstanceDesc {
 | --- | --- | --- |
 | Loading table | Type name hash, size, alignment, layout hash, and the position of every string, array and reference | All |
 | Settings table | Section, field names, types, offsets, limits, enum names and `user` marks. Only for settings structs | All |
+| [Save table](save.md#marking-fields) | Name hashes, old names, types and offsets of fields with `save`. Only for types that have any | All |
 | Description | Names, field types with their elements, offsets, defaults, attributes, documentation and operations for objects, growable arrays and optional values | Debug and Development |
 
 Tables are constant data. Each module has one generated function in `registration.generated.cpp` that registers all its schema tables with the `TypeRegistry` during startup. If any table fails, the registry rolls back the entire module. Plugins do this in a [separate step](plugin.md#startup) before settings are read. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
@@ -260,7 +263,7 @@ for (const TextureSlot& slot : desc.textures) {
 
 `AssetRef<T>` always occupies eight bytes. Asset and entity indices start at one, with zero reserved for null. After the listed assets have handles, the loader replaces each index in place, before anyone else sees the block. **This is the only change ever made to a cooked block.** Afterwards it is read-only and can be read from any thread.
 
-The owner of the block keeps its assets alive, not each single reference. An `entity` field works the same way. It is an index within the scene and becomes an entity handle when `world` creates the entities.
+The owner of the block keeps its assets alive, not each single reference. An `entity` field works the same way. It is an index within the file and becomes an entity handle when `world` creates the entities. An `object` field holds the permanent ID, which code looks up with [`find_object`](world.md#object-ids).
 
 ### Collecting references
 
@@ -290,13 +293,13 @@ Components are copied as raw memory in large groups. They have one struct for co
 | Allowed | Not allowed |
 | --- | --- |
 | Numbers, `bool`, math types, enums, flags, `string_id` | `string`, `string<N>` |
-| `ref` and `entity` | `array<T>` of growable length |
+| `ref`, `entity` and `object` | `array<T>` of growable length |
 | Fixed arrays such as `array<f32, 4>`, and `optional` values | `editor_only` fields |
 | Structs that follow the same rules | |
 
 Variable-size data belongs to a **manager** in the [world data](ecs.md#world), and the component stores its ID. For example, an inventory manager owns the items, and the component holds an inventory ID. The manager's own data uses ordinary structs or assets.
 
-IDs assigned at runtime must not be saved, because they mean nothing in the next session. Keep such fields in handwritten components. When a scene has to define the content, let the component reference an asset, such as a starting inventory, from which the manager creates the live data.
+IDs assigned at runtime must not be saved, because they mean nothing in the next session. Keep such fields in handwritten components. A manager whose data belongs in saves writes its own [save section](save.md#sections). When a scene has to define the content, let the component reference an asset, such as a starting inventory, from which the manager creates the live data.
 
 ## Schema compiler
 

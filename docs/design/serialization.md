@@ -23,7 +23,7 @@ The module neither opens files nor allocates. Callers read files through [`io`](
 | Packages, DDC entries, compression | `asset` |
 | Settings files | [`config`](config.md) |
 
-Save games need their own design, because they must survive game updates, unlike cooked data.
+[Save games](save.md) use their own format, because they must survive game updates, unlike cooked data.
 
 ## Cooked files
 

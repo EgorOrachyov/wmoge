@@ -20,7 +20,7 @@ Expose declared plugin components, properties and functions to editors and scrip
 
 The planned custom scripting backend compiles to bytecode offline. Share immutable libraries and constants. Isolate each script's execution state logically in bounded, automatically managed storage. Share VM infrastructure and pool instance state to avoid a heavyweight allocation per script. Support cooperative yield, simulation-time sleep, await, spawn and cancellation. Validate scripts, provide development debugging and prevent unsafe native access. Errors, invalid references and exhausted budgets stop the affected script safely.
 
-**Scripting owns script code and script data.** Both are files of the scripting system. Script data types are defined in the script language, not in schemas, so content-only games and user packages can add their own data without C++. Other systems see scripts and script data as ordinary assets whose content only `scripting` understands. Entities reference them through a built-in component, and a script manager holds live values. The scripting design will define the language, data format, handling of changed data types, saved values and editor support.
+**Scripting owns script code and script data.** Both are files of the scripting system. Script data types are defined in the script language, not in schemas, so content-only games and user packages can add their own data without C++. Other systems see scripts and script data as ordinary assets whose content only `scripting` understands. Entities reference them through a built-in component, and a script manager holds live values. Scripts save [only marked variables](design/scripting.md#saved-variables). The [scripting notes](design/scripting.md) collect all decisions so far. The scripting design will define the language, data format, handling of changed data types and editor support.
 
 ## Repository layout
 
@@ -119,6 +119,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 | [`serialization`](design/serialization.md) | Cooked files, checked byte reader and writer | core, schema |
 | L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, platform, io, schema |
 | L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
+| L2 | [`save`](design/save.md) | Save games, autosaves and their sections | core, di, io, jobs, compression, schema, serialization, config |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | [`ecs`](design/ecs.md) | Registry of components, messages and systems, world definitions, entity storage | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, rhi |
@@ -128,10 +129,10 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
 | L3 | `input` | Input actions and mapping | core, di, math, platform, config |
 | L3 | `ui` | In-game UI | core, di, math, asset, input |
-| L3 | `scripting` | Optional script execution contracts | core, di, schema, asset |
-| L4 Runtime | `world` | Live worlds, regions, scenes and prefab instantiation | core, di, math, ecs, jobs, asset, schema, serialization |
+| L3 | [`scripting`](design/scripting.md) | Optional script execution contracts | core, di, schema, asset |
+| L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |
 | L4 | `runtime` | Frame coordination and generic world execution | core, di, jobs, ecs, world, config |
-| L4 | `simulation` | Built-in ECS components, systems, storage, transform sync, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
+| L4 | `simulation` | Other built-in ECS components, systems, storage, transform hierarchy updates, extraction and script bindings | core, di, math, runtime, world, ecs and participating L3 systems as needed |
 | L4 | [`app`](design/app.md) | Startup, main loop, serious errors and shutdown for all programs | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
@@ -232,14 +233,16 @@ On failure, preserve the original error. Roll back individual acquisitions where
 
 ## Worlds and scenes
 
-`WorldManager` owns multiple live worlds from day one, addressed by `WorldHandle`. Each `world::World` owns an `ecs::World` for entities and components, plus its own clock, pause state, streamed regions and scene instances. Systems keep their state in [world data](design/ecs.md#world), created with each world. Share devices, workers and assets across worlds. Support independent edit, play, preview, baking and headless worlds. Register per-world storage factories for systems and plugins at initialization. Freeze the mapping from typed tags to dense slots for constant-time access without hashing, RTTI or IoC resolution during execution.
+The [world design](design/world.md) defines scenes, regions, prefabs and persistent objects behind these rules.
+
+`WorldManager` owns multiple live worlds from day one, addressed by `WorldHandle`. Each `world::World` owns an `ecs::World` for entities and components, plus its own clock, pause state, one scene and its loaded regions. Systems keep their state in [world data](design/ecs.md#world), created with each world. Share devices, workers and assets across worlds. Support independent edit, play, preview, baking and headless worlds. Register per-world storage factories for systems and plugins at initialization. Freeze the mapping from typed tags to dense slots for constant-time access without hashing, RTTI or IoC resolution during execution.
 
 | Form | Contract |
 | --- | --- |
-| Source | `scene_tools` owns `SceneDocument`. YAML `.wgscene` and `.wgprefab` assets share a flat node list with parent links. Each node has a stable scene-local `u64` ID, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
-| Composition | Nodes hold components or reference prefab assets. Track nested prefab dependencies and reject cycles. Target field overrides by stable node paths. Defer structural overrides. Authoring chunks for large scenes are independent of streaming regions. |
-| Compiled | One compiler serves offline cooking into compressed packages and on-demand editor conversion. Flatten placed prefabs and hierarchy, keeping required transform relationships. Strip editor data. Group directly loadable component arrays by archetype with a compact component ID table mapped from stable schema IDs. Use indices and fixups without pointers or an authoring tree. |
-| Live | `world` integrates compiled entities in batches. Keep lightweight `SceneInstance` records for unloading. Compile independently spawnable prefabs as assets. |
+| Source | `scene_tools` owns `SceneDocument`. YAML `.wgscene`, `.wgregion` and `.wgprefab` assets share a flat node list with parent links. A scene is a whole level and lists its regions. Each node has a stable `u64` ID, unique in its file, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
+| Composition | Nodes hold components or reference prefab assets. Track nested prefab dependencies and reject cycles. Instances override [values only](design/world.md#instances-and-overrides), addressed by stable node paths, never the structure. One region is one file and loads as a unit. |
+| Compiled | One compiler serves offline cooking into compressed packages and on-demand editor conversion. Flatten placed prefabs and the hierarchy of static nodes, keeping parents of moving ones. Strip editor data and the IDs of nodes that are not [persistent](design/world.md#persistent-objects). Group directly loadable component arrays by archetype with a compact component ID table mapped from stable schema IDs. Use indices and fixups without pointers or an authoring tree. |
+| Live | `world` integrates compiled entities in batches. Each region is one entity group and one asset group, loaded [on request](design/world.md#loading-regions). Compile independently spawnable prefabs as assets. |
 
 Edit mode runs transforms and rendering without simulation or game scripts. Keep undo/redo in the source document and map nodes to live entities. Write changed values and components [directly into live entities](design/ecs.md#editing) before the systems of a frame run. Recreate entities only when their prefab changes. Play compiles the current document into a separate world with full simulation.
 
@@ -371,7 +374,7 @@ Specify byte order, widths, padding and alignment. Generate checks for size, fie
 
 - Register generated metadata explicitly at module initialization without static constructors. Validate it and freeze the registry before execution. Identify types by their [full name](design/schema.md#identity-and-changes), stored as a `StringId`. Schemas list old names after a rename. The schema compiler can derive a UUID from the name where one is needed.
 - Keep only required type, layout, component and dependency metadata and the names of settings in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation and scripting reflection initially.
-- Keep authored identifiers stable across moves and renames. Use named fields with explicit rename support. Defer migration functions. Version authored schemas, cooked layouts, processors and packages independently of releases. Never migrate cooked data. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. Design player save compatibility separately.
+- Keep authored identifiers stable across moves and renames. Use named fields with explicit rename support. Defer migration functions. Version authored schemas, cooked layouts, processors and packages independently of releases. Never migrate cooked data. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. [Player saves](design/save.md#compatibility) store fields by name and stay compatible after release.
 - Generate asset dependency lists, compact cooked indices and entity remapping data. Never persist runtime handles. Group world data by component composition where useful, acquire region dependencies in batches, load chunks, resolve references and publish. Separate cooked layouts from live ECS storage where access patterns differ. Keep high-volume components simple, trivially destructible and batch-relocatable without implicit ownership.
 
 ## Content pipeline
@@ -380,9 +383,9 @@ The [asset design](design/asset.md) defines files, cooking, packages and loading
 
 Engine, plugins and games can each own [content](engineering.md#projects-and-modules). Plugins register asset types, development-only importers and processors, and runtime loaders for cooked data.
 
-| Texture | Mesh | Material | VFX | Scene | Prefab |
-| --- | --- | --- | --- | --- | --- |
-| `.wgtexture` | `.wgmesh` | `.wgmaterial` | `.wgvfx` | `.wgscene` | `.wgprefab` |
+| Texture | Mesh | Material | VFX | Scene | Region | Prefab |
+| --- | --- | --- | --- | --- | --- | --- |
+| `.wgtexture` | `.wgmesh` | `.wgmaterial` | `.wgvfx` | `.wgscene` | `.wgregion` | `.wgprefab` |
 
 See [all extensions](design/asset.md#files) and [file conventions](coding-style.md#files).
 

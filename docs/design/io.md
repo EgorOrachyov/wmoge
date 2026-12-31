@@ -30,7 +30,7 @@ Defer memory mapping, unbuffered access, partial asynchronous writes and network
 
 ## Virtual paths
 
-A path names a root and a location inside it, such as `engine:/shaders/sky.hlsl` or `user:/saves/slot_1.sav`. Each root maps to exactly one native folder. There is no search order or overlay. Patches and [user packages](../architecture.md#user-packages) need an explicit mechanism above `io`, such as the [asset manifest](../architecture.md#asset-manifest-and-loading).
+A path names a root and a location inside it, such as `engine:/shaders/sky.hlsl` or `user:/saves/slot_1.wgsave`. Each root maps to exactly one native folder. There is no search order or overlay. Patches and [user packages](../architecture.md#user-packages) need an explicit mechanism above `io`, such as the [asset manifest](../architecture.md#asset-manifest-and-loading).
 
 | Root | Usual location | Access |
 | --- | --- | --- |

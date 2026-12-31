@@ -31,12 +31,13 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | --- | --- |
 | Graphics | `.wgtexture`, `.wgmesh`, `.wgmaterial`, `.wgmatinst` |
 | Effects | `.wgvfx`, `.wgscreenfx`, `.wgflare` |
-| World | `.wgscene`, `.wgprefab` |
+| [World](world.md#scope-and-dependencies) | `.wgscene`, `.wgregion`, `.wgprefab` |
 | Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound`, `.wgfont`, `.wgui` |
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |
 | Project | `.wgame`, `.wgroots`, `.wgplugin` |
 | Delivery | `.wgpak` for packages, `.wgmanifest` for the manifest |
 | Cache | `.wgcooked` for one cooked asset, also used for the [cooked project](app.md#project) |
+| [Saves](save.md#file-format) | `.wgsave`, not an asset |
 | Reserved | `.wgmod` for user packages |
 
 Source files keep their own format. Plugins may add asset types with their own `wg` extension. Report two types with the same extension.
@@ -127,7 +128,7 @@ If the key exists, use the stored result. Otherwise cook and store it with a [re
 | `[on_demand]` | Yes | No, only when requested |
 | `editor_only` | No | No |
 
-Use `[on_demand]` where loading everything at once is wrong, such as a door that leads to the next level. Reject cycles of ordinary references with the full chain. Cycles through `[on_demand]` are allowed.
+Use `[on_demand]` where loading everything at once is wrong, such as the [regions](world.md#loading-regions) of a scene or a door that leads to the next scene. Reject cycles of ordinary references with the full chain. Cycles through `[on_demand]` are allowed.
 
 ### Packages
 
@@ -138,7 +139,7 @@ Use `[on_demand]` where loading everything at once is wrong, such as a door that
 scenes:
   - ui/main_menu.wgscene
   - ui/loading_screen.wgscene
-  - levels/level_1.wgscene
+  - hospital.wgscene
 assets:
   - { name: ui/cursor, path: ui/cursor.wgtexture }
 ```
@@ -260,7 +261,7 @@ public:
 
 ### Lifetime and memory
 
-- **`AssetGroup` retains its assets** and releases them together. Use one per level, streaming region or menu.
+- **`AssetGroup` retains its assets** and releases them together. Use one per scene, [region](world.md#scenes-and-regions) or menu. Each [roaming object](world.md#roaming-objects) also keeps its prefab loaded.
 - A retained asset also retains its ordinary dependencies.
 - Copying a handle or `AssetRef` retains nothing.
 - Released assets stay cached. When the memory budget is exceeded, first unload those released longest ago, then remove levels finer than wanted. If that is not enough, refuse finer levels until memory is free.
@@ -323,7 +324,7 @@ Implement in this order as part of M06.
 | Handles before loading | Descriptions can be completed in the background, and reloading keeps identity. Early access must be checked | Handles after loading force dependencies to load one after another |
 | Dependencies in the manifest | The whole graph is known at once and loads in parallel | Dependencies only in blocks need one read per level of the graph |
 | Records and typed pools | No virtual calls or casts in frequent use. General code works with IDs | A base class is convenient for tools but adds indirection to every access |
-| Groups for lifetime | Matches levels and regions and avoids one counter change per reference | Counted references are automatic but cost work on every copy and hide who keeps an asset |
+| Groups for lifetime | Matches scenes and regions and avoids one counter change per reference | Counted references are automatic but cost work on every copy and hide who keeps an asset |
 | Derived assets with synthetic IDs | Baked data uses normal loading and streaming and stays with its owner | Extra parts of the owner need their own loading path. Real asset files get outdated and clutter projects |
 | Roots decide the contents | Unused assets never ship. A forgotten root is noticed as a missing name | Packaging everything is simple but ships test content |
 | `wg` prefix for all files | Clear ownership, no clash with other programs | Short names such as `.mesh` and `.scene` are used by other engines |

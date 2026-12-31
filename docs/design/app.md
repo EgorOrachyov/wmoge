@@ -23,7 +23,8 @@
 | Frame graph, worlds and simulation time | `runtime`, `world` |
 | Windows and raw events | [`platform`](platform.md#window-system) |
 | Reading `.wgame` and `.wgplugin` as YAML | Development module `project` |
-| Save games and document recovery | Game, editor |
+| Save games | [`save`](save.md) and the game |
+| Document recovery | Editor |
 
 ## Application interface
 

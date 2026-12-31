@@ -197,7 +197,8 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Games, plugins | `night_shift.wgame`, `encounters.wgplugin` |
 | Texture, mesh and material assets | `brick_albedo.wgtexture`, `brick_wall.wgmesh`, `brick_wall.wgmaterial` |
 | VFX and screen effects | `door_sparks.wgvfx`, `night_vision.wgscreenfx` |
-| Scenes and prefabs | `service_hall.wgscene`, `security_door.wgprefab` |
+| Scenes, regions and prefabs | `hospital.wgscene`, `service_hall.wgregion`, `security_door.wgprefab` |
+| Saves | `slot_1.wgsave`, `autosave_1.wgsave` |
 | Package roots | `game.wgroots` |
 
 Use lowercase `snake_case` stems and the listed extensions for native assets under `assets/`. Preserve original formats under `sources/`. The [asset design](design/asset.md#files) lists all extensions, including those of packages.

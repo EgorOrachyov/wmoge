@@ -72,7 +72,7 @@ struct HlodSettings {                         // Part of the scene
 }
 ```
 
-**Areas** come from a regular grid or from regions drawn by hand, which take priority. A coarse cell contains whole cells of the finer level.
+**Areas** come from a regular grid or from regions drawn by hand, which take priority. A coarse cell contains whole cells of the finer level. **An area contains objects of one [region](world.md#scenes-and-regions) only**, so its proxy can replace that region while it is not active.
 
 **Filter.** Bake only what is static, not excluded and uses a supported material. Opaque and cutout materials are supported. **Foliage is never part of HLOD.** Everything else stays a normal instance. The report lists what was skipped and why.
 
@@ -84,7 +84,7 @@ struct HlodSettings {                         // Part of the scene
 
 The results are [derived assets](asset.md#derived-assets) of the scene with synthetic IDs from scene, level and area. They load and stream like any other mesh and texture. Each area is a separate entry in the cache, so moving a house rebuilds only its area and the coarser ones above.
 
-The editor shows full detail and marks outdated HLOD. It builds in the background or when packaging. `world` loads details and proxies, preferably on the same grid.
+The editor shows full detail and marks outdated HLOD. It builds in the background or when packaging. The proxies belong to the scene, so `world` keeps them available while a region is [not active](world.md#loading-regions).
 
 ## Impostors
 

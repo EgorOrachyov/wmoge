@@ -1,6 +1,6 @@
 # ECS
 
-[Architecture](../architecture.md#worlds-and-scenes) · [Jobs](jobs.md#world-graphs) · [Schema](schema.md#components) · [Render](render.md) · [Plugins](plugin.md) · [Memory](memory.md)
+[Architecture](../architecture.md#worlds-and-scenes) · [Jobs](jobs.md#world-graphs) · [World](world.md) · [Schema](schema.md#components) · [Render](render.md) · [Plugins](plugin.md) · [Memory](memory.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -17,8 +17,8 @@
 | Concern | Owner |
 | --- | --- |
 | Running systems on several threads | Adapter in `runtime`, with [`jobs`](jobs.md#world-graphs) |
-| Clock, pause, scenes, regions, permanent object IDs | `world` |
-| Built-in components and systems, transform hierarchy | `simulation` |
+| Clock, pause, scenes, regions, permanent object IDs, `Transform` and `Parent` | [`world`](world.md) |
+| Other built-in components and systems, transform updates | `simulation` |
 | Component layout and editing | [`schema`](schema.md#components) |
 
 `ecs` has no relations between entities, no callbacks on changes and no components with virtual functions or dynamic data. Complex objects belong to a manager in [world data](#world).
@@ -32,7 +32,7 @@
 | Tag | Component without fields, such as `Enemy` |
 | Component types | At most 256 |
 
-**`Entity` is a weak reference.** After the entity is destroyed, `find` returns null and messages to it do nothing. There are no strong references, so nothing keeps an entity alive by accident. References that survive unloading or saving use an `ObjectId`, which `world` resolves.
+**`Entity` is a weak reference.** After the entity is destroyed, `find` returns null and messages to it do nothing. There are no strong references, so nothing keeps an entity alive by accident. References that survive unloading or saving use an [`ObjectId`](world.md#object-ids), which `world` resolves.
 
 ## Storage
 
@@ -131,7 +131,9 @@ commands.destroy(enemy);
 commands.instantiate(crate_prefab, transforms);    // One copy per transform
 ```
 
-Commands are applied in the order of systems and chunks, regardless of the number of threads. A new entity is visible to queries after `sync`.
+Commands are applied in the order of systems and chunks, regardless of the number of threads. A new entity is visible to queries after `sync`. `add` replaces the value of a component that already exists.
+
+A second form of `instantiate` creates one copy and returns its first entity for further commands. Games usually spawn prefabs through [`world::spawn`](world.md#spawning), which adds region and permanent ID.
 
 **Removal.** Some components refer to objects elsewhere, such as a render instance or physics body. If registered with `track_removal`, `sync` keeps their last values in a list. Each reader has its own position in it, so nothing is lost when several ticks run in one frame. Readers declare `Removed<T>` and call `query.each_removed<T>`.
 
@@ -260,7 +262,7 @@ world.commit(batch);                               // Later sync
 - Entities have their final IDs from the start, so references need only one pass. They do not exist for others before `commit`.
 - 10,000 entities with 128 bytes are about 85 chunks. The systems that react to them can cost more, so `world` limits how much it commits per frame.
 - `cancel` returns chunks and entities.
-- **`destroy_group` unloads a region** by releasing its chunks. Move entities that should survive with `set_group`. This never happens automatically.
+- **`destroy_group` unloads a region** by releasing its chunks. Entities that should survive must be in another group. `set_group` moves them and is never called automatically. `world` keeps [roaming objects](world.md#roaming-objects) outside region groups from the start.
 
 Operations on many entities, such as `destroy`, `add`, `remove` and `send`, accept spans and work chunk by chunk.
 
