@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`config` is one small L2 runtime module under `engine/code/runtime/config/`. It holds typed settings, reads them from simple text and saves the options of the player. It depends on `core`, `di`, `io` and `schema`. Public headers live under `include/wmoge/config/` and use namespace `wmoge::config`.
+`config` is one small L2 runtime module under `engine/code/runtime/config/`. It holds typed settings, reads them from simple text and saves the options of the player. It depends on `core`, `di`, `io` and `schema`, and on `platform` for the UTF-8 check. Public headers live under `include/wmoge/config/` and use namespace `wmoge::config`.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Later layers replace individual fields of earlier ones.
 
 Engine and plugins need no default files, because their defaults are in their schemas. All files are optional.
 
-**A bad line never stops the program.** Log it with file and line, and keep the value of the earlier layer. This covers unknown names, invalid or out-of-range values and fields that a layer may not set. An unreadable file counts as empty.
+**A bad line never stops the program.** Log it with file and line, and keep the value of the earlier layer. This covers unknown names, invalid or out-of-range values and fields that a layer may not set. An unreadable file counts as empty. These messages are warnings, which Shipping leaves out like all others.
 
 Shipping reads `game.cfg` as an ordinary file next to the game, so players can see and edit it. It can move into a package later.
 
@@ -125,9 +125,10 @@ Use `Settings` and `SettingsStore` from the main thread after startup.
 - **Write only options that the player changed and that differ from the game's value.** New defaults then still reach every untouched option.
 - Never save values from the command line. An option set there counts as a player change only when the menu changes it again.
 - Write the whole file through asynchronous, [durable replacement](io.md#safe-writes). A crash leaves the old or the new file.
-- `SettingsStore` owns one text buffer sized at startup from the settings table. If `save()` is called during a write, write once more afterwards.
+- `SettingsStore` owns one text buffer sized at startup from the settings table. If `save()` is called during a write, write once more afterwards. Call `update()` once per frame to collect the result and start that second write.
+- Text must survive a line of the file. `store` therefore rejects line breaks and spaces at either end.
 - `shutdown()` waits for a running write and performs an outstanding one.
-- Log a failed save and keep the values for the session. The menu can query the result.
+- Log a failed save and keep the values for the session. The menu can query the result with `get_save_status()`.
 - Lines with unknown names disappear at the next save.
 
 ## Ownership and constraints

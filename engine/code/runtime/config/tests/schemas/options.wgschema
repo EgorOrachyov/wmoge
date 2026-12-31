@@ -1,0 +1,23 @@
+namespace fixture;
+
+enum Quality : i8 { Low = -1, Medium, High = 5 }
+
+struct RenderOptions [settings("render")] {
+    quality: Quality = High [user];
+    vsync: bool = true [user];
+    scale: f32 = 1.0 [range(0.5, 2), user];
+    gamma: f64 = 2.2 [min(0.1), user];
+    max_lights: u32 = 4096;
+    seed: i64 = -1 [user];
+    mask: u64 = 18446744073709551615 [user];
+    level: i8 = 3 [max(100)];
+}
+
+struct WindowOptions [settings("window.main")] {
+    title: string<16> = "Demo";
+    player_name: string<24> = "Player" [max_length(12), user];
+}
+
+struct Plain {
+    value: u32;
+}

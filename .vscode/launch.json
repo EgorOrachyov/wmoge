@@ -126,6 +126,15 @@
             "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_serialization_tools_tests.exe",
             "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE Config tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_config_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
         }
     ],
     "compounds": [
@@ -146,7 +155,8 @@
                 "WMOGE Shader Tools tests (MSVC Debug)",
                 "WMOGE RDG tests (MSVC Debug)",
                 "WMOGE Serialization tests (MSVC Debug)",
-                "WMOGE Serialization tools tests (MSVC Debug)"
+                "WMOGE Serialization tools tests (MSVC Debug)",
+                "WMOGE Config tests (MSVC Debug)"
             ]
         }
     ]

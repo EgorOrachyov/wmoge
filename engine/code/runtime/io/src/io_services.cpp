@@ -21,4 +21,9 @@ namespace wmoge::io {
         registry.bind<AsyncIo>().to_self().with<FileSystem>(async_io_desc.memory_domain).lifecycle(async_io_desc);
     }
 
+    void register_services(di::ServiceRegistry& registry, FileSystem& file_system, const AsyncIoDesc& async_io_desc) {
+        registry.bind<FileSystem>().to_instance(file_system);
+        registry.bind<AsyncIo>().to_self().with<FileSystem>(async_io_desc.memory_domain).lifecycle(async_io_desc);
+    }
+
 } // namespace wmoge::io

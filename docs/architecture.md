@@ -117,7 +117,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L1 | [`rhi`](design/rhi.md) | Device contracts, opaque handles and resource creation via `Desc` structs | core, di |
 | L2 Data and resources | [`schema`](design/schema.md) | Runtime type and layout information | core, di, math |
 | L2 | [`serialization`](design/serialization.md) | Cooked files, checked byte reader and writer | core, schema |
-| L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, io, schema |
+| L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, platform, io, schema |
 | L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | [`ecs`](design/ecs.md) | Registry of components, messages and systems, world definitions, entity storage | core, di |
