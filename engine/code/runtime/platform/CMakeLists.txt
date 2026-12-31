@@ -58,6 +58,7 @@ wmoge_add_module(
         src/event.cpp
         src/event_queue.cpp
         src/event_queue_internal.hpp
+        src/gamepad_internal.hpp
         src/glfw/glfw_internal.hpp
         src/glfw/glfw_keys.cpp
         src/glfw/glfw_window_system.cpp

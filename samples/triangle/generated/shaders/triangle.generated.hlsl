@@ -2,7 +2,7 @@
 #pragma once
 
 struct Params {
-    float aspect_ratio;
+    row_major float4x4 clip_from_world;
 };
 
 [[vk::push_constant]] Params constants;

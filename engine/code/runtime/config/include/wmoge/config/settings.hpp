@@ -17,6 +17,7 @@
 namespace wmoge::config {
 
     class SettingsStore;
+    struct Line;
 
     /** @brief Largest settings file in bytes. Larger ones are ignored. */
     inline constexpr usize MAX_SETTINGS_FILE_SIZE = 1024 * 1024;
@@ -89,7 +90,7 @@ namespace wmoge::config {
         /** @brief Write all options of the player that differ from the game's value. */
         [[nodiscard]] StringView format_player_options(Span<char> destination) const noexcept;
 
-        void apply_line(Layer layer, StringView line, StringView source, u32 line_number) noexcept;
+        void apply_line(Layer layer, const Line& line, StringView source) noexcept;
         [[nodiscard]] Span<const Section> sections() const noexcept;
         [[nodiscard]] const Section* find_section(StringView name) const noexcept;
         [[nodiscard]] byte* get_values(const Section& section, Copy copy) const noexcept;

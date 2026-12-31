@@ -33,6 +33,7 @@ add_subdirectory(engine/code/runtime/platform)
 add_subdirectory(engine/code/runtime/plugin)
 add_subdirectory(engine/code/runtime/io)
 add_subdirectory(engine/code/runtime/config)
+add_subdirectory(engine/code/runtime/input)
 add_subdirectory(engine/code/runtime/jobs)
 add_subdirectory(engine/code/runtime/ecs)
 add_subdirectory(engine/code/runtime/compression)
@@ -51,7 +52,7 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
     add_subdirectory(engine/code/dev/serialization_tools)
     _wmoge_exclude_from_shipping(wmoge_yaml wmoge_module_reflection wmoge_module_serialization_tools
         wmoge_serialization_tools_tests)
-    wmoge_allow_dependencies(project app core ecs io jobs plugin runtime schema schema_tools reflection serialization
+    wmoge_allow_dependencies(project app core ecs input io jobs plugin runtime schema schema_tools reflection serialization
         serialization_tools)
     add_subdirectory(engine/code/dev/project)
     add_subdirectory(tools/plugin_checker)
@@ -124,7 +125,7 @@ if(WG_BUILD_SAMPLES)
         add_subdirectory(samples/streaming)
     endif()
 
-    add_executable(wmoge_exe_sample_triangle samples/triangle/main.cpp)
+    add_executable(wmoge_exe_sample_triangle samples/triangle/camera.cpp samples/triangle/main.cpp)
     set_target_properties(wmoge_exe_sample_triangle PROPERTIES OUTPUT_NAME wmoge_sample_triangle)
     target_include_directories(wmoge_exe_sample_triangle PRIVATE samples/triangle/generated/include)
     target_link_libraries(wmoge_exe_sample_triangle PRIVATE wmoge_compiler)

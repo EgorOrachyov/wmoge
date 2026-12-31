@@ -2,12 +2,16 @@ wmoge_add_module(
     NAME config DOMAIN runtime LAYER 2
     PUBLIC_HEADERS
         include/wmoge/config/config_services.hpp
+        include/wmoge/config/line_reader.hpp
+        include/wmoge/config/player_file.hpp
         include/wmoge/config/settings.hpp
         include/wmoge/config/settings_store.hpp
     PRIVATE_SOURCES
         src/config_services.cpp
         src/log.cpp
         src/log_internal.hpp
+        src/line_reader.cpp
+        src/player_file.cpp
         src/setting_value.cpp
         src/setting_value_internal.hpp
         src/settings.cpp

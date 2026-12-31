@@ -18,8 +18,7 @@ function(wmoge_add_project name directory)
     add_custom_target(wmoge_projects_${name}
         COMMAND ${CMAKE_COMMAND} -E make_directory "${output}/config"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${directory}/config" "${output}/config"
-        COMMAND ${project_cooker} "${directory}/${name}.wgame" "${output}/project.wgcooked"
-            --runtime "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}" "${output}/runtime.wgcooked"
+        COMMAND ${project_cooker} "${directory}/${name}.wgame" "${output}" "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
         DEPENDS ${project_cooker}
         VERBATIM)
     add_dependencies(wmoge_projects_${name} wmoge_runtime_files)

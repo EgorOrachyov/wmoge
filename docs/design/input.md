@@ -56,6 +56,7 @@ The set `debug` is for keys of the game, such as a free camera. The [debug UI](d
 - Opening the inventory pushes its set, and closing it removes the set.
 - A press goes to the highest set that uses it. If a set does not let others work, all actions below are released.
 - **A key held while the sets change counts for a `Button` only after its release.** Otherwise, the E that closes a note would open the door behind it. `Axis` and `Axis2D` work again at once, so the player keeps walking.
+- Toggled buttons of a blocked set are switched off.
 - `input` reports the cursor mode of the highest set that states one. The program applies it to the window.
 
 ## Files
@@ -64,6 +65,7 @@ The set `debug` is for keys of the game, such as a free camera. The [debug UI](d
 | --- | --- |
 | `input/actions.yaml` | Which sets and actions exist |
 | `input/layouts/<name>.yaml` | Which keys trigger them |
+| `input.wgcooked` | Both of them in one file for Shipping, written by `wmoge_project_cooker` |
 | `user:/input.cfg` | [Changes of the player](#file-of-the-player) |
 
 ```yaml
@@ -80,6 +82,10 @@ sets:
     cursor: Visible
     actions:
       - { name: accept, kind: Button, locked: true }
+  - name: debug
+    pass_through: true                # Sets below keep working
+    actions:
+      - { name: fly, kind: Button }
 ```
 
 As with the [lists of worlds](runtime.md#files), the executable supplies a loader. A development module reads YAML, and Shipping reads cooked files. `input` owns the schemas.
@@ -97,6 +103,8 @@ gameplay:
   look:     MouseMotion
   interact: E
   aim:      MouseRight
+  zoom:     { positive: E, negative: Q }     # Two keys for an Axis
+  sprint:   [LeftShift, MouseExtra1]         # Up to two keys
 ```
 
 ```yaml
@@ -115,7 +123,10 @@ gameplay:
 - Names of mouse and stick controls are `MouseLeft`, `MouseMotion`, `MouseWheel`, `LeftStick` and so on. Pressing a stick is `LeftStickPress`. All other names come from [`platform`](platform.md#events).
 - Another kind of device, such as a touchscreen, would be a new value of `device`.
 
-A binding can also state `invert`, `scale` and, for sticks, `dead_zone`.
+A binding can also state `invert`, `scale` and, for sticks and triggers, `dead_zone`. An empty list `[]` removes the keys of the base layout.
+
+- `LeftTrigger` and `RightTrigger` work for an `Axis`, and for a `Button` from half of the way.
+- With a sensitivity of 1, the mouse turns 0.1° per unit and a stick 180° per second.
 
 ## Combinations
 
@@ -174,6 +185,7 @@ Avoid `Tap` and `DoubleTap` on Shift, because pressing it five times opens a sys
 - Keyboard, mouse and gamepads control the same actions of one player.
 - `get_active_device()` returns the device used last, with the brand of a gamepad. The UI uses it to show "E" or a button icon. Small movements of a stick or the mouse do not change it.
 - `get_binding(action)` returns what to show for the active device. For keys, `platform` supplies the letter of the player's own keyboard.
+- One gamepad works at a time. Pressing something on another one switches to it.
 - If the active gamepad disconnects, its actions are released and `was_gamepad_lost()` returns true for one frame, so the game can pause.
 
 ### Vibration
@@ -207,7 +219,7 @@ for (const platform::Event& event : m_window_system->pump_events()) {
     is_consumed = is_consumed || m_ui.process(event);
     m_input.process(event, is_consumed);
 }
-m_input.update(time);
+m_input.update(time.elapsed, platform::Clock::now());
 simulation::set_input(world, m_input);
 WG_TRY(m_runtime.execute_frame(time.elapsed));
 ```
@@ -227,21 +239,21 @@ WG_TRY(m_runtime.execute_frame(time.elapsed));
 ## Changing keys
 
 ```cpp
-input.begin_capture("gameplay.interact"_sid, slot);      // "Press a key..."
+WG_TRY(input.begin_capture("gameplay.interact"_sid, slot));      // "Press a key..."
 
-if (const auto result = input.get_capture_result()) {
-    input.set_binding("gameplay.interact"_sid, slot, result->binding);
+if (const auto& result = input.get_capture_result()) {           // For one frame
+    WG_TRY(input.set_binding("gameplay.interact"_sid, slot, result->binding, input::ConflictRule::Swap));
 }
 input.save_bindings();
 ```
 
 1. While waiting, no action fires. Escape cancels, as do five seconds without a key.
 2. Keys are taken **on release**, so the player can enter `Shift+R`.
-3. The result names an action that already uses the binding. The menu can swap both, replace the other one or cancel.
+3. The result names an action that already uses the binding. `ConflictRule` decides whether to swap both, replace the other one or change nothing.
 4. `locked` actions cannot be changed, so players cannot lock themselves out of the menu.
 5. `reset_bindings(layout)` restores the defaults.
 
-The menu changes keys, not triggers.
+The menu changes keys and buttons, but not triggers, sticks, the mouse or its wheel. A slot is one of the two keys of an action, or a direction in the order up, down, left, right.
 
 ### File of the player
 
@@ -254,7 +266,8 @@ gameplay.aim.mode = Toggle
 
 - The file uses the [line format of settings](config.md#file-format), but is separate, because actions are not fixed fields of a schema.
 - Only changes are written, so new defaults of an update still reach the player.
-- It is written like the [player options](config.md#saving), through durable replacement in the background.
+- Keys are listed in the order of their slots. An empty item means no key.
+- It is written by the same class as the [player options](config.md#saving), `config::PlayerFile`, through durable replacement in the background.
 
 ### Settings
 

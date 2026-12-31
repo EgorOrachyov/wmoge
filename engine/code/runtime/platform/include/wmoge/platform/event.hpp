@@ -222,6 +222,20 @@ namespace wmoge::platform {
         Count,
     };
 
+    /** @brief Decides which icons stand for the buttons. */
+    enum class GamepadBrand : u8 {
+        Generic,
+        Xbox,
+        PlayStation,
+        Nintendo,
+    };
+
+    /** @brief Description of a gamepad. The name is valid until the next pump or wait. */
+    struct GamepadInfo {
+        StringView   name;
+        GamepadBrand brand = GamepadBrand::Generic;
+    };
+
     struct KeyEvent {
         Key                key = Key::Unknown;
         Flags<KeyModifier> modifiers; ///< Held modifiers.

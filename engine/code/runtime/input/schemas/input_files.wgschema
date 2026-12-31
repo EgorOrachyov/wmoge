@@ -1,0 +1,82 @@
+namespace wmoge.input;
+
+enum ActionKind : u8 {
+    /// Pressed, held or released.
+    Button,
+    /// Number, such as the change of the zoom.
+    Axis,
+    /// Direction with a length of at most one.
+    Axis2D,
+    /// Angle turned in a frame.
+    Look,
+}
+
+/// How long a button stays active.
+enum ButtonMode : u8 {
+    /// While the key is held.
+    Hold,
+    /// Until the next press.
+    Toggle,
+}
+
+/// When a key fires its action.
+enum Trigger : u8 { Press, Hold, Tap, DoubleTap }
+
+/// Kind of device that a layout belongs to.
+enum DeviceKind : u8 { KeyboardMouse, Gamepad }
+
+/// Part of an axis that a single key controls. `Axis` uses up for positive and down for negative values.
+enum Direction : u8 { None, Up, Down, Left, Right }
+
+enum InputCursor : u8 { Visible, Hidden, Captured }
+
+struct Action {
+    name: string [required];
+    kind: ActionKind;
+    /// Of buttons. Players can change it.
+    mode: ButtonMode;
+    /// Players cannot change its keys.
+    locked: bool;
+}
+
+struct ActionSet {
+    name: string [required];
+    /// Without a value, the cursor stays as the sets below want it.
+    cursor: optional<InputCursor>;
+    /// Sets below keep working. They receive what this one does not use.
+    pass_through: bool;
+    actions: array<Action>;
+}
+
+/// Contents of `input/actions.yaml`.
+struct ActionsFile {
+    sets: array<ActionSet> [required];
+}
+
+/// One key of an action in a cooked layout.
+struct LayoutBinding {
+    /// Position in the list of all actions.
+    action: u32;
+    /// Internal numbers of the control and of up to two others that must be held.
+    control: u16;
+    held: array<u16, 2>;
+    trigger: Trigger;
+    direction: Direction;
+    invert: bool;
+    scale: f32 = 1.0;
+    /// Negative for the value of the settings.
+    dead_zone: f32 = -1.0;
+}
+
+/// One layout, including everything from the layout it is based on.
+struct Layout {
+    name: string;
+    device: DeviceKind;
+    bindings: array<LayoutBinding>;
+}
+
+/// All input files of a cooked project.
+struct InputData {
+    sets: array<ActionSet>;
+    layouts: array<Layout>;
+}

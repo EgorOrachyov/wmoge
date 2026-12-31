@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include <wmoge/config/line_reader.hpp>
 #include <wmoge/config/settings.hpp>
 
 #include "log_internal.hpp"
@@ -21,17 +22,8 @@ namespace wmoge::config {
 
         constexpr usize VALUE_ALIGNMENT = 8; ///< Largest alignment of a schema type.
 
-        constexpr StringView BYTE_ORDER_MARK = "\xef\xbb\xbf";
-
         [[nodiscard]] constexpr usize get_padded_size(const schema::Type& type) noexcept {
             return (usize{type.size} + VALUE_ALIGNMENT - 1) & ~(VALUE_ALIGNMENT - 1);
-        }
-
-        [[nodiscard]] StringView trim(StringView text) noexcept {
-            constexpr StringView SPACES = " \t";
-            const usize          first  = std::min(text.find_first_not_of(SPACES), text.size());
-            text.remove_prefix(first);
-            return text.substr(0, text.find_last_not_of(SPACES) + 1);
         }
 
         [[nodiscard]] const schema::Setting* find_field(const schema::SettingsTable& table, StringView name) noexcept {
@@ -98,22 +90,9 @@ namespace wmoge::config {
             return;
         }
 
-        if (text.starts_with(BYTE_ORDER_MARK)) {
-            text.remove_prefix(BYTE_ORDER_MARK.size());
-        }
-
-        for (u32 line_number = 1; !text.empty(); ++line_number) {
-            const usize end  = std::min(text.find('\n'), text.size());
-            StringView  line = text.substr(0, end);
-            text.remove_prefix(std::min(end + 1, text.size()));
-            if (line.ends_with('\r')) {
-                line.remove_suffix(1);
-            }
-
-            line = trim(line);
-            if (!line.empty() && !line.starts_with('#')) {
-                apply_line(layer, line, source, line_number);
-            }
+        LineReader reader(text);
+        for (Line line; reader.read(line);) {
+            apply_line(layer, line, source);
         }
     }
 
@@ -128,7 +107,9 @@ namespace wmoge::config {
                 return;
             }
 
-            apply_line(Layer::CommandLine, trim(arguments[i]), "command line", static_cast<u32>(i));
+            Line line   = parse_line(arguments[i]);
+            line.number = static_cast<u32>(i);
+            apply_line(Layer::CommandLine, line, "command line");
         }
     }
 
@@ -221,40 +202,34 @@ namespace wmoge::config {
         return {destination.data(), size};
     }
 
-    void Settings::apply_line(
-        Layer                       layer,
-        StringView                  line,
-        [[maybe_unused]] StringView source,
-        [[maybe_unused]] u32        line_number
-    ) noexcept {
+    void Settings::apply_line(Layer layer, const Line& line, [[maybe_unused]] StringView source) noexcept {
         WG_ASSERT(layer >= m_layer, "Apply the layers in their order");
         m_layer = layer;
 
-        const usize separator = line.find('=');
-        if (separator == StringView::npos) {
-            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: expected section.field = value", source, line_number);
+        if (!line.has_value) {
+            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: expected section.field = value", source, line.number);
             return;
         }
 
-        const StringView       name    = trim(line.substr(0, separator));
-        const StringView       value   = trim(line.substr(separator + 1));
+        const StringView       name    = line.name;
+        const StringView       value   = line.value;
         const usize            dot     = name.rfind('.');
         const Section* const   section = dot == StringView::npos ? nullptr : find_section(name.substr(0, dot));
         const schema::Setting* field   = section ? find_field(*section->type->settings, name.substr(dot + 1)) : nullptr;
         if (!field) {
-            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: unknown setting '{}'", source, line_number, name);
+            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: unknown setting '{}'", source, line.number, name);
             return;
         }
 
         const bool sets_all = layer == Layer::Game || (layer == Layer::CommandLine && WG_ENABLE_NON_RETAIL);
         if (!field->user && !sets_all) {
-            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: '{}' cannot be set here", source, line_number, name);
+            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: '{}' cannot be set here", source, line.number, name);
             return;
         }
 
         byte* const current = get_values(*section, Copy::Current) + field->offset;
         if (!parse_value(*field, value, current)) {
-            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: '{}' is not a valid value of '{}'", source, line_number, value, name);
+            WG_LOG_WARNING(LOG_CONFIG, "{}:{}: '{}' is not a valid value of '{}'", source, line.number, value, name);
             return;
         }
 

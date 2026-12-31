@@ -7,6 +7,7 @@
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/platform/system_paths.hpp>
+#include <wmoge/project/input_loader.hpp>
 #include <wmoge/project/plugin_file.hpp>
 #include <wmoge/project/project_file.hpp>
 #include <wmoge/project/project_loader.hpp>
@@ -318,6 +319,175 @@ namespace wmoge::project {
                   "project:/runtime/worlds/text.yaml"}) {
                 EXPECT_TRUE(m_files.remove_file(path));
             }
+        }
+
+        [[nodiscard]] std::string describe(const input::InputFiles& files) {
+            std::string text;
+            for (const input::ActionSetDesc& set : files.sets) {
+                text += std::string(set.name) + (set.is_pass_through ? "*" : "");
+                text += set.cursor ? "/" + std::to_string(static_cast<int>(*set.cursor)) : "";
+                for (const input::ActionDesc& action : set.actions) {
+                    text += " " + std::string(action.name) + "/" + std::to_string(static_cast<int>(action.kind));
+                    text += action.mode == input::ButtonMode::Toggle ? "t" : "";
+                    text += action.is_locked ? "l" : "";
+                }
+
+                text += "\n";
+            }
+
+            for (const input::LayoutDesc& layout : files.layouts) {
+                text += std::string(layout.name) + (layout.device == input::DeviceKind::Gamepad ? "/pad" : "/keys");
+                for (const input::LayoutBindingDesc& item : layout.bindings) {
+                    const auto keys = input::to_text(item.slot.binding);
+                    text += " " + std::to_string(item.action) + "=" + std::string(keys.view());
+                    text += ":" + std::to_string(static_cast<int>(item.slot.trigger));
+                    text += std::to_string(static_cast<int>(item.slot.direction));
+                    text += item.slot.invert ? "i" : "";
+                    text += item.slot.scale == 1.0f ? "" : std::to_string(static_cast<int>(item.slot.scale));
+                    text += item.slot.dead_zone < 0.0f ? "" : "d";
+                }
+
+                text += "\n";
+            }
+
+            return text;
+        }
+
+        class InputLoaderTest : public ProjectLoaderTest {
+        protected:
+            void SetUp() override {
+                ProjectLoaderTest::SetUp();
+                write(
+                    "project:/input/actions.yaml",
+                    "sets:\n"
+                    "  - name: gameplay\n"
+                    "    cursor: Captured\n"
+                    "    actions:\n"
+                    "      - { name: move, kind: Axis2D }\n"
+                    "      - { name: look, kind: Look }\n"
+                    "      - { name: zoom, kind: Axis }\n"
+                    "      - { name: aim, kind: Button, mode: Toggle }\n"
+                    "      - { name: dodge }\n"
+                    "  - name: debug\n"
+                    "    pass_through: true\n"
+                    "    actions:\n"
+                    "      - { name: fly, locked: true }\n"
+                );
+                write(
+                    "project:/input/layouts/keys.yaml",
+                    "layout: keys\n"
+                    "device: KeyboardMouse\n"
+                    "gameplay:\n"
+                    "  move: { up: W, down: S, left: A, right: D }\n"
+                    "  look: MouseMotion\n"
+                    "  zoom: { positive: E, negative: Shift+E }\n"
+                    "  aim: [MouseRight, { key: Q, trigger: Hold }]\n"
+                    "  dodge: { keys: [W, A, S], trigger: DoubleTap }\n"
+                    "debug:\n"
+                    "  fly: Ctrl+F\n"
+                );
+                write(
+                    "project:/input/layouts/pad.yaml",
+                    "layout: pad\n"
+                    "device: Gamepad\n"
+                    "gameplay:\n"
+                    "  move: LeftStick\n"
+                    "  look: { key: RightStick, scale: 2, invert: true, dead_zone: 0.2 }\n"
+                    "  aim: LeftTrigger\n"
+                );
+                write(
+                    "project:/input/layouts/pad_left.yaml",
+                    "layout: pad_left\nbased_on: pad\ngameplay:\n  move: RightStick\n  look: LeftStick\n  aim: []\n"
+                );
+            }
+
+            SystemAllocator m_allocator{0};
+        };
+
+        TEST_F(InputLoaderTest, ReadsTheSameActionsFromYamlAndCookedFiles) {
+            const std::string expected = "gameplay/2 move/2 look/3 zoom/1 aim/0t dodge/0\n"
+                                         "debug* fly/0l\n"
+                                         "keys/keys 0=W:01 0=S:02 0=A:03 0=D:04 1=MouseMotion:00 2=E:01 2=Shift+E:02 "
+                                         "3=MouseRight:00 3=Q:10 4=W:30 4=A:30 4=S:30 5=Ctrl+F:00\n"
+                                         "pad/pad 0=LeftStick:00 1=RightStick:00i2d 3=LeftTrigger:00\n"
+                                         "pad_left/pad 0=RightStick:00 1=LeftStick:00\n";
+            YamlInputLoader   yaml;
+            const auto        files = yaml.load(m_files, m_allocator);
+            ASSERT_TRUE(files);
+            EXPECT_FALSE(files.value().has_errors);
+            EXPECT_EQ(describe(files.value()), expected);
+
+            std::vector<byte>        file;
+            std::vector<Diagnostics> problems;
+            ASSERT_TRUE(cook_input_files(m_files, file, problems));
+            ASSERT_TRUE(m_files.write_file(input::CookedInputLoader::PATH, file));
+            input::CookedInputLoader cooked;
+            const auto               result = cooked.load(m_files, m_allocator);
+            ASSERT_TRUE(result);
+            EXPECT_EQ(describe(result.value()), expected);
+            file.back() ^= byte{1};
+            ASSERT_TRUE(m_files.write_file(input::CookedInputLoader::PATH, file));
+            EXPECT_EQ(cooked.load(m_files, m_allocator).status(), StatusCode::CorruptData);
+        }
+
+        TEST_F(InputLoaderTest, ReportsAllProblems) {
+            write("project:/input/layouts/loop_a.yaml", "layout: loop_a\nbased_on: loop_b\n");
+            write("project:/input/layouts/loop_b.yaml", "layout: loop_b\nbased_on: loop_a\n");
+            write(
+                "project:/input/layouts/broken.yaml",
+                "layout: other\n"
+                "device: Joystick\n"
+                "driving:\n"
+                "  brake: S\n"
+                "gameplay:\n"
+                "  jump: Space\n"
+                "  move: { up: W, down: Banana }\n"
+                "  look: MouseWheel\n"
+                "  zoom: { up: E, down: Q }\n"
+                "  aim: { trigger: Tap }\n"
+                "  dodge: { key: F, triger: Tap }\n"
+            );
+            std::vector<byte>        file;
+            std::vector<Diagnostics> problems;
+            EXPECT_FALSE(cook_input_files(m_files, file, problems));
+            std::string text;
+            for (const Diagnostics& problem : problems) {
+                text += problem.to_string();
+            }
+
+            for (const char* const part : {
+                     "the layouts are based on each other",
+                     "broken.yaml:1: error: layout: expected 'broken'",
+                     "broken.yaml:2: error: device: expected KeyboardMouse or Gamepad",
+                     "driving: unknown action set",
+                     "broken.yaml:6: error: gameplay.jump: unknown action",
+                     "gameplay.move: 'Banana' is not a key",
+                     "gameplay.look: an action of this kind cannot use 'MouseWheel'",
+                     "gameplay.zoom: only an Axis has 'positive'",
+                     "gameplay.aim: the binding has no key",
+                     "triger",
+                 }) {
+                EXPECT_NE(text.find(part), std::string::npos) << part << "\n" << text;
+            }
+
+            YamlInputLoader yaml;
+            const auto      files = yaml.load(m_files, m_allocator);
+            ASSERT_TRUE(files);
+            EXPECT_TRUE(files.value().has_errors);
+            for (const char* const name : {"loop_a", "loop_b", "broken"}) {
+                EXPECT_TRUE(m_files.remove_file("project:/input/layouts/" + std::string(name) + ".yaml"));
+            }
+
+            // Problems between several actions are found when cooking, too.
+            write(
+                "project:/input/layouts/twice.yaml",
+                "layout: twice\nbased_on: keys\ngameplay:\n  dodge: MouseRight\n"
+            );
+            problems.clear();
+            EXPECT_FALSE(cook_input_files(m_files, file, problems));
+            ASSERT_EQ(problems.size(), 1u);
+            EXPECT_NE(problems[0].to_string().find("'MouseRight' fires both"), std::string::npos);
+            EXPECT_TRUE(m_files.remove_file("project:/input/layouts/twice.yaml"));
         }
 
     } // namespace

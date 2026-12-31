@@ -18,16 +18,16 @@ namespace wmoge::shaders::triangle {
     // Structs
 
     struct Params {
-        f32 aspect_ratio = 0;
+        ::wmoge::Mat4 clip_from_world;
     };
 
-    static_assert(sizeof(Params) == 4);
-    static_assert(offsetof(Params, aspect_ratio) == 0);
+    static_assert(sizeof(Params) == 64);
+    static_assert(offsetof(Params, clip_from_world) == 0);
 
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xc82bad44aae94457;
+    inline constexpr u64 INTERFACE_HASH = 0xf2d5badf9c3c90c7;
 
     inline constexpr shader::PassId TRIANGLE_PASS{
         .shader         = "triangle",

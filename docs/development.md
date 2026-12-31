@@ -34,7 +34,7 @@ Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ
 
 Run `bin/wmoge_sample_windows` to open three windows and print their events. Close them all to exit.
 
-Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Build the target `wmoge_shaders` first. Close the window to exit.
+Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Build the target `wmoge_shaders` first. Move the camera with WASD, Q, E and the mouse, or with the sticks and triggers of a gamepad. Shift or pressing the left stick is faster. Escape, Start or closing the window exits.
 
 `wmoge_rhi_vulkan_tests` runs on the real GPU without a window and fails on any validation message. It skips itself on machines without a suitable GPU. Its shaders are compiled by hand with the command in the `.hlsl` file and committed as `.generated.hpp`.
 
@@ -110,7 +110,7 @@ The [streaming sample](../samples/streaming/main.cpp) cooks a small [scene](desi
 build/windows-msvc-x64-development/bin/wmoge_sample_streaming --project samples/streaming --entities 20000
 ```
 
-Shipping has no YAML parser and needs a [cooked project](design/app.md#project). `wmoge_add_project(<name> <directory>)` declares one. The explicit target `wmoge_projects` writes `project.wgcooked`, `runtime.wgcooked` and a copy of the settings to `bin/projects/<name>/`. The files are the same for all platforms. Build the target in Development and copy the folder, or point `WG_HOST_TOOLS_DIR` of the Shipping build to the `bin` folder of a Development build.
+Shipping has no YAML parser and needs a [cooked project](design/app.md#project). `wmoge_add_project(<name> <directory>)` declares one. The explicit target `wmoge_projects` writes `project.wgcooked`, `runtime.wgcooked`, `input.wgcooked` if there are actions, and a copy of the settings to `bin/projects/<name>/`. The files are the same for all platforms. Build the target in Development and copy the folder, or point `WG_HOST_TOOLS_DIR` of the Shipping build to the `bin` folder of a Development build.
 
 ### Configurations and linkage
 

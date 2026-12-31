@@ -60,6 +60,9 @@ namespace wmoge::platform {
         /** @brief Write the terminated key name under the current layout. Keys without text use their Key name. */
         [[nodiscard]] virtual Result<StringView> get_key_name(Key key, Span<char> buffer) const noexcept = 0;
 
+        /** @brief Describe a connected gamepad. Return NotFound for other slots. */
+        [[nodiscard]] virtual Result<GamepadInfo> get_gamepad_info(u32 slot) const noexcept = 0;
+
         /** @brief Return everything received since the last call. Valid until the next pump or wait. */
         [[nodiscard]] virtual Span<const Event> pump_events() noexcept = 0;
 

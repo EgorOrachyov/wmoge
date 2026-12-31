@@ -1,0 +1,23 @@
+namespace wmoge.project;
+import <input/input_files.wgschema>;
+
+/// Long form of a binding in `input/layouts/<name>.yaml`. The short form is only the text of `key`.
+struct BindingFile {
+    /// Control such as `R` or `Shift+R`.
+    key: string;
+    /// Several keys of a double tap.
+    keys: array<string>;
+    /// Keys of an `Axis2D`.
+    up: string;
+    down: string;
+    left: string;
+    right: string;
+    /// Keys of an `Axis`.
+    positive: string;
+    negative: string;
+    trigger: wmoge.input.Trigger;
+    invert: bool;
+    scale: f32 = 1.0 [range(0.0, 1000.0)];
+    /// Negative for the value of the settings.
+    dead_zone: f32 = -1.0 [range(-1.0, 0.9)];
+}

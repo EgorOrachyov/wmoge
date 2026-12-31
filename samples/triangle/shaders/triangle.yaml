@@ -2,7 +2,7 @@ shader: triangle
 
 structs:
   Params:
-    aspect_ratio: float
+    clip_from_world: float4x4
 
 constants: Params
 
@@ -10,3 +10,4 @@ passes:
   triangle:
     vertex: vertex_main
     pixel: pixel_main
+    state: { cull: none }

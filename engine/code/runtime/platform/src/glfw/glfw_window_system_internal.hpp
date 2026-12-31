@@ -41,6 +41,7 @@ namespace wmoge::platform {
         void set_cursor_shape(WindowHandle window, CursorShape shape) noexcept override;
         Span<const Monitor> get_monitors() noexcept override;
         Result<StringView> get_key_name(Key key, Span<char> buffer) const noexcept override;
+        Result<GamepadInfo> get_gamepad_info(u32 slot) const noexcept override;
         Span<const Event> pump_events() noexcept override;
         Span<const Event> wait_events(Duration timeout) noexcept override;
         void wake_events() noexcept override;

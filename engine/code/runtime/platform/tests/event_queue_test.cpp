@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include "event_queue_internal.hpp"
+#include "gamepad_internal.hpp"
 
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/containers/fixed_pool.hpp>
@@ -140,6 +141,15 @@ namespace wmoge::platform {
             for (u8 i = 0; i < static_cast<u8>(Key::Count); ++i) {
                 EXPECT_EQ(to_string(static_cast<Key>(i)) == "Unknown", i == 0);
             }
+        }
+
+        TEST(PlatformGamepad, FindsTheBrand) {
+            EXPECT_EQ(get_gamepad_brand("78696e70757401000000000000000000"), GamepadBrand::Xbox);
+            EXPECT_EQ(get_gamepad_brand("030000005e040000e002000000000000"), GamepadBrand::Xbox);
+            EXPECT_EQ(get_gamepad_brand("030000004c050000e60c000000000000"), GamepadBrand::PlayStation);
+            EXPECT_EQ(get_gamepad_brand("030000007e0500000920000000000000"), GamepadBrand::Nintendo);
+            EXPECT_EQ(get_gamepad_brand("030000006d0400001dc2000000000000"), GamepadBrand::Generic);
+            EXPECT_EQ(get_gamepad_brand(""), GamepadBrand::Generic);
         }
 
     } // namespace

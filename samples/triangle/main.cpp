@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include "camera.hpp"
+
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
@@ -22,6 +24,7 @@
 #include <wmoge/shader/shader_library.hpp>
 #include <wmoge/triangle/shaders/triangle.generated.hpp>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace {
@@ -66,20 +69,23 @@ namespace {
         return Span<const byte>(bytes);
     }
 
-    /** @brief Draws one triangle into one window. */
+    /** @brief Draws one triangle into one window, seen by a free camera. */
     class TriangleSample {
     public:
         TriangleSample(Allocator& allocator, platform::WindowSystem& window_system, rhi::Device& device) noexcept
             : m_allocator(allocator),
               m_window_system(window_system),
               m_device(device),
-              m_graph(allocator, device) {}
+              m_graph(allocator, device),
+              m_camera(allocator) {}
 
         Status initialize() noexcept {
             WG_TRY(m_graph.initialize());
             const auto window = m_window_system.create_window({.title = "WMOGE triangle", .size = {960, 540}});
             WG_TRY(window.status());
             m_window = window.value();
+            WG_TRY(m_camera.initialize(m_window_system));
+            m_window_system.set_cursor_mode(m_window, m_camera.get_cursor_mode());
 
             const platform::NativeWindow native    = m_window_system.get_native_window(m_window);
             const platform::WindowSize   size      = m_window_system.get_window_state(m_window).framebuffer_size;
@@ -99,8 +105,9 @@ namespace {
             return create_pipeline();
         }
 
-        /** @brief Return the first failure, or Ok after the window has closed. */
+        /** @brief Return the first failure, or Ok when the user leaves. */
         Status run() noexcept {
+            platform::TimePoint last_time = platform::Clock::now();
             for (;;) {
                 const auto events =
                     is_hidden() ? m_window_system.wait_events(std::chrono::seconds(1)) : m_window_system.pump_events();
@@ -110,6 +117,16 @@ namespace {
                     }
 
                     m_is_outdated = m_is_outdated || event.type == platform::EventType::WindowFramebufferResized;
+                    m_camera.process(event);
+                }
+
+                // A long pause must not move the camera far.
+                const platform::TimePoint now     = platform::Clock::now();
+                const platform::Duration  elapsed = std::min<platform::Duration>(now - last_time, MAX_FRAME_TIME);
+                last_time                         = now;
+                m_camera.update(elapsed);
+                if (m_camera.wants_to_exit()) {
+                    return StatusCode::Ok;
                 }
 
                 if (!is_hidden()) {
@@ -243,7 +260,8 @@ namespace {
         void build_graph(rhi::TextureHandle image) noexcept {
             const rhi::SwapchainInfo        info = m_device.get_swapchain_info(m_swapchain);
             const shaders::triangle::Params params{
-                .aspect_ratio = static_cast<f32>(info.width) / static_cast<f32>(info.height)
+                .clip_from_world =
+                    m_camera.get_clip_from_world(static_cast<f32>(info.width) / static_cast<f32>(info.height)),
             };
             m_graph.begin();
             const rdg::TextureRef output = m_graph.import_texture(
@@ -266,10 +284,13 @@ namespace {
         }
 
     private:
+        static constexpr platform::Duration MAX_FRAME_TIME = std::chrono::milliseconds(100);
+
         Allocator&                  m_allocator;
         platform::WindowSystem&     m_window_system;
         rhi::Device&                m_device;
         rdg::RenderGraph            m_graph;
+        Camera                      m_camera;
         platform::WindowHandle      m_window;
         rhi::SwapchainHandle        m_swapchain;
         rhi::GraphicsPipelineHandle m_pipeline;
@@ -301,7 +322,7 @@ namespace {
 
 } // namespace
 
-/** Draws a triangle in a resizable window until it is closed. */
+/** Draws a triangle in a resizable window until it is closed or the user leaves with Escape or Start. */
 int main() {
     platform::install_crash_handler();
 

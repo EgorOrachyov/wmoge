@@ -1,0 +1,18 @@
+namespace wmoge.input;
+
+struct InputSettings [settings("input")] {
+    mouse_sensitivity: f32 = 1.0 [user, range(0.01, 20.0)];
+    stick_sensitivity: f32 = 1.0 [user, range(0.01, 20.0)];
+    /// Looking up needs a movement down.
+    invert_look: bool [user];
+    /// Part of the way that a stick can move without effect.
+    stick_dead_zone: f32 = 0.15 [user, range(0.0, 0.9)];
+    /// Strength of the motors. Has no effect yet.
+    vibration: f32 = 1.0 [user, range(0.0, 1.0)];
+    keyboard_layout: string<64> = "keyboard_default" [user];
+    gamepad_layout: string<64> = "gamepad_default" [user];
+    /// Seconds.
+    hold_time: f32 = 0.4 [range(0.05, 5.0)];
+    /// Longest time between both presses in seconds.
+    double_tap_time: f32 = 0.3 [range(0.05, 2.0)];
+}

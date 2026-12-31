@@ -1,3 +1,16 @@
+wmoge.project.BindingFile
+wmoge.project.BindingFile.dead_zone
+wmoge.project.BindingFile.down
+wmoge.project.BindingFile.invert
+wmoge.project.BindingFile.key
+wmoge.project.BindingFile.keys
+wmoge.project.BindingFile.left
+wmoge.project.BindingFile.negative
+wmoge.project.BindingFile.positive
+wmoge.project.BindingFile.right
+wmoge.project.BindingFile.scale
+wmoge.project.BindingFile.trigger
+wmoge.project.BindingFile.up
 wmoge.project.Platform
 wmoge.project.Platform.Linux
 wmoge.project.Platform.Macos

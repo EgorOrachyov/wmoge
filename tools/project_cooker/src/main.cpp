@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/io/file_system.hpp>
+#include <wmoge/project/input_loader.hpp>
 #include <wmoge/project/project_file.hpp>
 #include <wmoge/project/runtime_loader.hpp>
 
@@ -21,7 +22,7 @@ namespace {
     using namespace wmoge;
     using serialization_tools::Diagnostics;
 
-    [[nodiscard]] bool write_file(const char* path, const std::vector<byte>& file) {
+    [[nodiscard]] bool write_file(const std::filesystem::path& path, const std::vector<byte>& file) {
         std::ofstream output(path, std::ios::binary);
         output.write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
         output.close();
@@ -32,7 +33,7 @@ namespace {
         return static_cast<bool>(output);
     }
 
-    [[nodiscard]] bool cook_project_file(const char* input_path, const char* output_path) {
+    [[nodiscard]] bool cook_project_file(const char* input_path, const std::filesystem::path& output_path) {
         std::ifstream input(input_path, std::ios::binary);
         if (!input) {
             std::cerr << input_path << ": cannot open the file\n";
@@ -63,7 +64,9 @@ namespace {
         return true;
     }
 
-    [[nodiscard]] bool cook_runtime(const char* project_path, const char* engine_folder, const char* output_path) {
+    /** @brief Cook the lists of the runtime and the actions of the player, which a project may lack. */
+    [[nodiscard]] bool
+    cook_yaml_files(const char* project_path, const char* engine_folder, const std::filesystem::path& output) {
         std::filesystem::path folder = std::filesystem::path(project_path).parent_path();
         if (folder.empty()) {
             folder = ".";
@@ -71,39 +74,47 @@ namespace {
 
         io::FileSystem           files;
         std::vector<Diagnostics> problems;
-        std::vector<byte>        file;
+        std::vector<Diagnostics> input_problems;
+        std::vector<byte>        runtime_file;
+        std::vector<byte>        input_file;
         if (!files.initialize({}) || !add_root(files, "project", folder) || !add_root(files, "engine", engine_folder)) {
             return false;
         }
 
-        if (!project::cook_runtime_files(files, file, problems)) {
-            for (const Diagnostics& problem : problems) {
-                std::cerr << problem.to_string();
-            }
-
-            return false;
+        // Report the problems of all files.
+        const bool is_runtime_valid = project::cook_runtime_files(files, runtime_file, problems);
+        const bool is_input_valid   = project::cook_input_files(files, input_file, input_problems);
+        problems.insert(problems.end(), input_problems.begin(), input_problems.end());
+        for (const Diagnostics& problem : problems) {
+            std::cerr << problem.to_string();
         }
 
-        return write_file(output_path, file);
+        if (input_file.empty()) {
+            std::error_code error;
+            std::filesystem::remove(output / "input.wgcooked", error); // Left from an earlier run.
+        }
+
+        return is_runtime_valid && is_input_valid && write_file(output / "runtime.wgcooked", runtime_file)
+               && (input_file.empty() || write_file(output / "input.wgcooked", input_file));
     }
 
 } // namespace
 
 /**
- * Converts a `.wgame` file to the cooked project of Shipping builds. With `--runtime`, also converts the frames and
- * system lists of the project, the engine and its plugins, which are found below the folder of the executables.
+ * Converts a `.wgame` file to the cooked project of Shipping builds. With the folder of the executables, also converts
+ * the frames and system lists of the project, the engine and its plugins, and the actions of the player.
  */
 int main(int argc, char** argv) {
-    const bool has_runtime = argc == 6 && std::string_view(argv[3]) == "--runtime";
-    if (argc != 3 && !has_runtime) {
-        std::cerr << "usage: wmoge_project_cooker FILE OUTPUT [--runtime ENGINE_FOLDER OUTPUT]\n";
+    if (argc != 3 && argc != 4) {
+        std::cerr << "usage: wmoge_project_cooker FILE OUTPUT_FOLDER [ENGINE_FOLDER]\n";
         return 2;
     }
 
-    // Report the problems of both.
-    bool is_ok = cook_project_file(argv[1], argv[2]);
-    if (has_runtime) {
-        is_ok = cook_runtime(argv[1], argv[4], argv[5]) && is_ok;
+    // Report the problems of all files.
+    const std::filesystem::path output = argv[2];
+    bool                        is_ok  = cook_project_file(argv[1], output / "project.wgcooked");
+    if (argc == 4) {
+        is_ok = cook_yaml_files(argv[1], argv[3], output) && is_ok;
     }
 
     return is_ok ? 0 : 1;

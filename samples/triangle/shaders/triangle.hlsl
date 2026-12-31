@@ -10,7 +10,7 @@ Varyings vertex_main(uint vertex : SV_VertexID) {
     const float3 colors[3]    = {float3(1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0)};
 
     Varyings output;
-    output.position = float4(positions[vertex].x / constants.aspect_ratio, positions[vertex].y, 0.0, 1.0);
+    output.position = mul(constants.clip_from_world, float4(positions[vertex], 0.0, 1.0));
     output.color    = colors[vertex];
     return output;
 }

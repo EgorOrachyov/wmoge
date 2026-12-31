@@ -102,7 +102,7 @@ data:
   plugins: [rhi_vulkan, encounters]   # Dependencies are added automatically
 ```
 
-`app` owns this schema, because Shipping reads the cooked form. The tool `wmoge_project_cooker` converts the file, together with the [frame and system lists](runtime.md#files), and leaves out plugins that exist [only for development](plugin.md#development-parts). The [options sample](../development.md#projects) shows both ways.
+`app` owns this schema, because Shipping reads the cooked form. The tool `wmoge_project_cooker` converts the file, together with the [frame and system lists](runtime.md#files) and the [actions of the player](input.md#files), and leaves out plugins that exist [only for development](plugin.md#development-parts). The [options sample](../development.md#projects) shows both ways.
 
 Changing the project or its plugins restarts the program.
 
@@ -122,7 +122,7 @@ Result<app::Step> GameLauncher::step() {
         handle_window_event(event);
         m_input->process(event, m_ui->process(event)); // The UI can consume events
     }
-    m_input->update(time);
+    m_input->update(time.elapsed, platform::Clock::now());
     simulation::set_input(m_world, *m_input);
 
     WG_TRY(m_runtime->execute_frame(time.elapsed));

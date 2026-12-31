@@ -6,6 +6,7 @@
 
 #include "glfw/glfw_window_system_internal.hpp"
 
+#include "gamepad_internal.hpp"
 #include "log_internal.hpp"
 
 #include <wmoge/core/assert.hpp>
@@ -354,6 +355,20 @@ namespace wmoge::platform {
         const int   native_key = to_glfw_key(key);
         const char* name       = native_key != GLFW_KEY_UNKNOWN ? glfwGetKeyName(native_key, 0) : nullptr;
         return try_format_to(buffer, "{}", name != nullptr ? StringView{name} : to_string(key));
+    }
+
+    Result<GamepadInfo> GlfwWindowSystem::get_gamepad_info(u32 slot) const noexcept {
+        verify_main_thread();
+        if (slot >= m_gamepads.size() || !m_gamepads[slot].is_connected) {
+            return Status(StatusCode::NotFound);
+        }
+
+        const char* const name = glfwGetGamepadName(static_cast<int>(slot));
+        const char* const guid = glfwGetJoystickGUID(static_cast<int>(slot));
+        return GamepadInfo{
+            .name  = name ? StringView(name) : StringView(),
+            .brand = get_gamepad_brand(guid ? StringView(guid) : StringView()),
+        };
     }
 
     Span<const Event> GlfwWindowSystem::pump_events() noexcept {
