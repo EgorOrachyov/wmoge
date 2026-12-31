@@ -1,0 +1,77 @@
+namespace fixture;
+
+enum Quality : i8 { Low = -1, Medium, High = 5 }
+flags Usage : u16 { Read, Write, Execute }
+
+asset Texture {
+    size: Vec2u;
+}
+
+asset Mesh {
+    bounds: Vec3;
+}
+
+struct Slot {
+    name: string_id = "slot";
+    texture: ref<Texture> [on_demand];
+    weight: f32 = 1.0 [range(0, 1)];
+}
+
+struct Group [was("Layer")] {
+    title: string;
+    slots: array<Slot>;
+}
+
+struct Options {
+    label: string = "a \\ \"b\"";
+    enabled: bool = true;
+}
+
+asset Document [was("Paper")] {
+    base: ref<Document>;
+    quality: Quality = High;
+    usage: Usage;
+    name: string_id = "document";
+    title: string = "Untitled" [max_length(16)];
+    count: i32 = -3 [range(-10, 10), was("amount")];
+    big: u64 = 18446744073709551615;
+    small: i64 = -9223372036854775808;
+    ratio: f64 = 0.1 [min(0.0)];
+    position: Vec3;
+    offset: Vec2d;
+    tint: Color;
+    key_color: ColorSrgb8;
+    placement: Transform;
+    options: Options;
+    groups: array<Group> [max_length(3)];
+    flags: array<bool>;
+    usages: array<Usage>;
+    names: array<string_id>;
+    texts: array<string>;
+    corners: array<Vec3>;
+    pair: array<ref<Texture>, 2>;
+    maybe_slot: optional<Slot>;
+    maybe_number: optional<i32>;
+    maybe_numbers: array<optional<i32>>;
+    maybe_mesh: optional<ref<Mesh>>;
+    owner: entity;
+    comment: string [editor_only, multiline];
+    preview: ref<Texture> [editor_only];
+}
+
+struct Strict {
+    source: ref<Texture> [required];
+    label: string [required];
+    items: array<u8> [required];
+    mode: optional<Quality> [required];
+}
+
+struct Clash {
+    texture: ref<Texture>;
+    mesh: ref<Mesh>;
+}
+
+struct Settings [settings("fixture")] {
+    title: string<12> = "Demo";
+    level: Quality = Medium;
+}

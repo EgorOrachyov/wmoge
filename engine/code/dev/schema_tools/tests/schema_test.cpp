@@ -309,12 +309,12 @@ namespace wmoge::schema {
                 EXPECT_FALSE(type.members[2].editor_only);
                 EXPECT_TRUE(type.members[7].contains_asset_refs);
                 EXPECT_TRUE(type.members[7].editor_only);
-                EXPECT_EQ(type.members[7].type, "optional<array<ref<sample.Texture>, 2>>");
-                auto ops = type.members[2].array;
+                EXPECT_EQ(type.members[7].type->name, "optional<array<ref<sample.Texture>, 2>>");
+                auto ops = type.members[2].type->array;
                 ASSERT_NE(ops, nullptr);
                 ops->resize(&settings_source.slots, 2);
                 EXPECT_EQ(ops->size(&settings_source.slots), 2u);
-                auto bits = type.members[6].array;
+                auto bits = type.members[6].type->array;
                 ASSERT_NE(bits, nullptr);
                 bits->resize(&settings_source.bits, 2);
                 bits->set_bit(&settings_source.bits, 1, true);

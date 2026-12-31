@@ -55,12 +55,12 @@ namespace wmoge::shader_tools {
 
             [[nodiscard]] const std::string& get_error() const { return m_error; }
 
-            void parse(const YamlNode& node, StateDecl& out_state) {
+            void parse(const yaml::Node& node, StateDecl& out_state) {
                 if (!expect_map(node)) {
                     return;
                 }
 
-                for (const YamlNode& member : node.children) {
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "topology") {
                         read_enum(member, TOPOLOGIES, out_state.topology);
                     } else if (member.key == "fill") {
@@ -82,16 +82,16 @@ namespace wmoge::shader_tools {
             }
 
         private:
-            void fail(const YamlNode& node, const std::string& message) {
+            void fail(const yaml::Node& node, const std::string& message) {
                 if (m_error.empty()) {
                     m_error = make_error(m_file, node.line, message);
                 }
             }
 
-            void fail_unknown(const YamlNode& node) { fail(node, "unknown state '" + node.key + "'"); }
+            void fail_unknown(const yaml::Node& node) { fail(node, "unknown state '" + node.key + "'"); }
 
-            bool expect_map(const YamlNode& node) {
-                if (node.kind != YamlKind::Map) {
+            bool expect_map(const yaml::Node& node) {
+                if (node.kind != yaml::Kind::Map) {
                     fail(node, "expected a map for '" + node.key + "'");
                     return false;
                 }
@@ -100,9 +100,9 @@ namespace wmoge::shader_tools {
             }
 
             template<typename E, usize N>
-            void read_enum(const YamlNode& node, const std::string_view (&names)[N], E& out_value) {
+            void read_enum(const yaml::Node& node, const std::string_view (&names)[N], E& out_value) {
                 const auto found = std::find(std::begin(names), std::end(names), node.value);
-                if (node.kind == YamlKind::Scalar && found != std::end(names)) {
+                if (node.kind == yaml::Kind::Scalar && found != std::end(names)) {
                     out_value = static_cast<E>(found - std::begin(names));
                     return;
                 }
@@ -116,7 +116,7 @@ namespace wmoge::shader_tools {
                 fail(node, "unknown value '" + node.value + "' of '" + node.key + "', expected one of: " + expected);
             }
 
-            void read_bool(const YamlNode& node, bool& out_value) {
+            void read_bool(const yaml::Node& node, bool& out_value) {
                 if (node.value != "true" && node.value != "false") {
                     fail(node, "expected true or false for '" + node.key + "'");
                 }
@@ -124,7 +124,7 @@ namespace wmoge::shader_tools {
                 out_value = node.value == "true";
             }
 
-            void read_number(const YamlNode& node, f32& out_value) {
+            void read_number(const yaml::Node& node, f32& out_value) {
                 char*       end    = nullptr;
                 const float number = std::strtof(node.value.c_str(), &end);
                 if (node.value.empty() || *end != '\0' || !std::isfinite(number)) {
@@ -135,7 +135,7 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief Accept decimal and 0x hexadecimal numbers from 0 to 255. */
-            void read_byte(const YamlNode& node, u8& out_value) {
+            void read_byte(const yaml::Node& node, u8& out_value) {
                 const bool        is_hex = node.value.starts_with("0x");
                 const char* const first  = node.value.data() + (is_hex ? 2 : 0);
                 const char* const last   = node.value.data() + node.value.size();
@@ -146,8 +146,8 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief Reversed depth: nearer surfaces are greater. */
-            void parse_depth(const YamlNode& node, rhi::DepthStencilState& out_state) {
-                if (node.kind == YamlKind::Scalar) {
+            void parse_depth(const yaml::Node& node, rhi::DepthStencilState& out_state) {
+                if (node.kind == yaml::Kind::Scalar) {
                     if (node.value != "disabled" && node.value != "read" && node.value != "write") {
                         fail(node, "expected disabled, read, write or a map for 'depth'");
                     }
@@ -162,7 +162,7 @@ namespace wmoge::shader_tools {
                 }
 
                 out_state.tests_depth = true;
-                for (const YamlNode& member : node.children) {
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "write") {
                         read_bool(member, out_state.writes_depth);
                     } else if (member.key == "compare") {
@@ -173,12 +173,12 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_depth_bias(const YamlNode& node, rhi::DepthBias& out_bias) {
+            void parse_depth_bias(const yaml::Node& node, rhi::DepthBias& out_bias) {
                 if (!expect_map(node)) {
                     return;
                 }
 
-                for (const YamlNode& member : node.children) {
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "constant") {
                         read_number(member, out_bias.constant);
                     } else if (member.key == "slope") {
@@ -191,13 +191,13 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_stencil(const YamlNode& node, rhi::DepthStencilState& out_state) {
+            void parse_stencil(const yaml::Node& node, rhi::DepthStencilState& out_state) {
                 if (!expect_map(node)) {
                     return;
                 }
 
                 out_state.tests_stencil = true;
-                for (const YamlNode& member : node.children) {
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "read_mask") {
                         read_byte(member, out_state.stencil_read_mask);
                     } else if (member.key == "write_mask") {
@@ -214,12 +214,12 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_stencil_face(const YamlNode& node, rhi::StencilFaceState& out_face) {
+            void parse_stencil_face(const yaml::Node& node, rhi::StencilFaceState& out_face) {
                 if (!expect_map(node)) {
                     return;
                 }
 
-                for (const YamlNode& member : node.children) {
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "fail") {
                         read_enum(member, STENCIL_OPS, out_face.fail);
                     } else if (member.key == "depth_fail") {
@@ -235,8 +235,8 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief One value applies to all color targets. A list has one element per target. */
-            void parse_blend(const YamlNode& node, std::vector<rhi::ColorTargetDesc>& out_targets) {
-                if (node.kind != YamlKind::List) {
+            void parse_blend(const yaml::Node& node, std::vector<rhi::ColorTargetDesc>& out_targets) {
+                if (node.kind != yaml::Kind::List) {
                     parse_blend_target(node, out_targets.front());
                     return;
                 }
@@ -252,8 +252,8 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_blend_target(const YamlNode& node, rhi::ColorTargetDesc& out_target) {
-                if (node.kind == YamlKind::Scalar) {
+            void parse_blend_target(const yaml::Node& node, rhi::ColorTargetDesc& out_target) {
+                if (node.kind == yaml::Kind::Scalar) {
                     parse_blend_mode(node, out_target.blend);
                     return;
                 }
@@ -264,11 +264,11 @@ namespace wmoge::shader_tools {
 
                 // Factors refine the mode, wherever it appears in the map.
                 rhi::BlendState& blend = out_target.blend;
-                if (const YamlNode* const mode = node.find("mode")) {
+                if (const yaml::Node* const mode = node.find("mode")) {
                     parse_blend_mode(*mode, blend);
                 }
 
-                for (const YamlNode& member : node.children) {
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "mode") {
                         continue;
                     }
@@ -297,7 +297,7 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_blend_mode(const YamlNode& node, rhi::BlendState& out_blend) {
+            void parse_blend_mode(const yaml::Node& node, rhi::BlendState& out_blend) {
                 using rhi::BlendFactor;
                 if (node.value == "opaque") {
                     out_blend = {};
@@ -340,7 +340,7 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief Any combination of the letters r, g, b and a, or none. */
-            void parse_write_mask(const YamlNode& node, Flags<rhi::ColorMask>& out_mask) {
+            void parse_write_mask(const yaml::Node& node, Flags<rhi::ColorMask>& out_mask) {
                 out_mask = {};
                 if (node.value == "none") {
                     return;
@@ -369,7 +369,7 @@ namespace wmoge::shader_tools {
 
     } // namespace
 
-    std::string parse_state(const std::string& file, const YamlNode& node, StateDecl& out_state) {
+    std::string parse_state(const std::string& file, const yaml::Node& node, StateDecl& out_state) {
         StateParser parser(file);
         parser.parse(node, out_state);
         return parser.get_error();

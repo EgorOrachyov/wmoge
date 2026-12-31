@@ -6,11 +6,10 @@
 
 #pragma once
 
-#include "yaml_internal.hpp"
-
 #include <wmoge/core/types.hpp>
 #include <wmoge/rhi/pipeline.hpp>
 #include <wmoge/rhi/shader.hpp>
+#include <wmoge/yaml/yaml.hpp>
 
 #include <array>
 #include <filesystem>
@@ -111,7 +110,7 @@ namespace wmoge::shader_tools {
     load_declarations(const std::vector<std::filesystem::path>& inputs, ShaderSet& out_shaders);
 
     /** @brief Parse a render state. Return an empty diagnostic on success. */
-    [[nodiscard]] std::string parse_state(const std::string& file, const YamlNode& node, StateDecl& out_state);
+    [[nodiscard]] std::string parse_state(const std::string& file, const yaml::Node& node, StateDecl& out_state);
 
     /** @brief Format a diagnostic that editors can open. */
     [[nodiscard]] std::string make_error(const std::string& file, u32 line, const std::string& message);

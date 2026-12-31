@@ -59,7 +59,7 @@ List every file, including imported schemas. For example, `schemas/render/types.
 
 Imports generate matching includes in both headers. Keep imports acyclic. The runtime module helper compiles each generated source and one `src/registration.generated.cpp`. Call `wmoge::schema::register_graphics(registry)` once during startup and freeze the registry after all modules register. The module-wide `registration.names` tracks renames. Remove obsolete outputs when renaming or deleting schemas. The check target reports stale, missing and extra files.
 
-For [assets](design/schema.md#assets), open the generated description with `schema::open_block<TextureDesc>`. Keep `Texture` available for the runtime class. The editable header provides `TextureSource` as an alias of `TextureDesc` when their layouts are identical. A reference stores a typed UUID in the editor and exposes `Handle<Texture>` through `handle()` after loading.
+For [assets](design/schema.md#assets), open the generated description with `schema::open_block<TextureDesc>`. Keep `Texture` available for the runtime class. The editable header provides `TextureSource` as an alias of `TextureDesc` when their layouts are identical, and the description through `schema_tools::description_of<TextureSource>()`. A reference stores a typed UUID in the editor and exposes `Handle<Texture>` through `handle()` after loading.
 
 For VS Code highlighting, copy [the extension directory](../tools/schema_compiler/vscode) to your local extensions folder and reload VS Code.
 

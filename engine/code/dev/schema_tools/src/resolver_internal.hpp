@@ -298,6 +298,7 @@ namespace wmoge::schema_tools::detail {
                     s.alignment = 8;
                 } else if (n == "string_id") {
                     s.cooked    = "::wmoge::StringId";
+                    s.source    = "std::string";
                     s.alignment = 8;
                 } else {
                     s.kind      = "Array";

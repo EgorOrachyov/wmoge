@@ -1,15 +1,3 @@
-# rapidyaml reports errors only through exceptions, so its adapter is compiled with them and catches all of them.
-add_library(wmoge_shader_tools_yaml STATIC src/yaml.cpp src/yaml_internal.hpp)
-add_library(wmoge::deps::shader_tools_yaml ALIAS wmoge_shader_tools_yaml)
-target_compile_features(wmoge_shader_tools_yaml PRIVATE cxx_std_20)
-target_include_directories(wmoge_shader_tools_yaml PRIVATE ../../runtime/core/include)
-target_link_libraries(wmoge_shader_tools_yaml PRIVATE wmoge::deps::rapidyaml)
-if(MSVC)
-    target_compile_options(wmoge_shader_tools_yaml PRIVATE /W4 /utf-8 ${_wmoge_vendor_exception_flag})
-else()
-    target_compile_options(wmoge_shader_tools_yaml PRIVATE -Wall -Wextra)
-endif()
-
 wmoge_add_module(
     NAME shader_tools DOMAIN dev
     PUBLIC_HEADERS include/wmoge/shader_tools/compiler.hpp
@@ -31,7 +19,7 @@ wmoge_add_module(
         src/spirv_internal.hpp
     PUBLIC_DEPS core
     PRIVATE_DEPS platform rhi shader
-    PRIVATE_EXTERNAL_DEPS dxc shader_tools_yaml
+    PRIVATE_EXTERNAL_DEPS dxc yaml
 )
 
 if(WG_BUILD_TESTS)

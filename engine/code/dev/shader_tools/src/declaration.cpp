@@ -117,17 +117,17 @@ namespace wmoge::shader_tools {
                   m_shader(shader),
                   m_file(to_utf8(shader.path)) {}
 
-            [[nodiscard]] std::string parse(const YamlNode& root) {
+            [[nodiscard]] std::string parse(const yaml::Node& root) {
                 static constexpr std::string_view SECTIONS[] =
                     {"shader", "include", "structs", "constants", "bindings", "options", "passes"};
-                for (const YamlNode& section : root.children) {
+                for (const yaml::Node& section : root.children) {
                     if (std::find(std::begin(SECTIONS), std::end(SECTIONS), section.key) == std::end(SECTIONS)) {
                         fail(section, "unknown section '" + section.key + "'");
                     }
                 }
 
                 const auto visit = [&](std::string_view name, auto method) {
-                    if (const YamlNode* const node = root.find(name); node != nullptr && m_error.empty()) {
+                    if (const yaml::Node* const node = root.find(name); node != nullptr && m_error.empty()) {
                         (this->*method)(*node);
                     }
                 };
@@ -145,13 +145,13 @@ namespace wmoge::shader_tools {
             }
 
         private:
-            void fail(const YamlNode& node, const std::string& message) {
+            void fail(const yaml::Node& node, const std::string& message) {
                 if (m_error.empty()) {
                     m_error = make_error(m_file, node.line, message);
                 }
             }
 
-            bool expect(const YamlNode& node, YamlKind kind) {
+            bool expect(const yaml::Node& node, yaml::Kind kind) {
                 if (node.kind != kind) {
                     const char* const names[] = {"a value", "a list", "a map"};
                     fail(node, "expected " + std::string(names[static_cast<usize>(kind)]) + " for '" + node.key + "'");
@@ -162,7 +162,7 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief Check a new global name of the generated files. */
-            bool add_name(const YamlNode& node, const std::string& name) {
+            bool add_name(const yaml::Node& node, const std::string& name) {
                 if (!is_identifier(name)) {
                     fail(node, "'" + name + "' is not a valid name");
                 } else if (find_value_type(name) != nullptr || !m_names.insert(name).second) {
@@ -172,12 +172,12 @@ namespace wmoge::shader_tools {
                 return m_error.empty();
             }
 
-            void parse_includes(const YamlNode& node) {
-                if (!expect(node, YamlKind::List)) {
+            void parse_includes(const yaml::Node& node) {
+                if (!expect(node, yaml::Kind::List)) {
                     return;
                 }
 
-                for (const YamlNode& child : node.children) {
+                for (const yaml::Node& child : node.children) {
                     const auto included = m_loaded.find(from_utf8(child.value).stem().string());
                     if (included == m_loaded.end()) {
                         fail(child, "missing include " + child.value);
@@ -197,7 +197,7 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief Two paths to the same included file are fine. Different structs of one name are not. */
-            void add_included_structs(const YamlNode& node, const ShaderDecl& shader) {
+            void add_included_structs(const yaml::Node& node, const ShaderDecl& shader) {
                 if (!m_included.insert(shader.name).second) {
                     return;
                 }
@@ -213,18 +213,18 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_structs(const YamlNode& node) {
-                if (!expect(node, YamlKind::Map)) {
+            void parse_structs(const yaml::Node& node) {
+                if (!expect(node, yaml::Kind::Map)) {
                     return;
                 }
 
                 m_shader.structs.reserve(node.children.size()); // The map below points to the elements.
-                for (const YamlNode& child : node.children) {
+                for (const yaml::Node& child : node.children) {
                     if (child.key == "Options" || child.key == "Set1" || child.key == "Set2") {
                         fail(child, "the name '" + child.key + "' is reserved");
                     }
 
-                    if (!add_name(child, child.key) || !expect(child, YamlKind::Map)) {
+                    if (!add_name(child, child.key) || !expect(child, yaml::Kind::Map)) {
                         return;
                     }
 
@@ -236,14 +236,14 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_members(const YamlNode& node, StructDecl& out_decl) {
+            void parse_members(const yaml::Node& node, StructDecl& out_decl) {
                 if (node.children.empty()) {
                     fail(node, "struct '" + node.key + "' is empty");
                 }
 
                 u64 size = 0;
-                for (const YamlNode& child : node.children) {
-                    if (!expect(child, YamlKind::Scalar)) {
+                for (const yaml::Node& child : node.children) {
+                    if (!expect(child, yaml::Kind::Scalar)) {
                         return;
                     }
 
@@ -294,7 +294,7 @@ namespace wmoge::shader_tools {
                 return found != m_structs.end() ? found->second->size : 0;
             }
 
-            void parse_constants(const YamlNode& node) {
+            void parse_constants(const yaml::Node& node) {
                 const auto found = m_structs.find(node.value);
                 if (found == m_structs.end()) {
                     fail(node, "unknown struct '" + node.value + "'");
@@ -310,17 +310,17 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_bindings(const YamlNode& node) {
-                if (!expect(node, YamlKind::Map)) {
+            void parse_bindings(const yaml::Node& node) {
+                if (!expect(node, yaml::Kind::Map)) {
                     return;
                 }
 
-                for (const YamlNode& set : node.children) {
+                for (const yaml::Node& set : node.children) {
                     if (set.key != "set1" && set.key != "set2") {
                         fail(set, "expected set1 or set2. The device owns set 0");
                     }
 
-                    if (!expect(set, YamlKind::Map)) {
+                    if (!expect(set, yaml::Kind::Map)) {
                         return;
                     }
 
@@ -340,7 +340,7 @@ namespace wmoge::shader_tools {
                 );
             }
 
-            void parse_binding(const YamlNode& node, u32 set, u32 slot) {
+            void parse_binding(const yaml::Node& node, u32 set, u32 slot) {
                 if (!add_name(node, node.key)) {
                     return;
                 }
@@ -348,8 +348,8 @@ namespace wmoge::shader_tools {
                 BindingDecl decl;
                 decl.name = node.key;
                 decl.type = node.value;
-                if (node.kind == YamlKind::Map) {
-                    for (const YamlNode& member : node.children) {
+                if (node.kind == yaml::Kind::Map) {
+                    for (const yaml::Node& member : node.children) {
                         if (member.key == "type") {
                             decl.type = member.value;
                         } else if (member.key == "format") {
@@ -395,7 +395,7 @@ namespace wmoge::shader_tools {
                 m_shader.bindings.push_back(std::move(decl));
             }
 
-            void check_element(const YamlNode& node, const std::string& type, usize bracket, bool takes_structs) {
+            void check_element(const yaml::Node& node, const std::string& type, usize bracket, bool takes_structs) {
                 const std::string element   = type.substr(bracket + 1, type.size() - bracket - 2);
                 const bool        is_struct = m_structs.contains(element);
                 const bool        is_vector = find_value_type(element) != nullptr && !element.ends_with("Index")
@@ -405,13 +405,13 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_options(const YamlNode& node) {
-                if (!expect(node, YamlKind::Map)) {
+            void parse_options(const yaml::Node& node) {
+                if (!expect(node, yaml::Kind::Map)) {
                     return;
                 }
 
                 std::set<std::string> cpp_names;
-                for (const YamlNode& child : node.children) {
+                for (const yaml::Node& child : node.children) {
                     if (!add_name(child, child.key)) {
                         return;
                     }
@@ -422,14 +422,14 @@ namespace wmoge::shader_tools {
                     }
 
                     OptionDecl option{.name = child.key, .values = {}};
-                    if (child.kind == YamlKind::List) {
+                    if (child.kind == yaml::Kind::List) {
                         // The name of the C++ enum must not hide a struct.
                         if (const std::string type = to_pascal(child.key); type != child.key) {
                             add_name(child, type);
                         }
 
                         std::set<std::string> values;
-                        for (const YamlNode& value : child.children) {
+                        for (const yaml::Node& value : child.children) {
                             if (!is_identifier(value.value) || !values.insert(to_pascal(value.value)).second) {
                                 fail(value, "'" + value.value + "' is not a valid or new name");
                             }
@@ -448,18 +448,18 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_passes(const YamlNode& node) {
-                if (!expect(node, YamlKind::Map)) {
+            void parse_passes(const yaml::Node& node) {
+                if (!expect(node, yaml::Kind::Map)) {
                     return;
                 }
 
                 std::set<std::string> cpp_names;
-                for (const YamlNode& child : node.children) {
+                for (const yaml::Node& child : node.children) {
                     if (!is_identifier(child.key) || !cpp_names.insert(to_lower(child.key)).second) {
                         fail(child, "'" + child.key + "' is not a valid or new name");
                     }
 
-                    if (!expect(child, YamlKind::Map)) {
+                    if (!expect(child, yaml::Kind::Map)) {
                         return;
                     }
 
@@ -471,10 +471,10 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_pass(const YamlNode& node, PassDecl& out_pass) {
-                u32             max_variants = DEFAULT_MAX_VARIANTS;
-                const YamlNode* exclusions   = nullptr;
-                for (const YamlNode& member : node.children) {
+            void parse_pass(const yaml::Node& node, PassDecl& out_pass) {
+                u32               max_variants = DEFAULT_MAX_VARIANTS;
+                const yaml::Node* exclusions   = nullptr;
+                for (const yaml::Node& member : node.children) {
                     if (member.key == "vertex") {
                         add_stage(member, rhi::ShaderStage::Vertex, out_pass);
                     } else if (member.key == "mesh") {
@@ -510,7 +510,7 @@ namespace wmoge::shader_tools {
                 select_variants(node, exclusions, max_variants, out_pass);
             }
 
-            void add_stage(const YamlNode& node, rhi::ShaderStage stage, PassDecl& out_pass) {
+            void add_stage(const yaml::Node& node, rhi::ShaderStage stage, PassDecl& out_pass) {
                 if (!is_identifier(node.value)) {
                     fail(node, "'" + node.value + "' is not a valid entry point");
                 }
@@ -518,7 +518,7 @@ namespace wmoge::shader_tools {
                 out_pass.stages.push_back({.stage = stage, .entry_point = node.value});
             }
 
-            void check_stages(const YamlNode& node, PassDecl& out_pass) {
+            void check_stages(const yaml::Node& node, PassDecl& out_pass) {
                 Flags<rhi::ShaderStage> stages;
                 for (const StageDecl& decl : out_pass.stages) {
                     stages |= decl.stage;
@@ -539,7 +539,7 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void parse_pass_state(const YamlNode& node, const std::string& name, PassDecl& out_pass) {
+            void parse_pass_state(const yaml::Node& node, const std::string& name, PassDecl& out_pass) {
                 if (name.empty() && !out_pass.states.empty()) {
                     fail(node, "a pass has either 'state' or 'states'");
                 }
@@ -553,8 +553,8 @@ namespace wmoge::shader_tools {
                 out_pass.states.push_back(std::move(state));
             }
 
-            void parse_pass_states(const YamlNode& node, PassDecl& out_pass) {
-                if (!expect(node, YamlKind::Map)) {
+            void parse_pass_states(const yaml::Node& node, PassDecl& out_pass) {
+                if (!expect(node, yaml::Kind::Map)) {
                     return;
                 }
 
@@ -562,7 +562,7 @@ namespace wmoge::shader_tools {
                     fail(node, "a pass has either 'state' or at least one named state in 'states'");
                 }
 
-                for (const YamlNode& child : node.children) {
+                for (const yaml::Node& child : node.children) {
                     if (!is_identifier(child.key)) {
                         fail(child, "'" + child.key + "' is not a valid name");
                     }
@@ -580,12 +580,12 @@ namespace wmoge::shader_tools {
                 return index;
             }
 
-            void parse_pass_options(const YamlNode& node, PassDecl& out_pass) {
-                if (!expect(node, YamlKind::List)) {
+            void parse_pass_options(const yaml::Node& node, PassDecl& out_pass) {
+                if (!expect(node, yaml::Kind::List)) {
                     return;
                 }
 
-                for (const YamlNode& child : node.children) {
+                for (const yaml::Node& child : node.children) {
                     const usize option = find_option(child.value);
                     if (option == m_shader.options.size()) {
                         fail(child, "unknown option '" + child.value + "'");
@@ -598,8 +598,12 @@ namespace wmoge::shader_tools {
                 }
             }
 
-            void
-            select_variants(const YamlNode& node, const YamlNode* exclusions, u32 max_variants, PassDecl& out_pass) {
+            void select_variants(
+                const yaml::Node& node,
+                const yaml::Node* exclusions,
+                u32               max_variants,
+                PassDecl&         out_pass
+            ) {
                 if (!m_error.empty()) {
                     return;
                 }
@@ -631,18 +635,18 @@ namespace wmoge::shader_tools {
             }
 
             /** @brief Each map names option values. Variants that match all of them are not compiled. */
-            void exclude_variants(const YamlNode& node, PassDecl& out_pass) {
-                if (!expect(node, YamlKind::List)) {
+            void exclude_variants(const yaml::Node& node, PassDecl& out_pass) {
+                if (!expect(node, yaml::Kind::List)) {
                     return;
                 }
 
-                for (const YamlNode& rule : node.children) {
-                    if (!expect(rule, YamlKind::Map)) {
+                for (const yaml::Node& rule : node.children) {
+                    if (!expect(rule, yaml::Kind::Map)) {
                         return;
                     }
 
                     std::vector<std::pair<usize, u32>> values;
-                    for (const YamlNode& member : rule.children) {
+                    for (const yaml::Node& member : rule.children) {
                         const usize option = find_option(member.key);
                         if (std::find(out_pass.options.begin(), out_pass.options.end(), option)
                             == out_pass.options.end()) {
@@ -754,9 +758,9 @@ namespace wmoge::shader_tools {
                     return file + ": error: cannot open the declaration";
                 }
 
-                YamlNode root;
-                if (std::string error = parse_yaml(file, text, root); !error.empty()) {
-                    return error;
+                yaml::Node root;
+                if (const yaml::Error error = yaml::parse(file, text, root); !error.message.empty()) {
+                    return make_error(file, error.line, error.message);
                 }
 
                 if (std::string error = load_includes(file, root); !error.empty()) {
@@ -764,8 +768,8 @@ namespace wmoge::shader_tools {
                 }
 
                 ShaderDecl shader;
-                shader.path                = from_utf8(file);
-                const YamlNode* const name = root.find("shader");
+                shader.path                  = from_utf8(file);
+                const yaml::Node* const name = root.find("shader");
                 if (name == nullptr || !is_identifier(name->value) || shader.path.stem() != name->value) {
                     return make_error(file, name != nullptr ? name->line : 1, "'shader' must be the name of the file");
                 }
@@ -783,13 +787,13 @@ namespace wmoge::shader_tools {
                 return {};
             }
 
-            [[nodiscard]] std::string load_includes(const std::string& file, const YamlNode& root) {
-                const YamlNode* const includes = root.find("include");
+            [[nodiscard]] std::string load_includes(const std::string& file, const yaml::Node& root) {
+                const yaml::Node* const includes = root.find("include");
                 if (includes == nullptr) {
                     return {};
                 }
 
-                for (const YamlNode& child : includes->children) {
+                for (const yaml::Node& child : includes->children) {
                     const std::string path = to_utf8(from_utf8(file).parent_path() / from_utf8(child.value));
                     if (!m_inputs.contains(path)) {
                         return make_error(file, child.line, "add the included file to the inputs: " + child.value);

@@ -12,7 +12,7 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 | --- | --- | --- | --- |
 | `schema` | L2 runtime module | `core`, `di`, `math` | Type registry, loading tables, cooked blocks and references |
 | `schema_tools` | Development module | `core` | Parser, checks and C++ generation |
-| `reflection` | Development module | `schema` | Full type descriptions and general access to objects for editors and tools |
+| `reflection` | Development module | `schema`, `schema_tools` | Full type descriptions and general access to objects for editors and tools |
 | `serialization_tools` | Development module | `reflection` | Read and write YAML and JSON, write cooked blocks |
 | `wmoge_schema_compiler` | Command-line tool | `schema_tools` | Generate files for a module |
 
@@ -124,7 +124,7 @@ Every schema type has up to two C++ forms.
 
 An `asset` adds the suffix `Desc` to its cooked form, such as `render::MaterialInstanceDesc`. The plain name belongs to the [runtime object](#assets).
 
-**Types with only fixed-size fields and no `editor_only` field have one struct for both forms.** References are the exception, because they differ between the forms.
+**Types with only fixed-size fields and no `editor_only` field have one struct for both forms.** References and `string_id` are the exceptions, because they differ between the forms. The editable form of a `string_id` is its text in a `std::string`, so files can be written again.
 
 ```cpp
 class Material;
@@ -165,7 +165,7 @@ struct MaterialInstanceDesc {
 | --- | --- | --- |
 | Loading table | Type name hash, size, alignment, layout hash, and the position of every string, array and reference | All |
 | Settings table | Section, field names, types, offsets, limits, enum names and `user` marks. Only for settings structs | All |
-| Description | Names, field types, offsets, defaults, attributes, documentation and operations for growable arrays | Debug and Development |
+| Description | Names, field types with their elements, offsets, defaults, attributes, documentation and operations for objects, growable arrays and optional values | Debug and Development |
 
 Tables are constant data. Each module has one generated function in `registration.generated.cpp` that registers all its schema tables with the `TypeRegistry` during startup. If any table fails, the registry rolls back the entire module. Plugins do this in a [separate step](plugin.md#startup) before settings are read. Nothing registers itself through static constructors. The registry checks for duplicates and is then frozen.
 
@@ -190,10 +190,27 @@ data:
 ```
 
 - Asset files also contain an `id`, and imported assets an `import` section. The [asset design](asset.md#asset-files) defines both. Plain structs need neither.
-- Write enums and flags by name and asset references as UUIDs.
+- Write enums by name, flags as a list of names, and asset and entity references as UUIDs.
+- Write math types as a list of their numbers in storage order, and a `Transform` as `translation`, `rotation` and `scale`.
+- `null` is an absent optional value or an empty reference.
+- Reject numbers that are not finite and text that is not UTF-8.
 - **Write only fields that differ from their default**, in schema order. Files stay short and show what the author changed. A missing field always means the current default, so changing a default in the schema also changes every file that relies on it.
 - Compare arrays as a whole. If one differs from its default, write all its elements. Each element again omits its own defaults.
-- Report errors with file, line and field path. Continue after an error to report several at once.
+- Report errors with file, line and field path. Continue after an error to report several at once. An invalid field keeps its default.
+
+`serialization_tools` reads, writes and cooks any editable object through its description.
+
+```cpp
+serialization_tools::Diagnostics diagnostics;
+serialization_tools::Document    document;
+render::MaterialInstanceSource   material;
+const reflection::ObjectView     object(material);
+if (document.parse(path, text, diagnostics) && document.read(object, diagnostics)) {
+    ok = serialization_tools::cook_object(object, {}, block, diagnostics);
+}
+```
+
+`cook_object` also fails if the diagnostics already contain a problem of the file, such as an unknown field.
 
 ## Cooked blocks
 

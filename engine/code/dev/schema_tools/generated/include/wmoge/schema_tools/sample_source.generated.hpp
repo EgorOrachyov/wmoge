@@ -22,7 +22,7 @@ namespace sample {
 /// Generated test settings.
 struct SettingsSource {
     ::sample::Mode mode = ::sample::Mode::High;
-    ::wmoge::StringId name = ::wmoge::StringId::from_string("demo");
+    std::string name = "demo";
     std::vector<::sample::SlotSource> slots{};
     ::wmoge::schema::Optional<bool> enabled{};
     ::wmoge::Uuid owner{};
@@ -34,34 +34,63 @@ struct SettingsSource {
 };
 }
 
+namespace wmoge::schema_tools {
+template<> inline const Description& description_of<::sample::PlacementSource>() noexcept;
+template<> inline const Description& description_of<::sample::RendererSettings>() noexcept;
+template<> inline const Description& description_of<::sample::SettingsSource>() noexcept;
+}
+
 namespace wmoge::schema_tools::generated::schema_tools::sample {
+inline constexpr ValueDescription value_0 = {ValueKind::Float, "f32", sizeof(::wmoge::f32), 0, nullptr, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_1 = {ValueKind::Math, "Vec3", sizeof(::wmoge::Vec3), 3, &value_0, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_2 = {ValueKind::FixedArray, "array<f32, 4>", sizeof(std::array<::wmoge::f32, 4>), 4, &value_0, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_3 = {ValueKind::Entity, "entity", sizeof(::wmoge::Uuid), 0, nullptr, nullptr, nullptr, "", nullptr};
 inline constexpr MemberDescription members_0[] = {
-    {"position", "Vec3", "", "", "", offsetof(::sample::PlacementSource, position), nullptr, false, false, false},
-    {"values", "array<f32, 4>", "", "", "", offsetof(::sample::PlacementSource, values), nullptr, false, false, false},
-    {"parent", "entity", "", "", "", offsetof(::sample::PlacementSource, parent), nullptr, false, false, false},
+    {"position", &value_1, "", "", "", offsetof(::sample::PlacementSource, position), 0, false, false, false},
+    {"values", &value_2, "", "", "", offsetof(::sample::PlacementSource, values), 1, false, false, false},
+    {"parent", &value_3, "", "", "", offsetof(::sample::PlacementSource, parent), 2, false, false, false},
 };
+inline constexpr ValueDescription value_4 = {ValueKind::Enum, "sample.Mode", sizeof(::sample::Mode), 0, nullptr, nullptr, nullptr, "", &description_of<::sample::Mode>};
+inline constexpr ValueDescription value_5 = {ValueKind::Bool, "bool", sizeof(bool), 0, nullptr, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_6 = {ValueKind::FixedString, "string<32>", sizeof(::wmoge::FixedString<32>), 32, nullptr, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_7 = {ValueKind::Unsigned, "u32", sizeof(::wmoge::u32), 0, nullptr, nullptr, nullptr, "", nullptr};
 inline constexpr MemberDescription members_2[] = {
-    {"quality", "sample.Mode", "High", "user", "", offsetof(::sample::RendererSettings, quality), nullptr, false, false, false},
-    {"vsync", "bool", "true", "user", "", offsetof(::sample::RendererSettings, vsync), nullptr, false, false, false},
-    {"scale", "f32", "1.0", "range(0.5, 2), user", "", offsetof(::sample::RendererSettings, scale), nullptr, false, false, false},
-    {"title", "string<32>", "\"Night Shift\"", "", "", offsetof(::sample::RendererSettings, title), nullptr, false, false, false},
-    {"max_lights", "u32", "4096", "", "", offsetof(::sample::RendererSettings, max_lights), nullptr, false, false, false},
+    {"quality", &value_4, "High", "user", "", offsetof(::sample::RendererSettings, quality), 3, false, false, false},
+    {"vsync", &value_5, "true", "user", "", offsetof(::sample::RendererSettings, vsync), 4, false, false, false},
+    {"scale", &value_0, "1.0", "range(0.5, 2), user", "", offsetof(::sample::RendererSettings, scale), 1, false, false, false},
+    {"title", &value_6, "\"Night Shift\"", "", "", offsetof(::sample::RendererSettings, title), 0, false, false, false},
+    {"max_lights", &value_7, "4096", "", "", offsetof(::sample::RendererSettings, max_lights), 2, false, false, false},
 };
+inline constexpr ValueDescription value_8 = {ValueKind::StringId, "string_id", sizeof(std::string), 0, nullptr, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_9 = {ValueKind::Struct, "sample.Slot", sizeof(::sample::SlotSource), 0, nullptr, nullptr, nullptr, "", &description_of<::sample::SlotSource>};
+inline constexpr ValueDescription value_10 = {ValueKind::Array, "array<sample.Slot>", sizeof(std::vector<::sample::SlotSource>), 0, &value_9, &array_ops<::sample::SlotSource>, nullptr, "", nullptr};
+inline constexpr ValueDescription value_11 = {ValueKind::Optional, "optional<bool>", sizeof(::wmoge::schema::Optional<bool>), 0, &value_5, nullptr, &optional_ops<::wmoge::schema::Optional<bool>>, "", nullptr};
+inline constexpr ValueDescription value_12 = {ValueKind::Array, "array<bool>", sizeof(std::vector<bool>), 0, &value_5, &array_ops<bool>, nullptr, "", nullptr};
+inline constexpr ValueDescription value_13 = {ValueKind::Asset, "ref<sample.Texture>", sizeof(::wmoge::schema::AssetRefSource<::sample::Texture>), 0, nullptr, nullptr, nullptr, "sample.Texture", nullptr};
+inline constexpr ValueDescription value_14 = {ValueKind::FixedArray, "array<ref<sample.Texture>, 2>", sizeof(std::array<::wmoge::schema::AssetRefSource<::sample::Texture>, 2>), 2, &value_13, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_15 = {ValueKind::Optional, "optional<array<ref<sample.Texture>, 2>>", sizeof(std::optional<std::array<::wmoge::schema::AssetRefSource<::sample::Texture>, 2>>), 0, &value_14, nullptr, &optional_ops<std::optional<std::array<::wmoge::schema::AssetRefSource<::sample::Texture>, 2>>>, "", nullptr};
+inline constexpr ValueDescription value_16 = {ValueKind::String, "string", sizeof(std::string), 0, nullptr, nullptr, nullptr, "", nullptr};
 inline constexpr MemberDescription members_3[] = {
-    {"mode", "sample.Mode", "High", "", "", offsetof(::sample::SettingsSource, mode), nullptr, false, false, false},
-    {"name", "string_id", "\"demo\"", "", "", offsetof(::sample::SettingsSource, name), nullptr, false, false, false},
-    {"slots", "array<sample.Slot>", "", "", "", offsetof(::sample::SettingsSource, slots), &array_ops<::sample::SlotSource>, true, false, false},
-    {"enabled", "optional<bool>", "", "", "", offsetof(::sample::SettingsSource, enabled), nullptr, false, false, false},
-    {"owner", "entity", "", "", "", offsetof(::sample::SettingsSource, owner), nullptr, false, false, false},
-    {"scale", "f32", "0.5", "category(\"Detail\"), range(0, 1)", " Scale factor.\n", offsetof(::sample::SettingsSource, scale), nullptr, false, false, false},
-    {"bits", "array<bool>", "", "editor_only", "", offsetof(::sample::SettingsSource, bits), &array_ops<bool>, false, true, false},
-    {"previews", "optional<array<ref<sample.Texture>, 2>>", "", "editor_only", "", offsetof(::sample::SettingsSource, previews), nullptr, true, true, false},
-    {"notes", "string", "", "editor_only, multiline, was(\"comment\")", "", offsetof(::sample::SettingsSource, notes), nullptr, false, true, false},
+    {"mode", &value_4, "High", "", "", offsetof(::sample::SettingsSource, mode), 4, false, false, false},
+    {"name", &value_8, "\"demo\"", "", "", offsetof(::sample::SettingsSource, name), 0, false, false, false},
+    {"slots", &value_10, "", "", "", offsetof(::sample::SettingsSource, slots), 1, true, false, false},
+    {"enabled", &value_11, "", "", "", offsetof(::sample::SettingsSource, enabled), 5, false, false, false},
+    {"owner", &value_3, "", "", "", offsetof(::sample::SettingsSource, owner), 2, false, false, false},
+    {"scale", &value_0, "0.5", "category(\"Detail\"), range(0, 1)", " Scale factor.\n", offsetof(::sample::SettingsSource, scale), 3, false, false, false},
+    {"bits", &value_12, "", "editor_only", "", offsetof(::sample::SettingsSource, bits), NO_COOKED_FIELD, false, true, false},
+    {"previews", &value_15, "", "editor_only", "", offsetof(::sample::SettingsSource, previews), NO_COOKED_FIELD, true, true, false},
+    {"notes", &value_16, "", "editor_only, multiline, was(\"comment\")", "", offsetof(::sample::SettingsSource, notes), NO_COOKED_FIELD, false, true, false},
 };
 inline constexpr Description descriptions[] = {
-    {"sample.Placement", "component", "", "", members_0, false},
-    {"sample.RendererSettings", "struct", "settings(\"render\")", "", members_2, false},
-    {"sample.Settings", "asset", "", " Generated test settings.\n", members_3, true},
+    {"sample.Placement", "component", "", "", members_0, false, &object_ops<::sample::PlacementSource>, &::wmoge::schema::type_of<::sample::Placement>},
+    {"sample.RendererSettings", "struct", "settings(\"render\")", "", members_2, false, &object_ops<::sample::RendererSettings>, &::wmoge::schema::type_of<::sample::RendererSettings>},
+    {"sample.Settings", "asset", "", " Generated test settings.\n", members_3, true, &object_ops<::sample::SettingsSource>, &::wmoge::schema::type_of<::sample::SettingsDesc>},
 };
+}
+
+namespace wmoge::schema_tools {
+template<> inline const Description& description_of<::sample::PlacementSource>() noexcept { return generated::schema_tools::sample::descriptions[0]; }
+template<> inline const Description& description_of<::sample::RendererSettings>() noexcept { return generated::schema_tools::sample::descriptions[1]; }
+template<> inline const Description& description_of<::sample::SettingsSource>() noexcept { return generated::schema_tools::sample::descriptions[2]; }
 }
 #endif

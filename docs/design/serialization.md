@@ -46,7 +46,7 @@ const Result<const ProjectDesc*> project = schema::open_block<ProjectDesc>(block
 ```
 
 - `open_cooked_file` checks the header, size and checksum, then returns the block inside the same memory. `schema` checks type, layout and offsets next. The data is read in place.
-- `write_cooked_file(block, destination)` writes the header and block. `get_cooked_file_size(block)` returns the space it needs.
+- `write_cooked_file(block, destination)` writes the header and block, whose alignment it takes from the [block header](schema.md#cooked-blocks). `get_cooked_file_size(block)` returns the space it needs.
 - Files are little-endian and identical on all supported platforms.
 - Cooked files are uncompressed. Large data belongs in packages.
 

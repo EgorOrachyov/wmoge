@@ -102,7 +102,7 @@ namespace wmoge::schema_tools::detail {
         const auto& s = m.shape;
         if (!s.target.empty()) {
             v = s.cooked + "::" + v;
-        } else if (s.name == "string_id") {
+        } else if (s.name == "string_id" && !source) {
             v = "::wmoge::StringId::from_string(" + v + ")";
         } else if (s.name == "string" && s.count) {
             return "{" + v + "}";
@@ -132,6 +132,7 @@ namespace wmoge::schema_tools::detail {
         std::ostringstream   tables;     ///< Source file of the loading tables.
         std::ostringstream   metadata;   ///< Descriptions, appended to the editable header.
         std::map<Text, Text> records;    ///< Field tables by full type name.
+        std::map<Text, Text> described;  ///< Names of the value descriptions by schema type.
         usize                serial = 0; ///< Suffix of the next generated name.
 
         /** @brief Format a loading instruction and write the tables of its children. */
@@ -148,6 +149,71 @@ namespace wmoge::schema_tools::detail {
             return "{Kind::" + s.kind + ", " + std::to_string(offset) + ", " + std::to_string(s.size) + ", "
                    + std::to_string(s.alignment) + ", " + std::to_string(s.count) + ", StringId::from_hash("
                    + std::to_string(hash_text(s.target)) + "ULL), " + children + "}";
+        }
+
+        /** @brief Write the description of an editable type once and return its name. */
+        Text describe(const Shape& s, const std::map<Text, Decl>& declarations) {
+            const Text type = field_type(s);
+            if (described.contains(type)) {
+                return described.at(type);
+            }
+
+            const u32 integer = get_integer_size(s.name);
+            u32       count   = s.count;
+            Text      kind, element = "nullptr", array = "nullptr", optional = "nullptr", asset, target;
+            if (s.name == "bool") {
+                kind = "Bool";
+            } else if (integer) {
+                kind = s.name.front() == 'i' ? "Signed" : "Unsigned";
+            } else if (s.name == "f32" || s.name == "f64") {
+                kind = "Float";
+            } else if (s.name == "string") {
+                kind = s.count ? "FixedString" : "String";
+            } else if (s.name == "string_id") {
+                kind = "StringId";
+            } else if (s.name == "entity") {
+                kind = "Entity";
+            } else if (s.name == "ref") {
+                kind  = "Asset";
+                asset = s.target;
+            } else if (s.name == "array" || s.name == "optional") {
+                element = "&" + describe(s.args.front(), declarations);
+                if (s.name == "optional") {
+                    kind     = "Optional";
+                    optional = "&optional_ops<" + s.source + ">";
+                } else if (s.count) {
+                    kind = "FixedArray";
+                } else {
+                    kind  = "Array";
+                    array = "&array_ops<" + s.args.front().source + ">";
+                }
+            } else if (!s.target.empty()) {
+                const auto& declaration = declarations.at(s.target);
+                kind   = declaration.kind == "enum" ? "Enum" : declaration.kind == "flags" ? "Flags" : "Struct";
+                target = s.source;
+            } else {
+                Shape number;
+                number.name   = s.name == "ColorSrgb8"                  ? "u8"
+                                : s.name.size() < 5 || s.name[0] != 'V' ? "f32"
+                                : s.name[4] == 'd'                      ? "f64"
+                                : s.name[4] == 'i'                      ? "i32"
+                                                                        : "u32";
+                number.size   = get_integer_size(number.name) ? get_integer_size(number.name)
+                                : number.name == "f32"        ? 4
+                                                              : 8;
+                number.source = "::wmoge::" + number.name;
+                kind          = "Math";
+                count         = s.size / number.size;
+                element       = "&" + describe(number, declarations);
+            }
+
+            const Text name = "value_" + std::to_string(described.size());
+            metadata << "inline constexpr ValueDescription " << name << " = {ValueKind::" << kind << ", " << quote(type)
+                     << ", sizeof(" << s.source << "), " << count << ", " << element << ", " << array << ", "
+                     << optional << ", " << quote(asset) << ", "
+                     << (target.empty() ? Text("nullptr") : "&description_of<" + target + ">") << "};\n";
+            described.emplace(type, name);
+            return name;
         }
 
         /** @brief Write the cooked or editable C++ type. */
@@ -289,9 +355,16 @@ namespace wmoge::schema_tools::detail {
             tables << "#include " << include << "\n"
                    << (has_settings ? "#include <memory>\n" : "") << "\nnamespace wmoge::schema {\nnamespace " << scope
                    << " {\n";
-            metadata << "namespace wmoge::schema_tools::" << scope << " {\n";
-            std::ostringstream entries, descriptions, accessors;
-            usize              index = 0;
+            std::ostringstream entries, descriptions, accessors, lookups;
+            for (const auto* d : types) {
+                lookups << "template<> inline const Description& description_of<::" << to_cpp_name(d->space)
+                        << "::" << d->get_source_name() << ">() noexcept;\n";
+            }
+
+            metadata << "namespace wmoge::schema_tools {\n"
+                     << lookups.str() << "}\n\nnamespace wmoge::schema_tools::" << scope << " {\n";
+            lookups.str({});
+            usize index = 0;
             for (auto* d : types) {
                 if (d->kind == "asset") {
                     runtime << "namespace " << to_cpp_name(d->space) << " { class " << d->name << "; }\n";
@@ -329,29 +402,42 @@ namespace wmoge::schema_tools::detail {
                 accessors << "template<> " << accessor << " { return " << scope << "::types[" << index++ << "]; }\n";
                 entries << "    {StringId::from_hash(" << hash_text(d->get_full_name()) << "ULL), " << d->hash
                         << "ULL, " << d->size << ", " << d->alignment << ", " << record << ", " << settings << "},\n";
-                if (!d->members.empty()) {
-                    metadata << "inline constexpr MemberDescription " << members << "[] = {\n";
-                    for (const auto& m : d->members) {
-                        const auto& s = m.shape;
-                        Text offset   = d->is_enumeration() ? "0"
-                                                            : "offsetof(::" + to_cpp_name(d->space)
-                                                                  + "::" + d->get_source_name() + ", " + m.name + ")";
-                        Text ops =
-                            s.name == "array" && !s.count ? "&array_ops<" + s.args.front().source + ">" : "nullptr";
-                        metadata << "    {" << quote(m.name) << ", "
-                                 << quote(d->is_enumeration() ? d->base : field_type(s)) << ", " << quote(m.value)
-                                 << ", " << quote(attributes(m.attributes)) << ", " << quote(m.docs) << ", " << offset
-                                 << ", " << ops << ", " << (s.contains_asset_refs ? "true" : "false") << ", "
-                                 << (m.attributes.contains("editor_only") ? "true" : "false") << ", "
-                                 << (m.attributes.contains("on_demand") ? "true" : "false") << "},\n";
+                std::ostringstream descriptions_of_members;
+                for (const auto& m : d->members) {
+                    Shape shape = m.shape;
+                    if (d->is_enumeration()) {
+                        shape.name   = d->base;
+                        shape.source = "::wmoge::" + d->base;
                     }
 
-                    metadata << "};\n";
+                    const auto it = std::find(d->order.begin(), d->order.end(), &m);
+                    const Text cooked =
+                        it == d->order.end() ? "NO_COOKED_FIELD" : std::to_string(it - d->order.begin());
+                    const Text offset = d->is_enumeration() ? "0"
+                                                            : "offsetof(::" + to_cpp_name(d->space)
+                                                                  + "::" + d->get_source_name() + ", " + m.name + ")";
+                    descriptions_of_members << "    {" << quote(m.name) << ", &" << describe(shape, resolver.types)
+                                            << ", " << quote(m.value) << ", " << quote(attributes(m.attributes)) << ", "
+                                            << quote(m.docs) << ", " << offset << ", " << cooked << ", "
+                                            << (shape.contains_asset_refs ? "true" : "false") << ", "
+                                            << (m.attributes.contains("editor_only") ? "true" : "false") << ", "
+                                            << (m.attributes.contains("on_demand") ? "true" : "false") << "},\n";
                 }
 
+                if (!d->members.empty()) {
+                    metadata << "inline constexpr MemberDescription " << members << "[] = {\n"
+                             << descriptions_of_members.str() << "};\n";
+                }
+
+                const Text space = "::" + to_cpp_name(d->space) + "::";
                 descriptions << "    {" << quote(d->get_full_name()) << ", " << quote(d->kind) << ", "
                              << quote(attributes(d->attributes)) << ", " << quote(d->docs) << ", " << members << ", "
-                             << (d->contains_asset_refs ? "true" : "false") << "},\n";
+                             << (d->contains_asset_refs ? "true" : "false") << ", "
+                             << (d->is_enumeration() ? Text("nullptr")
+                                                     : "&object_ops<" + space + d->get_source_name() + ">")
+                             << ", &::wmoge::schema::type_of<" << space << d->get_cooked_name() << ">},\n";
+                lookups << "template<> inline const Description& description_of<" << space << d->get_source_name()
+                        << ">() noexcept { return " << scope << "::descriptions[" << index - 1 << "]; }\n";
             }
 
             const Text function = "register_" + module + "(TypeRegistry& registry) noexcept";
@@ -360,7 +446,8 @@ namespace wmoge::schema_tools::detail {
             runtime << "namespace wmoge::schema { [[nodiscard]] WG_SCHEMA_EXPORT Status " << function << "; }\n";
             tables << "extern constexpr Type types[] = {\n" << entries.str() << "};\n}\n\n" << accessors.str() << "}\n";
             source << metadata.str() << "inline constexpr Description descriptions[] = {\n"
-                   << descriptions.str() << "};\n}\n#endif\n";
+                   << descriptions.str() << "};\n}\n\nnamespace wmoge::schema_tools {\n"
+                   << lookups.str() << "}\n#endif\n";
         }
     };
 

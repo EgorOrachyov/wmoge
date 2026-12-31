@@ -17,27 +17,47 @@ struct SlotSource {
 }
 
 namespace sample { using TextureSource = TextureDesc; }
+namespace wmoge::schema_tools {
+template<> inline const Description& description_of<::sample::Mask>() noexcept;
+template<> inline const Description& description_of<::sample::Mode>() noexcept;
+template<> inline const Description& description_of<::sample::SlotSource>() noexcept;
+template<> inline const Description& description_of<::sample::TextureSource>() noexcept;
+}
+
 namespace wmoge::schema_tools::generated::schema_tools::types {
+inline constexpr ValueDescription value_0 = {ValueKind::Unsigned, "u32", sizeof(::wmoge::u32), 0, nullptr, nullptr, nullptr, "", nullptr};
 inline constexpr MemberDescription members_0[] = {
-    {"Visible", "u32", "1", "", "", 0, nullptr, false, false, false},
-    {"Enabled", "u32", "2", "", "", 0, nullptr, false, false, false},
+    {"Visible", &value_0, "1", "", "", 0, NO_COOKED_FIELD, false, false, false},
+    {"Enabled", &value_0, "2", "", "", 0, NO_COOKED_FIELD, false, false, false},
 };
+inline constexpr ValueDescription value_1 = {ValueKind::Unsigned, "u8", sizeof(::wmoge::u8), 0, nullptr, nullptr, nullptr, "", nullptr};
 inline constexpr MemberDescription members_1[] = {
-    {"Low", "u8", "0", "", "", 0, nullptr, false, false, false},
-    {"High", "u8", "3", "", "", 0, nullptr, false, false, false},
+    {"Low", &value_1, "0", "", "", 0, NO_COOKED_FIELD, false, false, false},
+    {"High", &value_1, "3", "", "", 0, NO_COOKED_FIELD, false, false, false},
 };
+inline constexpr ValueDescription value_2 = {ValueKind::String, "string", sizeof(std::string), 0, nullptr, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_3 = {ValueKind::Asset, "ref<sample.Texture>", sizeof(::wmoge::schema::AssetRefSource<::sample::Texture>), 0, nullptr, nullptr, nullptr, "sample.Texture", nullptr};
 inline constexpr MemberDescription members_2[] = {
-    {"label", "string", "", "", "", offsetof(::sample::SlotSource, label), nullptr, false, false, false},
-    {"texture", "ref<sample.Texture>", "", "on_demand", "", offsetof(::sample::SlotSource, texture), nullptr, true, false, true},
+    {"label", &value_2, "", "", "", offsetof(::sample::SlotSource, label), 0, false, false, false},
+    {"texture", &value_3, "", "on_demand", "", offsetof(::sample::SlotSource, texture), 1, true, false, true},
 };
+inline constexpr ValueDescription value_4 = {ValueKind::Float, "f32", sizeof(::wmoge::f32), 0, nullptr, nullptr, nullptr, "", nullptr};
+inline constexpr ValueDescription value_5 = {ValueKind::Math, "Vec2", sizeof(::wmoge::Vec2), 2, &value_4, nullptr, nullptr, "", nullptr};
 inline constexpr MemberDescription members_4[] = {
-    {"dimensions", "Vec2", "", "", "", offsetof(::sample::TextureSource, dimensions), nullptr, false, false, false},
+    {"dimensions", &value_5, "", "", "", offsetof(::sample::TextureSource, dimensions), 0, false, false, false},
 };
 inline constexpr Description descriptions[] = {
-    {"sample.Mask", "flags", "", "", members_0, false},
-    {"sample.Mode", "enum", "", "", members_1, false},
-    {"sample.Slot", "struct", "", "", members_2, true},
-    {"sample.Texture", "asset", "", "", members_4, false},
+    {"sample.Mask", "flags", "", "", members_0, false, nullptr, &::wmoge::schema::type_of<::sample::Mask>},
+    {"sample.Mode", "enum", "", "", members_1, false, nullptr, &::wmoge::schema::type_of<::sample::Mode>},
+    {"sample.Slot", "struct", "", "", members_2, true, &object_ops<::sample::SlotSource>, &::wmoge::schema::type_of<::sample::Slot>},
+    {"sample.Texture", "asset", "", "", members_4, false, &object_ops<::sample::TextureSource>, &::wmoge::schema::type_of<::sample::TextureDesc>},
 };
+}
+
+namespace wmoge::schema_tools {
+template<> inline const Description& description_of<::sample::Mask>() noexcept { return generated::schema_tools::types::descriptions[0]; }
+template<> inline const Description& description_of<::sample::Mode>() noexcept { return generated::schema_tools::types::descriptions[1]; }
+template<> inline const Description& description_of<::sample::SlotSource>() noexcept { return generated::schema_tools::types::descriptions[2]; }
+template<> inline const Description& description_of<::sample::TextureSource>() noexcept { return generated::schema_tools::types::descriptions[3]; }
 }
 #endif
