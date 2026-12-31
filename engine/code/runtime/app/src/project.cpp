@@ -39,6 +39,11 @@ namespace wmoge::app {
 
     } // namespace
 
+    CookedProjectLoader::CookedProjectLoader(Span<const plugin::AvailablePlugin> available) noexcept
+        : m_available(available) {}
+
+    CookedProjectLoader::~CookedProjectLoader() = default;
+
     Result<ProjectInfo> CookedProjectLoader::load(io::FileSystem& files) {
         static_assert(ALIGNMENT == serialization::COOKED_FILE_ALIGNMENT);
         const usize              offset = (ALIGNMENT - reinterpret_cast<uptr>(m_memory) % ALIGNMENT) % ALIGNMENT;

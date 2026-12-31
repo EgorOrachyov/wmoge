@@ -48,8 +48,8 @@ namespace wmoge::app {
         static constexpr usize      MAX_FILE_SIZE = 16 * 1024;
         static constexpr usize      MAX_PLUGINS   = 128;
 
-        explicit CookedProjectLoader(Span<const plugin::AvailablePlugin> available) noexcept
-            : m_available(available) {}
+        WG_ENGINE_API explicit CookedProjectLoader(Span<const plugin::AvailablePlugin> available) noexcept;
+        WG_ENGINE_API ~CookedProjectLoader() override;
 
         [[nodiscard]] WG_ENGINE_API Result<ProjectInfo> load(io::FileSystem& files) override;
 

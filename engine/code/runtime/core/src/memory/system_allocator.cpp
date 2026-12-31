@@ -21,6 +21,11 @@ namespace wmoge {
 
     using memory::detail::AllocationHeader;
 
+    SystemAllocator::SystemAllocator(MemoryDomainId domain) noexcept
+        : m_domain(domain) {}
+
+    SystemAllocator::~SystemAllocator() = default;
+
     void*
     SystemAllocator::try_allocate_impl(usize size, usize alignment, [[maybe_unused]] AllocationMeta meta) noexcept {
         const usize boundary = alignment < alignof(AllocationHeader) ? alignof(AllocationHeader) : alignment;

@@ -15,8 +15,9 @@ namespace wmoge {
     /** @brief Thread-safe native heap allocator. Allocation and release may occur on different threads. */
     class SystemAllocator final : public Allocator {
     public:
-        explicit SystemAllocator(MemoryDomainId domain = 0) noexcept
-            : m_domain(domain) {}
+        WG_ENGINE_API explicit SystemAllocator(MemoryDomainId domain = 0) noexcept;
+        WG_ENGINE_API ~SystemAllocator() override;
+
         [[nodiscard]] MemoryDomainId get_domain() const noexcept { return m_domain; }
 
     private:
