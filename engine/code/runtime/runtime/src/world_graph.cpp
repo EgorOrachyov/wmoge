@@ -11,6 +11,7 @@
 #include <wmoge/core/format.hpp>
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/ecs/world.hpp>
 #include <wmoge/jobs/job_registry.hpp>
 #include <wmoge/jobs/job_system.hpp>
@@ -47,8 +48,28 @@ namespace wmoge::runtime {
             return node.has_messages && node.parallel != ecs::Parallel::Single;
         }
 
+#if WG_ENABLE_NON_RETAIL
+        [[nodiscard]] debug_draw::DrawList to_draw_list(ecs::ListKind list) noexcept {
+            switch (list) {
+                case ecs::ListKind::Logic:
+                    return debug_draw::DrawList::Logic;
+                case ecs::ListKind::Tick:
+                    return debug_draw::DrawList::Tick;
+                case ecs::ListKind::Frame:
+                    break;
+            }
+
+            return debug_draw::DrawList::Frame;
+        }
+#endif
+
         void begin_list(jobs::JobContext&, void* data) noexcept {
             WorldList& list = *static_cast<WorldList*>(data);
+#if WG_ENABLE_NON_RETAIL
+            if (list.shapes) {
+                list.shapes->begin_list(to_draw_list(list.kind));
+            }
+#endif
             list.run->emplace(*list.world, list.kind, list.step);
             if (list.kind == ecs::ListKind::Tick) {
                 ++list.step.tick;
@@ -56,7 +77,13 @@ namespace wmoge::runtime {
         }
 
         void end_list(jobs::JobContext&, void* data) noexcept {
-            static_cast<WorldList*>(data)->run->reset();
+            WorldList& list = *static_cast<WorldList*>(data);
+            list.run->reset();
+#if WG_ENABLE_NON_RETAIL
+            if (list.shapes) {
+                list.shapes->end_list(to_draw_list(list.kind));
+            }
+#endif
         }
 
         void sync(jobs::JobContext&, void* data) noexcept {
@@ -200,7 +227,8 @@ namespace wmoge::runtime {
         return StatusCode::Ok;
     }
 
-    Status WorldGraphInstance::initialize(const WorldGraph& graph, ecs::World& world) noexcept {
+    Status
+    WorldGraphInstance::initialize(const WorldGraph& graph, ecs::World& world, debug_draw::DebugDraw* shapes) noexcept {
         WG_VERIFY(!m_world, "The world graph instance is already initialized");
         WG_VERIFY(&world.get_definition() == graph.m_definition, "The world was created with another definition");
         m_world                                = &world;
@@ -220,6 +248,7 @@ namespace wmoge::runtime {
             WorldList&              world_list = m_lists[static_cast<u32>(list)];
             jobs::JobGraphInstance& instance   = world_list.jobs;
             world_list.world                   = &world;
+            world_list.shapes                  = shapes;
             world_list.run                     = &m_run;
             world_list.kind                    = list;
             WG_TRY(instance.initialize(*job_graph));

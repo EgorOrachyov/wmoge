@@ -2,7 +2,7 @@
 
 [Architecture](../architecture.md#runtime-layers) · [Debug UI](debug-ui.md) · [Simulation](simulation.md#collecting-for-rendering) · [Runtime](runtime.md#shared-data) · [Render](render.md#debug-draw) · [ECS](ecs.md)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — The module and its use in `runtime` are implemented. Copying and drawing wait for `simulation` and `render`. See [decisions](#decisions).
 
 ## Scope and dependencies
 
@@ -49,24 +49,34 @@ void draw_enemy_vision(ecs::Context& context, VisionQuery query) {
 | `fill` | `false` | Adds transparent surfaces to closed shapes |
 | `depth` | `Dimmed` | `Dimmed` shows hidden parts faintly, `Tested` hides them, `Always` ignores walls |
 | `duration` | 0 | Seconds of world time to stay visible, such as for a bullet hit |
-| `is_pixel_size` | `false` | Sizes are pixels on the screen. For markers and [gizmos](#gizmos) |
+| `is_pixel_size` | `false` | Sizes are pixels on the screen, measured from the start of a line or the center of a shape. For markers and [gizmos](#gizmos) |
 
 - Positions are in world space. Text is ASCII with at most 63 characters and is formatted and copied at once.
-- Capsules, frustums, arrows, axes and grids are made of the other shapes.
+- `cone` starts at its tip and takes the whole opening angle. `frustum` takes a camera matrix and a largest distance, because cameras usually have no far plane.
+- The renderer knows five kinds: box, sphere, hemisphere, cylinder and circle. Each has a transform and a relative size of one end, so a cone is a cylinder and a frustum is a box. Capsules, arrows, axes and grids consist of several parts.
+- `is_pixel_size` works for lines, axes and single shapes. Debug asserts for arrows, polylines, capsules and grids.
 - Shapes of physics show the exact `Transform`. The mesh can differ slightly, because its position is [interpolated](simulation.md#positions-for-drawing).
 
 ### Lifetime
 
 **A shape without a duration stays until its system list runs again.** Physics shapes would otherwise flicker in frames without a tick, and everything would vanish while the world is paused.
 
-`runtime` calls `begin_list(list)` before each run of a [list](runtime.md#system-lists), so also before each tick. This removes the shapes that the previous run added, except those whose duration has not ended. Shapes of [debug UI panels](debug-ui.md#panels) are removed in every `begin_frame`, before the panels run.
+`runtime` calls these functions of `DebugDraw`:
+
+| Call | When | Effect |
+| --- | --- | --- |
+| `begin_frame(world_time)` | In `begin_frame`, before the [panels](debug-ui.md#panels) | Removes the shapes of panels and those whose duration has ended |
+| `begin_list(list)` | Before each run of a [list](runtime.md#system-lists), so also before each tick | Removes the shapes that the previous run added, except those with a remaining duration |
+| `end_list(list)` | After each run | Later shapes no longer belong to the list |
+
+Shapes drawn between frames appear in the next frame.
 
 ## Threads
 
 **All drawing functions can be called from any number of frame jobs at the same time.**
 
 - `DebugDraw` has one fixed array for each kind of shape. A call claims its place with one atomic counter and writes only there. There are no locks and no allocation.
-- If an array is full, further shapes are dropped and counted. The debug UI shows a warning.
+- If an array is full, further shapes are dropped and counted. The panel of the worlds shows a warning.
 - Drawing functions are `const`, so systems declare `ReadWorld<DebugDraw>` and still run in parallel. The system that copies the shapes declares `WriteWorld<DebugDraw>`. **The ECS therefore never runs drawing and copying at the same time.**
 - `begin_list` runs while no system runs.
 - Shapes have no fixed order. This matters only for overlapping transparent surfaces.
@@ -94,11 +104,11 @@ Debug asserts when a background task draws, through the same [execution context]
 
 | Per world | Limit | Size |
 | --- | --- | --- |
-| Lines | 65,536 | About 2.5 MiB |
-| Shapes | 16,384 | About 1 MiB |
+| Lines | 65,536 | About 2.8 MiB |
+| Shapes | 16,384 | About 1.1 MiB |
 | Texts | 1,024 | About 100 KiB |
 
-`DebugDraw` reserves its arrays with the world. Worlds without rendering reserve nothing and ignore all calls. Packets use frame scratch memory for the shapes in use only. Nothing is allocated from the heap during a frame.
+`RuntimeWorldDesc::has_debug_draw` reserves these arrays with the world. Worlds without rendering leave it off, reserve nothing and ignore all calls. Packets use frame scratch memory for the shapes in use only. Nothing is allocated from the heap during a frame.
 
 ## Shipping
 

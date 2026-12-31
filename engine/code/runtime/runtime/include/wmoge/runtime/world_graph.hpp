@@ -21,6 +21,12 @@ namespace wmoge::ecs {
 
 } // namespace wmoge::ecs
 
+namespace wmoge::debug_draw {
+
+    class DebugDraw;
+
+} // namespace wmoge::debug_draw
+
 namespace wmoge::jobs {
 
     class JobSystem;
@@ -44,9 +50,10 @@ namespace wmoge::runtime {
                 : jobs(allocator) {}
 
             jobs::JobGraphInstance          jobs;
-            ecs::World*                     world = nullptr;
-            wmoge::Optional<ecs::WorldRun>* run   = nullptr;
-            ecs::ListKind                   kind  = ecs::ListKind::Logic;
+            ecs::World*                     world  = nullptr;
+            debug_draw::DebugDraw*          shapes = nullptr;
+            wmoge::Optional<ecs::WorldRun>* run    = nullptr;
+            ecs::ListKind                   kind   = ecs::ListKind::Logic;
             ecs::Step                       step; ///< Of the next run.
         };
 
@@ -85,8 +92,12 @@ namespace wmoge::runtime {
         WorldGraphInstance(const WorldGraphInstance&)            = delete;
         WorldGraphInstance& operator=(const WorldGraphInstance&) = delete;
 
-        /** @brief Connect a world with the definition of the graph. Call once, when the world is created. */
-        WG_ENGINE_API Status initialize(const WorldGraph& graph, ecs::World& world) noexcept;
+        /**
+         * @brief Connect a world with the definition of the graph. Call once, when the world is created.
+         * Before each run of a list, the shapes of its previous run are removed from the debug draw of the world.
+         */
+        WG_ENGINE_API Status
+        initialize(const WorldGraph& graph, ecs::World& world, debug_draw::DebugDraw* shapes = nullptr) noexcept;
 
         /**
          * @brief Run a list and return once all its systems are complete. The result matches `ecs::run`.

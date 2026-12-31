@@ -15,6 +15,7 @@
 #include <wmoge/core/memory/allocation_tracker.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/debug_ui/debug_menu.hpp>
 #include <wmoge/debug_ui/debug_ui_services.hpp>
 #include <wmoge/di/core_services.hpp>
@@ -79,6 +80,8 @@ namespace wmoge::runtime {
             f32              tick_fraction = 0.0f;
             bool             is_ordered    = true;
             std::vector<u32> receipts;
+
+            std::vector<debug_draw::DebugLine> lines; ///< Collected in the last frame.
         };
 
         void run_logic(Context& context, Query<WriteWorld<Journal>, Send<Order>> query) {
@@ -118,6 +121,29 @@ namespace wmoge::runtime {
         }
 
         void idle(Context&, Query<ReadWorld<Journal>>) {}
+
+        struct Point {
+            static constexpr StringView NAME = "runtime_test.point";
+
+            f32 x = 0.0f;
+        };
+
+        /** @brief Draw a line per entity from several threads. The end tells the system. */
+        template<i32 System>
+        void draw_points(Context&, Query<Read<Point>, ReadWorld<debug_draw::DebugDraw>> query) {
+            const debug_draw::DebugDraw& draw = query.read_data<debug_draw::DebugDraw>();
+            query.each([&](const Point& point) {
+                draw.line({point.x, 0.0f, 0.0f}, {static_cast<f32>(System), 0.0f, 0.0f});
+            });
+        }
+
+        /** @brief Stands for the system that copies the shapes into the frame packet. */
+        void collect_lines(Context&, Query<WriteWorld<debug_draw::DebugDraw>, WriteWorld<Journal>> query) {
+#if WG_ENABLE_NON_RETAIL
+            const auto lines = query.write_data<debug_draw::DebugDraw>().get_lines();
+            query.write_data<Journal>().lines.assign(lines.begin(), lines.end());
+#endif
+        }
 
         class TextSink final : public LogSink {
         public:
@@ -191,6 +217,7 @@ namespace wmoge::runtime {
                 {"menu", {}, {}, {{"run_frame"}}},
                 {"idle", {{"idle"}}, {{"idle_tick"}}, {{"idle_frame"}}},
                 {"empty", {}, {}, {}},
+                {"draw", {{"draw_first"}}, {{"draw_second"}, {"draw_third"}}, {{"draw_fourth"}, {"collect_lines"}}},
             };
             bool has_errors = false;
 
@@ -265,6 +292,12 @@ namespace wmoge::runtime {
                 auto& systems = m_container->get<Registry>();
                 systems.add_world_data<Journal>();
                 systems.add_message<Order>();
+                systems.add_component<Point>();
+                systems.add("draw_first"_sid, &draw_points<0>, {.parallel = Parallel::Entities, .grain = 16});
+                systems.add("draw_second"_sid, &draw_points<1>, {.parallel = Parallel::Entities, .grain = 16});
+                systems.add("draw_third"_sid, &draw_points<2>, {.parallel = Parallel::Entities, .grain = 16});
+                systems.add("draw_fourth"_sid, &draw_points<3>, {.parallel = Parallel::Entities, .grain = 16});
+                systems.add("collect_lines"_sid, &collect_lines, {.parallel = Parallel::Single});
                 systems.add("run_logic"_sid, &run_logic, {.parallel = Parallel::Single});
                 systems.add("run_tick"_sid, &run_tick, {.parallel = Parallel::Single});
                 systems.add("receive"_sid, &receive, {.parallel = Parallel::Single});
@@ -449,6 +482,51 @@ namespace wmoge::runtime {
         }
 
 #if WG_ENABLE_NON_RETAIL
+        TEST_F(RuntimeTest, CollectsDebugDrawOfParallelSystems) {
+            constexpr u32 COUNT = 1'000;
+            ASSERT_TRUE(start());
+            const auto handle = m_runtime->create_world("draw"_sid, {.has_debug_draw = true});
+            ASSERT_TRUE(handle);
+            world::World& world = get_world(handle.value());
+            for (u32 i = 0; i < COUNT; ++i) {
+                world.get_entities().add(world.get_entities().create(), Point{static_cast<f32>(i)});
+            }
+
+            Journal&   journal      = get_journal(handle.value());
+            const auto expect_lines = [&] {
+                std::vector<u32> found(COUNT * 4);
+                for (const debug_draw::DebugLine& line : journal.lines) {
+                    ++found[static_cast<usize>(line.end.x) * COUNT + static_cast<usize>(line.start.x)];
+                }
+
+                EXPECT_EQ(found, std::vector<u32>(found.size(), 1u));
+            };
+            run(1, std::chrono::milliseconds(50)); // Several ticks.
+            EXPECT_GT(world.get_clock().get_tick_count(), 1u);
+            expect_lines();
+            const u64 ticks = world.get_clock().get_tick_count();
+            run(1, std::chrono::microseconds(10)); // No tick.
+            EXPECT_EQ(world.get_clock().get_tick_count(), ticks);
+            expect_lines();
+            world.get_clock().set_paused(true);
+            run(1, std::chrono::milliseconds(50));
+            expect_lines();
+
+            const u64 sequence = memory::get_allocation_sequence();
+            run(20, std::chrono::milliseconds(20));
+            EXPECT_EQ(memory::get_allocation_sequence(), sequence);
+            m_runtime->destroy_world(handle.value());
+            run(1, std::chrono::milliseconds(20));
+        }
+
+        TEST_F(RuntimeTest, DrawsNothingInWorldsWithoutDebugDraw) {
+            ASSERT_TRUE(start());
+            const world::WorldHandle world = create("draw"_sid);
+            get_world(world).get_entities().add(get_world(world).get_entities().create(), Point{});
+            run(2, std::chrono::milliseconds(20));
+            EXPECT_TRUE(get_journal(world).lines.empty());
+        }
+
         class RuntimeDebugUiTest : public RuntimeTest {
         protected:
             void SetUp() override {

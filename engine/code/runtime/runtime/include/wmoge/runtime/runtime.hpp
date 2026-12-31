@@ -63,6 +63,7 @@ namespace wmoge::runtime {
     struct RuntimeWorldDesc {
         wmoge::Optional<asset::AssetIndex> scene{}; ///< Asset of type Scene. Without one, the world starts empty.
         u32                                max_entities = 65'536;
+        bool has_debug_draw = false; ///< Reserve memory for debug_draw::DebugDraw, about 4 MiB. Ignored in Shipping.
     };
 
 #if WG_ENABLE_NON_RETAIL

@@ -13,6 +13,7 @@
     #include <wmoge/config/settings.hpp>
     #include <wmoge/core/memory/allocation_stats.hpp>
     #include <wmoge/core/memory/memory_domain.hpp>
+    #include <wmoge/debug_draw/debug_draw.hpp>
     #include <wmoge/debug_ui/debug_menu.hpp>
     #include <wmoge/debug_ui/debug_ui_services.hpp>
     #include <wmoge/di/core_services.hpp>
@@ -304,6 +305,12 @@ namespace wmoge::runtime {
 
                 panel.value("Time", "{:.2f} s, {} ticks", clock.get_time(), clock.get_tick_count());
                 panel.value("Entities", "{} in {} chunks", entities.get_entity_count(), entities.get_chunk_count());
+                const auto& draw = entities.get_data<debug_draw::DebugDraw>();
+                panel.value("Debug lines", draw.get_lines().size());
+                panel.value("Debug shapes", draw.get_shapes().size() + draw.get_texts().size());
+                if (draw.get_dropped_count()) {
+                    panel.text("{} debug shapes did not fit", draw.get_dropped_count());
+                }
             });
             if (!number) {
                 panel.text("No worlds");

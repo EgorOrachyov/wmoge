@@ -12,6 +12,7 @@
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/debug_ui/debug_menu.hpp>
 #include <wmoge/ecs/registry.hpp>
 #include <wmoge/jobs/job_registry.hpp>
@@ -111,6 +112,7 @@ namespace wmoge::runtime {
 
         m_desc = desc;
         world::register_types(m_systems);
+        m_systems.add_world_data<debug_draw::DebugDraw>();
 
         const auto get_list = [](void* data) noexcept -> Span<const jobs::SubgraphRun> {
             return static_cast<const Array<jobs::SubgraphRun>*>(data)->as_span();
@@ -260,7 +262,13 @@ namespace wmoge::runtime {
             WG_TRY(handle.status());
             world::World& world   = m_worlds.get(handle.value());
             auto* const   running = create<RunningWorld>(m_allocator, meta, handle.value(), world, m_allocator);
-            const Status  status  = running->systems.initialize(candidate->graph, world.get_entities());
+            auto&         draw    = world.get_entities().get_data<debug_draw::DebugDraw>();
+            Status        status  = running->systems.initialize(candidate->graph, world.get_entities(), &draw);
+#if WG_ENABLE_NON_RETAIL
+            if (status && desc.has_debug_draw) {
+                status = draw.reserve();
+            }
+#endif
             if (!status) {
                 destroy(m_allocator, running);
                 m_worlds.destroy(handle.value());
@@ -323,6 +331,13 @@ namespace wmoge::runtime {
 
     void Runtime::begin_frame() noexcept {
 #if WG_ENABLE_NON_RETAIL
+        // Shapes of panels last until here. Paused worlds and those without systems need this too.
+        for (RunningWorld* const running : m_running) {
+            running->world.get_entities().get_data<debug_draw::DebugDraw>().begin_frame(
+                running->world.get_clock().get_time()
+            );
+        }
+
         // Panels change values, so they run before anything else reads them.
         if (m_debug_menu) {
             m_debug_menu->update(static_cast<f32>(m_real_seconds));
