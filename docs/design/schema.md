@@ -71,7 +71,7 @@ This example shows the language. The [render design](render-materials.md) define
 | `string<64>` | Text with a fixed maximum size in bytes, stored in a `FixedString`. Only in [settings](#settings) for now |
 | `array<T>`, `array<T, 4>` | Growable or fixed length |
 | `optional<T>` | Value that may be absent |
-| `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene, region or prefab file |
+| `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene, region or prefab file, written as its node ID |
 | `object` | Reference to a [persistent object](world.md#persistent-objects) in any file of the scene, stored as its `ObjectId` |
 | Enums, flags and structs | By name. Imported ones may need their namespace |
 

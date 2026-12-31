@@ -55,6 +55,8 @@ asset Document [was("Paper")] {
     maybe_numbers: array<optional<i32>>;
     maybe_mesh: optional<ref<Mesh>>;
     owner: entity;
+    neighbor: entity;
+    quest: object;
     comment: string [editor_only, multiline];
     preview: ref<Texture> [editor_only];
 }

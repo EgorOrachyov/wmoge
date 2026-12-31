@@ -5,6 +5,7 @@ wmoge_add_module(
         include/wmoge/serialization_tools/cooking.hpp
         include/wmoge/serialization_tools/diagnostics.hpp
         include/wmoge/serialization_tools/document.hpp
+        include/wmoge/serialization_tools/node_id.hpp
         include/wmoge/serialization_tools/validation.hpp
     PRIVATE_SOURCES
         src/block_file.cpp
@@ -31,7 +32,7 @@ if(WG_BUILD_TESTS)
     target_include_directories(wmoge_serialization_tools_tests PRIVATE tests/generated/include)
     target_link_libraries(wmoge_serialization_tools_tests PRIVATE
         wmoge::engine wmoge::reflection wmoge::serialization_tools wmoge::schema_tools wmoge_compiler
-        wmoge::deps::gtest_main)
+        wmoge::deps::yaml wmoge::deps::gtest_main)
     add_test(NAME wmoge_serialization_tools_tests COMMAND wmoge_serialization_tools_tests)
     add_test(NAME wmoge_serialization_tools_check COMMAND wmoge_exe_schema_compiler serialization_tools_test generated
         ${serialization_fixtures} --check

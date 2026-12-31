@@ -1,0 +1,57 @@
+namespace wmoge.scene_tools;
+
+enum RegionLoad : u8 {
+    /// Only when the game requests it.
+    Request,
+    /// Together with the scene.
+    Start,
+}
+
+/// Whether an object keeps its state while it is not loaded.
+enum Persistence : u8 {
+    None,
+    /// Stays in its region.
+    Fixed,
+    /// Can move to other regions.
+    Roaming,
+}
+
+struct RegionEntry {
+    name: string [required];
+    /// ID of the region file. Schemas cannot name asset types of another module.
+    file: object [required];
+    load: RegionLoad;
+}
+
+struct RegionBox {
+    min: Vec3;
+    max: Vec3;
+}
+
+/// Fields of a scene file besides its nodes.
+struct SceneFields {
+    regions: array<RegionEntry>;
+}
+
+/// Fields of a region file besides its nodes.
+struct RegionFields {
+    bounds: array<RegionBox>;
+}
+
+/// Fields of a node besides `static`, `components` and `overrides`.
+struct NodeFields {
+    id:         u64;
+    parent:     u64;
+    name:       string;
+    transform:  Transform;
+    /// ID of the prefab file.
+    prefab:     object;
+    persistent: Persistence;
+}
+
+/// Target of an override.
+struct OverrideFields {
+    /// Path of node IDs inside the prefab.
+    node:      array<u64> [required];
+    component: string [required];
+}

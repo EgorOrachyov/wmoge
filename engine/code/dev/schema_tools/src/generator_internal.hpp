@@ -333,6 +333,8 @@ namespace wmoge::schema_tools::detail {
                 kind = "StringId";
             } else if (s.name == "entity") {
                 kind = "Entity";
+            } else if (s.name == "object") {
+                kind = "Object";
             } else if (s.name == "ref") {
                 kind  = "Asset";
                 asset = s.target;

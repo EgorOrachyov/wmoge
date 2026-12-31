@@ -4,13 +4,11 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-#include "key_builder_internal.hpp"
+#include <wmoge/reflection/key_builder.hpp>
 
 #include <bit>
 
-namespace wmoge::cooking {
-
-    using reflection::ValueKind;
+namespace wmoge::reflection {
 
     void KeyBuilder::add(u64 value) {
         for (u32 shift = 0; shift < 64; shift += 8) {
@@ -32,16 +30,16 @@ namespace wmoge::cooking {
         m_data.insert(m_data.end(), data.begin(), data.end());
     }
 
-    void KeyBuilder::add(reflection::ObjectView object) {
+    void KeyBuilder::add(ObjectView object) {
         add(object.type().name);
         add(u64{object.type().members.size()});
-        for (const reflection::MemberDescription& member : object.type().members) {
+        for (const MemberDescription& member : object.type().members) {
             add(member.name);
             add(object.field(member));
         }
     }
 
-    void KeyBuilder::add(reflection::ValueView value) {
+    void KeyBuilder::add(ValueView value) {
         switch (value.kind()) {
             case ValueKind::Bool:
                 add(u64{value.get_bool()});
@@ -65,6 +63,7 @@ namespace wmoge::cooking {
                 break;
             case ValueKind::Asset:
             case ValueKind::Entity:
+            case ValueKind::Object:
                 add(std::bit_cast<Fingerprint>(value.get_id()));
                 break;
             case ValueKind::Math:
@@ -86,4 +85,4 @@ namespace wmoge::cooking {
         }
     }
 
-} // namespace wmoge::cooking
+} // namespace wmoge::reflection

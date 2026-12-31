@@ -249,10 +249,12 @@ namespace wmoge::schema {
             },
             // owner: entity
             {.kind = Kind::Entity, .offset = 272, .size = 8, .alignment = 4},
+            // neighbor: entity
+            {.kind = Kind::Entity, .offset = 280, .size = 8, .alignment = 4},
             // usage: fixture.Usage
             {
                 .kind      = Kind::Value,
-                .offset    = 280,
+                .offset    = 288,
                 .size      = 2,
                 .alignment = 2,
                 .target    = StringId::from_string("fixture.Usage"),
@@ -260,13 +262,15 @@ namespace wmoge::schema {
             // quality: fixture.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 282,
+                .offset    = 290,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("fixture.Quality"),
             },
             // key_color: ColorSrgb8
-            {.kind = Kind::Value, .offset = 283, .size = 4, .alignment = 1},
+            {.kind = Kind::Value, .offset = 291, .size = 4, .alignment = 1},
+            // quest: object
+            {.kind = Kind::Value, .offset = 295, .size = 16, .alignment = 1},
         };
 
         extern constexpr Field fields_Mesh[] = {
@@ -389,8 +393,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("fixture.Document"),
-                .layout    = 0xf7478213ac387af9,
-                .size      = 288,
+                .layout    = 0x138fa334e6a780b9,
+                .size      = 312,
                 .alignment = 8,
                 .fields    = fields_Document,
             },

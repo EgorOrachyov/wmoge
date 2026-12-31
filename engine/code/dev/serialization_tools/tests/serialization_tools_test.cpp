@@ -11,8 +11,10 @@
 #include <wmoge/serialization/cooked_file.hpp>
 #include <wmoge/serialization_tools/cooking.hpp>
 #include <wmoge/serialization_tools/document.hpp>
+#include <wmoge/serialization_tools/node_id.hpp>
 #include <wmoge/serialization_tools/validation.hpp>
 #include <wmoge/serialization_tools_test/fixture_source.generated.hpp>
+#include <wmoge/yaml/yaml.hpp>
 
 #include <gtest/gtest.h>
 
@@ -71,9 +73,11 @@ namespace wmoge::serialization_tools {
             document.maybe_number  = {0, 1};
             document.maybe_numbers = {{}, {7, 1}};
             document.maybe_mesh.emplace(ref<fixture::Mesh>(MESH));
-            document.owner   = ENTITY;
-            document.comment = "line 1\nline 2\n";
-            document.preview = ref<fixture::Texture>(TEXTURE_B);
+            document.owner    = ENTITY;
+            document.neighbor = make_node_id(17);
+            document.quest    = schema::ObjectId(ASSET);
+            document.comment  = "line 1\nline 2\n";
+            document.preview  = ref<fixture::Texture>(TEXTURE_B);
             return document;
         }
 
@@ -290,6 +294,47 @@ test.yaml:12: error: groups[0].slots[0].weight: 2 is greater than 1
             EXPECT_TRUE(document.read(ObjectView(object), diagnostics)) << diagnostics.to_string();
         }
 
+        TEST(DocumentTest, ReadsAndWritesPartsOfAFile) {
+            fixture::DocumentSource source;
+            source.count    = 5;
+            source.title    = "yes";
+            source.neighbor = make_node_id(40);
+            source.names    = {"a", "b"};
+            Diagnostics diagnostics;
+            yaml::Node  node;
+            ASSERT_TRUE(write_fields(ObjectView(source), node, diagnostics));
+            ASSERT_NE(node.find("neighbor"), nullptr);
+            EXPECT_EQ(node.find("neighbor")->value, "40");
+            EXPECT_EQ(node.find("big"), nullptr);
+
+            // Merging changes only the given fields and replaces arrays.
+            fixture::DocumentSource target;
+            target.big   = 7;
+            target.names = {"c", "d", "e"};
+            ASSERT_TRUE(read_fields(node, "nodes[3]", ObjectView(target), ReadMode::Merge, diagnostics));
+            EXPECT_EQ(target.big, 7u);
+            EXPECT_EQ(target.title, "yes");
+            EXPECT_EQ(target.names, source.names);
+            node.children.front().key = "other";
+            EXPECT_FALSE(read_fields(node, "nodes[3]", ObjectView(target), ReadMode::Merge, diagnostics));
+            EXPECT_NE(diagnostics.to_string().find("nodes[3].other: unknown field"), std::string::npos);
+
+            // Written nodes keep the difference between text and other values.
+            for (const TextFormat format : {TextFormat::Yaml, TextFormat::Json}) {
+                Diagnostics ignored;
+                std::string text;
+                ASSERT_TRUE(write_fields(ObjectView(source), node, ignored));
+                ASSERT_TRUE(
+                    write_document({.type = "fixture.Document", .id = ASSET, .data_node = &node}, format, text, ignored)
+                );
+                Document document;
+                ASSERT_TRUE(document.parse("test", text, ignored)) << text;
+                fixture::DocumentSource result;
+                ASSERT_TRUE(document.read(ObjectView(result), ignored)) << ignored.to_string() << text;
+                EXPECT_TRUE(are_equal(source, result)) << text;
+            }
+        }
+
         TEST(DocumentTest, RequiredFieldsNeedValues) {
             fixture::StrictSource object;
             EXPECT_EQ(read("  label: ''\n", object).to_string(), R"(test.yaml:4: error: source: a value is required
@@ -384,7 +429,7 @@ test.yaml:4: error: mode: a value is required
             auto              source = make_document();
             std::string       text;
             Diagnostics       diagnostics;
-            const Uuid        entities[] = {MESH, ENTITY};
+            const Uuid        entities[] = {MESH, ENTITY, make_node_id(17)};
             std::vector<byte> block;
             ASSERT_TRUE(write_document(ObjectView(source), ASSET, TextFormat::Yaml, text, diagnostics));
             Document document;
@@ -407,7 +452,7 @@ test.yaml:4: error: mode: a value is required
             std::memcpy(&header, opened.value().data(), sizeof(header));
             ASSERT_EQ(header.asset_count, 4u);
             const u64  assets[]         = {0x100000001, 0x100000002, 0x100000003, 0x100000004};
-            const u64  entity_handles[] = {0x200000001, 0x200000002};
+            const u64  entity_handles[] = {0x200000001, 0x200000002, 0x200000003};
             const auto root = schema::open_block<fixture::DocumentDesc>(opened.value(), {assets, entity_handles});
             ASSERT_TRUE(root) << static_cast<int>(root.status().get_code());
 
@@ -437,6 +482,8 @@ test.yaml:4: error: mode: a value is required
             EXPECT_EQ(desc.maybe_numbers.view()[1].value, 7);
             EXPECT_EQ(desc.maybe_mesh.value.handle().hash(), assets[3]);
             EXPECT_EQ(desc.owner.handle().hash(), entity_handles[1]);
+            EXPECT_EQ(desc.neighbor.handle().hash(), entity_handles[2]);
+            EXPECT_EQ(desc.quest.uuid(), ASSET);
         }
 
         TEST(CookingTest, IgnoresEditorOnlyFieldsAndUnusedBytes) {

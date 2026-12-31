@@ -1,0 +1,107 @@
+namespace wmoge.world;
+
+/// Placement of an entity in the world.
+component Transform {
+    value: Transform;
+}
+
+/// Connects a moving entity to the one that carries it.
+component Parent {
+    entity: entity;
+    /// Placement relative to the parent.
+    local:  Transform;
+}
+
+/// Marks an object that keeps its state while it is not loaded.
+component PersistentObject {
+    id: object;
+}
+
+/// Values of one component for all entities of a block.
+struct ComponentColumn {
+    type:              string_id;
+    /// Layout hash of the component when it was cooked.
+    layout:            u64;
+    /// One component after another. Empty for a component without fields.
+    values:            array<u8>;
+    /// Offsets of fields that hold the one-based index of an entity.
+    entity_references: array<u32>;
+    /// Offsets of fields that hold the one-based index of an asset.
+    asset_references:  array<u32>;
+}
+
+/// Entities with the same components.
+struct EntityBlock {
+    entity_count: u32;
+    columns:      array<ComponentColumn>;
+}
+
+/// Asset used by the components.
+struct ComponentAsset {
+    id:        array<u8, 16>;
+    type:      u64;
+    on_demand: bool;
+}
+
+/// Entities of one file. References count through all blocks in order.
+struct EntityData {
+    blocks: array<EntityBlock>;
+    assets: array<ComponentAsset>;
+}
+
+/// Entity that keeps its state.
+struct PersistentEntity {
+    entity: u32;
+    id:     object;
+}
+
+/// Entity of a prefab whose identity follows from that of the spawned root.
+struct PersistentPart {
+    entity: u32;
+    /// Node IDs below the root. Empty for the root itself.
+    path:   array<u64>;
+}
+
+/// Object that the world spawns from its prefab.
+struct SpawnRecord {
+    id:        object;
+    prefab:    ref<Prefab> [on_demand];
+    transform: Transform;
+}
+
+struct BoundingBox {
+    min: Vec3;
+    max: Vec3;
+}
+
+/// Region that belongs to a scene.
+struct SceneRegion {
+    name:          string_id;
+    region:        ref<Region> [on_demand];
+    load_at_start: bool;
+    /// Extent for roaming objects. Empty if the region gives them to the one below.
+    bounds:        array<BoundingBox>;
+}
+
+/// Whole level with the objects that are always loaded.
+asset Scene {
+    entities:   EntityData;
+    persistent: array<PersistentEntity>;
+    regions:    array<SceneRegion>;
+    /// Objects without entities until the game places them.
+    on_demand:  array<SpawnRecord>;
+}
+
+/// Part of a scene that loads on its own.
+asset Region {
+    entities:   EntityData;
+    persistent: array<PersistentEntity>;
+    /// Objects that can leave the region.
+    roaming:    array<SpawnRecord>;
+}
+
+/// Group of entities to spawn. The first one is the root.
+asset Prefab {
+    entities:   EntityData;
+    persistent: array<PersistentPart>;
+}

@@ -162,6 +162,7 @@ namespace wmoge::serialization_tools {
                 switch (value.kind()) {
                     case ValueKind::Asset:
                     case ValueKind::Entity:
+                    case ValueKind::Object:
                         return !value.get_id();
                     case ValueKind::Optional:
                         return !value.has_value();

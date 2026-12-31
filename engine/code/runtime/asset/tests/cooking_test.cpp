@@ -159,11 +159,9 @@ namespace wmoge::asset_test {
 
         TEST_F(CookingTest, NoticesInputsThatChangeMeanwhile) {
             write_project();
-            m_processor.on_declare = [&](const cooking::AssetView& asset,
-                                         cooking::AssetInputs&     inputs,
-                                         std::vector<cooking::DerivedAsset>&) {
+            m_processor.on_declare = [&](const cooking::AssetView& asset, cooking::DeclareContext& context) {
                 if (asset.id == make_id(1)) {
-                    inputs.files.push_back("sources/b.txt");
+                    context.add_file("sources/b.txt");
                 }
             };
             m_processor.on_cook = [&](const cooking::AssetView& asset, cooking::CookContext& context, ItemSource&) {
@@ -183,13 +181,12 @@ namespace wmoge::asset_test {
             }
 
             write_roots("scenes: [ 20.wgitem ]\n");
-            m_processor.on_declare =
-                [](const cooking::AssetView& asset, cooking::AssetInputs& inputs, std::vector<cooking::DerivedAsset>&) {
-                    const u8 id = asset.id.uuid().bytes[15];
-                    for (u8 input = 1; input < id; ++input) {
-                        inputs.assets.push_back(make_id(input));
-                    }
-                };
+            m_processor.on_declare = [](const cooking::AssetView& asset, cooking::DeclareContext& context) {
+                const u8 id = asset.id.uuid().bytes[15];
+                for (u8 input = 1; input < id; ++input) {
+                    context.add_asset(make_id(input));
+                }
+            };
             m_processor.on_cook = [](const cooking::AssetView& asset, cooking::CookContext& context, ItemSource& item) {
                 const u8 id = asset.id.uuid().bytes[15];
                 for (u8 input = 1; input < id; ++input) {
@@ -208,16 +205,42 @@ namespace wmoge::asset_test {
             expect_counts(11, 9);
         }
 
+        TEST_F(CookingTest, ReadsOtherAssetFiles) {
+            write_item(1, "{}");
+            write_item(2, "{ value: 20 }");
+            write_roots("scenes: [ 1.wgitem ]\n");
+            m_processor.on_declare = [](const cooking::AssetView& asset, cooking::DeclareContext& context) {
+                if (asset.id == make_id(1)) {
+                    static_cast<void>(context.add_document(make_id(2)));
+                }
+            };
+            m_processor.on_cook = [](const cooking::AssetView&, cooking::CookContext& context, ItemSource& item) {
+                const cooking::AssetView* const other = context.find_document(make_id(2));
+                ASSERT_NE(other, nullptr);
+                item.value = static_cast<const ItemSource*>(other->data.data())->value;
+            };
+            EXPECT_EQ(cook(), "");
+            expect_counts(1, 0); // The other asset is only read.
+            write_item(2, "{ value: 21 }");
+            EXPECT_EQ(cook(), "");
+            expect_counts(1, 0);
+
+            // Problems of the other file are reported once and for that file.
+            write_item(2, "{ other: 21 }");
+            const std::string text = cook();
+            expect_contains(text, {"2.wgitem:4: error: other: unknown field", "does not exist or has problems"});
+            EXPECT_EQ(text.find("unknown field"), text.rfind("unknown field"));
+        }
+
         TEST_F(CookingTest, ReportsAssetsThatNeedEachOther) {
             write_item(1, "{}");
             write_item(2, "{}");
             write_item(3, "{}");
             write_roots("scenes: [ 3.wgitem ]\n");
-            m_processor.on_declare =
-                [](const cooking::AssetView& asset, cooking::AssetInputs& inputs, std::vector<cooking::DerivedAsset>&) {
-                    const u8 id = asset.id.uuid().bytes[15];
-                    inputs.assets.push_back(make_id(id == 1 ? u8{2} : static_cast<u8>(id - 1)));
-                };
+            m_processor.on_declare = [](const cooking::AssetView& asset, cooking::DeclareContext& context) {
+                const u8 id = asset.id.uuid().bytes[15];
+                context.add_asset(make_id(id == 1 ? u8{2} : static_cast<u8>(id - 1)));
+            };
             const std::string text = cook();
             expect_contains(
                 text,
@@ -228,12 +251,10 @@ namespace wmoge::asset_test {
 
         TEST_F(CookingTest, CooksDerivedAssetsSeparately) {
             usize parameter_size   = 1;
-            m_processor.on_declare = [&](const cooking::AssetView& asset,
-                                         cooking::AssetInputs&,
-                                         std::vector<cooking::DerivedAsset>& derived) {
+            m_processor.on_declare = [&](const cooking::AssetView& asset, cooking::DeclareContext& context) {
                 if (asset.id == make_id(1)) {
                     for (const std::string key : {"a", "b"}) {
-                        derived.push_back({
+                        context.add_derived({
                             .kind       = "light",
                             .key        = key,
                             .type       = &schema_tools::description_of<NoteSource>(),

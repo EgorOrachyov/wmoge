@@ -52,6 +52,20 @@ namespace wmoge::serialization_tools {
             explicit DocumentReader(Diagnostics& diagnostics)
                 : m_diagnostics(&diagnostics) {}
 
+            /** @brief Change only the fields of the node. An array is replaced as a whole. */
+            void merge(const yaml::Node& node, ObjectView object) {
+                m_lines[{}] = node.line;
+                read_object(node, object);
+                if (m_failed.empty()) {
+                    Diagnostics found;
+                    validate(object, found);
+                    for (Diagnostic& item : found.items) {
+                        const u32 line = find_line(item.path);
+                        m_diagnostics->add(line, std::move(item.path), std::move(item.message));
+                    }
+                }
+            }
+
             void read(const yaml::Node& node, ObjectView object) {
                 m_lines[{}] = node.line;
                 read_object(node, object);
@@ -178,9 +192,12 @@ namespace wmoge::serialization_tools {
 
                         return false;
                     case ValueKind::Asset:
-                    case ValueKind::Entity: {
-                        Uuid id;
-                        if (!is_null(node) && !parse_uuid(node.value, id)) {
+                    case ValueKind::Entity:
+                    case ValueKind::Object: {
+                        Uuid       id;
+                        const bool is_node = value.kind() == ValueKind::Entity && !node.quoted;
+                        if (!is_null(node) && !(is_node && parse_node_id(node.value, id))
+                            && !parse_uuid(node.value, id)) {
                             return false;
                         }
 
@@ -410,22 +427,43 @@ namespace wmoge::serialization_tools {
     }
 
     bool Document::has_data() const noexcept {
-        return m_root && m_root->find("data");
+        return data() != nullptr;
     }
 
     bool Document::read_import_settings(ObjectView settings, Diagnostics& diagnostics) const {
-        settings.reset();
         const yaml::Node* const section = m_root ? m_root->find("import") : nullptr;
         const yaml::Node* const node    = section ? section->find("settings") : nullptr;
         if (!node) {
+            settings.reset();
             return section != nullptr;
         }
 
-        Diagnostics found;
-        DocumentReader(found).read(*node, settings);
+        return read_fields(*node, "import.settings", settings, ReadMode::Replace, diagnostics);
+    }
+
+    const yaml::Node* Document::data() const noexcept {
+        return m_root ? m_root->find("data") : nullptr;
+    }
+
+    bool read_fields(
+        const yaml::Node&  node,
+        const std::string& path,
+        ObjectView         object,
+        ReadMode           mode,
+        Diagnostics&       diagnostics
+    ) {
+        Diagnostics    found;
+        DocumentReader reader(found);
+        if (mode == ReadMode::Replace) {
+            object.reset();
+            reader.read(node, object);
+        } else {
+            reader.merge(node, object);
+        }
+
         for (Diagnostic& item : found.items) {
-            const char* const separator = item.path.empty() || item.path.front() == '[' ? "" : ".";
-            diagnostics.add(item.line, "import.settings" + (separator + item.path), std::move(item.message));
+            const char* const separator = path.empty() || item.path.empty() || item.path.front() == '[' ? "" : ".";
+            diagnostics.add(item.line, path + separator + item.path, std::move(item.message));
         }
 
         return found.empty();

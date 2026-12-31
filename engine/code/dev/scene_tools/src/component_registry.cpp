@@ -1,0 +1,31 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include <wmoge/scene_tools/component_registry.hpp>
+
+namespace wmoge::scene_tools {
+
+    bool ComponentRegistry::add(const schema_tools::Description& type, serialization_tools::Diagnostics& diagnostics) {
+        const std::string name(type.name);
+        if (type.kind != "component") {
+            diagnostics.add(0, {}, name + " is not a component");
+            return false;
+        }
+
+        if (!m_types.emplace(name, &type).second) {
+            diagnostics.add(0, {}, "the component " + name + " is registered twice");
+            return false;
+        }
+
+        return true;
+    }
+
+    const schema_tools::Description* ComponentRegistry::find(StringView name) const noexcept {
+        const auto it = m_types.find(name);
+        return it != m_types.end() ? it->second : nullptr;
+    }
+
+} // namespace wmoge::scene_tools

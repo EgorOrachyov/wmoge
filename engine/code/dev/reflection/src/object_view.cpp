@@ -106,14 +106,14 @@ namespace wmoge::reflection {
     }
 
     Uuid ValueView::get_id() const noexcept {
-        WG_ASSERT(kind() == ValueKind::Asset || kind() == ValueKind::Entity);
+        WG_ASSERT(kind() == ValueKind::Asset || kind() == ValueKind::Entity || kind() == ValueKind::Object);
         Uuid id;
         std::memcpy(&id, m_data, sizeof(id));
         return id;
     }
 
     void ValueView::set_id(const Uuid& id) const noexcept {
-        WG_ASSERT(kind() == ValueKind::Asset || kind() == ValueKind::Entity);
+        WG_ASSERT(kind() == ValueKind::Asset || kind() == ValueKind::Entity || kind() == ValueKind::Object);
         std::memcpy(m_data, &id, sizeof(id));
     }
 
@@ -256,10 +256,59 @@ namespace wmoge::reflection {
             case ValueKind::Flags:
             case ValueKind::Asset:
             case ValueKind::Entity:
+            case ValueKind::Object:
                 return std::memcmp(a.data(), b.data(), a.type().size) == 0;
         }
 
         return false;
+    }
+
+    namespace {
+
+        void visit(ValueView value, std::string& path, const ValueVisitor& visitor);
+
+        void visit(ObjectView object, std::string& path, const ValueVisitor& visitor) {
+            for (const MemberDescription& member : object.type().members) {
+                const usize length = path.size();
+                path += length ? "." : "";
+                path += member.name;
+                visit(object.field(member), path, visitor);
+                path.resize(length);
+            }
+        }
+
+        void visit(ValueView value, std::string& path, const ValueVisitor& visitor) {
+            switch (value.kind()) {
+                case ValueKind::Struct:
+                    visit(value.object(), path, visitor);
+                    break;
+                case ValueKind::Optional:
+                    if (value.has_value()) {
+                        visit(value.value(), path, visitor);
+                    }
+
+                    break;
+                case ValueKind::Array:
+                case ValueKind::FixedArray:
+                    for (usize i = 0; i < value.size(); ++i) {
+                        const usize length = path.size();
+                        path += '[' + std::to_string(i) + ']';
+                        visit(value.element(i), path, visitor);
+                        path.resize(length);
+                    }
+
+                    break;
+                default:
+                    visitor(value, path);
+                    break;
+            }
+        }
+
+    } // namespace
+
+    void visit_values(ObjectView object, const ValueVisitor& visitor) {
+        std::string path;
+        visit(object, path, visitor);
     }
 
 } // namespace wmoge::reflection

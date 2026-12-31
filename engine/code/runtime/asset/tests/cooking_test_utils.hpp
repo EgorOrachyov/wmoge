@@ -70,20 +70,14 @@ namespace wmoge::asset_test {
     /** @brief Cooks items from their fields or from an imported line. */
     class ItemProcessor final : public cooking::AssetProcessor {
     public:
-        using DeclareHook =
-            std::function<void(const cooking::AssetView&, cooking::AssetInputs&, std::vector<cooking::DerivedAsset>&)>;
-        using CookHook = std::function<void(const cooking::AssetView&, cooking::CookContext&, ItemSource&)>;
+        using DeclareHook = std::function<void(const cooking::AssetView&, cooking::DeclareContext&)>;
+        using CookHook    = std::function<void(const cooking::AssetView&, cooking::CookContext&, ItemSource&)>;
 
         [[nodiscard]] u32 get_version() const override { return version; }
 
-        [[nodiscard]] bool declare(
-            const cooking::AssetView&           asset,
-            cooking::AssetInputs&               out_inputs,
-            std::vector<cooking::DerivedAsset>& out_derived,
-            Diagnostics&
-        ) const override {
+        [[nodiscard]] bool declare(const cooking::AssetView& asset, cooking::DeclareContext& context) const override {
             if (on_declare) {
-                on_declare(asset, out_inputs, out_derived);
+                on_declare(asset, context);
             }
 
             return true;

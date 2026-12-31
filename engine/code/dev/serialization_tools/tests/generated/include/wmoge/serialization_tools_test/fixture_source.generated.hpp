@@ -63,6 +63,8 @@ namespace fixture {
         std::vector<::wmoge::schema::Optional<::wmoge::i32>>               maybe_numbers{};
         std::optional<::wmoge::schema::AssetRefSource<::fixture::Mesh>>    maybe_mesh{};
         ::wmoge::Uuid                                                      owner{};
+        ::wmoge::Uuid                                                      neighbor{};
+        ::wmoge::schema::ObjectId                                          quest{};
         std::string                                                        comment{};
         ::wmoge::schema::AssetRefSource<::fixture::Texture>                preview{};
     };
@@ -470,6 +472,12 @@ namespace wmoge::schema_tools {
             .size = sizeof(::wmoge::Uuid),
         };
 
+        inline constexpr ValueDescription value_object{
+            .kind = ValueKind::Object,
+            .name = "object",
+            .size = sizeof(::wmoge::schema::ObjectId),
+        };
+
         inline constexpr MemberDescription members_Document[] = {
             {
                 .name                = "base",
@@ -483,13 +491,13 @@ namespace wmoge::schema_tools {
                 .type         = &value_fixture_Quality,
                 .initial      = "High",
                 .offset       = offsetof(::fixture::DocumentSource, quality),
-                .cooked_field = 25,
+                .cooked_field = 26,
             },
             {
                 .name         = "usage",
                 .type         = &value_fixture_Usage,
                 .offset       = offsetof(::fixture::DocumentSource, usage),
-                .cooked_field = 24,
+                .cooked_field = 25,
             },
             {
                 .name         = "name",
@@ -558,7 +566,7 @@ namespace wmoge::schema_tools {
                 .name         = "key_color",
                 .type         = &value_ColorSrgb8,
                 .offset       = offsetof(::fixture::DocumentSource, key_color),
-                .cooked_field = 26,
+                .cooked_field = 27,
             },
             {
                 .name         = "placement",
@@ -648,6 +656,18 @@ namespace wmoge::schema_tools {
                 .type         = &value_entity,
                 .offset       = offsetof(::fixture::DocumentSource, owner),
                 .cooked_field = 23,
+            },
+            {
+                .name         = "neighbor",
+                .type         = &value_entity,
+                .offset       = offsetof(::fixture::DocumentSource, neighbor),
+                .cooked_field = 24,
+            },
+            {
+                .name         = "quest",
+                .type         = &value_object,
+                .offset       = offsetof(::fixture::DocumentSource, quest),
+                .cooked_field = 28,
             },
             {
                 .name        = "comment",

@@ -16,6 +16,7 @@ fixture.Document.maybe_numbers
 fixture.Document.maybe_slot
 fixture.Document.name
 fixture.Document.names
+fixture.Document.neighbor
 fixture.Document.offset
 fixture.Document.options
 fixture.Document.owner
@@ -24,6 +25,7 @@ fixture.Document.placement
 fixture.Document.position
 fixture.Document.preview
 fixture.Document.quality
+fixture.Document.quest
 fixture.Document.ratio
 fixture.Document.small
 fixture.Document.texts

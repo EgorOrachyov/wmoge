@@ -1,0 +1,15 @@
+wmoge.scene_test.Door
+wmoge.scene_test.Door.light
+wmoge.scene_test.Door.panel
+wmoge.scene_test.Door.speed
+wmoge.scene_test.Light
+wmoge.scene_test.Light.intensity
+wmoge.scene_test.Light.range
+wmoge.scene_test.Mesh
+wmoge.scene_test.Mesh.mesh
+wmoge.scene_test.Mesh.variants
+wmoge.scene_test.Model
+wmoge.scene_test.Model.value
+wmoge.scene_test.Trigger
+wmoge.scene_test.Trigger.target
+wmoge.scene_test.Usable

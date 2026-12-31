@@ -31,6 +31,9 @@ namespace wmoge::serialization_tools {
 
     [[nodiscard]] std::string format_uuid(const Uuid& id);
 
+    /** @brief Parse the number of a node. Zero is not valid. */
+    [[nodiscard]] bool parse_node_id(StringView text, Uuid& out_id);
+
     [[nodiscard]] bool is_utf8(StringView text) noexcept;
 
 } // namespace wmoge::serialization_tools

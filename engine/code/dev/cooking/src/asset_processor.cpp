@@ -10,9 +10,8 @@
 #include <wmoge/core/assert.hpp>
 #include <wmoge/core/format.hpp>
 #include <wmoge/reflection/asset_refs.hpp>
+#include <wmoge/reflection/key_builder.hpp>
 #include <wmoge/serialization_tools/cooking.hpp>
-
-#include "key_builder_internal.hpp"
 
 #include <bit>
 
@@ -33,7 +32,7 @@ namespace wmoge::cooking {
     } // namespace
 
     asset::AssetId make_derived_id(asset::AssetId owner, StringView kind, StringView key) {
-        KeyBuilder builder;
+        reflection::KeyBuilder builder;
         builder.add(std::bit_cast<Fingerprint>(owner.uuid()));
         builder.add(kind);
         builder.add(key);
@@ -45,16 +44,28 @@ namespace wmoge::cooking {
         return asset::AssetId(id);
     }
 
+    const AssetView* DeclareContext::add_document(asset::AssetId id) {
+        m_inputs.documents.push_back(id);
+        const AssetView* const document = m_find_document(id);
+        if (!document) {
+            m_diagnostics.add(0, {}, fmt::format("the asset {} does not exist or has problems", id.uuid()));
+        }
+
+        return document;
+    }
+
     CookContext::CookContext(
         io::FileSystem&                             files,
         const std::map<std::string, Fingerprint>&   file_inputs,
         const std::map<asset::AssetId, AssetInput>& asset_inputs,
+        const DocumentFinder&                       find_document,
         StringView                                  target,
         serialization_tools::Diagnostics&           diagnostics
     )
         : m_files(files),
           m_file_inputs(file_inputs),
           m_asset_inputs(asset_inputs),
+          m_find_document(find_document),
           m_target(target),
           m_diagnostics(diagnostics) {}
 
@@ -104,25 +115,38 @@ namespace wmoge::cooking {
         m_content.type = std::string(description.type().name);
         for (const reflection::AssetRef& reference : reflection::collect_asset_refs(description)) {
             if (!reference.editor_only) {
-                m_content.dependencies.push_back(
-                    {.id = asset::AssetId(reference.id), .type = reference.type, .on_demand = reference.on_demand}
-                );
+                add_dependency(asset::AssetId(reference.id), reference.type, reference.on_demand);
             }
         }
 
         return true;
     }
 
+    const AssetView* CookContext::find_document(asset::AssetId id) {
+        const AssetView* const document = m_find_document(id);
+        if (!document) {
+            report(fmt::format("the processor reads the file of {} without declaring it", id.uuid()));
+        }
+
+        return document;
+    }
+
+    void CookContext::add_dependency(asset::AssetId id, StringId type, bool on_demand) {
+        for (ddc::AssetDependency& dependency : m_content.dependencies) {
+            if (dependency.id == id && dependency.type == type) {
+                dependency.on_demand = dependency.on_demand && on_demand;
+                return;
+            }
+        }
+
+        m_content.dependencies.push_back({.id = id, .type = type, .on_demand = on_demand});
+    }
+
     void CookContext::report(std::string message, std::string field) {
         m_diagnostics.add(0, std::move(field), std::move(message));
     }
 
-    bool AssetProcessor::declare(
-        const AssetView&,
-        AssetInputs&,
-        std::vector<DerivedAsset>&,
-        serialization_tools::Diagnostics&
-    ) const {
+    bool AssetProcessor::declare(const AssetView&, DeclareContext&) const {
         return true;
     }
 

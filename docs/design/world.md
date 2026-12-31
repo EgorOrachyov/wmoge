@@ -38,7 +38,7 @@ worlds.destroy(world);
 
 - `WorldManager` is a service and owns any number of worlds, such as game, editor, preview, baking and headless worlds. They share assets, workers and devices, but no entities.
 - Each world has one scene, one [`WorldDefinition`](ecs.md#order) and its own clock with pause and speed.
-- `create` returns at once. The world is ready when the scene file and all regions marked `load: start` are active.
+- `create` returns at once. The world is ready when the scene file and all regions marked `load: Start` are active.
 - `destroy` cancels loading and waits for background work of this world before it releases memory.
 - **Objects are never moved to another world.** To change the scene, the game creates a new world. Whatever should survive, such as facts, is kept by its owner.
 - Playing in the editor compiles the open documents into a separate world, so the edited scene stays unchanged.
@@ -52,7 +52,7 @@ Create, destroy and change worlds on the main thread between frames.
 ```yaml
 # hospital.wgscene
 regions:
-  - { name: lobby,    file: hospital/lobby.wgregion, load: start }
+  - { name: lobby,    file: hospital/lobby.wgregion, load: Start }
   - { name: basement, file: hospital/basement.wgregion }
 nodes:
   - { id: 1, name: sun, components: { ... } }
@@ -72,7 +72,7 @@ Examples show only the data of an [asset file](asset.md#asset-files) and use pat
 nodes:
   - id: 17
     name: desk
-    transform: { position: [2, 0, 5] }
+    transform: { translation: [2, 0, 5] }
     static: true
     components:
       wmoge.simulation.MeshRenderer: { mesh: props/desk.wgmesh }
@@ -81,12 +81,12 @@ nodes:
 
 | Field | Meaning |
 | --- | --- |
-| `id` | `u64`, unique in the file, never changed or reused |
+| `id` | `u64` above zero, unique in the file, never changed or reused |
 | `parent` | ID of the parent node |
 | `name` | For people only. Renaming breaks nothing |
 | `transform` | Relative to the parent |
 | `static` | Never moves. Allows baked light and HLOD |
-| `components` or `prefab` | Contents of the node |
+| `components` or `prefab` | Contents of the node. An `entity` field holds the ID of a node in the same file |
 | `persistent` | [Keeps its state](#persistent-objects) |
 
 The list is flat, so moving a node to another parent changes one line. Nodes can also carry settings for baking and editor-only use.
@@ -96,6 +96,8 @@ The list is flat, so moving a node to another parent changes one line. Nodes can
 **Only moving objects have a parent at runtime.** The compiler calculates the final position of static nodes and removes their parent, so a room with thousands of static objects costs no transform updates.
 
 - A child of a moving node also moves, even if marked `static`. The editor shows a warning.
+- A moving child of a static node starts at its final position without a parent.
+- Cooking fails if parents scale a rotated child unevenly, because a `Transform` cannot store the result.
 - Moving children have a `Parent` and a local transform. A system in `simulation` calculates their world transform in every tick.
 - Destroying a parent destroys its children.
 - Static objects cannot be destroyed individually, only with their region. A crate that can break is therefore not `static`.
@@ -148,7 +150,7 @@ nodes:
 - id: 40
   name: basement_door
   prefab: props/security_door.wgprefab
-  transform: { position: [4, 0, 2] }
+  transform: { translation: [4, 0, 2] }
   overrides:
     - { node: [1], component: game.Door, set: { speed: 0.5 } }
     - { node: [3, 2], component: wmoge.simulation.PointLight, set: { intensity: 400 } }
@@ -164,7 +166,8 @@ nodes:
 | Several overrides of one field | The outermost wins: region, outer prefab, inner prefab |
 | Array | Replaced as a whole |
 | Target no longer exists | The editor shows it and keeps the data. Cooking fails |
-| Root transform, `static`, `persistent` | Set on the instance itself |
+| Root transform, `static` | Set on the instance itself. The root node in the prefab file has neither |
+| `persistent` of the root | The instance wins, otherwise the prefab decides |
 | Other nodes as children | Allowed at the root only. They belong to the file that contains the instance |
 
 Every field can be overridden for now. Hiding or locking fields of a prefab may come later.
@@ -184,7 +187,7 @@ Every field can be overridden for now. Hiding or locking fields of a prefab may 
 | Hierarchy | Only moving nodes | Complete |
 | `static` | Used | Ignored |
 
-One file can serve both. The separate asset is cooked only if a `ref<Prefab>` field or a roots file refers to it, or if an object is [roaming](#persistent-objects) or on demand. An instance with overrides that needs the separate form is cooked as a [derived asset](asset.md#derived-assets).
+One file can serve both. The separate asset is cooked only if a `ref<Prefab>` field or a roots file refers to it, or if an object is [roaming](#persistent-objects) or on demand. An instance that needs the separate form is cooked as a [derived asset](asset.md#derived-assets) if it has overrides or if only the instance is marked as persistent.
 
 ## Spawning
 
@@ -211,8 +214,8 @@ There are no object pools, because ECS chunks are reused, and no limit per frame
 By default, an object keeps nothing. When its region loads again, it starts as in the file. **An object that should remember its state must be marked, and so must each field that survives.**
 
 ```yaml
-- { id: 40, name: basement_door,  prefab: props/security_door.wgprefab, persistent: fixed }
-- { id: 71, name: basement_guard, prefab: enemies/guard.wgprefab,       persistent: roaming }
+- { id: 40, name: basement_door,  prefab: props/security_door.wgprefab, persistent: Fixed }
+- { id: 71, name: basement_guard, prefab: enemies/guard.wgprefab,       persistent: Roaming }
 ```
 
 ```text
@@ -225,10 +228,11 @@ component Door {
 | Kind | Example | Belongs to |
 | --- | --- | --- |
 | Not marked | Wall, desk, grass | Its region |
-| `fixed` | Door, lever, chest | Its region |
-| `roaming` | Enemy, quest item | The region it is currently in |
+| `Fixed` | Door, lever, chest | Its region |
+| `Roaming` | Enemy, quest item | The region it is currently in |
 
-- A prefab can mark its nodes, so every instance is marked. `roaming` is allowed only at the root, because the whole object moves.
+- A prefab can mark its nodes, so every instance is marked. `Roaming` is allowed only at the root, because the whole object moves.
+- A roaming object is an instance of a prefab without parent or added children. Its entities and those of the region refer to each other only through `object` fields.
 - Marked objects in the scene file are always loaded, whatever their kind. This suits the player and companions.
 - **The position of a persistent object that can move is saved automatically.** It is the only state that needs no mark.
 
@@ -300,6 +304,7 @@ on_demand:
 | `store_object(id)` | Remove it from the world but keep its state |
 | `get_object_status(id)` | `Unknown`, `Stored`, `Loading`, `Loaded` or `Destroyed` |
 
+- They have only an ID, a name, a prefab and overrides.
 - On-demand objects are always persistent and roaming. The functions work for all roaming objects known to the world.
 - `place_object` loads missing assets first, so the object may appear later. Wait for `Loaded` before using it. To avoid the wait, reference the prefab from the region that needs it.
 - The objects belong to one scene. If a character appears in two scenes, both list it.
@@ -332,7 +337,7 @@ One compiler in `scene_tools` serves cooking and the editor.
 4. Group components by archetype into blocks for the [ECS batch](ecs.md#loading-regions).
 5. Write lists of persistent objects and spawn records.
 
-Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#cooked-data). References between entities are indices, and assets are listed once. A scene references its regions [on demand](asset.md#dependency-graph). Changing a prefab cooks all regions again that contain it.
+Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#cooked-data). References between entities are indices, and assets are listed once. A scene references its regions [on demand](asset.md#dependency-graph). Changing a prefab cooks all regions again that contain it, and their scene, which checks the `object` fields and holds the bounds of its regions. Changing a name cooks nothing.
 
 ## Failures
 

@@ -8,8 +8,12 @@
 
 #include "scalar_internal.hpp"
 
+#include <wmoge/serialization_tools/node_id.hpp>
+#include <wmoge/yaml/yaml.hpp>
+
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <vector>
 
@@ -109,8 +113,8 @@ namespace wmoge::serialization_tools {
                         break;
                     case ValueKind::Asset:
                     case ValueKind::Entity:
-                        out_node.kind  = value.get_id() ? OutputKind::Plain : OutputKind::Literal;
-                        out_node.value = value.get_id() ? format_uuid(value.get_id()) : "null";
+                    case ValueKind::Object:
+                        convert_id(value, out_node);
                         break;
                     case ValueKind::Array:
                     case ValueKind::FixedArray:
@@ -120,6 +124,18 @@ namespace wmoge::serialization_tools {
                         convert_optional(value, out_node);
                         break;
                 }
+            }
+
+            void convert_id(ValueView value, OutputNode& out_node) {
+                const Uuid id   = value.get_id();
+                const u64  node = value.kind() == ValueKind::Entity ? get_node_id(id) : 0;
+                if (!id || node) {
+                    out_node.value = node ? std::to_string(node) : "null";
+                    return;
+                }
+
+                out_node.kind  = OutputKind::Plain;
+                out_node.value = format_uuid(id);
             }
 
             void convert_elements(ValueView value, usize first, usize count, OutputNode& out_node) {
@@ -201,6 +217,54 @@ namespace wmoge::serialization_tools {
             Diagnostics* m_diagnostics;
             std::string  m_path;
         };
+
+        /** @brief Return whether YAML and JSON both read a text without quotes as a number, boolean or null. */
+        [[nodiscard]] bool is_literal(const std::string& text) {
+            if (text == "true" || text == "false" || text == "null") {
+                return true;
+            }
+
+            f64        number = 0;
+            const auto result = std::from_chars(text.data(), text.data() + text.size(), number);
+            return result.ec == std::errc{} && result.ptr == text.data() + text.size() && std::isfinite(number);
+        }
+
+        [[nodiscard]] OutputNode to_output(const yaml::Node& node) {
+            OutputNode result;
+            result.key   = node.key;
+            result.value = node.value;
+            for (const yaml::Node& child : node.children) {
+                result.children.push_back(to_output(child));
+            }
+
+            Uuid id;
+            if (node.kind != yaml::Kind::Scalar) {
+                result.kind = node.kind == yaml::Kind::Map ? OutputKind::Map : OutputKind::List;
+            } else if (node.quoted) {
+                result.kind = OutputKind::Text;
+            } else if (node.value.empty() || node.value == "~") {
+                result.value = "null";
+            } else if (!is_literal(node.value)) {
+                result.kind = parse_uuid(node.value, id) ? OutputKind::Plain : OutputKind::Text;
+            }
+
+            return result;
+        }
+
+        [[nodiscard]] yaml::Node to_node(const OutputNode& node) {
+            yaml::Node result;
+            result.key    = node.key;
+            result.value  = node.value;
+            result.quoted = node.kind == OutputKind::Text;
+            result.kind   = node.kind == OutputKind::Map    ? yaml::Kind::Map
+                            : node.kind == OutputKind::List ? yaml::Kind::List
+                                                            : yaml::Kind::Scalar;
+            for (const OutputNode& child : node.children) {
+                result.children.push_back(to_node(child));
+            }
+
+            return result;
+        }
 
         void append_quoted(const std::string& text, std::string& out_text) {
             constexpr char DIGITS[] = "0123456789abcdef";
@@ -403,7 +467,10 @@ namespace wmoge::serialization_tools {
             root.children.push_back(std::move(section));
         }
 
-        if (content.data) {
+        if (content.data_node) {
+            root.children.push_back(to_output(*content.data_node));
+            root.children.back().key = "data";
+        } else if (content.data) {
             OutputNode& data = root.children.emplace_back();
             data.key         = "data";
             DocumentWriter(diagnostics).convert(*content.data, data);
@@ -421,6 +488,14 @@ namespace wmoge::serialization_tools {
         }
 
         return true;
+    }
+
+    bool write_fields(ObjectView object, yaml::Node& out_node, Diagnostics& diagnostics) {
+        const usize count = diagnostics.items.size();
+        OutputNode  output;
+        DocumentWriter(diagnostics).convert(object, output);
+        out_node = to_node(output);
+        return diagnostics.items.size() == count;
     }
 
 } // namespace wmoge::serialization_tools

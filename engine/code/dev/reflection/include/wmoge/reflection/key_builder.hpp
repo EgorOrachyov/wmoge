@@ -13,9 +13,9 @@
 
 #include <vector>
 
-namespace wmoge::cooking {
+namespace wmoge::reflection {
 
-    /** @brief Computes a hash of several values. Each one is stored so that different lists never look the same. */
+    /** @brief Computes a hash of several values for caches. Different lists of values never look the same. */
     class KeyBuilder {
     public:
         void add(u64 value);
@@ -24,15 +24,15 @@ namespace wmoge::cooking {
         void add(const Fingerprint& fingerprint);
 
         /** @brief Add names and values of all fields. Fields missing in a file count with their current default. */
-        void add(reflection::ObjectView object);
+        void add(ObjectView object);
 
         [[nodiscard]] Fingerprint finish() const { return compute_fingerprint(m_data); }
 
     private:
-        void add(reflection::ValueView value);
+        void add(ValueView value);
 
     private:
         std::vector<byte> m_data;
     };
 
-} // namespace wmoge::cooking
+} // namespace wmoge::reflection

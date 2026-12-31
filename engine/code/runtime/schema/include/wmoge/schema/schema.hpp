@@ -70,6 +70,13 @@ namespace wmoge::schema {
     /** @brief Reference to an entity, resolved like an asset reference. */
     using EntityRef = AssetRef<Entity>;
 
+    /** @brief Tag of objects that keep their identity in all sessions. */
+    struct Object;
+
+    /** @brief Permanent identity of an object in a scene. Nothing resolves it when data is loaded. */
+    using ObjectId = PersistentId<Object>;
+
+    static_assert(sizeof(ObjectId) == 16 && alignof(ObjectId) == 1);
     static_assert(sizeof(AssetRef<void>) == 8 && sizeof(CookedString) == 8);
 
     /** @brief Links the class of an asset to its schema. Generated with members `Desc` and `TYPE` for every asset. */

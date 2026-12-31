@@ -6,6 +6,8 @@
 
 #include "scalar_internal.hpp"
 
+#include <wmoge/serialization_tools/node_id.hpp>
+
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -99,6 +101,17 @@ namespace wmoge::serialization_tools {
         }
 
         out_id = id;
+        return true;
+    }
+
+    bool parse_node_id(StringView text, Uuid& out_id) {
+        u64        number = 0;
+        const auto result = std::from_chars(text.data(), text.data() + text.size(), number);
+        if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || !number) {
+            return false;
+        }
+
+        out_id = make_node_id(number);
         return true;
     }
 

@@ -40,6 +40,7 @@ add_subdirectory(engine/code/runtime/asset)
 add_subdirectory(engine/code/runtime/rhi)
 add_subdirectory(engine/code/runtime/shader)
 add_subdirectory(engine/code/runtime/rdg)
+add_subdirectory(engine/code/runtime/world)
 add_subdirectory(engine/code/runtime/app)
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT WG_HOST_TOOLS_DIR)
     wmoge_allow_dependencies(reflection core schema schema_tools)
@@ -67,12 +68,15 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
         serialization_tools)
     wmoge_allow_dependencies(cooking asset asset_tools compression core ddc io jobs reflection schema schema_tools
         serialization serialization_tools)
+    wmoge_allow_dependencies(scene_tools asset asset_tools cooking core ddc io jobs math reflection schema schema_tools
+        serialization serialization_tools world)
     add_subdirectory(engine/code/dev/asset_tools)
     add_subdirectory(engine/code/dev/ddc)
     add_subdirectory(engine/code/dev/cooking)
+    add_subdirectory(engine/code/dev/scene_tools)
     add_subdirectory(tools/asset_tool)
     _wmoge_exclude_from_shipping(wmoge_module_asset_tools wmoge_module_ddc wmoge_module_cooking
-        wmoge_exe_asset_tool)
+        wmoge_module_scene_tools wmoge_exe_asset_tool)
 endif()
 wmoge_resolve_modules()
 
@@ -99,6 +103,7 @@ if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)
     if(TARGET wmoge_module_cooking)
         add_subdirectory(engine/code/runtime/asset/tests)
+        add_subdirectory(engine/code/dev/scene_tools/tests)
     endif()
 endif()
 

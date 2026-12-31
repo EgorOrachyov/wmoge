@@ -180,6 +180,15 @@
             "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_asset_tests.exe",
             "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "WMOGE Scene tools tests (MSVC Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "preLaunchTask": "WMOGE: Build tests",
+            "program": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin/wmoge_scene_tools_tests.exe",
+            "cwd": "${workspaceFolder}/build/windows-msvc-x64-debug-tests/bin",
+            "console": "integratedTerminal"
         }
     ],
     "compounds": [
@@ -206,7 +215,8 @@
                 "WMOGE Project tests (MSVC Debug)",
                 "WMOGE App tests (MSVC Debug)",
                 "WMOGE ECS tests (MSVC Debug)",
-                "WMOGE Asset tests (MSVC Debug)"
+                "WMOGE Asset tests (MSVC Debug)",
+                "WMOGE Scene tools tests (MSVC Debug)"
             ]
         }
     ]

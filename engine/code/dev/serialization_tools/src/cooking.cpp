@@ -26,8 +26,8 @@ namespace wmoge::serialization_tools {
         /** @brief Writes values into a growing block. New bytes are zero, which also clears all padding. */
         class BlockWriter {
         public:
-            BlockWriter(Span<const Uuid> entities, std::vector<byte>& block, Diagnostics& diagnostics)
-                : m_entities(entities),
+            BlockWriter(const EntityFinder& find_entity, std::vector<byte>& block, Diagnostics& diagnostics)
+                : m_find_entity(find_entity),
                   m_block(&block),
                   m_diagnostics(&diagnostics) {}
 
@@ -146,6 +146,9 @@ namespace wmoge::serialization_tools {
                     case ValueKind::Entity:
                         write_entity(at, value.get_id());
                         break;
+                    case ValueKind::Object:
+                        store(at, value.get_id());
+                        break;
                     case ValueKind::Array:
                     case ValueKind::FixedArray: {
                         const schema::Field& element = field.children.front();
@@ -176,13 +179,13 @@ namespace wmoge::serialization_tools {
                     return;
                 }
 
-                const auto it = std::find(m_entities.begin(), m_entities.end(), id);
-                if (it == m_entities.end()) {
+                const u64 number = m_find_entity(id);
+                if (!number) {
                     m_diagnostics->add(0, m_path, "the entity is not part of the scene");
                     return;
                 }
 
-                store(at, static_cast<u64>(it - m_entities.begin()) + 1);
+                store(at, number);
             }
 
             /** @brief Append an empty range for an array, store its position and return its start. */
@@ -203,7 +206,7 @@ namespace wmoge::serialization_tools {
             }
 
         private:
-            Span<const Uuid>                 m_entities;
+            const EntityFinder&              m_find_entity;
             std::vector<byte>*               m_block;
             Diagnostics*                     m_diagnostics;
             std::vector<schema::AssetRecord> m_assets; ///< In the order of their first reference.
@@ -214,12 +217,25 @@ namespace wmoge::serialization_tools {
 
     bool
     cook_object(ObjectView object, Span<const Uuid> entities, std::vector<byte>& out_block, Diagnostics& diagnostics) {
+        const auto find = [&](const Uuid& id) {
+            const auto it = std::find(entities.begin(), entities.end(), id);
+            return it != entities.end() ? static_cast<u64>(it - entities.begin()) + 1 : 0;
+        };
+        return cook_component(object, find, out_block, diagnostics);
+    }
+
+    bool cook_component(
+        ObjectView          object,
+        const EntityFinder& find_entity,
+        std::vector<byte>&  out_block,
+        Diagnostics&        diagnostics
+    ) {
         out_block.clear();
         if (!diagnostics.empty() || !validate(object, diagnostics)) {
             return false;
         }
 
-        BlockWriter(entities, out_block, diagnostics).write(object);
+        BlockWriter(find_entity, out_block, diagnostics).write(object);
         if (!diagnostics.empty()) {
             out_block.clear();
         }

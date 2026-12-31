@@ -96,6 +96,8 @@ Each asset type has one processor in a development module. It reads the asset fi
 - It declares every input before it runs: source files, additional files and other assets whose content affects the result. It may read nothing else.
 - Processing runs in background tasks and is deterministic. Results baked on the GPU may differ slightly between machines. Their key covers only the inputs.
 - Types without a processor use their fields as the description. This suits types without parts.
+- A type whose `data` is more than the fields of one object, such as a scene, registers an `AssetFormat`. It reads the section, lists references and adds all values to the key.
+- A processor can also declare the editable contents of other assets as inputs. Scenes use this for prefabs.
 - Every read goes through the context, which rejects undeclared files and files that changed after their hash was taken.
 - Another asset is available as cooked data. It is cooked first, and assets that need each other's contents are an error.
 - [Reflection](schema.md#collecting-references) collects references from the description. The script system reports those of scripts and script data.

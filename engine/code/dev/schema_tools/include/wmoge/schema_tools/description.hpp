@@ -122,7 +122,8 @@ namespace wmoge::schema_tools {
         Flags,       ///< Combination of the bits described by `target`.
         Struct,      ///< Nested struct described by `target`.
         Asset,       ///< AssetRefSource.
-        Entity,      ///< Uuid of an entity.
+        Entity,      ///< Uuid of an entity, or its node ID.
+        Object,      ///< ObjectId of a persistent object.
         Array,       ///< std::vector, accessed through `array`.
         FixedArray,  ///< std::array of `count` elements.
         Optional,    ///< Optional value, accessed through `optional`.

@@ -2,6 +2,7 @@ wmoge_add_module(
     NAME asset_tools DOMAIN dev
     PUBLIC_HEADERS
         include/wmoge/asset_tools/asset_file.hpp
+        include/wmoge/asset_tools/asset_format.hpp
         include/wmoge/asset_tools/asset_type_registry.hpp
         include/wmoge/asset_tools/content_index.hpp
         include/wmoge/asset_tools/importer.hpp

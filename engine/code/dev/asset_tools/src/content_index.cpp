@@ -65,10 +65,12 @@ namespace wmoge::asset_tools {
             entry.import = file.get_document().import_info() ? *file.get_document().import_info()
                                                              : serialization_tools::ImportInfo{};
             entry.references.clear();
-            if (file.get_document().has_data()) {
-                // Cooking reports the problems of fields, so that one of them does not hide the asset.
-                serialization_tools::Diagnostics ignored;
-                const reflection::OwnedObject    object(*file.get_type().description);
+            // Cooking reports the problems of fields, so that one of them does not hide the asset.
+            serialization_tools::Diagnostics ignored;
+            if (const AssetFormat* const format = file.get_type().format) {
+                format->read(file.get_document(), ignored)->collect_references(entry.references);
+            } else if (file.get_document().has_data()) {
+                const reflection::OwnedObject object(*file.get_type().description);
                 static_cast<void>(file.get_document().read(object.view(), ignored));
                 for (const reflection::AssetRef& reference : reflection::collect_asset_refs(object.view())) {
                     entry.references.push_back(asset::AssetId(reference.id));

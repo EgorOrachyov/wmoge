@@ -6,7 +6,7 @@
 
 #include <wmoge/cooking/cooker.hpp>
 
-#include "key_builder_internal.hpp"
+#include "asset_library_internal.hpp"
 
 #include <wmoge/asset_tools/asset_file.hpp>
 #include <wmoge/compression/high_compression.hpp>
@@ -16,6 +16,7 @@
 #include <wmoge/core/string_id.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/reflection/asset_refs.hpp>
+#include <wmoge/reflection/key_builder.hpp>
 #include <wmoge/schema/schema.hpp>
 
 #include <algorithm>
@@ -54,21 +55,18 @@ namespace wmoge::cooking {
             const AssetProcessor*            processor = nullptr;
             DerivedAsset                     derived;
 
-            // Only until the asset is cooked.
-            asset_tools::AssetFile                   file;
-            std::unique_ptr<reflection::OwnedObject> data;
-            std::unique_ptr<reflection::OwnedObject> settings;
-            std::optional<reflection::ObjectView>    settings_view;
+            const LoadedAsset* file = nullptr; ///< Null for derived assets.
 
-            Fingerprint                          contents{}; ///< Hash of the asset file or the parameters.
-            AssetInputs                          inputs;
-            std::vector<DerivedAsset>            declared; ///< Derived assets that still need their nodes.
-            std::vector<Node*>                   children; ///< Derived assets.
-            std::map<std::string, Fingerprint>   file_inputs;
-            std::map<asset::AssetId, AssetInput> asset_inputs;
-            std::vector<Node*>                   waiting_for; ///< Asset inputs.
-            std::vector<Node*>                   waiters;     ///< Assets with this one as an input.
-            usize                                missing_input_count = 0;
+            Fingerprint                                  contents{}; ///< Hash of the parameters of a derived asset.
+            AssetInputs                                  inputs;
+            std::vector<DerivedAsset>                    declared; ///< Derived assets that still need their nodes.
+            std::vector<Node*>                           children; ///< Derived assets.
+            std::map<std::string, Fingerprint>           file_inputs;
+            std::map<asset::AssetId, AssetInput>         asset_inputs;
+            std::map<asset::AssetId, const LoadedAsset*> documents;   ///< Files of other assets.
+            std::vector<Node*>                           waiting_for; ///< Asset inputs.
+            std::vector<Node*>                           waiters;     ///< Assets with this one as an input.
+            usize                                        missing_input_count = 0;
 
             Fingerprint      key{};
             ddc::CookedTable table;
@@ -91,8 +89,8 @@ namespace wmoge::cooking {
         /** @brief Return the field with a reference to an asset, or an empty text. */
         [[nodiscard]] std::string find_field(const Node& node, asset::AssetId target) {
             std::string path;
-            if (node.data) {
-                reflection::visit_asset_refs(node.data->view(), [&](const reflection::AssetRefField& field) {
+            if (node.file && node.file->view) {
+                reflection::visit_asset_refs(node.file->view->data, [&](const reflection::AssetRefField& field) {
                     if (path.empty() && field.asset_id() == target.uuid()) {
                         path = field.path();
                     }
@@ -105,7 +103,8 @@ namespace wmoge::cooking {
         class Cooker {
         public:
             explicit Cooker(const CookerDesc& desc)
-                : m_desc(desc) {}
+                : m_desc(desc),
+                  m_library(desc.files, desc.types, desc.importers, desc.index) {}
 
             [[nodiscard]] bool
             run(const std::vector<asset::AssetId>& roots,
@@ -126,14 +125,14 @@ namespace wmoge::cooking {
 
             // Workers.
             static void run_task(jobs::JobContext& context, void* data);
-            [[nodiscard]] bool prepare(Node& node) const;
-            [[nodiscard]] bool read_asset_file(Node& node) const;
+            [[nodiscard]] bool prepare(Node& node);
+            [[nodiscard]] bool declare(Node& node);
             [[nodiscard]] bool cook(Node& node) const;
             [[nodiscard]] Fingerprint compute_key(const Node& node) const;
-            [[nodiscard]] AssetView get_view(const Node& node) const;
 
         private:
             const CookerDesc&                               m_desc;
+            AssetLibrary                                    m_library;
             SystemAllocator                                 m_allocator{0};
             jobs::CompletionQueue                           m_completions;
             std::map<asset::AssetId, std::unique_ptr<Node>> m_nodes;
@@ -173,6 +172,7 @@ namespace wmoge::cooking {
                 out_problems.push_back(std::move(m_problems));
             }
 
+            m_library.take_problems(out_problems);
             for (auto& [id, node] : m_nodes) {
                 if (!node->diagnostics.empty()) {
                     out_problems.push_back(std::move(node->diagnostics));
@@ -260,8 +260,8 @@ namespace wmoge::cooking {
             node.status = is_ok ? StatusCode::Ok : StatusCode::InvalidArgument;
         }
 
-        bool Cooker::prepare(Node& node) const {
-            if (!node.owner && !read_asset_file(node)) {
+        bool Cooker::prepare(Node& node) {
+            if (!node.owner && !declare(node)) {
                 return false;
             }
 
@@ -275,63 +275,33 @@ namespace wmoge::cooking {
                 node.file_inputs.emplace(path, hash);
             }
 
-            return node.diagnostics.empty();
+            // The library reports the problems of the files themselves.
+            bool is_ok = node.diagnostics.empty();
+            for (const asset::AssetId id : node.inputs.documents) {
+                const LoadedAsset* const document = m_library.load(id);
+                is_ok                             = is_ok && document && document->view;
+                node.documents.emplace(id, document);
+            }
+
+            return is_ok;
         }
 
-        bool Cooker::read_asset_file(Node& node) const {
-            if (!node.file.read(m_desc.files, m_desc.types, node.entry->path, node.diagnostics)) {
+        bool Cooker::declare(Node& node) {
+            node.file = m_library.load(node.id);
+            if (!node.file->view) {
                 return false;
             }
 
-            if (node.file.get_id() != node.id) {
-                node.diagnostics.add(0, "id", "the file changed while it was cooked. Cook again");
-                return false;
+            if (node.file->view->import) {
+                node.inputs.files.push_back(node.file->view->import->source);
             }
 
-            const serialization_tools::Document& document = node.file.get_document();
-            KeyBuilder                           builder;
-            node.data = std::make_unique<reflection::OwnedObject>(*node.file.get_type().description);
-            if (document.has_data() || !document.import_info()) {
-                static_cast<void>(document.read(node.data->view(), node.diagnostics));
-            }
-
-            builder.add(node.data->view());
-            if (const serialization_tools::ImportInfo* const import = document.import_info()) {
-                const asset_tools::Importer* const importer = m_desc.importers.find(import->importer);
-                if (!importer) {
-                    node.diagnostics.add(0, "import.importer", "the importer " + import->importer + " is unknown");
-                    return false;
-                }
-
-                node.inputs.files.push_back(import->source);
-                builder.add(StringView(import->importer));
-                builder.add(StringView(import->source));
-                builder.add(StringView(import->part));
-                if (const schema_tools::Description* const type = importer->get_settings_type()) {
-                    node.settings = std::make_unique<reflection::OwnedObject>(*type);
-                    node.settings_view.emplace(node.settings->view());
-                    static_cast<void>(document.read_import_settings(*node.settings_view, node.diagnostics));
-                    builder.add(*node.settings_view);
-                }
-            }
-
-            if (!node.diagnostics.empty()) {
-                return false;
-            }
-
-            node.contents    = builder.finish();
-            const bool is_ok = node.processor->declare(get_view(node), node.inputs, node.declared, node.diagnostics);
-            return is_ok && node.diagnostics.empty();
-        }
-
-        AssetView Cooker::get_view(const Node& node) const {
-            return {
-                .id       = node.id,
-                .path     = node.entry->path,
-                .data     = node.data->view(),
-                .import   = node.file.get_document().import_info(),
-                .settings = node.settings_view ? &*node.settings_view : nullptr,
+            const DocumentFinder find_document = [&](asset::AssetId id) -> const AssetView* {
+                const LoadedAsset* const document = m_library.load(id);
+                return document && document->view ? &*document->view : nullptr;
             };
+            DeclareContext context(find_document, node.inputs, node.declared, node.diagnostics);
+            return node.processor->declare(*node.file->view, context) && node.diagnostics.empty();
         }
 
         void Cooker::finish_prepare(Node& node) {
@@ -355,7 +325,7 @@ namespace wmoge::cooking {
                 child.derived          = std::move(declared);
                 child.inputs           = child.derived.inputs;
                 child.diagnostics.file = node.entry->path;
-                KeyBuilder builder;
+                reflection::KeyBuilder builder;
                 builder.add(StringView(child.derived.kind));
                 builder.add(StringView(child.derived.key));
                 builder.add(Span<const byte>(child.derived.parameters));
@@ -408,8 +378,9 @@ namespace wmoge::cooking {
         }
 
         Fingerprint Cooker::compute_key(const Node& node) const {
-            const schema_tools::Description& type = node.owner ? *node.derived.type : *node.file.get_type().description;
-            KeyBuilder                       builder;
+            const schema_tools::Description& type =
+                node.owner ? *node.derived.type : *node.file->file.get_type().description;
+            reflection::KeyBuilder builder;
             builder.add(u64{ddc::COOKED_ASSET_VERSION});
             builder.add(u64{compression::get_high_compression_version()});
             builder.add(StringView(m_desc.target));
@@ -417,11 +388,17 @@ namespace wmoge::cooking {
             builder.add(StringView(type.name));
             builder.add(type.cooked().layout);
             builder.add(u64{node.processor->get_version()});
-            builder.add(node.contents);
+            builder.add(node.owner ? node.contents : node.file->contents);
             builder.add(u64{node.file_inputs.size()});
             for (const auto& [path, hash] : node.file_inputs) {
                 builder.add(StringView(path));
                 builder.add(hash);
+            }
+
+            builder.add(u64{node.documents.size()});
+            for (const auto& [id, document] : node.documents) {
+                builder.add(std::bit_cast<Fingerprint>(id.uuid()));
+                builder.add(document->contents);
             }
 
             builder.add(u64{node.waiting_for.size()});
@@ -445,10 +422,21 @@ namespace wmoge::cooking {
                 return false;
             }
 
-            CookContext context(m_desc.files, node.file_inputs, node.asset_inputs, m_desc.target, node.diagnostics);
+            const DocumentFinder find_document = [&](asset::AssetId id) -> const AssetView* {
+                const auto it = node.documents.find(id);
+                return it != node.documents.end() ? &*it->second->view : nullptr;
+            };
+            CookContext context(
+                m_desc.files,
+                node.file_inputs,
+                node.asset_inputs,
+                find_document,
+                m_desc.target,
+                node.diagnostics
+            );
             context.get_content().id = node.id;
             const bool is_ok         = node.owner ? node.processor->cook_derived(node.derived, context)
-                                                  : node.processor->cook(get_view(node), context);
+                                                  : node.processor->cook(*node.file->view, context);
             if (!is_ok || !node.diagnostics.empty()) {
                 if (node.diagnostics.empty()) {
                     context.report("the processor failed without a reason");
@@ -499,10 +487,7 @@ namespace wmoge::cooking {
         }
 
         void Cooker::finish(Node& node, NodeState state) {
-            node.state = state;
-            node.data.reset();
-            node.settings.reset();
-            node.settings_view.reset();
+            node.state                       = state;
             const std::vector<Node*> waiters = std::move(node.waiters);
             node.waiters.clear();
             for (Node* const waiter : waiters) {

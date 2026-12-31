@@ -60,6 +60,9 @@ namespace wmoge::serialization_tools {
         /** @brief Return whether the file has fields edited in the engine. */
         [[nodiscard]] bool has_data() const noexcept;
 
+        /** @brief Return the `data` section for types with their own file format, or null. */
+        [[nodiscard]] const yaml::Node* data() const noexcept;
+
         /**
          * @brief Reset an object to its defaults, read all fields of the file and validate the result.
          * Continues after problems and keeps the default of each invalid field. Return false if there was any problem.
@@ -78,6 +81,27 @@ namespace wmoge::serialization_tools {
         Uuid                        m_id;
         std::optional<ImportInfo>   m_import;
     };
+
+    /** @brief What happens to fields that a node does not contain. */
+    enum class ReadMode : u8 {
+        Replace, ///< They get their defaults.
+        Merge,   ///< They stay unchanged. Structs are merged and arrays replaced.
+    };
+
+    /**
+     * @brief Read the fields of an object from a part of a file. Return false after reporting all problems.
+     * @param path Position of the node inside the file, for messages.
+     */
+    [[nodiscard]] bool read_fields(
+        const yaml::Node&      node,
+        const std::string&     path,
+        reflection::ObjectView object,
+        ReadMode               mode,
+        Diagnostics&           diagnostics
+    );
+
+    /** @brief Write the fields of an object that differ from their defaults to a part of a file. */
+    [[nodiscard]] bool write_fields(reflection::ObjectView object, yaml::Node& out_node, Diagnostics& diagnostics);
 
     /** @brief Read a file that has only the fields of an object, without a header. */
     [[nodiscard]] bool read_plain_document(
@@ -99,6 +123,7 @@ namespace wmoge::serialization_tools {
         const ImportInfo*             import   = nullptr;
         const reflection::ObjectView* settings = nullptr; ///< Import settings, if the importer has any.
         const reflection::ObjectView* data     = nullptr; ///< Omitted for assets without edited fields.
+        const yaml::Node* data_node            = nullptr; ///< Used instead of an object by types with their own format.
     };
 
     /** @brief Write a file with the given sections. */

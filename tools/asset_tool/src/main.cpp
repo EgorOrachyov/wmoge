@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/cooking/asset_tool.hpp>
+#include <wmoge/scene_tools/scene_types.hpp>
 
 #include <iostream>
 #include <string>
@@ -12,10 +13,18 @@
 
 /** Imports, cooks and packages the assets of a project. */
 int main(int argc, char** argv) {
-    // The engine has no asset types yet. Register them, their importers and processors here.
-    const wmoge::asset_tools::AssetTypeRegistry types;
+    // Register further asset types, components, importers and processors here.
+    const wmoge::scene_tools::ComponentRegistry components;
+    const wmoge::scene_tools::SceneTypes        scene_types(components);
     const wmoge::asset_tools::ImporterRegistry  importers;
-    const wmoge::cooking::ProcessorRegistry     processors;
-    const std::vector<std::string>              arguments(argv + (argc > 0), argv + argc);
+    wmoge::asset_tools::AssetTypeRegistry       types;
+    wmoge::cooking::ProcessorRegistry           processors;
+    wmoge::serialization_tools::Diagnostics     diagnostics;
+    if (!scene_types.add_to(types, processors, diagnostics)) {
+        std::cerr << diagnostics.to_string();
+        return 1;
+    }
+
+    const std::vector<std::string> arguments(argv + (argc > 0), argv + argc);
     return wmoge::cooking::run_asset_tool(arguments, {types, importers, processors}, std::cout, std::cerr);
 }

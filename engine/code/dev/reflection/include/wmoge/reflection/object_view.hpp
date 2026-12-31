@@ -11,6 +11,9 @@
 #include <wmoge/core/uuid.hpp>
 #include <wmoge/schema_tools/description.hpp>
 
+#include <functional>
+#include <string>
+
 namespace wmoge::reflection {
 
     using schema_tools::Description;
@@ -131,5 +134,11 @@ namespace wmoge::reflection {
 
     /** @brief Compare two values of one type. Numbers are equal only if their bits are. */
     [[nodiscard]] bool is_equal(ValueView a, ValueView b) noexcept;
+
+    /** @brief Receives a value and its position, such as `lights[2].color`. */
+    using ValueVisitor = std::function<void(ValueView value, const std::string& path)>;
+
+    /** @brief Visit all present values inside structs, arrays and optional fields. Do not resize arrays meanwhile. */
+    void visit_values(ObjectView object, const ValueVisitor& visitor);
 
 } // namespace wmoge::reflection
