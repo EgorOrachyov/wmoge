@@ -121,12 +121,14 @@ jobs:
 
 Game YAML already [selects and orders the ECS systems](../architecture.md#world-execution) of a world, including systems from plugins. During initialization, the adapter in `runtime` translates each world definition into its own `JobRegistry` and `JobGraphDesc`, then compiles them. `ecs` stays independent of `jobs`.
 
-- Each system becomes one single or parallel node. A parallel node reads its number of chunk batches when it becomes ready, so it follows changes in entity count.
+- Each system becomes one single or parallel node, following its [level of parallelism](ecs.md#parallelism). A parallel node reads its number of batches when it becomes ready, so it follows changes in entity count.
+- Dependencies follow from the order of the list and the declared access. Only systems that conflict wait for each other.
+- A system that receives [messages](ecs.md#messages) gets an additional node before it, which groups them by target.
 - Each [synchronization point](../architecture.md#world-execution) becomes a single node ordered after the systems before it and before the systems after it.
-- Worlds with the same definition share one graph. Each world has its own instance, which binds its data.
+- The `tick` and `frame` lists become separate graphs. Worlds with the same definition share them. Each world has its own instance, which binds its data.
 - `ecs` validates component access itself, so these nodes carry no [access declarations](#access-declarations).
 
-**Ticks.** The `simulate` subgraph node runs each active world's instance once per tick due in this frame, within the runtime's catch-up limit. The first node of a world graph prepares the time step. Worlds advance independently and never wait for each other between ticks.
+**Ticks.** The `simulate` subgraph node runs each active world's instance once per tick due in this frame, within the runtime's catch-up limit. The first node of a world graph prepares the time step. A second subgraph node runs the `frame` lists after all ticks. Worlds advance independently and never wait for each other between ticks.
 
 ### Execution
 

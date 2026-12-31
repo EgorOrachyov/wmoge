@@ -120,7 +120,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 | [`config`](design/config.md) | Typed settings from simple text files and the command line, saved player options | core, di, io, schema |
 | L2 | [`asset`](design/asset.md) | Manifest, packages, loading and lifetime. Consumers own concrete types and loaders | core, di, io, jobs, compression, schema, serialization |
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
-| L2 | `ecs` | `ecs::Registry` for component types, systems and queries, `ecs::World` for entities, EcsGraph | core, di |
+| L2 | [`ecs`](design/ecs.md) | Registry of components, messages and systems, world definitions, entity storage | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, di, rhi, jobs |
 | L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, jobs, asset, shader, rhi, rdg |
 | L3 | `animation` | Animation evaluation | core, di, math, jobs, asset |
@@ -185,7 +185,7 @@ The [plugin design](design/plugin.md) defines the descriptor, startup steps and 
 - Each YAML `.wgplugin` declares a unique name, version, platforms, dependencies, modules and content namespace. Default settings belong in the schemas of the plugin. Select only requested plugins and their transitive dependencies. Reject direct and indirect plugin cycles, incompatibilities and conflicting exclusive providers such as graphics backends, which DI detects as duplicate services. Allow multiple providers such as importers.
 - State plugin dependencies in both CMake and `.wgplugin`. Static builds use the first through a generated table, shared builds the second. Expose plugin APIs only through these dependencies. Combine internal modules into one runtime DLL and an optional development DLL that may depend on it. Development-only plugins need no runtime payload.
 - Discover a versioned descriptor via a C-linkage entry point named after the plugin or a generated static table. Validate build compatibility first. Register types, let the application read settings, then register services. Plugins have no startup or shutdown functions of their own and use DI services instead.
-- Register services, types, ECS systems and queries, world storage factories and bindings during initialization only. Avoid static constructors. **Plugin libraries stay loaded until the process exits**, because diagnostics may refer to them. Exclude hot reload and native mods. Plugins can contribute ECS systems and RDG passes. Only engine modules and application executables may define or change the static `JobGraph`.
+- Register services, types, ECS systems, world data and bindings during initialization only. Avoid static constructors. **Plugin libraries stay loaded until the process exits**, because diagnostics may refer to them. Exclude hot reload and native mods. Plugins can contribute ECS systems and [renderers](design/render.md#renderer). Only engine modules and application executables may define or change the static `JobGraph`.
 
 ## Application composition
 
@@ -232,7 +232,7 @@ On failure, preserve the original error. Roll back individual acquisitions where
 
 ## Worlds and scenes
 
-`WorldManager` owns multiple live worlds from day one, addressed by `WorldHandle`. Each `world::World` owns an `ecs::World` for entities and components, plus its own clock, pause state, streamed regions, scene instances and system storage. Create that storage with each world. Share devices, workers and assets across worlds. Support independent edit, play, preview, baking and headless worlds. Register per-world storage factories for systems and plugins at initialization. Freeze the mapping from typed tags to dense slots for constant-time access without hashing, RTTI or IoC resolution during execution.
+`WorldManager` owns multiple live worlds from day one, addressed by `WorldHandle`. Each `world::World` owns an `ecs::World` for entities and components, plus its own clock, pause state, streamed regions and scene instances. Systems keep their state in [world data](design/ecs.md#world), created with each world. Share devices, workers and assets across worlds. Support independent edit, play, preview, baking and headless worlds. Register per-world storage factories for systems and plugins at initialization. Freeze the mapping from typed tags to dense slots for constant-time access without hashing, RTTI or IoC resolution during execution.
 
 | Form | Contract |
 | --- | --- |
@@ -241,7 +241,7 @@ On failure, preserve the original error. Roll back individual acquisitions where
 | Compiled | One compiler serves offline cooking into compressed packages and on-demand editor conversion. Flatten placed prefabs and hierarchy, keeping required transform relationships. Strip editor data. Group directly loadable component arrays by archetype with a compact component ID table mapped from stable schema IDs. Use indices and fixups without pointers or an authoring tree. |
 | Live | `world` integrates compiled entities in batches. Keep lightweight `SceneInstance` records for unloading. Compile independently spawnable prefabs as assets. |
 
-Edit mode runs transforms and rendering without simulation or game scripts. Keep undo/redo in the source document and map nodes to live entities. Recompile dirty nodes and initially recreate affected entities at safe synchronization points. Allow targeted patches later. Play compiles the current document into a separate world with full simulation.
+Edit mode runs transforms and rendering without simulation or game scripts. Keep undo/redo in the source document and map nodes to live entities. Write changed values and components [directly into live entities](design/ecs.md#editing) before the systems of a frame run. Recreate entities only when their prefab changes. Play compiles the current document into a separate world with full simulation.
 
 ## Execution and synchronization
 
@@ -250,7 +250,7 @@ The main thread owns platform events, lifecycle and frame coordination. Start wi
 | Graph | Scope and ownership |
 | --- | --- |
 | `JobGraph` | Engine-wide static job dependencies declared in YAML and coordinated by `runtime` through `jobs`. Only engine modules and application executables register frame jobs. |
-| `EcsGraph` | Self-contained system ordering and data access within a world, defined by `ecs`. An L4 adapter compiles it for execution by `jobs`. |
+| `WorldDefinition` | Order and data access of the systems within a world, defined by [`ecs`](design/ecs.md#order). An L4 adapter compiles it for execution by `jobs`. |
 | `RenderGraph` (RDG) | Render passes and GPU resource dependencies in [`rdg`](design/rdg.md), rebuilt every frame. |
 
 ### Frame execution
@@ -261,9 +261,9 @@ World execution can fan out over active worlds concurrently where safe, with one
 
 ### World execution
 
-Register systems as functions or constructor-injected objects, including plugin contributions. Game YAML selects active systems and explicitly orders them. Require read/write declarations for components and world storage. Derive component access from typed queries. Reject unordered conflicts. Share immutable compiled definitions and keep execution state per world.
+Systems are [free functions](design/ecs.md#systems), including those of plugins. Their parameters declare all access to components, world data and messages. Game YAML selects the active systems in one [ordered list](design/ecs.md#order). Systems behave as if they ran in this order, and those without conflicts overlap. Share immutable definitions and keep all state in the world.
 
-Support fixed and variable steps, including multiple simulation ticks before extraction. At initialization, an L4 adapter compiles each world definition into a [job graph](design/jobs.md#world-graphs) with one node per system, whose chunk batches run in parallel. Each world repeats its graph once per tick. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points. Place these points explicitly in the game's YAML system order. Each has exclusive access to its world, and later systems see the changes.
+Support fixed and variable steps, including multiple simulation ticks before extraction. At initialization, an L4 adapter compiles each world definition into a [job graph](design/jobs.md#world-graphs) with one node per system, whose chunk batches run in parallel. Each world repeats its tick graph once per tick, then runs its frame graph once. Keep serial execution available for testing without a scheduler. Apply buffered structural changes in batches at synchronization points. Place these points explicitly in the game's YAML system order. Each has exclusive access to its world, and later systems see the changes.
 
 ### Background work
 
@@ -290,7 +290,7 @@ These are logical stages. The application handles the platform stage on the main
 | Begin frame | Prepare frame resources and begin diagnostics. |
 | Streaming | Publish completed requests at safe points and schedule more work. Background processing continues across frames. |
 | World update | Apply pending structural changes in batches. |
-| Simulation | Execute each active world's `EcsGraph`. |
+| Simulation | Execute the systems of each active world. |
 | Extraction | Publish changes to rendering, audio and other consumers. |
 | Rendering | Prepare views, build the RDG, record and submit commands. |
 | Presentation | Present rendered frames. |

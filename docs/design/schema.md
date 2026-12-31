@@ -21,7 +21,7 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 | Loading blocks from files and packages | [`serialization`](serialization.md), `asset` |
 | Settings values, files and layers | [`config`](config.md) |
 | Asset files, identity, loading and handles | [`asset`](asset.md) |
-| Component storage and entities | `ecs`, `world` |
+| Component storage and entities | [`ecs`](ecs.md), `world` |
 | GPU structs and shader bindings | [Shader declarations](shaders.md#generated-code) |
 
 Exclude inheritance, generic types, unions, maps, scripting and executable code. Script data types belong to the [scripting system](../architecture.md#product-structure), which stores them as bytes inside its own assets.
@@ -276,7 +276,7 @@ Components are copied as raw memory in large groups. They have one struct for co
 | Fixed arrays such as `array<f32, 4>`, and `optional` values | `editor_only` fields |
 | Structs that follow the same rules | |
 
-Variable-size data belongs to a **manager**, and the component stores its ID. For example, an inventory manager owns the items, and the component holds an inventory ID. The manager's own data uses ordinary structs or assets.
+Variable-size data belongs to a **manager** in the [world data](ecs.md#world), and the component stores its ID. For example, an inventory manager owns the items, and the component holds an inventory ID. The manager's own data uses ordinary structs or assets.
 
 IDs assigned at runtime must not be saved, because they mean nothing in the next session. Keep such fields in handwritten components. When a scene has to define the content, let the component reference an asset, such as a starting inventory, from which the manager creates the live data.
 
