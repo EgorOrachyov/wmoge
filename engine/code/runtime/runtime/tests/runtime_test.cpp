@@ -138,7 +138,8 @@ namespace wmoge::runtime {
         }
 
         /** @brief Stands for the system that copies the shapes into the frame packet. */
-        void collect_lines(Context&, Query<WriteWorld<debug_draw::DebugDraw>, WriteWorld<Journal>> query) {
+        void
+        collect_lines(Context&, [[maybe_unused]] Query<WriteWorld<debug_draw::DebugDraw>, WriteWorld<Journal>> query) {
 #if WG_ENABLE_NON_RETAIL
             const auto lines = query.write_data<debug_draw::DebugDraw>().get_lines();
             query.write_data<Journal>().lines.assign(lines.begin(), lines.end());

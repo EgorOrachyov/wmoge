@@ -66,6 +66,17 @@ namespace wmoge::save {
             return format<MAX_SLOT_NAME>("autosave_{}", index + 1);
         }
 
+        /** @brief Autosaves have room of their own, so they never displace a manual save. */
+        bool is_autosave_name(StringView name) noexcept {
+            for (u32 i = 0; i < MAX_AUTOSAVES; ++i) {
+                if (get_autosave_name(i) == name) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
     } // namespace
 
     SaveSystem::SaveSystem(
@@ -217,7 +228,7 @@ namespace wmoge::save {
             }
         }
 
-        if (m_requests.full() || (!find_slot(slot) && m_slots.size() + m_requests.size() >= m_max_slots)) {
+        if (m_requests.full() || !has_room(slot)) {
             return StatusCode::OutOfCapacity;
         }
 
@@ -235,7 +246,7 @@ namespace wmoge::save {
             return StatusCode::InvalidArgument;
         }
 
-        if (!find_slot(slot)) {
+        if (!find_slot(slot) && !is_requested(slot) && !(is_saving() && m_target.name == slot)) {
             return StatusCode::NotFound;
         }
 
@@ -246,7 +257,7 @@ namespace wmoge::save {
     }
 
     Status SaveSystem::open_newest() noexcept {
-        if (!find_newest()) {
+        if (!find_newest() && m_requests.empty() && !is_saving()) {
             return StatusCode::NotFound;
         }
 
@@ -334,7 +345,8 @@ namespace wmoge::save {
 
     Status SaveSystem::refresh_slots() noexcept {
         m_slots.clear();
-        const Status status = m_files.enumerate(m_folder, [this](const io::FolderEntry& entry) {
+        u32          manual_count = 0;
+        const Status status       = m_files.enumerate(m_folder, [&](const io::FolderEntry& entry) {
             if (entry.info.type != io::FileType::File || !entry.name.ends_with(EXTENSION)) {
                 return;
             }
@@ -344,7 +356,7 @@ namespace wmoge::save {
                 return;
             }
 
-            if (m_slots.size() == m_max_slots) {
+            if (!is_autosave_name(name) && ++manual_count > m_max_slots) {
                 WG_LOG_WARNING(LOG_SAVE, "too many save files, '{}' is ignored", name);
                 return;
             }
@@ -368,8 +380,7 @@ namespace wmoge::save {
             state = SaveState::Opening;
         } else if (m_state == State::Open) {
             state = SaveState::Open;
-        } else if (m_is_autosave_waiting || !m_requests.empty()
-                   || (m_state >= State::Capturing && m_state <= State::Writing)) {
+        } else if (m_is_autosave_waiting || !m_requests.empty() || is_saving()) {
             state = SaveState::Saving;
         }
 
@@ -411,8 +422,12 @@ namespace wmoge::save {
 
         if (m_is_open_waiting) {
             const SaveSlot* const slot = m_open_name.empty() ? find_newest() : find_slot(m_open_name);
-            m_is_open_waiting          = false;
-            m_opens_newest             = m_open_name.empty();
+            if (!slot && (m_open_name.empty() ? !m_requests.empty() : is_requested(m_open_name))) {
+                return; // A SaveBlock delays the save that creates this file.
+            }
+
+            m_is_open_waiting = false;
+            m_opens_newest    = m_open_name.empty();
             if (!slot) {
                 m_last_open = StatusCode::NotFound;
                 return;
@@ -756,6 +771,33 @@ namespace wmoge::save {
     SaveSlot* SaveSystem::find_slot(StringView name) noexcept {
         const auto found = std::ranges::find_if(m_slots, [&](const SaveSlot& slot) { return slot.name == name; });
         return found == m_slots.end() ? nullptr : &*found;
+    }
+
+    /** @brief Check whether a slot exists or a new one fits, also after all saves requested before. */
+    bool SaveSystem::has_room(StringView slot) noexcept {
+        if (find_slot(slot) || is_autosave_name(slot) || (is_saving() && m_target.name == slot)) {
+            return true;
+        }
+
+        const auto is_manual = [](StringView name) { return !is_autosave_name(name); };
+        usize      count     = static_cast<usize>(std::ranges::count_if(m_slots, is_manual, &SaveSlot::name));
+        for (const Request& waiting : m_requests) {
+            count += is_manual(waiting.slot) && !find_slot(waiting.slot) ? 1 : 0;
+        }
+
+        if (is_saving() && is_manual(m_target.name) && !find_slot(m_target.name) && !is_requested(m_target.name)) {
+            ++count;
+        }
+
+        return count < m_max_slots;
+    }
+
+    bool SaveSystem::is_saving() const noexcept {
+        return m_state >= State::Capturing && m_state <= State::Writing;
+    }
+
+    bool SaveSystem::is_requested(StringView slot) const noexcept {
+        return std::ranges::any_of(m_requests, [&](const Request& waiting) { return waiting.slot == slot; });
     }
 
     const SaveSlot* SaveSystem::find_newest() const noexcept {

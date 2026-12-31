@@ -96,7 +96,7 @@ The frame file of a program with saves lists two jobs after the simulation: `upd
 | --- | --- |
 | Autosave while a `SaveBlock` exists | Waits until the last one is released |
 | Manual save while a `SaveBlock` exists or a file is opened | Rejected at once, so the menu can show the reason |
-| `open` while a save runs | Waits for it and for manual saves requested before |
+| `open` while a save runs | Waits for it and for manual saves requested before, also if they create the slot |
 | Request while another save is written | Waits. A newer request for the same slot, or a newer autosave, replaces the waiting one |
 | Writing fails, for example on a full disk | The old file remains. `get_status()` reports it |
 
@@ -139,6 +139,8 @@ The game performs these steps behind a loading screen:
 A new game calls `reset()`, which returns all sections to their initial state.
 
 The menu lists slots by reading only headers. This happens at startup, and later saves update the list. "Continue", `open_newest()`, uses the newest valid save by save number, not by the clock. Damaged files are logged and skipped, and the next newest is used.
+
+`SaveSystemDesc::max_slots` limits manual saves, 128 by default. Autosaves do not count, so they never displace one.
 
 After a [serious error](app.md#serious-errors), the game can write to a separate slot named `recovery`, unless a `SaveBlock` exists.
 

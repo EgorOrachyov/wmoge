@@ -290,7 +290,9 @@ namespace wmoge::save {
             EXPECT_EQ(m_facts.value, 5u);
             EXPECT_EQ(quests.value, 0u);
             EXPECT_EQ(quests.resets, 1u);
+#if WG_ENABLE_NON_RETAIL
             EXPECT_TRUE(has_log("has no owner and is skipped"));
+#endif
             m_save->remove_section(quests);
         }
 
@@ -450,6 +452,72 @@ namespace wmoge::save {
             const u32 captures = m_facts.captures;
             EXPECT_EQ(run_until_done(), SaveState::Idle);
             EXPECT_EQ(m_facts.captures, captures);
+        }
+
+        TEST_F(SaveSystemTest, AutosavesNeverDisplaceManualSaves) {
+            start({.max_slots = 2});
+            ASSERT_TRUE(save("slot_1", 1));
+            m_facts.value = 2;
+            ASSERT_TRUE(m_save->request_save("slot_2"));
+            EXPECT_EQ(m_save->request_save("slot_3"), StatusCode::OutOfCapacity);
+            run_frame(); // The new slot also counts while it is written.
+            EXPECT_EQ(m_save->request_save("slot_3"), StatusCode::OutOfCapacity);
+            EXPECT_EQ(run_until_done(), SaveState::Idle);
+            for (u32 value = 3; value <= 5; ++value) {
+                autosave(value);
+            }
+
+            start({.max_slots = 2});
+            EXPECT_EQ(m_save->get_slots().size(), 5u);
+            for (const StringView name : {"slot_1", "slot_2", "autosave_1", "autosave_2", "autosave_3"}) {
+                EXPECT_NE(find(name), nullptr) << name;
+            }
+
+            EXPECT_EQ(m_save->request_save("slot_3"), StatusCode::OutOfCapacity);
+            ASSERT_TRUE(save("slot_1", 6));
+            ASSERT_TRUE(open_and_load("slot_2"));
+            EXPECT_EQ(m_facts.value, 2u);
+        }
+
+        TEST_F(SaveSystemTest, OpensSlotThatIsStillSaved) {
+            // Requested, but not started.
+            m_facts.value = 1;
+            ASSERT_TRUE(m_save->request_save("slot_1"));
+            EXPECT_EQ(m_save->open("slot_2"), StatusCode::NotFound);
+            ASSERT_TRUE(open_and_load("slot_1"));
+            EXPECT_EQ(m_facts.value, 1u);
+
+            // Captured, but not written.
+            m_facts.value = 2;
+            ASSERT_TRUE(m_save->request_save("slot_2"));
+            run_frame();
+            m_facts.value = 3;
+            ASSERT_TRUE(open_and_load("slot_2"));
+            EXPECT_EQ(m_facts.value, 2u);
+
+            // Delayed by a SaveBlock.
+            m_facts.value = 4;
+            ASSERT_TRUE(m_save->request_save("slot_3"));
+            {
+                const SaveBlock block = m_save->block();
+                ASSERT_TRUE(m_save->open("slot_3"));
+                run_frame();
+                run_frame();
+                EXPECT_EQ(m_save->get_status().state, SaveState::Opening);
+            }
+
+            ASSERT_EQ(run_until_done(), SaveState::Open);
+            m_facts.value = 0;
+            ASSERT_TRUE(m_save->load());
+            EXPECT_EQ(m_facts.value, 4u);
+        }
+
+        TEST_F(SaveSystemTest, OpensNewestWhileFirstSaveRuns) {
+            EXPECT_EQ(m_save->open_newest(), StatusCode::NotFound);
+            m_facts.value = 1;
+            ASSERT_TRUE(m_save->request_save("slot_1"));
+            ASSERT_TRUE(open_and_load());
+            EXPECT_EQ(m_facts.value, 1u);
         }
 
         TEST_F(SaveSystemTest, TimerRequestsAutosaves) {

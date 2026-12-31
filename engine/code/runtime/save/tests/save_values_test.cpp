@@ -203,8 +203,10 @@ namespace wmoge::save {
 
             // Not convertible.
             EXPECT_TRUE(player->changed);
+#if WG_ENABLE_NON_RETAIL
             EXPECT_TRUE(has_log("has an unsuitable type"));
             EXPECT_TRUE(has_log("a saved array has 4 elements, only 3 fit"));
+#endif
         }
 
         TEST_F(SaveValuesTest, ConvertsNumbersOnlyIfAllValuesFit) {
@@ -265,7 +267,9 @@ namespace wmoge::save {
             EXPECT_EQ(loaded_bits[0], 110u);
             EXPECT_EQ(loaded_bits[1], 0u);
             EXPECT_EQ(loaded_bits[2], 0u);
+#if WG_ENABLE_NON_RETAIL
             EXPECT_TRUE(has_log("no longer exists"));
+#endif
             EXPECT_TRUE(reader.get_status());
         }
 

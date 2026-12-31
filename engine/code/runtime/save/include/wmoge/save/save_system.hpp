@@ -61,7 +61,7 @@ namespace wmoge::save {
         SaveAssets* assets       = nullptr;           ///< Without it, asset references are saved as null.
         usize       capture_size = 8 * 1'024 * 1'024; ///< Bytes for copied or loaded data, reserved at startup.
         u32         max_sections = 64;
-        u32         max_slots    = 128; ///< Files in the folder. Further ones are ignored.
+        u32         max_slots    = 128; ///< Files in the folder besides autosaves. Further ones are ignored.
     };
 
     /** @brief Header of a save file, for menus. */
@@ -181,7 +181,10 @@ namespace wmoge::save {
         /** @brief Set what the headers of the next saves contain. The scene has at most 128 bytes. */
         WG_ENGINE_API void set_progress(StringView scene, f64 play_time) noexcept;
 
-        /** @brief Read and check a file in the background. Autosaves wait until `load`, `close` or a failure. */
+        /**
+         * @brief Read and check a file in the background, after saves requested before. Autosaves wait until `load`,
+         * `close` or a failure. Return NotFound if the slot neither exists nor is being saved.
+         */
         WG_ENGINE_API Status open(StringView slot) noexcept;
 
         /** @brief Open the newest valid file. Damaged ones are skipped. Return NotFound if there is none. */
@@ -263,6 +266,9 @@ namespace wmoge::save {
         void encode(jobs::JobContext& context) noexcept;
         void check(jobs::JobContext& context) noexcept;
         [[nodiscard]] SaveSlot* find_slot(StringView name) noexcept;
+        [[nodiscard]] bool has_room(StringView slot) noexcept;
+        [[nodiscard]] bool is_saving() const noexcept;
+        [[nodiscard]] bool is_requested(StringView slot) const noexcept;
         [[nodiscard]] const SaveSlot* find_newest() const noexcept;
         void format_path(StringView slot) noexcept;
         [[nodiscard]] SaveSlot read_slot(StringView name) noexcept;
