@@ -43,6 +43,8 @@ runs:
         CONFIG: ${{ inputs.build-type }}
       run: |
         cmake --install "build/$PRESET"
-        cmake -S samples/build_check -B build/consumer-sdk -G Ninja \
+        # The SDK accepts only the compiler that built it, which is not always the default one.
+        compiler="$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "build/$PRESET/CMakeCache.txt")"
+        cmake -S samples/build_check -B build/consumer-sdk -G Ninja -DCMAKE_CXX_COMPILER="$compiler" \
           -DCMAKE_BUILD_TYPE="$CONFIG" -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/build/$PRESET/install"
         cmake --build build/consumer-sdk
