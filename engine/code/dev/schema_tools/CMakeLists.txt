@@ -2,7 +2,7 @@ set(schema_fixtures schemas/sample.wgschema schemas/types.wgschema)
 install(FILES include/wmoge/schema_tools/description.hpp DESTINATION include/wmoge/schema_tools
     CONFIGURATIONS Debug Development)
 if(WG_HOST_TOOLS_DIR)
-    wmoge_schema_inputs(schema_tools ${schema_fixtures})
+    wmoge_schema_inputs(schema_tools "${CMAKE_CURRENT_SOURCE_DIR}" ${schema_fixtures})
     return()
 endif()
 

@@ -27,3 +27,6 @@
 #define WG_ENABLE_LOGGING 1
 #define WG_LOG_MIN_LEVEL $<IF:$<CONFIG:Shipping>,2,0>
 #define WG_ENABLE_STATS WG_ENABLE_NON_RETAIL
+
+/** @brief Equal only for binaries whose C++ interfaces match. The commit is present only in distributed SDK builds. */
+#define WG_BUILD_ID "@_wmoge_build_id@"

@@ -11,6 +11,7 @@
 #include <wmoge/core/fixed_string.hpp>
 
 #include <dlfcn.h>
+#include <unistd.h>
 
 namespace wmoge::platform {
 
@@ -33,7 +34,7 @@ namespace wmoge::platform {
                 path,
                 StringView{error != nullptr ? error : "unknown error"}
             );
-            return StatusCode::SystemError;
+            return access(native_path.c_str(), F_OK) != 0 ? StatusCode::NotFound : StatusCode::SystemError;
         }
 
         return DynamicLibrary{library};

@@ -1,0 +1,9 @@
+namespace wmoge.rhi_vulkan;
+
+struct RhiVulkanSettings [settings("rhi_vulkan")] {
+    adapter: string<255> [user];                /// Name of the GPU. Empty selects the best one.
+    presentation: bool = true;                  /// False allows running without a display.
+    validation: bool = false;                   /// Debug builds always validate. Shipping never does.
+    frames_in_flight: u32 = 2 [range(1, 3)];
+    memory_budget: u64 = 0;                     /// GPU bytes. Zero applies only the limit of the driver.
+}

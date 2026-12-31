@@ -13,6 +13,9 @@ inputs:
   build-type:
     description: Consumer configuration
     default: Development
+  commit:
+    description: Git commit in the build ID of a distributed SDK
+    default: ''
 
 runs:
   using: composite
@@ -22,8 +25,9 @@ runs:
       shell: bash
       env:
         PRESET: ${{ inputs.preset }}
+        COMMIT: ${{ inputs.commit }}
       run: |
-        cmake --preset "$PRESET"
+        cmake --preset "$PRESET" -DWG_SDK_COMMIT="${COMMIT:0:9}"
         cmake --build --preset "$PRESET"
     - name: Run unit tests
       if: inputs.test == 'true'

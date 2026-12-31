@@ -1,0 +1,5 @@
+type: wmoge.project.PluginFile
+version: 1
+data:
+  name: test_outdated
+  modules: [test_outdated]

@@ -21,7 +21,7 @@ namespace wmoge::platform {
         DynamicLibrary() noexcept = default;
 
         /**
-         * @brief Load from an absolute path. Other paths yield InvalidArgument.
+         * @brief Load from an absolute path. Other paths yield InvalidArgument and a missing file NotFound.
          * Dependencies resolve only from the folder of the library and system locations.
          */
         [[nodiscard]] WG_ENGINE_API static Result<DynamicLibrary> load(StringView path) noexcept;
@@ -38,6 +38,9 @@ namespace wmoge::platform {
 
         /** @brief Return null if the library does not export the name. */
         [[nodiscard]] WG_ENGINE_API void* find_symbol(const char* name) const noexcept;
+
+        /** @brief Give up ownership and leave the library loaded until the process exits. */
+        void keep_loaded() noexcept { m_native = nullptr; }
 
     private:
         explicit DynamicLibrary(void* native) noexcept

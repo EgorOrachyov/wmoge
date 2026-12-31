@@ -22,7 +22,8 @@ function(_wmoge_add_generation name tool directory)
     endforeach()
 endfunction()
 
-function(wmoge_schema_inputs module)
+# Generate the schemas of a module in a directory with schemas/ and generated/ folders.
+function(wmoge_schema_inputs module directory)
     if(WG_HOST_TOOLS_DIR)
         find_program(schema_compiler wmoge_schema_compiler PATHS "${WG_HOST_TOOLS_DIR}"
             NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH NO_CACHE REQUIRED)
@@ -31,7 +32,7 @@ function(wmoge_schema_inputs module)
     else()
         set(schema_compiler wmoge_exe_schema_compiler)
     endif()
-    _wmoge_add_generation(${module} ${schema_compiler} "${CMAKE_CURRENT_SOURCE_DIR}" ${module} generated ${ARGN})
+    _wmoge_add_generation(${module} ${schema_compiler} "${directory}" ${module} generated ${ARGN})
 endfunction()
 
 # Tools do not exist in Shipping builds, which only multi-config generators can select later.
@@ -57,7 +58,7 @@ function(wmoge_add_module)
     cmake_parse_arguments(PARSE_ARGV 0 m "HEADER_ONLY" "NAME;DOMAIN;LAYER"
         "PUBLIC_HEADERS;PRIVATE_SOURCES;PUBLIC_DEPS;PRIVATE_DEPS;PUBLIC_EXTERNAL_DEPS;PRIVATE_EXTERNAL_DEPS;SCHEMAS")
     if(m_SCHEMAS)
-        wmoge_schema_inputs(${m_NAME} ${m_SCHEMAS})
+        wmoge_schema_inputs(${m_NAME} "${CMAKE_CURRENT_SOURCE_DIR}" ${m_SCHEMAS})
         if(m_DOMAIN STREQUAL "runtime")
             list(APPEND m_PRIVATE_SOURCES generated/src/registration.generated.cpp)
             foreach(schema IN LISTS m_SCHEMAS)

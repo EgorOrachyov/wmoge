@@ -12,6 +12,7 @@ wmoge_add_plugin(
     PUBLIC_HEADERS
         code/runtime/rhi_vulkan/include/wmoge/rhi_vulkan/rhi_vulkan_services.hpp
     PRIVATE_SOURCES
+        code/runtime/rhi_vulkan/src/rhi_vulkan_plugin.cpp
         code/runtime/rhi_vulkan/src/rhi_vulkan_services.cpp
         code/runtime/rhi_vulkan/src/vulkan_adapter.cpp
         code/runtime/rhi_vulkan/src/vulkan_adapter_internal.hpp
@@ -37,8 +38,9 @@ wmoge_add_plugin(
         code/runtime/rhi_vulkan/src/vulkan_surface_internal.hpp
         code/runtime/rhi_vulkan/src/vulkan_vma.cpp
         ${surface_source}
-    MODULE_DEPS core di rhi
+    MODULE_DEPS core di plugin rhi schema config
     PRIVATE_EXTERNAL_DEPS vma volk
+    SCHEMAS code/runtime/rhi_vulkan/schemas/rhi_vulkan_settings.wgschema
 )
 
 if(APPLE)
@@ -47,6 +49,7 @@ endif()
 
 if(WG_BUILD_TESTS)
     add_executable(wmoge_rhi_vulkan_tests code/runtime/rhi_vulkan/tests/vulkan_device_test.cpp)
-    target_link_libraries(wmoge_rhi_vulkan_tests PRIVATE wmoge::plugin::rhi_vulkan wmoge_compiler wmoge::deps::gtest_main)
+    target_link_libraries(wmoge_rhi_vulkan_tests PRIVATE wmoge_compiler wmoge::deps::gtest_main)
+    wmoge_link_plugins(wmoge_rhi_vulkan_tests rhi_vulkan)
     add_test(NAME wmoge_rhi_vulkan_tests COMMAND wmoge_rhi_vulkan_tests)
 endif()

@@ -31,6 +31,8 @@ set(WG_DXC_PATH "" CACHE PATH "DXC library or its folder. Empty uses the Vulkan 
 option(WG_ENABLE_SIMD "Use native SIMD registers instead of the scalar reference" ON)
 option(WG_ENABLE_WARNINGS_AS_ERRORS "Treat first-party warnings as errors" ON)
 
+set(WG_SDK_COMMIT "" CACHE STRING "Git commit of a distributed SDK build. Local builds leave it empty")
+
 set(WG_ENABLE_SANITIZERS OFF CACHE STRING "Sanitizers: OFF, ADDRESS (with undefined behavior) or THREAD")
 set_property(CACHE WG_ENABLE_SANITIZERS PROPERTY STRINGS OFF ADDRESS THREAD)
 if(NOT WG_ENABLE_SANITIZERS MATCHES "^(OFF|ADDRESS|THREAD)$")
@@ -51,6 +53,23 @@ elseif(WG_ENABLE_PROFILING STREQUAL "OFF")
     set(_wmoge_profiling 0)
 else()
     message(FATAL_ERROR "WG_ENABLE_PROFILING must be AUTO, ON or OFF")
+endif()
+
+# Raise the revision by hand when a change breaks compatibility and none of the other parts shows it.
+set(_wmoge_abi_revision 1)
+string(REPLACE "GNU" "gcc" _compiler "${CMAKE_CXX_COMPILER_ID}")
+string(TOLOWER "${_compiler}" _compiler)
+string(REGEX MATCH "^[0-9]+\\.[0-9]+" _version "${CMAKE_CXX_COMPILER_VERSION}")
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _arch)
+if(_arch MATCHES "^(amd64|x86_64)$")
+    set(_arch x64)
+elseif(_arch STREQUAL "aarch64")
+    set(_arch arm64)
+endif()
+set(_wmoge_build_id "${_compiler}-${_version}-${_arch} $<LOWER_CASE:$<CONFIG>>-$<IF:$<BOOL:${WG_BUILD_SHARED}>,shared,static>")
+string(APPEND _wmoge_build_id " $<$<BOOL:${WG_ENABLE_SIMD}>:simd >$<$<BOOL:${_wmoge_profiling}>:profiling >abi${_wmoge_abi_revision}")
+if(WG_SDK_COMMIT)
+    string(APPEND _wmoge_build_id " ${WG_SDK_COMMIT}")
 endif()
 
 set(CMAKE_CXX_EXTENSIONS OFF)

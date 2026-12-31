@@ -1,0 +1,25 @@
+add_subdirectory(plugins/test_base)
+add_subdirectory(plugins/test_feature)
+add_subdirectory(plugins/test_outdated)
+
+add_executable(wmoge_plugin_tests plugin_test.cpp)
+target_link_libraries(wmoge_plugin_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
+wmoge_select_plugins(wmoge_plugin_tests test_feature test_outdated)
+add_test(NAME wmoge_plugin_tests COMMAND wmoge_plugin_tests)
+if(TARGET wmoge_exe_plugin_checker)
+    foreach(case name domain modules dependencies)
+        set(name test_feature)
+        set(domain dev)
+        set(modules test_feature)
+        set(dependencies test_base)
+        set(${case} other)
+        add_test(NAME wmoge_plugin_check_${case}
+            COMMAND wmoge_exe_plugin_checker "${CMAKE_CURRENT_SOURCE_DIR}/plugins/test_feature/test_feature.wgplugin"
+                ${name} ${domain} --modules ${modules} --dependencies ${dependencies})
+        set_tests_properties(wmoge_plugin_check_${case} PROPERTIES
+            PASS_REGULAR_EXPRESSION "test_feature.wgplugin: ${case} is .*, but CMake states \\[other\\]")
+        if(_multi)
+            set_tests_properties(wmoge_plugin_check_${case} PROPERTIES DISABLED "$<CONFIG:Shipping>")
+        endif()
+    endforeach()
+endif()

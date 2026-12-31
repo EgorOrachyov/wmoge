@@ -49,7 +49,8 @@ namespace wmoge::platform {
         SetThreadErrorMode(previous_mode, nullptr);
         if (library == nullptr) {
             WG_LOG_ERROR(LOG_PLATFORM, "Loading library '{}' failed with native error {}", path, error);
-            return StatusCode::SystemError;
+            return GetFileAttributesW(buffer) == INVALID_FILE_ATTRIBUTES ? StatusCode::NotFound
+                                                                         : StatusCode::SystemError;
         }
 
         return DynamicLibrary{library};

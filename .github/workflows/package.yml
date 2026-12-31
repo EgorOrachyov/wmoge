@@ -45,6 +45,7 @@ jobs:
           preset: ${{ matrix.preset }}
           build-type: ${{ matrix.type }}
           sdk: true
+          commit: ${{ github.sha }}
       - name: Archive the SDK
         shell: pwsh
         run: |

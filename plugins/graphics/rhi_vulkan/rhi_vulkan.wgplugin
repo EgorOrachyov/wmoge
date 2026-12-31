@@ -1,0 +1,6 @@
+type: wmoge.project.PluginFile
+version: 1
+data:
+  name: rhi_vulkan
+  version: 0.1.0
+  modules: [rhi_vulkan]

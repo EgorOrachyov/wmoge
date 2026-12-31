@@ -84,16 +84,20 @@ namespace wmoge::platform {
             ASSERT_TRUE(folder);
             buffer[folder.value().size()] = '/';
             EXPECT_EQ(DynamicLibrary::load({buffer, folder.value().size() + 1}).status(), StatusCode::SystemError);
+            buffer[folder.value().size() + 1] = 'x';
+            EXPECT_EQ(DynamicLibrary::load({buffer, folder.value().size() + 2}).status(), StatusCode::NotFound);
         }
 
 #if WG_PLATFORM_WINDOWS
         TEST(PlatformDynamicLibrary, FindsExportedSymbols) {
             auto library = DynamicLibrary::load("C:/Windows/System32/version.dll");
             ASSERT_TRUE(library);
-            const DynamicLibrary owner = std::move(library).value();
+            DynamicLibrary owner = std::move(library).value();
             EXPECT_NE(owner.find_symbol("GetFileVersionInfoW"), nullptr);
             EXPECT_EQ(owner.find_symbol("wmoge_missing_symbol"), nullptr);
             EXPECT_EQ(library.value().find_symbol("GetFileVersionInfoW"), nullptr);
+            owner.keep_loaded();
+            EXPECT_EQ(owner.find_symbol("GetFileVersionInfoW"), nullptr);
         }
 #endif
 

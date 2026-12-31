@@ -36,7 +36,26 @@ A plugin has one unique name, such as `rhi_vulkan`, which its CMake target, libr
 | Static | `wmoge_add_plugin()` in CMake | Table generated for the executable |
 | Shared | `.wgplugin` | Read by the application before any library is loaded |
 
-The author writes the list twice. A build step compares both and fails if they differ.
+The author writes the list twice. A build step compares both and fails if they differ. It also compares name, domain and modules, then copies the `.wgplugin` beside the library.
+
+**Programs without project files use the generated table in both builds.** `wmoge_select_plugins(<target> <plugin>...)` generates `get_plugin_table()` for one executable. In shared builds the table holds library paths relative to the executable instead of entry points. Samples and small tools use it.
+
+### Descriptor file
+
+```yaml
+type: wmoge.project.PluginFile
+version: 1
+data:
+  name: encounters_dev
+  version: 0.1.0
+  domain: Dev                # Runtime by default
+  platforms: [Windows]       # All by default
+  dependencies: [encounters]
+  modules: [encounter_tools]
+  content_namespace: ""      # Empty without content
+```
+
+The development module `project` owns this schema. The tool `wmoge_plugin_checker` runs the build step.
 
 ### Descriptor
 
@@ -181,7 +200,7 @@ Log the plugin, its path, the expected and found values, and the chain of depend
 
 ## Delivery
 
-The triangle sample of M05 links `rhi_vulkan` directly and calls its registration function. It needs `wmoge_add_plugin()` in CMake but not this module. Implement `plugin` in M04 together with `app`, then add the descriptor to `rhi_vulkan`.
+The triangle sample of M05 links `rhi_vulkan` directly and calls its registration function. It needs `wmoge_add_plugin()` in CMake but not this module. Implement `plugin` in M04 together with `app`, then add the descriptor to `rhi_vulkan`. The plugin creates the device from its settings in the section `rhi_vulkan`.
 
 ## Decisions
 

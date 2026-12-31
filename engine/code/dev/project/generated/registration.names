@@ -1,0 +1,16 @@
+wmoge.project.Platform
+wmoge.project.Platform.Linux
+wmoge.project.Platform.Macos
+wmoge.project.Platform.Windows
+wmoge.project.PluginDomain
+wmoge.project.PluginDomain.Dev
+wmoge.project.PluginDomain.Editor
+wmoge.project.PluginDomain.Runtime
+wmoge.project.PluginFile
+wmoge.project.PluginFile.content_namespace
+wmoge.project.PluginFile.dependencies
+wmoge.project.PluginFile.domain
+wmoge.project.PluginFile.modules
+wmoge.project.PluginFile.name
+wmoge.project.PluginFile.platforms
+wmoge.project.PluginFile.version

@@ -1,0 +1,16 @@
+namespace wmoge.project;
+
+enum PluginDomain : u8 { Runtime, Dev, Editor }
+
+enum Platform : u8 { Windows, Linux, Macos }
+
+/// Contents of a `.wgplugin` file.
+struct PluginFile {
+    name: string [required];              /// Shared by the file, CMake target, library and entry point.
+    version: string = "0.1.0";
+    domain: PluginDomain = Runtime;
+    platforms: array<Platform>;           /// Empty means all.
+    dependencies: array<string>;          /// Names of other plugins. CMake lists the same.
+    modules: array<string>;
+    content_namespace: string;            /// Empty for plugins without content.
+}

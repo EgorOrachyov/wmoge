@@ -1,0 +1,6 @@
+wmoge.rhi_vulkan.RhiVulkanSettings
+wmoge.rhi_vulkan.RhiVulkanSettings.adapter
+wmoge.rhi_vulkan.RhiVulkanSettings.frames_in_flight
+wmoge.rhi_vulkan.RhiVulkanSettings.memory_budget
+wmoge.rhi_vulkan.RhiVulkanSettings.presentation
+wmoge.rhi_vulkan.RhiVulkanSettings.validation
