@@ -37,7 +37,7 @@
         },
         {
             "name": "support.function.wgschema",
-            "match": "\\b(range|min|max|max_length|required|name|category|unit|step|hidden|multiline|editor_only|on_demand|was|settings|user)\\b"
+            "match": "\\b(range|min|max|max_length|required|name|category|unit|step|hidden|multiline|editor_only|on_demand|was|settings|user|save)\\b"
         }
     ]
 }

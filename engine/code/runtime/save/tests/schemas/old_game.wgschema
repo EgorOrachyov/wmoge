@@ -1,0 +1,28 @@
+namespace save_test.old_game;
+
+enum Weather : u8 { Rain, Fog, Sun }
+flags Keys : u32 { Cellar, Attic, Garden }
+
+struct Item {
+    name:  string;
+    count: u8 = 1;
+}
+
+/// Data of a released game.
+struct Player {
+    health:   u8 = 100 [save];
+    speed:    f32 [save];
+    offset:   i16 [save];
+    position: Vec3 [save];
+    weather:  Weather [save];
+    keys:     Keys [save];
+    old_name: string_id [save];
+    removed:  array<Item> [save];
+    items:    array<Item> [save];
+    changed:  u32 [save];
+    limits:   array<u16, 4> [save];
+    title:    string [save];
+    target:   optional<u32> [save];
+    parent:   object [save];
+    unsaved:  u32;
+}

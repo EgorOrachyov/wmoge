@@ -9,8 +9,17 @@ struct RendererSettings [settings("render")] {
     max_lights: u32 = 4096;
 }
 
+/// Checks the tables of save games.
+struct Progress {
+    mode: Mode = High [save];
+    mask: Mask [save, was("flags")];
+    slots: array<Slot> [save];
+    position: optional<Vec3> [save];
+    unsaved: f32;
+}
+
 component Placement {
-    position: Vec3;
+    position: Vec3 [save];
     values: array<f32, 4>;
     parent: entity;
 }

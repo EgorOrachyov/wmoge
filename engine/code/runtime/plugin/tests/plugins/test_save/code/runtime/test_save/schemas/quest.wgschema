@@ -1,0 +1,6 @@
+namespace wmoge.test_save;
+
+struct Quest {
+    stage: u32 [save];
+    name:  string_id [save];
+}

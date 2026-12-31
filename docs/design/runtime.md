@@ -63,6 +63,7 @@ If each branch takes 10 ms, the frame takes about 10 ms instead of 20, provided 
 | `update_worlds` | Main thread | [`WorldManager::update`](world.md#worlds): add and remove regions |
 | `update_assets` | Main thread | [`AssetSystem::update`](asset.md#loading): publish and release assets |
 | `simulate_logic`, `simulate_ticks`, `simulate_frame` | Subgraph | Run the [lists](#system-lists) of all active worlds |
+| `update_saves` | Main thread | [Start waiting saves](save.md#saving) and collect results |
 | `capture_save` | Parallel | [Copy saved state](save.md#saving) after simulation. Skipped without a request |
 | `render_*` | | See [render](render.md#frame) |
 | `end_frame` | Main thread | Collect statistics |
@@ -234,7 +235,7 @@ Both belong to the project, not to the player.
 | M07 | `logic` list in `ecs` and `WorldGraph`, files and groups, frame graph with the simulation branch, time, several worlds, update of the debug UI |
 | M08 | Rendering branch, two packets, delayed removal of assets |
 
-Implemented without the debug UI, which is updated in `begin_frame` as soon as its module exists. The engine supplies `runtime/frame_headless.yaml`. `runtime/frame.yaml` follows with the rendering branch, and groups and kinds of worlds with [`simulation`](simulation.md).
+Implemented without the debug UI, which is updated in `begin_frame` as soon as its module exists. The engine supplies `runtime/frame_headless.yaml`. It does not contain the jobs of [`save`](save.md), because not every program saves. `runtime/frame.yaml` follows with the rendering branch, and groups and kinds of worlds with [`simulation`](simulation.md).
 
 ## Decisions
 

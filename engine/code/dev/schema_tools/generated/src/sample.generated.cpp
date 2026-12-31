@@ -27,6 +27,182 @@ namespace wmoge::schema {
             {.kind = Kind::Entity, .offset = 28, .size = 8, .alignment = 4},
         };
 
+        constexpr SaveValue saved_value_f32{
+            .kind      = SaveKind::Float,
+            .size      = 4,
+            .alignment = 4,
+        };
+
+        constexpr SaveValue saved_value_Vec3{
+            .kind      = SaveKind::Math,
+            .size      = 12,
+            .alignment = 4,
+            .count     = 3,
+            .element   = &saved_value_f32,
+        };
+
+        constexpr SaveField saved_fields_Placement[] = {
+            {.name = StringId::from_string("position"), .offset = 0, .value = &saved_value_Vec3},
+        };
+
+        constexpr SaveTable save_Placement{
+            .fields     = saved_fields_Placement,
+            .size       = 36,
+            .alignment  = 4,
+            .initialize = [](void* storage) noexcept {
+                std::construct_at(static_cast<::sample::Placement*>(storage));
+            },
+        };
+
+        constexpr Field element_Progress_slots[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 16,
+                .alignment = 4,
+                .target    = StringId::from_string("sample.Slot"),
+                .children  = ::wmoge::schema::generated::schema_tools::types::fields_Slot,
+            },
+        };
+
+        constexpr Field element_Progress_position[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+        };
+
+        extern constexpr Field fields_Progress[] = {
+            // mask: sample.Mask
+            {
+                .kind      = Kind::Value,
+                .offset    = 0,
+                .size      = 4,
+                .alignment = 4,
+                .target    = StringId::from_string("sample.Mask"),
+            },
+            // slots: array<sample.Slot>
+            {.kind = Kind::Array, .offset = 4, .size = 8, .alignment = 4, .children = element_Progress_slots},
+            // position: optional<Vec3>
+            {.kind = Kind::Optional, .offset = 12, .size = 16, .alignment = 4, .children = element_Progress_position},
+            // unsaved: f32
+            {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
+            // mode: sample.Mode
+            {
+                .kind      = Kind::Value,
+                .offset    = 32,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("sample.Mode"),
+            },
+        };
+
+        constexpr SaveName saved_names_sample_Mode[] = {
+            {.name = StringId::from_string("Low"), .value = static_cast<u64>(::sample::Mode::Low)},
+            {.name = StringId::from_string("High"), .value = static_cast<u64>(::sample::Mode::High)},
+        };
+
+        constexpr SaveValue saved_value_sample_Mode{
+            .kind      = SaveKind::Enum,
+            .size      = 1,
+            .alignment = 1,
+            .names     = saved_names_sample_Mode,
+        };
+
+        constexpr SaveName saved_names_sample_Mask[] = {
+            {.name = StringId::from_string("Visible"), .value = static_cast<u64>(::sample::Mask::Visible)},
+            {.name = StringId::from_string("Enabled"), .value = static_cast<u64>(::sample::Mask::Enabled)},
+        };
+
+        constexpr SaveValue saved_value_sample_Mask{
+            .kind      = SaveKind::Flags,
+            .size      = 4,
+            .alignment = 4,
+            .names     = saved_names_sample_Mask,
+        };
+
+        constexpr SaveValue saved_value_string{
+            .kind      = SaveKind::String,
+            .size      = 8,
+            .alignment = 4,
+        };
+
+        constexpr SaveValue saved_value_ref_sample_Texture{
+            .kind      = SaveKind::Asset,
+            .size      = 8,
+            .alignment = 4,
+            .target    = StringId::from_string("sample.Texture"),
+        };
+
+        constexpr SaveField saved_fields_all_sample_Slot[] = {
+            {.name = StringId::from_string("label"), .offset = 0, .value = &saved_value_string},
+            {.name = StringId::from_string("texture"), .offset = 8, .value = &saved_value_ref_sample_Texture},
+        };
+
+        constexpr SaveTable save_all_sample_Slot{
+            .fields     = saved_fields_all_sample_Slot,
+            .size       = 16,
+            .alignment  = 4,
+            .has_assets = true,
+            .has_arrays = true,
+            .initialize = [](void* storage) noexcept {
+                std::construct_at(static_cast<::sample::Slot*>(storage));
+            },
+        };
+
+        constexpr SaveValue saved_value_sample_Slot{
+            .kind      = SaveKind::Struct,
+            .size      = 16,
+            .alignment = 4,
+            .table     = &save_all_sample_Slot,
+        };
+
+        constexpr SaveValue saved_value_array_sample_Slot{
+            .kind      = SaveKind::Array,
+            .size      = 8,
+            .alignment = 4,
+            .element   = &saved_value_sample_Slot,
+        };
+
+        constexpr SaveValue saved_value_optional_Vec3{
+            .kind      = SaveKind::Optional,
+            .size      = 16,
+            .alignment = 4,
+            .element   = &saved_value_Vec3,
+        };
+
+        constexpr SaveField saved_fields_Progress[] = {
+            {
+                .name   = StringId::from_string("mode"),
+                .offset = 32,
+                .value  = &saved_value_sample_Mode,
+            },
+            {
+                .name     = StringId::from_string("mask"),
+                .old_name = StringId::from_string("flags"),
+                .offset   = 0,
+                .value    = &saved_value_sample_Mask,
+            },
+            {
+                .name   = StringId::from_string("slots"),
+                .offset = 4,
+                .value  = &saved_value_array_sample_Slot,
+            },
+            {
+                .name   = StringId::from_string("position"),
+                .offset = 12,
+                .value  = &saved_value_optional_Vec3,
+            },
+        };
+
+        constexpr SaveTable save_Progress{
+            .fields     = saved_fields_Progress,
+            .size       = 36,
+            .alignment  = 4,
+            .has_assets = true,
+            .has_arrays = true,
+            .initialize = [](void* storage) noexcept {
+                std::construct_at(static_cast<::sample::Progress*>(storage));
+            },
+        };
+
         extern constexpr Field fields_RendererSettings[] = {
             // title: string<32>
             {.kind = Kind::FixedString, .offset = 0, .size = 48, .alignment = 8, .count = 32},
@@ -110,6 +286,15 @@ namespace wmoge::schema {
                 .size      = 36,
                 .alignment = 4,
                 .fields    = fields_Placement,
+                .save      = &save_Placement,
+            },
+            {
+                .id        = StringId::from_string("sample.Progress"),
+                .layout    = 0x42285ac1d127f622,
+                .size      = 36,
+                .alignment = 4,
+                .fields    = fields_Progress,
+                .save      = &save_Progress,
             },
             {
                 .id        = StringId::from_string("sample.RendererSettings"),
@@ -136,13 +321,18 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::sample::RendererSettings>() noexcept {
+    const Type& type_of<::sample::Progress>() noexcept {
         return generated::schema_tools::sample::types[1];
     }
 
     template<>
-    const Type& type_of<::sample::SettingsDesc>() noexcept {
+    const Type& type_of<::sample::RendererSettings>() noexcept {
         return generated::schema_tools::sample::types[2];
+    }
+
+    template<>
+    const Type& type_of<::sample::SettingsDesc>() noexcept {
+        return generated::schema_tools::sample::types[3];
     }
 
 } // namespace wmoge::schema

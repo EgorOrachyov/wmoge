@@ -21,6 +21,15 @@ namespace sample {
         ::wmoge::Uuid               parent{};
     };
 
+    /// Checks the tables of save games.
+    struct ProgressSource {
+        ::sample::Mode                           mode = ::sample::Mode::High;
+        ::sample::Mask                           mask{};
+        std::vector<::sample::SlotSource>        slots{};
+        ::wmoge::schema::Optional<::wmoge::Vec3> position{};
+        ::wmoge::f32                             unsaved{};
+    };
+
     /// Generated test settings.
     struct SettingsSource {
         ::sample::Mode                    mode = ::sample::Mode::High;
@@ -41,6 +50,9 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::sample::PlacementSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::sample::ProgressSource>() noexcept;
 
     template<>
     inline const Description& description_of<::sample::RendererSettings>() noexcept;
@@ -82,6 +94,7 @@ namespace wmoge::schema_tools {
             {
                 .name         = "position",
                 .type         = &value_Vec3,
+                .attributes   = "save",
                 .offset       = offsetof(::sample::PlacementSource, position),
                 .cooked_field = 0,
             },
@@ -104,6 +117,75 @@ namespace wmoge::schema_tools {
             .name   = "sample.Mode",
             .size   = sizeof(::sample::Mode),
             .target = &description_of<::sample::Mode>,
+        };
+
+        inline constexpr ValueDescription value_sample_Mask{
+            .kind   = ValueKind::Flags,
+            .name   = "sample.Mask",
+            .size   = sizeof(::sample::Mask),
+            .target = &description_of<::sample::Mask>,
+        };
+
+        inline constexpr ValueDescription value_sample_Slot{
+            .kind   = ValueKind::Struct,
+            .name   = "sample.Slot",
+            .size   = sizeof(::sample::SlotSource),
+            .target = &description_of<::sample::SlotSource>,
+        };
+
+        inline constexpr ValueDescription value_array_sample_Slot{
+            .kind    = ValueKind::Array,
+            .name    = "array<sample.Slot>",
+            .size    = sizeof(std::vector<::sample::SlotSource>),
+            .element = &value_sample_Slot,
+            .array   = &array_ops<::sample::SlotSource>,
+        };
+
+        inline constexpr ValueDescription value_optional_Vec3{
+            .kind     = ValueKind::Optional,
+            .name     = "optional<Vec3>",
+            .size     = sizeof(::wmoge::schema::Optional<::wmoge::Vec3>),
+            .element  = &value_Vec3,
+            .optional = &optional_ops<::wmoge::schema::Optional<::wmoge::Vec3>>,
+        };
+
+        inline constexpr MemberDescription members_Progress[] = {
+            {
+                .name         = "mode",
+                .type         = &value_sample_Mode,
+                .initial      = "High",
+                .attributes   = "save",
+                .offset       = offsetof(::sample::ProgressSource, mode),
+                .cooked_field = 4,
+            },
+            {
+                .name         = "mask",
+                .type         = &value_sample_Mask,
+                .attributes   = "save, was(\"flags\")",
+                .offset       = offsetof(::sample::ProgressSource, mask),
+                .cooked_field = 0,
+            },
+            {
+                .name                = "slots",
+                .type                = &value_array_sample_Slot,
+                .attributes          = "save",
+                .offset              = offsetof(::sample::ProgressSource, slots),
+                .cooked_field        = 1,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "position",
+                .type         = &value_optional_Vec3,
+                .attributes   = "save",
+                .offset       = offsetof(::sample::ProgressSource, position),
+                .cooked_field = 2,
+            },
+            {
+                .name         = "unsaved",
+                .type         = &value_f32,
+                .offset       = offsetof(::sample::ProgressSource, unsaved),
+                .cooked_field = 3,
+            },
         };
 
         inline constexpr ValueDescription value_bool{
@@ -170,21 +252,6 @@ namespace wmoge::schema_tools {
             .kind = ValueKind::StringId,
             .name = "string_id",
             .size = sizeof(std::string),
-        };
-
-        inline constexpr ValueDescription value_sample_Slot{
-            .kind   = ValueKind::Struct,
-            .name   = "sample.Slot",
-            .size   = sizeof(::sample::SlotSource),
-            .target = &description_of<::sample::SlotSource>,
-        };
-
-        inline constexpr ValueDescription value_array_sample_Slot{
-            .kind    = ValueKind::Array,
-            .name    = "array<sample.Slot>",
-            .size    = sizeof(std::vector<::sample::SlotSource>),
-            .element = &value_sample_Slot,
-            .array   = &array_ops<::sample::SlotSource>,
         };
 
         inline constexpr ValueDescription value_optional_bool{
@@ -308,6 +375,15 @@ namespace wmoge::schema_tools {
                 .cooked  = &schema::type_of<::sample::Placement>,
             },
             {
+                .name                = "sample.Progress",
+                .kind                = "struct",
+                .documentation       = " Checks the tables of save games.\n",
+                .members             = members_Progress,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::sample::ProgressSource>,
+                .cooked              = &schema::type_of<::sample::Progress>,
+            },
+            {
                 .name       = "sample.RendererSettings",
                 .kind       = "struct",
                 .attributes = "settings(\"render\")",
@@ -334,13 +410,18 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::sample::RendererSettings>() noexcept {
+    inline const Description& description_of<::sample::ProgressSource>() noexcept {
         return generated::schema_tools::sample::descriptions[1];
     }
 
     template<>
-    inline const Description& description_of<::sample::SettingsSource>() noexcept {
+    inline const Description& description_of<::sample::RendererSettings>() noexcept {
         return generated::schema_tools::sample::descriptions[2];
+    }
+
+    template<>
+    inline const Description& description_of<::sample::SettingsSource>() noexcept {
+        return generated::schema_tools::sample::descriptions[3];
     }
 
 } // namespace wmoge::schema_tools

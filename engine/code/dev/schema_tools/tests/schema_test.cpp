@@ -143,6 +143,46 @@ namespace wmoge::schema {
             EXPECT_EQ(StringId::from_string(sample::Placement::NAME), type_of<sample::Placement>().id);
         }
 
+        TEST_F(SchemaTest, SaveTablesDescribeMarkedFields) {
+            EXPECT_EQ(type_of<sample::Slot>().save, nullptr);
+            EXPECT_EQ(type_of<sample::Placement>().save->fields.size(), 1u);
+
+            const SaveTable& table = *type_of<sample::Progress>().save;
+            ASSERT_EQ(table.fields.size(), 4u);
+            EXPECT_EQ(table.size, sizeof(sample::Progress));
+            EXPECT_TRUE(table.has_assets);
+            EXPECT_TRUE(table.has_arrays);
+
+            const SaveField& mode = table.fields[0];
+            EXPECT_EQ(mode.name, "mode"_sid);
+            EXPECT_TRUE(mode.old_name.is_null());
+            EXPECT_EQ(mode.value->kind, SaveKind::Enum);
+            ASSERT_EQ(mode.value->names.size(), 2u);
+            EXPECT_EQ(mode.value->names[1].name, "High"_sid);
+            EXPECT_EQ(mode.value->names[1].value, 3u);
+
+            const SaveField& mask = table.fields[1];
+            EXPECT_EQ(mask.old_name, "flags"_sid);
+            EXPECT_EQ(mask.offset, offsetof(sample::Progress, mask));
+            EXPECT_EQ(mask.value->kind, SaveKind::Flags);
+            EXPECT_EQ(mask.value->names[1].value, 2u);
+
+            const SaveValue& slot = *table.fields[2].value->element;
+            EXPECT_EQ(slot.kind, SaveKind::Struct);
+            ASSERT_EQ(slot.table->fields.size(), 2u);
+            EXPECT_EQ(slot.table->fields[0].value->kind, SaveKind::String);
+            EXPECT_EQ(slot.table->fields[1].value->target, "sample.Texture"_sid);
+
+            const SaveValue& position = *table.fields[3].value;
+            EXPECT_EQ(position.kind, SaveKind::Optional);
+            EXPECT_EQ(position.element->count, 3u);
+            EXPECT_EQ(position.element->element->size, 4u);
+
+            alignas(sample::Progress) byte storage[sizeof(sample::Progress)];
+            table.initialize(storage);
+            EXPECT_EQ(reinterpret_cast<const sample::Progress*>(storage)->mode, sample::Mode::High);
+        }
+
         TEST_F(SchemaTest, BoundedStringMustFitAndTerminate) {
             const auto& type = type_of<sample::RendererSettings>();
             struct SettingsBlock {
@@ -547,6 +587,12 @@ namespace wmoge::schema {
                   "struct A { x: string<32>; }",
                   "struct A { x: bool [user]; }",
                   "struct A { x: bool [on_demand]; }",
+                  "asset A { x: bool [save]; }",
+                  "component A { x: entity [save]; }",
+                  "struct A { x: optional<entity> [save]; }",
+                  "struct A { x: entity; } struct B { x: array<A> [save]; }",
+                  "struct A { x: bool [save, editor_only]; }",
+                  R"(struct A [settings("a")] { x: bool [save]; })",
                   "asset A { x: ref<A> [on_demand, editor_only]; }",
                   "struct A { x: A; }",
                   "struct A { x: array<A>; }",

@@ -44,6 +44,7 @@ namespace wmoge::schema_tools::detail {
         u32                alignment           = 0;
         bool               dynamic             = false; ///< Contains data of variable size.
         bool               contains_asset_refs = false;
+        bool               contains_entities   = false;
     };
 
     /** @brief Field, or named value of an enum. */
@@ -76,6 +77,7 @@ namespace wmoge::schema_tools::detail {
         bool                 dynamic             = false; ///< Not allowed in components.
         bool                 busy                = false; ///< Being resolved, which detects recursion.
         bool                 contains_asset_refs = false;
+        bool                 contains_entities   = false;
 
         bool is_enumeration() const { return kind == "enum" || kind == "flags"; }
         Text get_full_name() const { return space + "." + name; }

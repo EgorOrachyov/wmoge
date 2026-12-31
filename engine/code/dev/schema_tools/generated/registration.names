@@ -8,6 +8,12 @@ sample.Placement
 sample.Placement.parent
 sample.Placement.position
 sample.Placement.values
+sample.Progress
+sample.Progress.mask
+sample.Progress.mode
+sample.Progress.position
+sample.Progress.slots
+sample.Progress.unsaved
 sample.RendererSettings
 sample.RendererSettings.max_lights
 sample.RendererSettings.quality

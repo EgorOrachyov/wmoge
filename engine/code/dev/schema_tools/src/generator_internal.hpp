@@ -94,6 +94,20 @@ namespace wmoge::schema_tools::detail {
         return s.target.empty() ? s.name : s.target;
     }
 
+    /** @brief Return the type of the numbers in a math type. */
+    inline Shape get_math_number(const Text& type) {
+        Shape number;
+        number.name      = type == "ColorSrgb8"                ? "u8"
+                           : type.size() < 5 || type[0] != 'V' ? "f32"
+                           : type[4] == 'd'                    ? "f64"
+                           : type[4] == 'i'                    ? "i32"
+                                                               : "u32";
+        number.size      = get_integer_size(number.name) ? get_integer_size(number.name) : number.name == "f32" ? 4 : 8;
+        number.alignment = number.size;
+        number.source    = "::wmoge::" + number.name;
+        return number;
+    }
+
     /** @brief Format the default of a field as a C++ initializer. */
     inline Text literal(const Member& m, bool source) {
         auto v = m.value;
@@ -267,6 +281,7 @@ namespace wmoge::schema_tools::detail {
         std::ostringstream   metadata;  ///< Descriptions, appended to the editable header.
         std::map<Text, Text> records;   ///< Field tables by full type name.
         std::map<Text, Text> described; ///< Names of the value descriptions by schema type.
+        std::map<Text, Text> saved;     ///< Names of the descriptions of saved values by schema type.
         std::set<Text>       names;     ///< Names of all generated constants.
 
         /** @brief Turn text into an identifier that no other constant uses. */
@@ -399,19 +414,10 @@ namespace wmoge::schema_tools::detail {
                 kind   = declaration.kind == "enum" ? "Enum" : declaration.kind == "flags" ? "Flags" : "Struct";
                 target = "&description_of<" + s.source + ">";
             } else {
-                Shape number;
-                number.name   = s.name == "ColorSrgb8"                  ? "u8"
-                                : s.name.size() < 5 || s.name[0] != 'V' ? "f32"
-                                : s.name[4] == 'd'                      ? "f64"
-                                : s.name[4] == 'i'                      ? "i32"
-                                                                        : "u32";
-                number.size   = get_integer_size(number.name) ? get_integer_size(number.name)
-                                : number.name == "f32"        ? 4
-                                                              : 8;
-                number.source = "::wmoge::" + number.name;
-                kind          = "Math";
-                count         = s.size / number.size;
-                element       = "&" + describe(number, declarations);
+                const Shape number = get_math_number(s.name);
+                kind               = "Math";
+                count              = s.size / number.size;
+                element            = "&" + describe(number, declarations);
             }
 
             Initializer value;
@@ -576,6 +582,124 @@ namespace wmoge::schema_tools::detail {
             return "&" + name;
         }
 
+        /** @brief Write the description of a saved value once and return its name. */
+        Text get_saved_value(const Shape& s) {
+            const Text type = field_type(s);
+            if (const auto it = saved.find(type); it != saved.end()) {
+                return it->second;
+            }
+
+            Text kind, element, names_table, table, target;
+            u32  count = s.count;
+            if (s.name == "array" || s.name == "optional") {
+                kind    = s.name == "optional" ? "Optional" : s.count ? "FixedArray" : "Array";
+                element = "&" + get_saved_value(s.args.front());
+            } else if (!s.target.empty() && s.name != "ref") {
+                const Decl& d = resolver.types.at(s.target);
+                kind          = d.kind == "enum" ? "Enum" : d.kind == "flags" ? "Flags" : "Struct";
+                if (d.is_enumeration()) {
+                    std::vector<Initializer> items;
+                    for (const Member& m : d.members) {
+                        items.emplace_back().add("name", "StringId::from_string(" + quote(m.name) + ")");
+                        items.back().add("value", "static_cast<u64>(::" + to_cpp_name(s.target) + "::" + m.name + ")");
+                    }
+
+                    names_table = make_name("saved_names_", type);
+                    write_array(tables, "constexpr SaveName " + names_table, items);
+                } else {
+                    table = "&" + emit_saved_fields(d, make_name("all_", type), true);
+                }
+            } else if (s.name == "ref") {
+                kind   = "Asset";
+                target = s.target;
+            } else if (s.name == "string") {
+                kind = "String";
+            } else if (s.name == "string_id") {
+                kind = "StringId";
+            } else if (s.name == "object" || s.name == "uuid") {
+                kind = "Uuid";
+            } else if (s.name == "bool") {
+                kind = "Bool";
+            } else if (s.name == "f32" || s.name == "f64") {
+                kind = "Float";
+            } else if (get_integer_size(s.name)) {
+                kind = s.name.front() == 'i' ? "Signed" : "Unsigned";
+            } else {
+                const Shape number = get_math_number(s.name);
+                kind               = "Math";
+                count              = s.size / number.size;
+                element            = "&" + get_saved_value(number);
+            }
+
+            Initializer value;
+            value.add("kind", "SaveKind::" + kind);
+            value.add("size", std::to_string(s.size));
+            value.add("alignment", std::to_string(s.alignment));
+            if (count) {
+                value.add("count", std::to_string(count));
+            }
+
+            if (!target.empty()) {
+                value.add("target", "StringId::from_string(" + quote(target) + ")");
+            }
+
+            for (const auto& [name, text] :
+                 {std::pair{"names", names_table}, std::pair{"element", element}, std::pair{"table", table}}) {
+                if (!text.empty()) {
+                    value.add(name, text);
+                }
+            }
+
+            const Text name = make_name("saved_value_", type);
+            tables << indent(2) << "constexpr SaveValue " << name << value.format_long(2) << ";\n\n";
+            saved.emplace(type, name);
+            return name;
+        }
+
+        /** @brief Write the table of all or only the marked fields of a struct and return its name. */
+        Text emit_saved_fields(const Decl& d, const Text& suffix, bool is_complete) {
+            std::vector<Initializer> fields;
+            bool                     has_assets = false;
+            bool                     has_arrays = false;
+            for (const Member& m : d.members) {
+                if (m.attributes.contains("editor_only") || (!is_complete && !m.attributes.contains("save"))) {
+                    continue;
+                }
+
+                has_assets         = has_assets || m.shape.contains_asset_refs;
+                has_arrays         = has_arrays || m.shape.dynamic;
+                const Text   value = get_saved_value(m.shape);
+                Initializer& field = fields.emplace_back();
+                field.add("name", "StringId::from_string(" + quote(m.name) + ")");
+                if (m.attributes.contains("was")) {
+                    field.add("old_name", "StringId::from_string(" + m.attributes.at("was")[0] + ")");
+                }
+
+                field.add("offset", std::to_string(m.offset));
+                field.add("value", "&" + value);
+            }
+
+            const Text  name = make_name("save_", suffix);
+            Initializer table;
+            if (!fields.empty()) {
+                const Text items = make_name("saved_fields_", suffix);
+                write_array(tables, "constexpr SaveField " + items, fields);
+                table.add("fields", items);
+            }
+
+            table.add("size", std::to_string(d.size));
+            table.add("alignment", std::to_string(d.alignment));
+            table.add_flag("has_assets", has_assets);
+            table.add_flag("has_arrays", has_arrays);
+            table.add(
+                "initialize",
+                "[](void* storage) noexcept {\n" + indent(4) + "std::construct_at(static_cast<::" + to_cpp_name(d.space)
+                    + "::" + d.get_cooked_name() + "*>(storage));\n" + indent(3) + "}"
+            );
+            tables << indent(2) << "constexpr SaveTable " << name << table.format_long(2) << ";\n\n";
+            return name;
+        }
+
         /** @brief Describe the members of a type. */
         std::vector<Initializer> describe_members(const Decl& d, const std::map<Text, Decl>& declarations) {
             std::vector<Initializer> result;
@@ -658,8 +782,9 @@ namespace wmoge::schema_tools::detail {
                 return;
             }
 
-            if (std::any_of(types.begin(), types.end(), [](const Decl* d) {
-                    return d->attributes.contains("settings");
+            const auto is_saved = [](const Member& m) { return m.attributes.contains("save"); };
+            if (std::any_of(types.begin(), types.end(), [&](const Decl* d) {
+                    return d->attributes.contains("settings") || std::ranges::any_of(d->members, is_saved);
                 })) {
                 tables << "\n#include <memory>\n";
             }
@@ -746,6 +871,10 @@ namespace wmoge::schema_tools::detail {
 
                 if (!settings.empty()) {
                     entry.add("settings", settings);
+                }
+
+                if (std::ranges::any_of(d->members, is_saved)) {
+                    entry.add("save", "&" + emit_saved_fields(*d, d->name, false));
                 }
 
                 accessors << indent(1) << "template<>\n"

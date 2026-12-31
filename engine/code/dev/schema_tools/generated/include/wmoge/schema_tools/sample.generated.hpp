@@ -32,6 +32,25 @@ namespace sample {
     static_assert(offsetof(Placement, values) == 12);
     static_assert(offsetof(Placement, parent) == 28);
 
+    /// Checks the tables of save games.
+    struct Progress {
+        ::sample::Mask                               mask{};
+        ::wmoge::schema::CookedArray<::sample::Slot> slots{};
+        ::wmoge::schema::Optional<::wmoge::Vec3>     position{};
+        ::wmoge::f32                                 unsaved{};
+        ::sample::Mode                               mode = ::sample::Mode::High;
+        ::wmoge::byte                                _padding[3]{};
+    };
+
+    static_assert(sizeof(Progress) == 36);
+    static_assert(alignof(Progress) == 4);
+    static_assert(std::is_trivially_copyable_v<Progress>);
+    static_assert(offsetof(Progress, mask) == 0);
+    static_assert(offsetof(Progress, slots) == 4);
+    static_assert(offsetof(Progress, position) == 12);
+    static_assert(offsetof(Progress, unsaved) == 28);
+    static_assert(offsetof(Progress, mode) == 32);
+
     struct RendererSettings {
         ::wmoge::FixedString<32> title{"Night Shift"};
         ::wmoge::f32             scale      = 1.0f;
@@ -79,14 +98,18 @@ namespace wmoge::schema {
     namespace generated::schema_tools::sample {
 
         extern const Field fields_Placement[3];
+        extern const Field fields_Progress[5];
         extern const Field fields_RendererSettings[5];
         extern const Field fields_Settings[6];
-        extern const Type  types[3];
+        extern const Type  types[4];
 
     } // namespace generated::schema_tools::sample
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::sample::Placement>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::sample::Progress>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::sample::RendererSettings>() noexcept;

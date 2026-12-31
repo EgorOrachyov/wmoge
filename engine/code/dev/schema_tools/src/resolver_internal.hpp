@@ -175,7 +175,7 @@ namespace wmoge::schema_tools::detail {
                 }
             } else if (!args.empty()
                        || !(
-                           key == "hidden" || key == "editor_only" || key == "user"
+                           key == "hidden" || key == "editor_only" || key == "user" || key == "save"
                            || (key == "on_demand" && type == "ref" && !attrs.contains("editor_only"))
                            || (key == "multiline" && type == "string")
                            || (key == "required"
@@ -326,9 +326,10 @@ namespace wmoge::schema_tools::detail {
                 s.size      = 8;
                 s.alignment = 4;
                 if (n == "entity") {
-                    s.kind   = "Entity";
-                    s.cooked = "::wmoge::schema::EntityRef";
-                    s.source = "::wmoge::Uuid";
+                    s.contains_entities = true;
+                    s.kind              = "Entity";
+                    s.cooked            = "::wmoge::schema::EntityRef";
+                    s.source            = "::wmoge::Uuid";
                 } else {
                     auto* target = lookup(owner, s.args.front().name);
                     if (!target || target->kind != "asset") {
@@ -352,6 +353,7 @@ namespace wmoge::schema_tools::detail {
                 s.signature += "<" + child.signature + (s.count ? "," + std::to_string(s.count) : "") + ">";
                 s.dynamic             = child.dynamic;
                 s.contains_asset_refs = child.contains_asset_refs;
+                s.contains_entities   = child.contains_entities;
                 s.alignment           = child.alignment;
                 if (n == "optional") {
                     s.kind   = "Optional";
@@ -388,6 +390,7 @@ namespace wmoge::schema_tools::detail {
                 s.alignment           = d->alignment;
                 s.dynamic             = d->dynamic;
                 s.contains_asset_refs = d->contains_asset_refs;
+                s.contains_entities   = d->contains_entities;
                 s.target              = d->get_full_name();
                 s.signature           = s.target + "#" + std::to_string(d->hash);
                 s.cooked              = "::" + to_cpp_name(s.target);
@@ -492,8 +495,10 @@ namespace wmoge::schema_tools::detail {
                 for (auto& m : d.members) {
                     auto& s      = m.shape;
                     bool  editor = m.attributes.contains("editor_only");
+                    bool  save   = m.attributes.contains("save");
                     if (!resolve(d, s, m.value) || !has_valid_attributes(m.attributes, s.name, m.value)
                         || (!settings && m.attributes.contains("user"))
+                        || (save && (editor || settings || d.kind == "asset" || s.contains_entities))
                         || (settings
                             && (editor
                                 || !(
@@ -512,6 +517,7 @@ namespace wmoge::schema_tools::detail {
 
                     d.split |= editor || s.cooked != s.source;
                     d.contains_asset_refs |= s.contains_asset_refs;
+                    d.contains_entities |= s.contains_entities;
                     d.dynamic |= editor || s.dynamic;
                     if (!editor) {
                         d.order.push_back(&m);

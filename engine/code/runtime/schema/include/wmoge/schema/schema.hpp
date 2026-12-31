@@ -149,6 +149,63 @@ namespace wmoge::schema {
         void (*initialize)(void*) noexcept; ///< Construct the struct with its defaults in raw storage.
     };
 
+    /** @brief How save games store a value. */
+    enum class SaveKind : u8 {
+        Bool,
+        Signed,
+        Unsigned,
+        Float,
+        Enum,  ///< By the name of its value.
+        Flags, ///< By the names of the set bits.
+        StringId,
+        Uuid,   ///< Uuid or ObjectId.
+        Math,   ///< A fixed number of equal numbers.
+        String, ///< CookedString.
+        Asset,  ///< AssetRef, stored by the ID of the asset.
+        Struct,
+        Array,      ///< CookedArray.
+        FixedArray, ///< Inline array.
+        Optional,   ///< Inline Optional.
+    };
+
+    /** @brief Name of an enum value or bit. */
+    struct SaveName {
+        StringId name;
+        u64      value;
+    };
+
+    struct SaveTable;
+
+    /** @brief Description of a saved value. */
+    struct SaveValue {
+        SaveKind             kind;
+        u32                  size; ///< Inline bytes.
+        u32                  alignment;
+        u32                  count = 0;         ///< Elements of a fixed array or numbers of a math type.
+        StringId             target{};          ///< Full name of the asset type.
+        Span<const SaveName> names{};           ///< All values of an enum or flags.
+        const SaveValue*     element = nullptr; ///< Of a container or math type.
+        const SaveTable*     table   = nullptr; ///< All fields of a struct.
+    };
+
+    /** @brief Saved field, found by its name. */
+    struct SaveField {
+        StringId         name;
+        StringId         old_name{}; ///< Name in older saves.
+        u32              offset;     ///< Bytes from the start of the struct.
+        const SaveValue* value;
+    };
+
+    /** @brief Fields of a struct that belong in save games. */
+    struct SaveTable {
+        Span<const SaveField> fields{};
+        u32                   size; ///< Of the whole struct.
+        u32                   alignment;
+        bool                  has_assets = false; ///< Contains asset references.
+        bool                  has_arrays = false; ///< Contains strings or arrays outside of the struct.
+        void (*initialize)(void*) noexcept;       ///< Construct the struct with its defaults in raw storage.
+    };
+
     /** @brief Loading table of one generated type. */
     struct Type {
         StringId             id;     ///< Hash of the full schema name.
@@ -157,6 +214,7 @@ namespace wmoge::schema {
         u32                  alignment;
         Span<const Field>    fields{};           ///< Fields ordered by offset.
         const SettingsTable* settings = nullptr; ///< Null unless the type holds settings.
+        const SaveTable*     save     = nullptr; ///< Fields with the attribute `save`. Null if there are none.
     };
 
     /**

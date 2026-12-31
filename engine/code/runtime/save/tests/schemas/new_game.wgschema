@@ -1,0 +1,43 @@
+namespace save_test.new_game;
+
+enum Weather : u32 { Sun = 5, Storm, Fog, Rain }
+flags Keys : u32 { Garden, Cellar }
+
+asset Model {
+    value: u32;
+}
+
+struct Item {
+    count: u32 = 1;
+    name:  string;
+    color: u32 = 7;
+}
+
+/// The same data after an update of the game.
+struct Player {
+    title:    string [save];
+    items:    array<Item> [save];
+    added:    f32 = 2.5 [save];
+    new_name: string_id [save, was("old_name")];
+    health:   i32 = 100 [save];
+    speed:    f64 [save];
+    offset:   f32 [save];
+    position: Vec3d [save];
+    weather:  Weather [save];
+    keys:     Keys [save];
+    changed:  bool = true [save];
+    limits:   array<u32, 3> [save];
+    target:   u32 = 3 [save];
+    parent:   object [save];
+    unsaved:  u32 = 9;
+}
+
+struct Links {
+    model:  ref<Model> [save];
+    models: array<ref<Model>> [save];
+}
+
+component Door {
+    open:  bool [save];
+    speed: f32 = 1.5;
+}
