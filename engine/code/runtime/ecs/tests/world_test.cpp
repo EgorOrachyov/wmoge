@@ -155,6 +155,99 @@ namespace wmoge::ecs {
             }
         }
 
+        TEST_F(WorldTest, ChangesOfManyEntitiesMatchAModel) {
+            struct Expected {
+                Entity      entity;
+                f32         x        = 0.0f;
+                u64         asset    = 0;
+                bool        is_alive = true;
+                EntityGroup group;
+            };
+
+            World&                world    = make_world();
+            const EntityGroup     groups[] = {{}, world.create_group()};
+            std::vector<Expected> expected;
+            std::mt19937          random(11);
+            for (u32 step = 1; step <= 600; ++step) {
+                while (expected.size() < 3'000) {
+                    const EntityGroup group  = groups[expected.size() / 700 % 2];
+                    const Entity      entity = world.create(group);
+                    world.add(entity, Health{static_cast<i32>(entity.get_index())});
+                    expected.push_back({.entity = entity, .group = group});
+                }
+
+                // Neighbors, some of them in reverse or random order, twice, null or gone.
+                const usize         first = random() % expected.size();
+                const usize         count = (std::min)(usize{random() % 900}, expected.size() - first);
+                std::vector<Entity> entities;
+                for (usize i = first; i < first + count; ++i) {
+                    entities.push_back(expected[i].entity);
+                }
+
+                if (random() % 4 == 0) {
+                    std::reverse(entities.begin(), entities.end());
+                } else if (random() % 4 == 0) {
+                    std::shuffle(entities.begin(), entities.end(), random);
+                }
+
+                if (count > 10) {
+                    entities[3] = Entity{};
+                    entities[7] = entities[2];
+                }
+
+                const u32 action = random() % 9;
+                for (Expected& item : expected) {
+                    if (std::find(entities.begin(), entities.end(), item.entity) != entities.end()) {
+                        item.x        = action < 3 ? static_cast<f32>(step) : action < 5 ? 0.0f : item.x;
+                        item.asset    = action == 5 || action == 6 ? step : action == 7 ? 0 : item.asset;
+                        item.is_alive = action != 8;
+                    }
+                }
+
+                if (action < 3) {
+                    world.add(entities, Position{static_cast<f32>(step), 0.0f});
+                } else if (action < 5) {
+                    world.remove<Position>(entities);
+                } else if (action < 7) {
+                    world.add(entities, Mesh{step});
+                } else if (action == 7) {
+                    world.remove<Mesh>(entities);
+                } else {
+                    world.destroy(entities);
+                    world.destroy(entities);
+                }
+
+                if (step % 20 == 0 || action == 8) {
+                    for (const Expected& item : expected) {
+                        ASSERT_EQ(world.contains(item.entity), item.is_alive);
+                        if (item.is_alive) {
+                            const Position* const position = world.find<Position>(item.entity);
+                            const Mesh* const     mesh     = world.find<Mesh>(item.entity);
+                            ASSERT_EQ(
+                                world.find<Health>(item.entity)->value,
+                                static_cast<i32>(item.entity.get_index())
+                            );
+                            ASSERT_EQ(position ? position->x : 0.0f, item.x);
+                            ASSERT_EQ(mesh ? mesh->asset : 0, item.asset);
+                            ASSERT_EQ(world.has<Instance>(item.entity), mesh != nullptr);
+                            ASSERT_EQ(world.get_group(item.entity), item.group);
+                        }
+                    }
+
+                    std::erase_if(expected, [](const Expected& item) { return !item.is_alive; });
+                    ASSERT_EQ(world.get_entity_count(), expected.size());
+                }
+            }
+
+            world.destroy_group(groups[1]);
+            EXPECT_EQ(
+                world.get_entity_count(),
+                std::count_if(expected.begin(), expected.end(), [](const Expected& item) {
+                    return item.group.is_default();
+                })
+            );
+        }
+
         TEST_F(WorldTest, ReportsAFullWorld) {
             World&              world = make_world({}, {}, 3);
             std::vector<Entity> entities;

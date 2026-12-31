@@ -41,6 +41,16 @@ namespace wmoge::ecs::detail {
         write_record(reserve(1, count), target, value);
     }
 
+    void RecordStream::append(Span<const Entity> targets, const void* value) noexcept {
+        const std::lock_guard lock(m_mutex);
+        for (const Entity target : targets) {
+            if (target) {
+                u32 count = 0;
+                write_record(reserve(1, count), target, value);
+            }
+        }
+    }
+
     void RecordStream::append(const byte* records, u32 count) noexcept {
         const std::lock_guard lock(m_mutex);
         while (count) {

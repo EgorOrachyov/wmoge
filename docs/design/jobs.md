@@ -123,10 +123,13 @@ Game YAML already [selects and orders the ECS systems](../architecture.md#world-
 
 - Each system becomes one single or parallel node, following its [level of parallelism](ecs.md#parallelism). A parallel node reads its number of batches when it becomes ready, so it follows changes in entity count.
 - Dependencies follow from the order of the list and the declared access. Only systems that conflict wait for each other.
-- A system that receives [messages](ecs.md#messages) gets an additional node before it, which groups them by target.
+- A parallel system that receives [messages](ecs.md#messages) gets an additional node before it, which groups them by target.
 - Each [synchronization point](../architecture.md#world-execution) becomes a single node ordered after the systems before it and before the systems after it.
 - The `tick` and `frame` lists become separate graphs. Worlds with the same definition share them. Each world has its own instance, which binds its data.
 - `ecs` validates component access itself, so these nodes carry no [access declarations](#access-declarations).
+- Nodes are named by their position in the list, because registered systems keep no text.
+
+`runtime::WorldGraph` holds both graphs of a definition, and `WorldGraphInstance` runs them for one world with the same result as `ecs::run`. A system finds its messages, commands and chunks as before, so it does not know which of the two runs it.
 
 **Ticks.** The `simulate` subgraph node runs each active world's instance once per tick due in this frame, within the runtime's catch-up limit. The first node of a world graph prepares the time step. A second subgraph node runs the `frame` lists after all ticks. Worlds advance independently and never wait for each other between ticks.
 

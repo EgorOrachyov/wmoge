@@ -17,6 +17,7 @@
 #include <wmoge/ecs/storage.hpp>
 #include <wmoge/ecs/type_mask.hpp>
 
+#include <algorithm>
 #include <atomic>
 
 namespace wmoge::ecs::detail {
@@ -38,6 +39,11 @@ namespace wmoge::ecs::detail {
         Chunk* first      = nullptr;
         u32    generation = 0;
         bool   is_alive   = false;
+    };
+
+    struct RowRange {
+        u32 first = 0;
+        u32 count = 0;
     };
 
     /** @brief One step of a structural change. */
@@ -75,10 +81,16 @@ namespace wmoge::ecs::detail {
 
         /** @brief Give a reserved entity a place whose components the caller fills. False without memory. */
         [[nodiscard]] bool place_uninitialized(Entity entity, Archetype& archetype, u32 group, u32 version) noexcept;
-        void destroy(Entity entity) noexcept;
 
-        /** @brief Apply changes in order. An addition must not follow a removal. False without memory. */
-        [[nodiscard]] bool change(Entity entity, Span<const ComponentChange> changes, u32 version) noexcept;
+        /** @brief Neighbors in a chunk are removed together. Missing entities are skipped. */
+        void destroy(Span<const Entity> entities) noexcept;
+
+        /**
+         * @brief Apply changes in order to every entity. An addition must not follow a removal. False without memory.
+         * Neighbors in a chunk move together. Missing entities are skipped.
+         */
+        [[nodiscard]] bool
+        change(Span<const Entity> entities, Span<const ComponentChange> changes, u32 version) noexcept;
 
         /** @brief Return the place of an existing entity, or null. */
         [[nodiscard]] const EntitySlot* find(Entity entity) const noexcept {
@@ -127,13 +139,27 @@ namespace wmoge::ecs::detail {
         void close_chunk(Chunk& chunk) noexcept;
         void set_count(Chunk& chunk, u32 count) noexcept;
 
-        /** @brief Append an entity with uninitialized components. False without memory. */
-        [[nodiscard]] bool add_row(Archetype& archetype, u32 group, Entity entity, EntitySlot& out_slot) noexcept;
-        void remove_row(Chunk& chunk, u32 row) noexcept;
+        /** @brief Return how many entities from the first one on are neighbors in a chunk. Zero if it is missing. */
+        [[nodiscard]] u32 get_run_length(Span<const Entity> entities) const noexcept;
 
-        /** @brief Move an entity to another set of components or group. New components get their defaults. */
-        [[nodiscard]] bool move(Entity entity, Archetype& archetype, u32 group, u32 version) noexcept;
-        void record_removal(ComponentId component, const Chunk& chunk, u32 row) noexcept;
+        /**
+         * @brief Append entities with uninitialized components to one chunk, as many as fit.
+         * Their slots refer to the new rows. Zero without memory.
+         */
+        [[nodiscard]] u32 add_rows(Archetype& archetype, u32 group, Span<const Entity> entities) noexcept;
+
+        /** @brief Fill the gap with the last rows. The slots of the removed entities are not touched. */
+        void remove_rows(Chunk& chunk, const RowRange& rows) noexcept;
+
+        /**
+         * @brief Move neighbors to another set of components or group. New components get their defaults.
+         * False without memory, after moving only a part.
+         */
+        [[nodiscard]] bool
+        move(Chunk& source, const RowRange& rows, Archetype& archetype, u32 group, u32 version) noexcept;
+        void
+        apply_changes(Chunk& chunk, const RowRange& rows, Span<const ComponentChange> changes, u32 version) noexcept;
+        void record_removals(ComponentId component, Chunk& chunk, const RowRange& rows) noexcept;
         void settle_reservations() noexcept;
 
     private:
@@ -155,11 +181,11 @@ namespace wmoge::ecs::detail {
         RecordStream*          m_removals[MAX_TYPES] = {};
     };
 
-    /** @brief Mark a component of an entity as changed. */
-    inline void mark_changed(Chunk& chunk, const Column& column, u32 row, u32 version) noexcept {
+    /** @brief Mark a component of some entities as changed. */
+    inline void mark_changed(Chunk& chunk, const Column& column, const RowRange& rows, u32 version) noexcept {
         chunk.version(column).store(version, std::memory_order_relaxed);
         if (u32* versions = chunk.entity_versions(column)) {
-            versions[row] = version;
+            std::fill_n(versions + rows.first, rows.count, version);
         }
     }
 

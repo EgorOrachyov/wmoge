@@ -32,7 +32,8 @@ namespace wmoge::ecs {
 
     /**
      * @brief Records structural changes, which the next `sync` applies in the order of systems and batches.
-     * Commands for entities that no longer exist, or for a destroyed group, do nothing.
+     * Commands for entities that no longer exist, or for a destroyed group, do nothing. Versions for many entities are
+     * fastest if the entities are in the order of their chunk, as in ChunkView::get_entities.
      */
     class Commands {
     public:
@@ -56,10 +57,7 @@ namespace wmoge::ecs {
 
         template<Component T>
         void add(Span<const Entity> entities, const T& value = {}) noexcept {
-            const ComponentId component = find_component(TYPE_KEY<T>);
-            for (const Entity entity : entities) {
-                add(entity, component, &value);
-            }
+            add(entities, find_component(TYPE_KEY<T>), &value);
         }
 
         /** @brief Remove a component and the companions that no other component needs. */
@@ -70,10 +68,7 @@ namespace wmoge::ecs {
 
         template<Component T>
         void remove(Span<const Entity> entities) noexcept {
-            const ComponentId component = find_component(TYPE_KEY<T>);
-            for (const Entity entity : entities) {
-                remove(entity, component);
-            }
+            remove(entities, find_component(TYPE_KEY<T>));
         }
 
         /**
@@ -100,7 +95,9 @@ namespace wmoge::ecs {
 
         /** @brief The value has the size of the component and is copied. Null uses its default. */
         WG_ENGINE_API void add(Entity entity, ComponentId component, const void* value) noexcept;
+        WG_ENGINE_API void add(Span<const Entity> entities, ComponentId component, const void* value) noexcept;
         WG_ENGINE_API void remove(Entity entity, ComponentId component) noexcept;
+        WG_ENGINE_API void remove(Span<const Entity> entities, ComponentId component) noexcept;
 
     private:
         [[nodiscard]] WG_ENGINE_API ComponentId find_component(const TypeKey& key) const noexcept;

@@ -29,15 +29,21 @@ namespace wmoge::ecs::detail {
         Add,
         Remove,
         Instantiate,
+        DestroyList,
+        AddList,
+        RemoveList,
     };
 
-    /** @brief Followed by the component value. Records are aligned to 8 bytes and values are only copied. */
+    /**
+     * @brief Followed by the component value and, for lists, by the entities, which fill the rest of the record.
+     * Both start at multiples of 8 bytes, and values are only copied.
+     */
     struct CommandRecord {
         CommandType         type      = CommandType::Create;
         bool                has_value = false;
         ComponentId         component = INVALID_COMPONENT;
         u32                 size      = 0; ///< Bytes of the record with its value.
-        Entity              entity;
+        Entity              entity;        ///< Null for lists.
         EntityGroup         group;
         const EntityPrefab* prefab = nullptr;
     };
@@ -52,6 +58,11 @@ namespace wmoge::ecs::detail {
     };
 
     static_assert(sizeof(CommandPage) == 16 && sizeof(CommandRecord) % 8 == 0);
+
+    /** @brief Return the bytes that a value takes in a record. */
+    [[nodiscard]] constexpr u32 get_value_space(u32 value_size) noexcept {
+        return (value_size + 7) & ~u32{7};
+    }
 
     /** @brief Commands of a completed system. */
     struct PendingCommands {
@@ -146,6 +157,7 @@ namespace wmoge::ecs::detail {
 
     private:
         void apply(CommandList& list) noexcept;
+        [[nodiscard]] Span<const Entity> get_entities(const CommandRecord& record) const noexcept;
     };
 
     /** @brief Component arrays of a block, checked against the registry. */

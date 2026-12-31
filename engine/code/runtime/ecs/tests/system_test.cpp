@@ -558,6 +558,52 @@ namespace wmoge::ecs {
             }
         };
 
+        struct Selection {
+            static constexpr StringView NAME = "test.selection";
+
+            Span<const Entity> entities;
+        };
+
+        void change_selection(Context& context, Query<ReadWorld<Selection>, Send<Damage>> query) {
+            // Long enough for several pages of commands.
+            const Span<const Entity> entities = query.read_data<Selection>().entities;
+            Commands&                commands = context.commands();
+            commands.add(entities.first(3'000), Mesh{8});
+            commands.add(entities, Position{4.0f, 5.0f});
+            commands.remove<Mesh>(entities);
+            commands.add<Frozen>(entities.first(entities.size() / 2));
+            commands.destroy(entities.last(1'000));
+            commands.add(entities.front(), Health{3});
+            query.send(entities, Damage{2});
+        }
+
+        TEST_F(MessageTest, ChangesManyEntities) {
+            m_registry->add_world_data<Selection>();
+            m_registry->add("read_removed"_sid, &read_removed, {.parallel = Parallel::Single});
+            m_registry->add("change_selection"_sid, &change_selection, {.parallel = Parallel::Single});
+            World& world = make_world(make_list({"change_selection", "sync", "read_removed", "count_damage"}));
+            std::vector<Entity> entities;
+            for (u32 i = 0; i < 9'000; ++i) {
+                entities.push_back(world.create());
+            }
+
+            entities.insert(entities.begin() + 5, Entity{});
+            world.get_data<Selection>().entities = entities;
+            tick(world);
+            EXPECT_EQ(world.get_entity_count(), 8'000u);
+            for (usize i = 0; i < entities.size() - 1'000; ++i) {
+                if (entities[i]) {
+                    ASSERT_EQ(world.find<Position>(entities[i])->y, 5.0f);
+                    ASSERT_FALSE(world.has<Mesh>(entities[i]));
+                    ASSERT_EQ(world.has<Frozen>(entities[i]), i < entities.size() / 2);
+                }
+            }
+
+            EXPECT_EQ(world.find<Health>(entities[0])->value, 3);
+            EXPECT_EQ(world.get_data<Counter>().value, 8'000 * 2);
+            EXPECT_EQ(world.get_data<Journal>().values.size(), 2'999u);
+        }
+
         TEST_F(MessageTest, DeliversEachMessageOnceToEveryReceiver) {
             // The first receiver runs before the sender, so it gets the messages one tick later.
             World&       world  = make_world(make_list({"apply_damage", "shoot", "count_damage"}));

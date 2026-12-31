@@ -198,7 +198,7 @@ namespace wmoge::ecs {
             if (component != INVALID_COMPONENT) {
                 const ComponentChange change{.component = component, .value = value};
                 WG_VERIFY(
-                    storage.change(new_entities[0], {&change, 1}, version),
+                    storage.change({new_entities.data(), 1}, {&change, 1}, version),
                     "A world ran out of memory for chunks"
                 );
             }
@@ -222,6 +222,13 @@ namespace wmoge::ecs {
             pending_commands.clear();
         }
 
+        Span<const Entity> WorldState::get_entities(const CommandRecord& record) const noexcept {
+            const u32   value_size = record.has_value ? registry().get_component_info(record.component).size : 0;
+            const u32   offset     = static_cast<u32>(sizeof(CommandRecord)) + get_value_space(value_size);
+            const auto* entities   = reinterpret_cast<const Entity*>(reinterpret_cast<const byte*>(&record) + offset);
+            return {entities, (record.size - offset) / sizeof(Entity)};
+        }
+
         void WorldState::apply(CommandList& list) noexcept {
             const u32 version = get_change_version();
 
@@ -231,7 +238,7 @@ namespace wmoge::ecs {
             const auto                      flush = [&] {
                 if (!changes.empty()) {
                     WG_VERIFY(
-                        storage.change(changed, changes.as_span(), version),
+                        storage.change({&changed, 1}, changes.as_span(), version),
                         "A world ran out of memory for chunks"
                     );
                     changes.clear();
@@ -269,7 +276,16 @@ namespace wmoge::ecs {
                             );
                         }
                     } else if (record.type == CommandType::Destroy) {
-                        storage.destroy(record.entity);
+                        storage.destroy({&record.entity, 1});
+                    } else if (record.type == CommandType::DestroyList) {
+                        storage.destroy(get_entities(record));
+                    } else if (record.type == CommandType::AddList || record.type == CommandType::RemoveList) {
+                        const bool            is_list_removed = record.type == CommandType::RemoveList;
+                        const ComponentChange change{record.component, is_list_removed, value};
+                        WG_VERIFY(
+                            storage.change(get_entities(record), {&change, 1}, version),
+                            "A world ran out of memory for chunks"
+                        );
                     } else {
                         instantiate(*record.prefab, record.group, record.component, value, record.entity);
                     }
@@ -279,7 +295,39 @@ namespace wmoge::ecs {
             flush();
         }
 
+        namespace {
+
+            void write_message(
+                WorldState&    state,
+                RecordStream&  stream,
+                MessageWriter& writer,
+                Entity         target,
+                const void*    message
+            ) noexcept {
+                if (!writer.page) {
+                    writer.page = state.pages.acquire();
+                }
+
+                const u32 stride = stream.get_layout().stride;
+                stream.write_record(writer.page + usize{writer.count} * stride, target, message);
+                if (++writer.count == CHUNK_SIZE / stride) {
+                    stream.append(writer.page, writer.count);
+                    writer.count = 0;
+                }
+            }
+
+        } // namespace
+
         void send_message(const SystemBatch& batch, usize word, Entity target, const void* message) noexcept {
+            const TypeIndex type = batch.types[word];
+            if (type != INVALID_TYPE) {
+                WorldState& state = batch.world->get_state();
+                write_message(state, *state.streams[type], batch.writers[word], target, message);
+            }
+        }
+
+        void
+        send_messages(const SystemBatch& batch, usize word, Span<const Entity> targets, const void* message) noexcept {
             const TypeIndex type = batch.types[word];
             if (type == INVALID_TYPE) {
                 return;
@@ -288,15 +336,10 @@ namespace wmoge::ecs {
             WorldState&    state  = batch.world->get_state();
             RecordStream&  stream = *state.streams[type];
             MessageWriter& writer = batch.writers[word];
-            if (!writer.page) {
-                writer.page = state.pages.acquire();
-            }
-
-            const u32 stride = stream.get_layout().stride;
-            stream.write_record(writer.page + usize{writer.count} * stride, target, message);
-            if (++writer.count == CHUNK_SIZE / stride) {
-                stream.append(writer.page, writer.count);
-                writer.count = 0;
+            for (const Entity target : targets) {
+                if (target) {
+                    write_message(state, stream, writer, target, message);
+                }
             }
         }
 
@@ -348,15 +391,13 @@ namespace wmoge::ecs {
     }
 
     void World::destroy(Entity entity) noexcept {
-        check_exclusive(*m_state);
-        m_state->is_full.store(false, std::memory_order_relaxed);
-        m_state->storage.destroy(entity);
+        destroy({&entity, 1});
     }
 
     void World::destroy(Span<const Entity> entities) noexcept {
-        for (const Entity entity : entities) {
-            destroy(entity);
-        }
+        check_exclusive(*m_state);
+        m_state->is_full.store(false, std::memory_order_relaxed);
+        m_state->storage.destroy(entities);
     }
 
     Entity World::instantiate(const EntityPrefab& prefab, EntityGroup group) noexcept {
@@ -384,10 +425,10 @@ namespace wmoge::ecs {
     void World::add(Span<const Entity> entities, ComponentId component, const void* value) noexcept {
         check_exclusive(*m_state);
         const detail::ComponentChange change{.component = component, .value = value};
-        const u32                     version = m_state->get_change_version();
-        for (const Entity entity : entities) {
-            WG_VERIFY(m_state->storage.change(entity, {&change, 1}, version), "A world ran out of memory for chunks");
-        }
+        WG_VERIFY(
+            m_state->storage.change(entities, {&change, 1}, m_state->get_change_version()),
+            "A world ran out of memory for chunks"
+        );
     }
 
     void World::remove(Entity entity, ComponentId component) noexcept {
@@ -397,10 +438,10 @@ namespace wmoge::ecs {
     void World::remove(Span<const Entity> entities, ComponentId component) noexcept {
         check_exclusive(*m_state);
         const detail::ComponentChange change{.component = component, .is_removed = true};
-        const u32                     version = m_state->get_change_version();
-        for (const Entity entity : entities) {
-            WG_VERIFY(m_state->storage.change(entity, {&change, 1}, version), "A world ran out of memory for chunks");
-        }
+        WG_VERIFY(
+            m_state->storage.change(entities, {&change, 1}, m_state->get_change_version()),
+            "A world ran out of memory for chunks"
+        );
     }
 
     const void* World::find(Entity entity, ComponentId component) const noexcept {
@@ -418,7 +459,7 @@ namespace wmoge::ecs {
             return nullptr;
         }
 
-        detail::mark_changed(*slot->chunk, *column, slot->row, m_state->get_change_version());
+        detail::mark_changed(*slot->chunk, *column, {slot->row, 1}, m_state->get_change_version());
         return slot->chunk->data() + column->offset + usize{slot->row} * column->size;
     }
 
@@ -592,6 +633,14 @@ namespace wmoge::ecs {
         const TypeIndex stream = m_state->definition.get_message_stream(m_state->registry().get_message(key));
         if (stream != INVALID_TYPE) {
             m_state->streams[stream]->append(target, message);
+        }
+    }
+
+    void World::send_messages(Span<const Entity> targets, const TypeKey& key, const void* message) noexcept {
+        check_exclusive(*m_state);
+        const TypeIndex stream = m_state->definition.get_message_stream(m_state->registry().get_message(key));
+        if (stream != INVALID_TYPE) {
+            m_state->streams[stream]->append(targets, message);
         }
     }
 

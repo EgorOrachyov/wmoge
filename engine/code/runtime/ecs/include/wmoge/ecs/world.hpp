@@ -113,9 +113,7 @@ namespace wmoge::ecs {
 
         template<Message M>
         void send(Span<const Entity> targets, const M& message) noexcept {
-            for (const Entity target : targets) {
-                send(target, message);
-            }
+            send_messages(targets, TYPE_KEY<M>, &message);
         }
 
         /** @brief Send a message without a target. Only receivers without component words get it. */
@@ -192,6 +190,7 @@ namespace wmoge::ecs {
         [[nodiscard]] WG_ENGINE_API void* find_data(const TypeKey& key) const noexcept;
         void close(EntityBatch& batch) noexcept;
         WG_ENGINE_API void send_message(Entity target, const TypeKey& key, const void* message) noexcept;
+        WG_ENGINE_API void send_messages(Span<const Entity> targets, const TypeKey& key, const void* message) noexcept;
 
     private:
         detail::WorldState* m_state = nullptr;

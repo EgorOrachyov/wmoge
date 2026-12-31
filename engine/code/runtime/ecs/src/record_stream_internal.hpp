@@ -57,6 +57,9 @@ namespace wmoge::ecs::detail {
 
         void append(Entity target, const void* value) noexcept;
 
+        /** @brief Add the same value for every entity of a list. Null entities are skipped. */
+        void append(Span<const Entity> targets, const void* value) noexcept;
+
         /** @brief Copy records with the layout of this stream. */
         void append(const byte* records, u32 count) noexcept;
 

@@ -116,7 +116,7 @@ frame:                     # Once per frame, after all steps
 - `sync` applies structural changes and has exclusive access to the world.
 - Different worlds use different lists, such as `game`, `edit` and `preview`.
 
-`ecs` can run a list one system after another, which suffices for tests and small tools. `runtime` translates it into a job graph.
+`ecs` can run a list one system after another, which suffices for tests and small tools. `runtime` translates it into a [job graph](jobs.md#world-graphs).
 
 ## Structural changes
 
@@ -268,7 +268,7 @@ world.commit(batch, 8'192);                        // Later syncs, until it retu
 - `cancel` returns the chunks and entities that were not attached.
 - **`destroy_group` unloads a region** by releasing its chunks. Entities that should survive must be in another group. `set_group` moves them and is never called automatically. `world` keeps [roaming objects](world.md#roaming-objects) outside region groups from the start.
 
-Operations on many entities, such as `destroy`, `add`, `remove` and `send`, accept spans and work chunk by chunk.
+Operations on many entities, such as `destroy`, `add`, `remove` and `send`, accept spans. Neighbors in a chunk are changed together, so pass entities in the order of their chunks, as `ChunkView::get_entities` returns them. Any other order works but is slower.
 
 ### Editing
 

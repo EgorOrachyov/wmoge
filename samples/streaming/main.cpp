@@ -19,13 +19,13 @@
 #include <wmoge/ecs/query.hpp>
 #include <wmoge/ecs/registry.hpp>
 #include <wmoge/ecs/world_definition.hpp>
-#include <wmoge/ecs/world_run.hpp>
 #include <wmoge/io/async_io.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/io/io_services.hpp>
 #include <wmoge/jobs/job_system.hpp>
 #include <wmoge/jobs/jobs_services.hpp>
 #include <wmoge/platform/clock.hpp>
+#include <wmoge/runtime/world_graph.hpp>
 #include <wmoge/scene_tools/component_registry.hpp>
 #include <wmoge/scene_tools/scene_types.hpp>
 #include <wmoge/schema/schema_services.hpp>
@@ -217,7 +217,8 @@ namespace {
         world::WorldManager&        worlds,
         asset::AssetSystem&         assets,
         const ecs::WorldDefinition& definition,
-        di::ServiceContainer&       services
+        di::ServiceContainer&       services,
+        Allocator&                  allocator
     ) {
         const Result<world::WorldHandle> handle = worlds.create(
             {.definition = definition, .scene = assets.find("hospital"_sid), .max_entities = MAX_ENTITIES}
@@ -236,7 +237,12 @@ namespace {
         }
 
         WG_TRY(prefabs.get_failure());
-        world::World& hospital                           = worlds.get(handle.value());
+        world::World&               hospital = worlds.get(handle.value());
+        runtime::WorldGraph         graph(allocator);
+        runtime::WorldGraphInstance systems(allocator);
+        WG_TRY(graph.initialize(definition));
+        WG_TRY(systems.initialize(graph, hospital.get_entities()));
+        auto& jobs                                       = services.get<jobs::JobSystem>();
         hospital.get_entities().get_data<Shared>().crate = assets.get_handle<world::Prefab>(assets.find("crate"_sid));
         RegionState states[std::size(REGIONS)]           = {};
         bool        was_active[std::size(REGIONS)]       = {};
@@ -249,11 +255,7 @@ namespace {
             assets.update();
             if (hospital.get_status() == world::WorldStatus::Ready) {
                 const u64 tick = hospital.get_clock().begin_tick(STEP);
-                ecs::run(
-                    hospital.get_entities(),
-                    ecs::ListKind::Tick,
-                    {.delta_time = STEP, .tick = tick, .services = &services}
-                );
+                systems.run(jobs, ecs::ListKind::Tick, {.delta_time = STEP, .tick = tick, .services = &services});
             }
 
             const f32 position = hospital.get_entities().get_data<Shared>().visitor_position;
@@ -354,6 +356,7 @@ namespace {
         asset::register_services(services, {.source = &source});
         services.require<world::WorldManager>();
         services.require<asset::AssetSystem>();
+        services.require<jobs::JobSystem>();
 
         di::ServiceContainer container(allocator);
         di::ServiceLifecycle lifecycle(allocator);
@@ -363,7 +366,8 @@ namespace {
             container.get<world::WorldManager>(),
             container.get<asset::AssetSystem>(),
             definition.value(),
-            container
+            container,
+            allocator
         );
     }
 

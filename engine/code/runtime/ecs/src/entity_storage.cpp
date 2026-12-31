@@ -128,80 +128,129 @@ namespace wmoge::ecs::detail {
     }
 
     bool EntityStorage::place_uninitialized(Entity entity, Archetype& archetype, u32 group, u32 version) noexcept {
-        EntitySlot& slot = m_slots[entity.get_index()];
+        const EntitySlot& slot = m_slots[entity.get_index()];
         WG_ASSERT(!slot.chunk && slot.generation == entity.get_generation());
-        if (!add_row(archetype, group, entity, slot)) {
+        if (!add_rows(archetype, group, {&entity, 1})) {
             return false;
         }
 
         for (const Column& column : archetype.columns) {
-            mark_changed(*slot.chunk, column, slot.row, version);
+            mark_changed(*slot.chunk, column, {slot.row, 1}, version);
         }
 
         ++m_entity_count;
         return true;
     }
 
-    void EntityStorage::destroy(Entity entity) noexcept {
-        const EntitySlot* slot = find(entity);
-        if (!slot) {
-            return;
-        }
+    void EntityStorage::destroy(Span<const Entity> entities) noexcept {
+        while (!entities.empty()) {
+            const u32 count = get_run_length(entities);
+            if (!count) {
+                entities = entities.subspan(1);
+                continue;
+            }
 
-        Chunk& chunk = *slot->chunk;
-        for (u32 i = 0; i < chunk.layout->column_count; ++i) {
-            record_removal(chunk.layout->columns[i].component, chunk, slot->row);
-        }
+            const EntitySlot slot = *find(entities.front());
+            const RowRange   rows{slot.row, count};
+            for (u32 i = 0; i < slot.chunk->layout->column_count; ++i) {
+                record_removals(slot.chunk->layout->columns[i].component, *slot.chunk, rows);
+            }
 
-        remove_row(chunk, slot->row);
-        release_entity(entity);
-        --m_entity_count;
+            for (const Entity entity : entities.first(count)) {
+                release_entity(entity);
+            }
+
+            remove_rows(*slot.chunk, rows);
+            m_entity_count -= count;
+            entities = entities.subspan(count);
+        }
     }
 
-    bool EntityStorage::change(Entity entity, Span<const ComponentChange> changes, u32 version) noexcept {
-        const EntitySlot* slot = find(entity);
-        if (!slot) {
-            return true;
-        }
-
+    bool EntityStorage::change(Span<const Entity> entities, Span<const ComponentChange> changes, u32 version) noexcept {
         const Span<const ComponentRecord> components = m_registry.get_components();
-        const TypeMask&                   current    = slot->chunk->layout->mask;
-        TypeMask                          mask       = current;
-        for (const ComponentChange& change : changes) {
-            if (change.is_removed) {
-                if (mask.contains(change.component)) {
+        while (!entities.empty()) {
+            const u32 count = get_run_length(entities);
+            if (!count) {
+                entities = entities.subspan(1);
+                continue;
+            }
+
+            const EntitySlot slot    = *find(entities.front());
+            const TypeMask&  current = slot.chunk->layout->mask;
+            TypeMask         mask    = current;
+            for (const ComponentChange& change : changes) {
+                if (!change.is_removed) {
+                    mask.set(change.component);
+                } else if (mask.contains(change.component)) {
                     mask.reset(change.component);
                     mask.remove(components[change.component].info.companions);
                 }
-            } else {
-                mask.set(change.component);
             }
+
+            // Puts companions back that another component still needs.
+            mask = complete(mask);
+            if (mask == current) {
+                apply_changes(*slot.chunk, {slot.row, count}, changes, version);
+            } else {
+                if (!move(*slot.chunk, {slot.row, count}, get_archetype(mask), slot.chunk->group, version)) {
+                    return false;
+                }
+
+                // The new rows can be spread over several chunks.
+                for (Span<const Entity> moved = entities.first(count); !moved.empty();) {
+                    const EntitySlot& target = *find(moved.front());
+                    const RowRange    rows{target.row, get_run_length(moved)};
+                    apply_changes(*target.chunk, rows, changes, version);
+                    moved = moved.subspan(rows.count);
+                }
+            }
+
+            entities = entities.subspan(count);
         }
 
-        // Puts companions back that another component still needs.
-        mask = complete(mask);
-        if (mask != current && !move(entity, get_archetype(mask), slot->chunk->group, version)) {
-            return false;
-        }
+        return true;
+    }
 
-        Chunk& chunk = *slot->chunk;
+    void EntityStorage::apply_changes(
+        Chunk&                      chunk,
+        const RowRange&             rows,
+        Span<const ComponentChange> changes,
+        u32                         version
+    ) noexcept {
         for (const ComponentChange& change : changes) {
             const Column* column = change.is_removed ? nullptr : chunk.find_column(change.component);
             if (!column) {
                 continue;
             }
 
-            byte* value = chunk.data() + column->offset + usize{slot->row} * column->size;
+            byte* values = chunk.data() + column->offset + usize{rows.first} * column->size;
             if (column->size && change.value) {
-                std::memcpy(value, change.value, column->size);
+                for (u32 i = 0; i < rows.count; ++i) {
+                    std::memcpy(values + usize{i} * column->size, change.value, column->size);
+                }
             } else if (column->size) {
-                components[change.component].construct(value, 1);
+                m_registry.get_components()[change.component].construct(values, rows.count);
             }
 
-            mark_changed(chunk, *column, slot->row, version);
+            mark_changed(chunk, *column, rows, version);
+        }
+    }
+
+    u32 EntityStorage::get_run_length(Span<const Entity> entities) const noexcept {
+        const EntitySlot* first = find(entities.front());
+        if (!first) {
+            return 0;
         }
 
-        return true;
+        // Rows of a chunk hold different entities, so comparing them also checks the generation.
+        const Entity* const rows  = first->chunk->entities() + first->row;
+        const usize         limit = (std::min)(entities.size(), usize{first->chunk->count - first->row});
+        u32                 count = 1;
+        while (count < limit && entities[count] == rows[count]) {
+            ++count;
+        }
+
+        return count;
     }
 
     Archetype& EntityStorage::get_archetype(const TypeMask& mask) noexcept {
@@ -310,10 +359,7 @@ namespace wmoge::ecs::detail {
         GroupRecord& record = m_groups[group.get_index()];
         while (Chunk* chunk = record.first) {
             for (u32 i = 0; i < chunk->layout->column_count; ++i) {
-                const ComponentId component = chunk->layout->columns[i].component;
-                for (u32 row = 0; m_removals[component] && row < chunk->count; ++row) {
-                    record_removal(component, *chunk, row);
-                }
+                record_removals(chunk->layout->columns[i].component, *chunk, {0, chunk->count});
             }
 
             for (u32 row = 0; row < chunk->count; ++row) {
@@ -331,10 +377,10 @@ namespace wmoge::ecs::detail {
     }
 
     void EntityStorage::move_to_group(Entity entity, u32 group) noexcept {
-        const EntitySlot& slot = m_slots[entity.get_index()];
+        const EntitySlot slot = m_slots[entity.get_index()];
         if (slot.chunk->group != group) {
             Archetype& archetype = *m_archetypes[slot.chunk->layout->index];
-            WG_VERIFY(move(entity, archetype, group, 0), "A world ran out of memory for chunks");
+            WG_VERIFY(move(*slot.chunk, {slot.row, 1}, archetype, group, 0), "A world ran out of memory for chunks");
         }
     }
 
@@ -416,120 +462,153 @@ namespace wmoge::ecs::detail {
         m_archetypes[chunk.layout->index]->chunks[chunk.entry].count = count;
     }
 
-    bool EntityStorage::add_row(Archetype& archetype, u32 group, Entity entity, EntitySlot& out_slot) noexcept {
+    u32 EntityStorage::add_rows(Archetype& archetype, u32 group, Span<const Entity> entities) noexcept {
         Chunk* const* open  = m_open_chunks.find(get_open_key(archetype.layout.index, group));
         Chunk*        chunk = open ? *open : nullptr;
         if (!chunk) {
             chunk = create_chunk(archetype.layout);
             if (!chunk) {
-                return false;
+                return 0;
             }
 
             link_chunk(*chunk, group);
             open_chunk(*chunk);
         }
 
-        const u32 row          = chunk->count;
-        chunk->entities()[row] = entity;
-        out_slot.chunk         = chunk;
-        out_slot.row           = row;
-        set_count(*chunk, row + 1);
+        const u32 first = chunk->count;
+        const u32 count = static_cast<u32>((std::min)(entities.size(), usize{archetype.layout.capacity - first}));
+        std::memcpy(chunk->entities() + first, entities.data(), usize{count} * sizeof(Entity));
+        for (u32 i = 0; i < count; ++i) {
+            EntitySlot& slot = m_slots[entities[i].get_index()];
+            slot.chunk       = chunk;
+            slot.row         = first + i;
+        }
+
+        set_count(*chunk, first + count);
         if (chunk->count == archetype.layout.capacity) {
             close_chunk(*chunk);
         }
 
-        return true;
+        return count;
     }
 
-    void EntityStorage::remove_row(Chunk& chunk, u32 row) noexcept {
-        const u32 last = chunk.count - 1;
-        if (row != last) {
-            const Entity moved    = chunk.entities()[last];
-            chunk.entities()[row] = moved;
-            for (u32 i = 0; i < chunk.layout->column_count; ++i) {
-                const Column& column = chunk.layout->columns[i];
-                byte*         values = chunk.data() + column.offset;
-                if (column.size) {
-                    std::memcpy(values + usize{row} * column.size, values + usize{last} * column.size, column.size);
-                }
-
-                if (u32* versions = chunk.entity_versions(column)) {
-                    versions[row] = versions[last];
-                }
-            }
-
-            m_slots[moved.get_index()].row = row;
-        }
-
-        if (!last) {
+    void EntityStorage::remove_rows(Chunk& chunk, const RowRange& rows) noexcept {
+        const u32 remaining = chunk.count - rows.count;
+        if (!remaining) {
             unlink_chunk(chunk);
             m_pages.release(&chunk);
             return;
         }
 
-        set_count(chunk, last);
+        const u32 source = (std::max)(rows.first + rows.count, remaining);
+        const u32 count  = chunk.count - source;
+        if (count) {
+            Entity* const entities = chunk.entities();
+            std::memcpy(entities + rows.first, entities + source, usize{count} * sizeof(Entity));
+            for (u32 i = 0; i < chunk.layout->column_count; ++i) {
+                const Column& column = chunk.layout->columns[i];
+                byte*         values = chunk.data() + column.offset;
+                if (column.size) {
+                    std::memcpy(
+                        values + usize{rows.first} * column.size,
+                        values + usize{source} * column.size,
+                        usize{count} * column.size
+                    );
+                }
+
+                if (u32* versions = chunk.entity_versions(column)) {
+                    std::memcpy(versions + rows.first, versions + source, usize{count} * sizeof(u32));
+                }
+            }
+
+            for (u32 row = rows.first; row < rows.first + count; ++row) {
+                m_slots[entities[row].get_index()].row = row;
+            }
+        }
+
+        set_count(chunk, remaining);
         if (!chunk.is_open) {
             open_chunk(chunk);
         }
     }
 
-    bool EntityStorage::move(Entity entity, Archetype& archetype, u32 group, u32 version) noexcept {
-        EntitySlot& slot       = m_slots[entity.get_index()];
-        Chunk&      source     = *slot.chunk;
-        const u32   source_row = slot.row;
-        if (!add_row(archetype, group, entity, slot)) {
-            return false;
-        }
+    bool
+    EntityStorage::move(Chunk& source, const RowRange& rows, Archetype& archetype, u32 group, u32 version) noexcept {
+        u32 done = 0;
+        while (done < rows.count) {
+            const Span<const Entity> entities(source.entities() + rows.first + done, rows.count - done);
+            const u32                count = add_rows(archetype, group, entities);
+            if (!count) {
+                break;
+            }
 
-        Chunk&    target = *slot.chunk;
-        const u32 row    = slot.row;
-        for (u32 i = 0; i < archetype.layout.column_count; ++i) {
-            const Column& column = archetype.layout.columns[i];
-            byte*         value  = target.data() + column.offset + usize{row} * column.size;
-            const Column* origin = source.find_column(column.component);
-            if (!origin) {
-                if (column.size) {
-                    m_registry.get_components()[column.component].construct(value, 1);
+            const EntitySlot& slot   = m_slots[entities.front().get_index()];
+            Chunk&            target = *slot.chunk;
+            const RowRange    added{slot.row, count};
+            const usize       source_row = usize{rows.first} + done;
+            for (u32 i = 0; i < archetype.layout.column_count; ++i) {
+                const Column& column = archetype.layout.columns[i];
+                byte*         values = target.data() + column.offset + usize{added.first} * column.size;
+                const Column* origin = source.find_column(column.component);
+                if (!origin) {
+                    if (column.size) {
+                        m_registry.get_components()[column.component].construct(values, count);
+                    }
+
+                    mark_changed(target, column, added, version);
+                    continue;
                 }
 
-                mark_changed(target, column, row, version);
-                continue;
+                if (column.size) {
+                    std::memcpy(
+                        values,
+                        source.data() + origin->offset + source_row * column.size,
+                        usize{count} * column.size
+                    );
+                }
+
+                // Readers that have not seen a change of the source must find it in the new chunk.
+                const u32         source_version = source.version(*origin).load(std::memory_order_relaxed);
+                std::atomic<u32>& target_version = target.version(column);
+                if (!added.first || is_newer(source_version, target_version.load(std::memory_order_relaxed))) {
+                    target_version.store(source_version, std::memory_order_relaxed);
+                }
+
+                if (u32* versions = target.entity_versions(column)) {
+                    std::memcpy(
+                        versions + added.first,
+                        source.entity_versions(*origin) + source_row,
+                        usize{count} * sizeof(u32)
+                    );
+                }
             }
 
-            if (column.size) {
-                std::memcpy(value, source.data() + origin->offset + usize{source_row} * column.size, column.size);
-            }
+            done += count;
+        }
 
-            // Readers that have not seen a change of the source must find it in the new chunk.
-            const u32         source_version = source.version(*origin).load(std::memory_order_relaxed);
-            std::atomic<u32>& target_version = target.version(column);
-            if (target.count == 1 || is_newer(source_version, target_version.load(std::memory_order_relaxed))) {
-                target_version.store(source_version, std::memory_order_relaxed);
-            }
-
-            if (u32* versions = target.entity_versions(column)) {
-                versions[row] = source.entity_versions(*origin)[source_row];
-            }
+        if (!done) {
+            return false;
         }
 
         if (source.layout != &archetype.layout) {
             for (u32 i = 0; i < source.layout->column_count; ++i) {
                 const ComponentId component = source.layout->columns[i].component;
                 if (!archetype.layout.mask.contains(component)) {
-                    record_removal(component, source, source_row);
+                    record_removals(component, source, {rows.first, done});
                 }
             }
         }
 
-        remove_row(source, source_row);
-        return true;
+        remove_rows(source, {rows.first, done});
+        return done == rows.count;
     }
 
-    void EntityStorage::record_removal(ComponentId component, const Chunk& chunk, u32 row) noexcept {
+    void EntityStorage::record_removals(ComponentId component, Chunk& chunk, const RowRange& rows) noexcept {
         if (RecordStream* stream = m_removals[component]) {
-            Chunk&        source = const_cast<Chunk&>(chunk);
-            const Column& column = *source.find_column(component);
-            stream->append(source.entities()[row], source.data() + column.offset + usize{row} * column.size);
+            const Column& column = *chunk.find_column(component);
+            for (u32 row = rows.first; row < rows.first + rows.count; ++row) {
+                stream->append(chunk.entities()[row], chunk.data() + column.offset + usize{row} * column.size);
+            }
         }
     }
 

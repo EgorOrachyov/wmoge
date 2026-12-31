@@ -58,6 +58,10 @@ namespace wmoge::ecs {
         WG_ENGINE_API void
         send_message(const SystemBatch& batch, usize word, Entity target, const void* message) noexcept;
 
+        /** @brief Send the same message to every entity of a list. Null entities are skipped. */
+        WG_ENGINE_API void
+        send_messages(const SystemBatch& batch, usize word, Span<const Entity> targets, const void* message) noexcept;
+
         /** @brief Return the next record and advance, or null at the end. */
         [[nodiscard]] WG_ENGINE_API const byte*
         read_record(const SystemBatch& batch, usize word, RecordCursor& cursor) noexcept;
@@ -430,9 +434,7 @@ namespace wmoge::ecs {
         template<typename M>
             requires(HAS<Send<M>>)
         void send(Span<const Entity> targets, const M& message) const noexcept {
-            for (const Entity target : targets) {
-                send(target, message);
-            }
+            detail::send_messages(*m_batch, find_word<Send<M>>(), targets, &message);
         }
 
         /** @brief Send a message without a target. Only receivers without component words get it. */
