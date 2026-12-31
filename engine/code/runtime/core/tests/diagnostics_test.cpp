@@ -42,7 +42,7 @@ namespace wmoge {
             EXPECT_NE("a\0b"_sid, "a"_sid);
             EXPECT_EQ(compute_checksum({}), 0x2d06800538d394c2ull);
             const char abc[] = "abc";
-            EXPECT_EQ(compute_checksum(std::as_bytes(Span{abc, 3})), 0x78af5f94892f3950ull);
+            EXPECT_EQ(compute_checksum(std::as_bytes(Span<const char>{abc, 3})), 0x78af5f94892f3950ull);
             report_emergency({});
         }
 

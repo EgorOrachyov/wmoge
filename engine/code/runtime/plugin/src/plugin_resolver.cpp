@@ -66,7 +66,8 @@ namespace wmoge::plugin {
 
         const Span<const StringView> selected = m_desc.selected;
         for (usize i = 0; i < selected.size(); ++i) {
-            if (std::find(selected.begin(), selected.begin() + i, selected[i]) != selected.begin() + i) {
+            const auto end = selected.begin() + static_cast<isize>(i);
+            if (std::find(selected.begin(), end, selected[i]) != end) {
                 WG_LOG_ERROR(LOG_PLUGIN, "Plugin '{}' is selected twice", selected[i]);
                 fail(StatusCode::InvalidArgument);
             }

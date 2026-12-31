@@ -403,7 +403,8 @@ namespace wmoge::rdg {
                 targets.color_count != 0 ? *targets.color_resources[0] : *targets.depth_resource;
             const rhi::Extent3D extent = target.texture_desc.extent;
             command_buffer.begin_rendering(
-                {.colors = Span(targets.colors).first(targets.color_count), .depth = targets.depth}
+                {.colors = Span<const rhi::ColorAttachment>(targets.colors).first(targets.color_count),
+                 .depth  = targets.depth}
             );
             command_buffer.set_viewport(
                 {.width = static_cast<f32>(extent.width), .height = static_cast<f32>(extent.height)}
