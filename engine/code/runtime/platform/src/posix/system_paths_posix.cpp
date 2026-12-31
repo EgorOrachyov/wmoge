@@ -8,6 +8,7 @@
 
 #include "log_internal.hpp"
 
+#include <wmoge/platform/system_paths.hpp>
 #include <wmoge/platform/unicode.hpp>
 
 #include <algorithm>
