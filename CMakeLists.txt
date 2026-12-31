@@ -51,7 +51,7 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
     add_subdirectory(engine/code/dev/serialization_tools)
     _wmoge_exclude_from_shipping(wmoge_yaml wmoge_module_reflection wmoge_module_serialization_tools
         wmoge_serialization_tools_tests)
-    wmoge_allow_dependencies(project app core io plugin schema schema_tools reflection serialization
+    wmoge_allow_dependencies(project app core ecs io jobs plugin runtime schema schema_tools reflection serialization
         serialization_tools)
     add_subdirectory(engine/code/dev/project)
     add_subdirectory(tools/plugin_checker)
@@ -99,6 +99,7 @@ configure_file(cmake/config.hpp.in generated/config.hpp.in @ONLY)
 file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
     INPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/config.hpp.in")
 
+add_subdirectory(engine/runtime)
 add_subdirectory(plugins/graphics/rhi_vulkan)
 if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)

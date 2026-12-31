@@ -26,6 +26,7 @@ namespace wmoge::jobs {
             .priority   = desc.priority,
             .should_run = desc.should_run,
             .function   = function,
+            .data       = desc.data,
         };
         return add_job(behavior, function != nullptr, desc.reads, desc.writes);
     }
@@ -37,6 +38,7 @@ namespace wmoge::jobs {
             .priority   = desc.priority,
             .should_run = desc.should_run,
             .function   = function,
+            .data       = desc.data,
         };
         return add_job(behavior, function != nullptr, desc.reads, desc.writes);
     }
@@ -50,6 +52,7 @@ namespace wmoge::jobs {
             .should_run = desc.should_run,
             .function   = function,
             .count      = desc.count,
+            .data       = desc.data,
         };
         return add_job(behavior, function != nullptr && desc.count != nullptr, desc.reads, desc.writes);
     }
@@ -61,6 +64,7 @@ namespace wmoge::jobs {
             .priority   = desc.priority,
             .should_run = desc.should_run,
             .subgraph   = function,
+            .data       = desc.data,
         };
         return add_job(behavior, function != nullptr, desc.reads, desc.writes);
     }
@@ -72,6 +76,7 @@ namespace wmoge::jobs {
             .priority   = desc.priority,
             .should_run = desc.should_run,
             .external   = function,
+            .data       = desc.data,
         };
         return add_job(behavior, function != nullptr, desc.reads, desc.writes);
     }

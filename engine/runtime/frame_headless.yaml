@@ -1,0 +1,10 @@
+# Frame of programs without a window and rendering.
+graph: frame
+jobs:
+  - name: begin_frame
+  - { name: update_worlds, after: [begin_frame] }
+  - { name: update_assets, after: [update_worlds] }
+  - { name: simulate_logic, after: [update_assets] }
+  - { name: simulate_ticks, after: [simulate_logic] }
+  - { name: simulate_frame, after: [simulate_ticks] }
+  - { name: end_frame, after: [simulate_frame] }

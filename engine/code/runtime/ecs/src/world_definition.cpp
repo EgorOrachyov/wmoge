@@ -55,6 +55,7 @@ namespace wmoge::ecs {
                     m_is_valid = false;
                 }
 
+                add_list(m_desc.logic, ListKind::Logic);
                 add_list(m_desc.tick, ListKind::Tick);
                 add_list(m_desc.frame, ListKind::Frame);
                 if (!m_is_valid) {
@@ -62,6 +63,7 @@ namespace wmoge::ecs {
                 }
 
                 add_streams();
+                add_dependencies(ListKind::Logic);
                 add_dependencies(ListKind::Tick);
                 add_dependencies(ListKind::Frame);
                 return std::move(m_definition);

@@ -129,17 +129,31 @@ namespace wmoge::world_test {
         }
 
         TEST(WorldClockTest, StopsAndChangesSpeed) {
-            WorldClock clock;
-            EXPECT_EQ(clock.scale(0.5f), 0.5f);
+            WorldClock     clock;
+            const TickDesc ticks{.length = 0.25, .max_per_frame = 4};
+            WorldStep      step = clock.advance(0.625, ticks);
+            EXPECT_EQ(step.delta_time, 0.625f);
+            EXPECT_EQ(step.tick_count, 2u);
+            EXPECT_EQ(clock.get_remaining_time(), 0.125);
             clock.set_time_scale(0.5f);
-            EXPECT_EQ(clock.scale(0.5f), 0.25f);
+            step = clock.advance(0.25, ticks);
+            EXPECT_EQ(step.delta_time, 0.125f);
+            EXPECT_EQ(step.tick_count, 1u);
+            EXPECT_EQ(step.first_tick, 2u);
             clock.set_paused(true);
-            EXPECT_EQ(clock.scale(0.5f), 0.0f);
+            step = clock.advance(1.0, ticks);
+            EXPECT_EQ(step.delta_time, 0.0f);
+            EXPECT_EQ(step.tick_count, 0u);
+            EXPECT_EQ(clock.get_time(), 0.75);
+
+            // A stall is cut to the largest number of steps.
             clock.set_paused(false);
-            EXPECT_EQ(clock.begin_tick(0.25f), 0u);
-            EXPECT_EQ(clock.begin_tick(0.25f), 1u);
-            EXPECT_EQ(clock.get_time(), 0.5);
-            EXPECT_EQ(clock.get_tick_count(), 2u);
+            clock.set_time_scale(1.0f);
+            step = clock.advance(10.0, ticks);
+            EXPECT_EQ(step.delta_time, 1.0f);
+            EXPECT_EQ(step.tick_count, 4u);
+            EXPECT_EQ(step.dropped_time, 9.0f);
+            EXPECT_EQ(clock.get_tick_count(), 7u);
         }
 
     } // namespace

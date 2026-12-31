@@ -29,13 +29,14 @@ namespace wmoge::jobs::detail {
     struct NodeState {
         NodeState(JobGraphInstance& owner, const GraphNode& graph_node) noexcept
             : instance(owner),
-              definition(graph_node) {
+              definition(graph_node),
+              data(graph_node.behavior.data) {
             work.node = this;
         }
 
         JobGraphInstance&       instance;
         const GraphNode&        definition;
-        void*                   data = nullptr;
+        void*                   data; ///< Passed to the functions of the job.
         Work                    work;
         std::atomic<u32>        remaining_dependencies{0};
         std::atomic<u32>        pending{0};     ///< Unfinished subgraph instances or external completion steps.

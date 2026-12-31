@@ -4,11 +4,13 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/project/plugin_file.hpp>
 #include <wmoge/project/project_file.hpp>
 #include <wmoge/project/project_loader.hpp>
+#include <wmoge/project/runtime_loader.hpp>
 
 #include <gtest/gtest.h>
 
@@ -175,6 +177,147 @@ namespace wmoge::project {
             EXPECT_EQ(loader.load(m_files).status(), StatusCode::OutOfCapacity);
             ASSERT_TRUE(m_files.remove_file(app::CookedProjectLoader::PATH));
             EXPECT_EQ(loader.load(m_files).status(), StatusCode::NotFound);
+        }
+
+        /** @brief Describe all values, so results of different loaders can be compared. */
+        [[nodiscard]] std::string describe(const runtime::RuntimeFiles& files) {
+            std::string text = std::string(files.frame.name) + ":";
+            for (const jobs::JobNodeDesc& job : files.frame.nodes) {
+                text += " " + std::string(job.name) + "(";
+                for (const StringView after : job.after) {
+                    text += std::string(after) + ",";
+                }
+
+                text += std::to_string(job.grain.value_or(0)) + "/";
+                text += std::to_string(job.priority ? static_cast<int>(*job.priority) : -1) + ")";
+            }
+
+            for (const ecs::WorldDefinitionDesc& world : files.worlds) {
+                text += "\n" + std::string(world.name);
+                for (const auto& list : {world.logic, world.tick, world.frame}) {
+                    text += " |";
+                    for (const ecs::SystemEntry& entry : list) {
+                        text += " " + std::string(entry.name);
+                        text += entry.parallel ? "/" + std::to_string(static_cast<int>(*entry.parallel)) : "";
+                        text += entry.grain ? "/" + std::to_string(*entry.grain) : "";
+                    }
+                }
+            }
+
+            return text;
+        }
+
+        class RuntimeLoaderTest : public ProjectLoaderTest {
+        protected:
+            void SetUp() override {
+                ProjectLoaderTest::SetUp();
+                write(
+                    "engine:/runtime/frame.yaml",
+                    "graph: frame\njobs:\n  - first\n  - { name: second, after: [first], grain: 4, priority: High }\n"
+                );
+                write("engine:/runtime/groups/begin.yaml", "group: wmoge.begin\nsystems: [read_input, sync]\n");
+                write("engine:/runtime/groups/end.yaml", "group: wmoge.end\nsystems: [engine_end]\n");
+                write("engine:/runtime/worlds/menu.yaml", "world: menu\nframe: [draw_menu]\n");
+                write("engine:/runtime/worlds/game.yaml", "world: game\n");
+                write("project:/runtime/groups/end.yaml", "group: wmoge.end\nsystems: [project_end]\n");
+                write(
+                    "engine:/plugins/runtime/mixer/runtime/groups/begin.yaml",
+                    "group: mixer.mix\nsystems:\n  - { name: mix, parallel: Entities, grain: 8 }\n"
+                );
+                write(
+                    "project:/runtime/worlds/game.yaml",
+                    "world: game\n"
+                    "logic:\n  - group: wmoge.begin\n  - think\n  - group: mixer.mix\n"
+                    "tick: [step]\n"
+                    "frame:\n  - group: wmoge.end\n"
+                );
+            }
+
+            SystemAllocator m_allocator{0};
+        };
+
+        constexpr StringView KINDS[] = {"game", "menu"};
+
+        TEST_F(RuntimeLoaderTest, ReadsTheSameListsFromYamlAndCookedFiles) {
+            YamlRuntimeLoader yaml;
+            const auto        files = yaml.load(m_files, m_allocator, {.worlds = KINDS});
+            ASSERT_TRUE(files);
+            EXPECT_FALSE(files.value().has_errors);
+            const std::string expected = "frame: first(0/-1) second(first,4/0)\n"
+                                         "game | read_input sync think mix/3/8 | step | project_end\n"
+                                         "menu | | | draw_menu";
+            EXPECT_EQ(describe(files.value()), expected);
+
+            std::vector<byte>        file;
+            std::vector<Diagnostics> problems;
+            ASSERT_TRUE(cook_runtime_files(m_files, file, problems));
+            ASSERT_TRUE(m_files.write_file(runtime::CookedRuntimeLoader::PATH, file));
+            runtime::CookedRuntimeLoader cooked;
+            for (u32 repeat = 0; repeat < 2; ++repeat) {
+                const auto result = cooked.load(m_files, m_allocator, {.worlds = KINDS});
+                ASSERT_TRUE(result);
+                EXPECT_FALSE(result.value().has_errors);
+                EXPECT_EQ(describe(result.value()), expected);
+            }
+
+            constexpr StringView UNKNOWN[] = {"menu", "editor"};
+            const auto           partly    = cooked.load(m_files, m_allocator, {.frame = "none", .worlds = UNKNOWN});
+            ASSERT_TRUE(partly);
+            EXPECT_TRUE(partly.value().has_errors);
+            EXPECT_EQ(partly.value().worlds.size(), 1u);
+            file.back() ^= byte{1};
+            ASSERT_TRUE(m_files.write_file(runtime::CookedRuntimeLoader::PATH, file));
+            EXPECT_EQ(cooked.load(m_files, m_allocator, {}).status(), StatusCode::CorruptData);
+        }
+
+        TEST_F(RuntimeLoaderTest, ReportsAllProblems) {
+            write("engine:/runtime/groups/nested.yaml", "group: nested\nsystems:\n  - group: wmoge.begin\n");
+            write("engine:/runtime/groups/twice.yaml", "group: wmoge.begin\nsystems: [other]\n");
+            write("engine:/plugins/runtime/mixer/runtime/groups/foreign.yaml", "group: wmoge.x\nsystems: [other]\n");
+            write(
+                "project:/runtime/worlds/broken.yaml",
+                "world: other\nlogic:\n  - fine\n  - group: missing\n  - { group: nested, grain: 2 }\n  - {}\n"
+            );
+            write("project:/runtime/worlds/unknown.yaml", "world: unknown\nlogics: [a]\n");
+            write("project:/runtime/worlds/text.yaml", "world: [");
+            std::vector<byte>        file;
+            std::vector<Diagnostics> problems;
+            EXPECT_FALSE(cook_runtime_files(m_files, file, problems));
+            std::string text;
+            for (const Diagnostics& problem : problems) {
+                text += problem.to_string();
+            }
+
+            for (const char* const part : {
+                     "nested.yaml:3: error: systems[0]: a group cannot contain a group",
+                     "twice.yaml: error: group: 'wmoge.begin' already exists in 'engine:/runtime/groups/begin.yaml'",
+                     "foreign.yaml: error: group: the name must start with 'mixer.'",
+                     "broken.yaml: error: world: expected 'broken'",
+                     "broken.yaml:4: error: logic[1]: unknown group 'missing'",
+                     "broken.yaml:5: error: logic[2]: only systems accept",
+                     "broken.yaml:6: error: logic[3]: expected either a system or a group",
+                     "unknown.yaml:2: error: logics",
+                     "text.yaml",
+                 }) {
+                EXPECT_NE(text.find(part), std::string::npos) << part << "\n" << text;
+            }
+
+            constexpr StringView NAMES[] = {"broken", "none", "menu"};
+            YamlRuntimeLoader    yaml;
+            const auto           files = yaml.load(m_files, m_allocator, {.worlds = NAMES});
+            ASSERT_TRUE(files);
+            EXPECT_TRUE(files.value().has_errors);
+            ASSERT_EQ(files.value().worlds.size(), 1u);
+            EXPECT_EQ(files.value().worlds[0].name, "menu");
+            for (const char* const path :
+                 {"engine:/runtime/groups/nested.yaml",
+                  "engine:/runtime/groups/twice.yaml",
+                  "engine:/plugins/runtime/mixer/runtime/groups/foreign.yaml",
+                  "project:/runtime/worlds/broken.yaml",
+                  "project:/runtime/worlds/unknown.yaml",
+                  "project:/runtime/worlds/text.yaml"}) {
+                EXPECT_TRUE(m_files.remove_file(path));
+            }
         }
 
     } // namespace

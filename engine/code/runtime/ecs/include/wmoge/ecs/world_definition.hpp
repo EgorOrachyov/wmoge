@@ -32,18 +32,21 @@ namespace wmoge::ecs {
     /** @brief Plain description of a kind of world, normally read from YAML. */
     struct WorldDefinitionDesc {
         StringView              name;  ///< For diagnostics.
-        Span<const SystemEntry> tick;  ///< Runs in every simulation step.
+        Span<const SystemEntry> logic; ///< Runs once per frame with a variable step.
+        Span<const SystemEntry> tick;  ///< Runs in every simulation step, after `logic`.
         Span<const SystemEntry> frame; ///< Runs once per frame, after all steps.
     };
 
+    /** @brief The lists of a world in the order in which a frame runs them. */
     enum class ListKind : u8 {
+        Logic,
         Tick,
         Frame,
     };
 
     namespace detail {
 
-        inline constexpr u32 LIST_COUNT = 2;
+        inline constexpr u32 LIST_COUNT = 3;
 
         struct NodeRecord {
             StringId            id;
@@ -138,7 +141,7 @@ namespace wmoge::ecs {
               m_removal_streams(registry.get_allocator()) {}
 
         const Registry*             m_registry;
-        Array<detail::NodeRecord>   m_nodes; ///< The tick list, followed by the frame list.
+        Array<detail::NodeRecord>   m_nodes; ///< All lists in the order of ListKind.
         Array<TypeIndex>            m_types;
         Array<u32>                  m_dependencies;
         Array<detail::StreamRecord> m_streams;

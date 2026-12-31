@@ -1,9 +1,10 @@
 # Declare a plugin library, linked by the applications that select it. Dependencies are private unless named public.
 # Each entry of MODULES is a folder code/<domain>/<module> below the plugin root with its own include and src folders.
-# PUBLIC_HEADERS, PRIVATE_SOURCES and SCHEMAS are relative to the plugin root, which also contains <name>.wgplugin.
+# PUBLIC_HEADERS, PRIVATE_SOURCES, SCHEMAS and RUNTIME_FILES are relative to the plugin root, which also contains
+# <name>.wgplugin.
 function(wmoge_add_plugin)
     cmake_parse_arguments(PARSE_ARGV 0 p "" "NAME;DOMAIN"
-        "MODULES;PUBLIC_HEADERS;PRIVATE_SOURCES;MODULE_DEPS;PUBLIC_EXTERNAL_DEPS;PRIVATE_EXTERNAL_DEPS;PUBLIC_PLUGIN_DEPS;PRIVATE_PLUGIN_DEPS;SCHEMAS")
+        "MODULES;PUBLIC_HEADERS;PRIVATE_SOURCES;MODULE_DEPS;PUBLIC_EXTERNAL_DEPS;PRIVATE_EXTERNAL_DEPS;PUBLIC_PLUGIN_DEPS;PRIVATE_PLUGIN_DEPS;SCHEMAS;RUNTIME_FILES")
     set(id wmoge_plugin_${p_NAME})
     if(p_UNPARSED_ARGUMENTS OR NOT p_NAME MATCHES "^[a-z][a-z0-9_]*$" OR NOT p_DOMAIN MATCHES "^(runtime|dev|editor)$"
        OR NOT p_MODULES OR NOT p_PRIVATE_SOURCES)
@@ -102,6 +103,9 @@ function(wmoge_add_plugin)
             target_link_libraries(${id} ${scope} wmoge_plugin_${dep})
         endforeach()
     endforeach()
+    if(p_RUNTIME_FILES)
+        wmoge_stage_runtime_files(${p_NAME} "plugins/${p_DOMAIN}/${p_NAME}" ${p_RUNTIME_FILES})
+    endif()
     set(plugin_deps ${p_PUBLIC_PLUGIN_DEPS} ${p_PRIVATE_PLUGIN_DEPS})
     set_target_properties(${id} PROPERTIES WG_PLUGIN_DEPS "${plugin_deps}")
     _wmoge_check_plugin(${p_NAME} ${p_DOMAIN} "${p_MODULES}" "${plugin_deps}")

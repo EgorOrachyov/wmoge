@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`runtime` decides **when** something runs: the jobs of a frame, the systems of each world and the steps of time. It is an L4 runtime module under `engine/code/runtime/runtime/` with the namespace `wmoge::runtime`. It depends on `core`, `di`, `debug_draw`, `debug_ui`, `jobs`, `schema`, `serialization`, `config`, `ecs` and `world`.
+`runtime` decides **when** something runs: the jobs of a frame, the systems of each world and the steps of time. It is an L4 runtime module under `engine/code/runtime/runtime/` with the namespace `wmoge::runtime`. It depends on `core`, `di`, `platform`, `io`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `schema`, `serialization`, `config`, `ecs` and `world`.
 
 | Concern | Owner |
 | --- | --- |
@@ -21,22 +21,26 @@
 ## API
 
 ```cpp
-// Once, after services are initialized
+// Once, in Application::start
+WG_TRY(m_runtime.start(services));
 const Result<world::WorldHandle> world = m_runtime.create_world("game"_sid, {.scene = hospital});
 WG_TRY(world.status());
 
 // Every frame, on the main thread
-WG_TRY(m_runtime.execute_frame(time));
+WG_TRY(m_runtime.execute_frame(time.elapsed));
 ```
 
 | Function of the service `Runtime` | Effect |
 | --- | --- |
+| `start(services)` | Reads the [files](#files), freezes the registries of systems and frame jobs and builds all graphs. Systems receive the services |
 | `create_world(kind, desc)` | Finds the [lists](#system-lists) of this kind, creates the world through [`WorldManager`](world.md#worlds) and prepares its job graphs |
 | `destroy_world(world)` | Releases the job graphs, then the world |
 | `set_active(world, is_active)` | An inactive world runs no systems and costs nothing, such as a hidden preview |
 | `execute_frame(time)` | Runs the frame graph. Returns when simulation and rendering are finished |
+| `get_job_stats(name)` | Timings of a job in the last frame |
 
 - Call all of them on the main thread between frames.
+- **The program calls `start`, not DI**, because every service must have registered its systems and jobs before. No service receives the [container](di.md), so `start` passes it on.
 - The program names its frame file and the kinds of worlds it needs at startup. Others are not loaded, so a headless server needs no rendering systems.
 - Tests and small tools can run a world [without a frame graph](jobs.md#world-graphs) or [without jobs](ecs.md#order).
 
@@ -62,6 +66,8 @@ If each branch takes 10 ms, the frame takes about 10 ms instead of 20, provided 
 | `capture_save` | Parallel | [Copy saved state](save.md#saving) after simulation. Skipped without a request |
 | `render_*` | | See [render](render.md#frame) |
 | `end_frame` | Main thread | Collect statistics |
+
+Engine modules add their jobs to the service [`jobs::JobRegistry`](jobs.md#registration-and-profiles) while they are initialized.
 
 The jobs before the branches do not run in parallel with anything, so **they must stay short**. World and asset updates therefore have budgets per frame.
 
@@ -120,7 +126,7 @@ These are only different lists. The code has no special cases. Playing in the ed
 | File | Contents |
 | --- | --- |
 | `runtime/frame.yaml` | Jobs of the frame. Programs can name another file, such as `runtime/frame_headless.yaml` |
-| `runtime/worlds/game.yaml` | The three lists of one kind of world |
+| `runtime/worlds/game.yaml` | The three lists of one kind of world, which has the name of the file |
 | `runtime/groups/transforms.yaml` | One [system group](#system-groups) |
 
 ```yaml
@@ -139,9 +145,11 @@ jobs:
 ```
 
 - The engine supplies all standard files. **A project file with the same path replaces the engine file completely.** Files are never merged.
-- An entry of a job can override `grain` and `priority`, an entry of a system `parallel` and `grain`.
+- An entry of a job can override `grain` and `priority`, an entry of a system `parallel` and `grain`. An entry without options is only a name.
 - Changes need a restart, not a rebuild.
-- The runtime [has no YAML parser](app.md#project). The executable supplies the loader, as for the project: a development module reads YAML, and Shipping reads [cooked files](serialization.md#cooked-files). `runtime` owns the schemas.
+- The runtime [has no YAML parser](app.md#project). The executable supplies the loader, as for the project: `project::YamlRuntimeLoader` reads YAML, and Shipping uses `CookedRuntimeLoader`. `runtime` owns the schemas.
+- `wmoge_project_cooker` writes all frames and kinds of worlds of a project to one [cooked file](serialization.md#cooked-files), `runtime.wgcooked`, with all groups already replaced.
+- The engine files are in `engine/runtime/`. The build copies them to `runtime/` beside the executables.
 
 ### System groups
 
@@ -166,10 +174,10 @@ logic:
 ```
 
 - Loading replaces the entry with the systems of the group. Nothing else in the engine knows groups.
-- Plugins can supply groups under their own name. They [cannot add frame jobs](jobs.md#registration-and-profiles).
+- Plugins can supply groups under their own name, such as `encounters.spawning`, [beside their libraries](plugin.md#libraries). They [cannot add frame jobs](jobs.md#registration-and-profiles).
 - A group cannot contain another group.
 - A game can write out the systems instead, if it needs another order.
-- Development builds can log the final lists.
+- Development builds can log the final lists with `RuntimeDesc::log_lists`.
 
 `simulation` describes the [standard groups](simulation.md#order-of-a-frame).
 
@@ -189,6 +197,7 @@ logic:
 | 30 FPS | 2 |
 
 - Limiting both together keeps logic and physics in step. After a long stall, the game continues without catching up. Below 15 FPS it runs slower than real time, which is not a supported case.
+- **Loading:** until the scene is [ready](world.md#worlds), a world behaves as if paused. Otherwise objects would fall through a floor that is still missing. The same applies if loading failed.
 - **Paused:** `logic` and `tick` do not run. `frame` still does, so the image, menus and the editor keep working.
 - Systems of a list read their step from the [context](ecs.md#systems). The world data `WorldTime` also contains the time since the start of the world, the real frame time and the fraction of a tick. The camera of the editor uses real time.
 
@@ -225,7 +234,7 @@ Both belong to the project, not to the player.
 | M07 | `logic` list in `ecs` and `WorldGraph`, files and groups, frame graph with the simulation branch, time, several worlds, update of the debug UI |
 | M08 | Rendering branch, two packets, delayed removal of assets |
 
-Currently implemented: `WorldGraph` with `tick` and `frame`, without a frame graph.
+Implemented without the debug UI, which is updated in `begin_frame` as soon as its module exists. The engine supplies `runtime/frame_headless.yaml`. `runtime/frame.yaml` follows with the rendering branch, and groups and kinds of worlds with [`simulation`](simulation.md).
 
 ## Decisions
 

@@ -1,0 +1,12 @@
+# System lists of the streaming sample.
+world: streaming
+logic:
+  - open_doors
+  - drop_crates
+  - sync
+  - destroy_orphans
+  - apply_region_requests
+tick:
+  - walk
+frame:
+  - follow_visitor

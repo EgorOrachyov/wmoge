@@ -6,25 +6,33 @@
 
 #include <wmoge/asset/asset_services.hpp>
 #include <wmoge/asset/asset_system.hpp>
+#include <wmoge/config/config_services.hpp>
+#include <wmoge/config/settings.hpp>
+#include <wmoge/config/settings_store.hpp>
 #include <wmoge/cooking/content_cooker.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/allocation_tracker.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/ddc/cache_source.hpp>
+#include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_container.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
 #include <wmoge/di/service_registry.hpp>
+#include <wmoge/ecs/ecs_services.hpp>
 #include <wmoge/ecs/query.hpp>
 #include <wmoge/ecs/registry.hpp>
-#include <wmoge/ecs/world_definition.hpp>
 #include <wmoge/io/async_io.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/io/io_services.hpp>
 #include <wmoge/jobs/job_system.hpp>
 #include <wmoge/jobs/jobs_services.hpp>
 #include <wmoge/platform/clock.hpp>
-#include <wmoge/runtime/world_graph.hpp>
+#include <wmoge/platform/system_paths.hpp>
+#include <wmoge/project/runtime_loader.hpp>
+#include <wmoge/runtime/runtime.hpp>
+#include <wmoge/runtime/runtime_services.hpp>
+#include <wmoge/runtime/simulation_settings.generated.hpp>
 #include <wmoge/scene_tools/component_registry.hpp>
 #include <wmoge/scene_tools/scene_types.hpp>
 #include <wmoge/schema/schema_services.hpp>
@@ -34,7 +42,6 @@
 #include <wmoge/world/spawn.hpp>
 #include <wmoge/world/world_manager.hpp>
 #include <wmoge/world/world_services.hpp>
-#include <wmoge/world/world_systems.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -51,7 +58,7 @@ namespace {
     using namespace wmoge::streaming;
     using world::RegionState;
 
-    constexpr f32      STEP          = 1.0f / 60.0f;
+    constexpr auto     FRAME_TIME    = std::chrono::microseconds(16'667);
     constexpr u32      MAX_FRAMES    = 60 * 60;
     constexpr f32      END_OF_WALK   = 150.0f;
     constexpr u32      MAX_ENTITIES  = 1u << 20;
@@ -71,6 +78,7 @@ namespace {
         static constexpr StringView NAME = "wmoge.streaming.Shared";
 
         f32 visitor_position = 0.0f;
+        f32 camera_position  = 0.0f;
     };
 
     void walk(
@@ -81,6 +89,12 @@ namespace {
             transform.value.translation.x += walker.speed * context.delta_time;
             query.write_data<Shared>().visitor_position = transform.value.translation.x;
         });
+    }
+
+    /** @brief Stands for a camera, which moves once per frame instead of once per tick. */
+    void follow_visitor(ecs::Context&, ecs::Query<ecs::WriteWorld<Shared>> query) {
+        Shared& shared         = query.write_data<Shared>();
+        shared.camera_position = shared.visitor_position;
     }
 
     void open_doors(
@@ -178,8 +192,8 @@ namespace {
         return is_ok ? StatusCode::Ok : StatusCode::CorruptData;
     }
 
-    [[nodiscard]] Result<ecs::WorldDefinition> create_definition(ecs::Registry& registry) {
-        world::register_types(registry);
+    /** @brief The order of these systems is in `runtime/worlds/streaming.yaml`. */
+    void register_systems(ecs::Registry& registry) {
         registry.add_component<Walker>();
         registry.add_component<Door>();
         registry.add_component<Spawner>();
@@ -188,15 +202,7 @@ namespace {
         registry.add("walk"_sid, &walk, {.parallel = ecs::Parallel::Single});
         registry.add("open_doors"_sid, &open_doors);
         registry.add("drop_crates"_sid, &drop_crates);
-        constexpr ecs::SystemEntry TICK[] = {
-            {.name = "walk"},
-            {.name = "open_doors"},
-            {.name = "drop_crates"},
-            {.name = "sync"},
-            {.name = "destroy_orphans"},
-            {.name = "apply_region_requests"},
-        };
-        return ecs::create_definition(registry, {.name = "streaming", .tick = TICK});
+        registry.add("follow_visitor"_sid, &follow_visitor);
     }
 
     /** @brief Times of the main thread while the warehouse comes and goes. */
@@ -208,41 +214,25 @@ namespace {
     };
 
     /** @brief Walk past all doors. Return NotFound if a region did not follow. */
-    [[nodiscard]] Status walk_through(
-        world::WorldManager&        worlds,
-        asset::AssetSystem&         assets,
-        const ecs::WorldDefinition& definition,
-        di::ServiceContainer&       services,
-        Allocator&                  allocator
-    ) {
-        const Result<world::WorldHandle> handle = worlds.create(
-            {.definition = definition, .scene = assets.find("hospital"_sid), .max_entities = MAX_ENTITIES}
+    [[nodiscard]] Status walk_through(runtime::Runtime& runtime, di::ServiceContainer& services) {
+        const Result<world::WorldHandle> handle = runtime.create_world(
+            "streaming"_sid,
+            {.scene = services.get<asset::AssetSystem>().find("hospital"_sid), .max_entities = MAX_ENTITIES}
         );
         if (!handle) {
             return handle.status();
         }
 
-        world::World&               hospital = worlds.get(handle.value());
-        runtime::WorldGraph         graph(allocator);
-        runtime::WorldGraphInstance systems(allocator);
-        WG_TRY(graph.initialize(definition));
-        WG_TRY(systems.initialize(graph, hospital.get_entities()));
-        auto&       jobs                           = services.get<jobs::JobSystem>();
-        RegionState states[std::size(REGIONS)]     = {};
-        bool        was_active[std::size(REGIONS)] = {};
-        Measurement measurement;
-        bool        is_done = false;
+        world::World& hospital                       = services.get<world::WorldManager>().get(handle.value());
+        RegionState   states[std::size(REGIONS)]     = {};
+        bool          was_active[std::size(REGIONS)] = {};
+        Measurement   measurement;
+        bool          is_done = false;
         for (u32 frame = 0; frame < MAX_FRAMES && !is_done; ++frame) {
             const auto begin = platform::Clock::now();
-            worlds.update();
-            const f64 time = get_milliseconds(begin);
-            assets.update();
-            if (hospital.get_status() == world::WorldStatus::Ready) {
-                const u64 tick = hospital.get_clock().begin_tick(STEP);
-                systems.run(jobs, ecs::ListKind::Tick, {.delta_time = STEP, .tick = tick, .services = &services});
-            }
-
-            const f32 position = hospital.get_entities().get_data<Shared>().visitor_position;
+            WG_TRY(runtime.execute_frame(FRAME_TIME));
+            const f64 time     = platform::to_seconds(runtime.get_job_stats("update_worlds"_sid).run_time) * 1000.0;
+            const f32 position = hospital.get_entities().get_data<Shared>().camera_position;
             for (usize i = 0; i < std::size(REGIONS); ++i) {
                 const RegionState state = hospital.get_region_state(REGIONS[i]);
                 if (i == WAREHOUSE
@@ -277,9 +267,7 @@ namespace {
 
             is_done =
                 position > END_OF_WALK && states[1] == RegionState::Unloaded && states[2] == RegionState::Unloaded;
-            platform::sleep_until(
-                begin + std::chrono::duration_cast<platform::Clock::duration>(std::chrono::duration<f32>(STEP))
-            );
+            platform::sleep_until(begin + FRAME_TIME);
         }
 
         std::printf(
@@ -289,7 +277,7 @@ namespace {
             measurement.longest_step,
             measurement.unloading
         );
-        worlds.destroy(handle.value());
+        runtime.destroy_world(handle.value());
         return is_done && std::ranges::all_of(was_active, [](bool value) { return value; }) ? StatusCode::Ok
                                                                                             : StatusCode::NotFound;
     }
@@ -304,6 +292,10 @@ namespace {
              .access            = io::RootAccess::ReadWrite,
              .create_if_missing = true}
         ));
+        char                     buffer[io::MAX_PATH_SIZE + 1];
+        const Result<StringView> executable = platform::get_known_path(platform::KnownFolder::Executable, buffer);
+        WG_TRY(executable.status());
+        WG_TRY(files.add_root({.name = "engine", .folder = executable.value()}));
         WG_TRY(write_warehouse(files, entity_count));
 
         const auto                 begin = platform::Clock::now();
@@ -322,37 +314,43 @@ namespace {
         schema::TypeRegistry types(storage);
         WG_TRY(schema::register_world(types));
         WG_TRY(schema::register_streaming(types));
-        ecs::Registry                registry(allocator);
-        Result<ecs::WorldDefinition> definition = create_definition(registry);
-        if (!definition) {
-            return definition.status();
-        }
+        WG_TRY(schema::register_runtime(types));
+        types.freeze();
+        config::Settings settings(allocator);
+        WG_TRY(settings.initialize(types));
 
         io::AsyncIo async_io(files);
         WG_TRY(async_io.initialize({}));
         di::ServiceRegistry services(allocator);
         WG_TRY(services.initialize({}));
+        services.bind<Allocator>().to_instance(allocator);
         services.bind<io::FileSystem>().to_instance(files);
         services.bind<io::AsyncIo>().to_instance(async_io);
         services.bind<schema::TypeRegistry>().to_instance(types);
+        config::register_services(services, settings, {});
         jobs::register_services(services, {});
+        ecs::register_services(services);
         world::register_services(services, {.max_entities_per_frame = 4'096}, {});
         asset::register_services(services, {.source = &source});
+        constexpr StringView       WORLDS[] = {"streaming"};
+        project::YamlRuntimeLoader loader;
+        runtime::register_services(
+            services,
+            {.loader = &loader, .files = {.frame = "runtime/frame_headless.yaml", .worlds = WORLDS}, .log_lists = true}
+        );
+        services.require<runtime::Runtime>();
         services.require<world::WorldManager>();
         services.require<asset::AssetSystem>();
-        services.require<jobs::JobSystem>();
+        services.require<ecs::Registry>();
 
         di::ServiceContainer container(allocator);
         di::ServiceLifecycle lifecycle(allocator);
         WG_TRY(container.construct(services));
         WG_TRY(lifecycle.initialize(services, container));
-        return walk_through(
-            container.get<world::WorldManager>(),
-            container.get<asset::AssetSystem>(),
-            definition.value(),
-            container,
-            allocator
-        );
+        register_systems(container.get<ecs::Registry>());
+        auto& runtime = container.get<runtime::Runtime>();
+        WG_TRY(runtime.start(container));
+        return walk_through(runtime, container);
     }
 
 } // namespace

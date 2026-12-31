@@ -76,7 +76,7 @@ All functions run on the main thread. The launcher, editor, tools and samples im
 
 In step 6, a program that cooks also lends its [asset registries](asset.md#extensions) to the plugins. `Application` gets a function for this together with the first such program, the launcher or the editor.
 
-The `engine` root is the folder of the executable, where the build places [compiled shaders](shaders.md) and plugins.
+The `engine` root is the folder of the executable, where the build places [compiled shaders](shaders.md), plugins and the [standard files of the runtime](runtime.md#files).
 
 The user folders come after the project, because they contain its name, such as `<UserData>/Night Shift/`. The name must therefore be a valid file name on every platform. `ApplicationDesc::user_folder` replaces the folders of the OS, for example in tests. The log file is written to `cache:/logs/`.
 
@@ -102,7 +102,7 @@ data:
   plugins: [rhi_vulkan, encounters]   # Dependencies are added automatically
 ```
 
-`app` owns this schema, because Shipping reads the cooked form. The tool `wmoge_project_cooker` converts the file and leaves out plugins that exist [only for development](plugin.md#development-parts). The [options sample](../development.md#projects) shows both ways.
+`app` owns this schema, because Shipping reads the cooked form. The tool `wmoge_project_cooker` converts the file, together with the [frame and system lists](runtime.md#files), and leaves out plugins that exist [only for development](plugin.md#development-parts). The [options sample](../development.md#projects) shows both ways.
 
 Changing the project or its plugins restarts the program.
 
@@ -125,7 +125,7 @@ Result<app::Step> GameLauncher::step() {
     m_input->update(time);
     simulation::set_input(m_world, *m_input);
 
-    WG_TRY(m_runtime->execute_frame(time));
+    WG_TRY(m_runtime->execute_frame(time.elapsed));
     if (m_device->is_lost()) {
         return StatusCode::DeviceLost;
     }

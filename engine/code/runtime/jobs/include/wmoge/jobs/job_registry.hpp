@@ -75,6 +75,7 @@ namespace wmoge::jobs {
     struct JobDesc {
         JobConditionFunction            should_run = nullptr;          ///< Evaluated when ready. Null always runs.
         Priority                        priority   = Priority::Normal; ///< A profile can override it.
+        void*                           data       = nullptr;          ///< Used unless an instance binds other data.
         std::initializer_list<StringId> reads;
         std::initializer_list<StringId> writes;
     };
@@ -85,6 +86,7 @@ namespace wmoge::jobs {
         u32                             grain      = 1;                ///< Items per chunk. A profile can override it.
         JobConditionFunction            should_run = nullptr;          ///< Evaluated when ready. Null always runs.
         Priority                        priority   = Priority::Normal; ///< A profile can override it.
+        void*                           data       = nullptr;          ///< Used unless an instance binds other data.
         std::initializer_list<StringId> reads;
         std::initializer_list<StringId> writes;
     };
@@ -108,6 +110,7 @@ namespace wmoge::jobs {
             JobCountFunction     count      = nullptr;
             SubgraphFunction     subgraph   = nullptr;
             ExternalFunction     external   = nullptr;
+            void*                data       = nullptr;
         };
 
         struct JobRecord {
@@ -137,6 +140,12 @@ namespace wmoge::jobs {
         JobRegistry& operator=(const JobRegistry&) = delete;
 
         WG_ENGINE_API Status initialize(const JobRegistryDesc& desc = {}) noexcept;
+
+        /** @brief Free the registrations. Compiled graphs stay valid. */
+        void shutdown() noexcept {
+            m_jobs.release();
+            m_accesses.release();
+        }
 
         WG_ENGINE_API Status add_single(StringId name, JobFunction function, const JobDesc& desc = {}) noexcept;
         WG_ENGINE_API Status add_main_thread(StringId name, JobFunction function, const JobDesc& desc = {}) noexcept;

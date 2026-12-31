@@ -289,7 +289,7 @@ namespace wmoge::world_test {
         }
 
         void tick(World& world) {
-            const u64 number = world.get_clock().begin_tick(0.02f);
+            const u64 number = world.get_clock().advance(0.02, {.length = 0.02, .max_per_frame = 1}).first_tick;
             ecs::run(
                 world.get_entities(),
                 ecs::ListKind::Tick,

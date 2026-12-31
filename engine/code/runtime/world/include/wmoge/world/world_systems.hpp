@@ -17,7 +17,7 @@ namespace wmoge::ecs {
 namespace wmoge::world {
 
     /**
-     * @brief Register the components, messages and systems of worlds.
+     * @brief Register the components, messages, world data and systems of worlds.
      *
      * | System | Effect |
      * | --- | --- |

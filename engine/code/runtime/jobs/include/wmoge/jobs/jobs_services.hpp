@@ -16,9 +16,16 @@ namespace wmoge {
     } // namespace di
 
     namespace jobs {
+        class JobRegistry;
         class JobSystem;
         struct JobSystemDesc;
     } // namespace jobs
+
+    /** @brief Jobs of the frame, which `runtime` provides. World graphs have registries of their own. */
+    template<>
+    struct di::ServiceTraits<jobs::JobRegistry> {
+        static constexpr StringView NAME = "jobs.frame_jobs";
+    };
 
     template<>
     struct di::ServiceTraits<jobs::JobSystem> {

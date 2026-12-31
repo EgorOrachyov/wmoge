@@ -198,6 +198,7 @@ Separate functions would run either before DI, without any service, or after it,
 ## Libraries
 
 - Place libraries under `bin/plugins/<domain>/` as defined by the [build system](build-system.md#06-plugins-and-executables). The application passes absolute paths.
+- List YAML files with [system groups](runtime.md#system-groups) as `RUNTIME_FILES runtime/groups/<file>.yaml`. The build copies them to `plugins/<domain>/<plugin>/`.
 - A plugin may link to the public library of another plugin in a different folder. Loading dependencies first lets the OS find the library that is already loaded. Verify this on Linux and macOS when the first such plugin exists.
 - Defer signatures for plugin files. The final Shipping game is one executable and loads none.
 

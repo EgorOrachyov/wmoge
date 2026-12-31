@@ -13,6 +13,7 @@
 #include <wmoge/ecs/registry.hpp>
 #include <wmoge/world/region.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
+#include <wmoge/world/world_clock.hpp>
 
 namespace wmoge::world {
 
@@ -61,6 +62,7 @@ namespace wmoge::world {
         registry.add_message<RegionActivated>();
         registry.add_message<RegionRequest>();
         registry.add_world_data<detail::RegionRequests>();
+        registry.add_world_data<WorldTime>();
         registry.add("destroy_orphans"_sid, &destroy_orphans);
         registry.add("apply_region_requests"_sid, &apply_region_requests, {.parallel = ecs::Parallel::Single});
     }

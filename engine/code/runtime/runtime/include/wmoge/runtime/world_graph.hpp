@@ -38,10 +38,22 @@ namespace wmoge::runtime {
             u32                             batch_count = 0; ///< Found by the job before the batches.
         };
 
+        /** @brief Data of the first and last job of a list. */
+        struct WorldList {
+            explicit WorldList(Allocator& allocator) noexcept
+                : jobs(allocator) {}
+
+            jobs::JobGraphInstance          jobs;
+            ecs::World*                     world = nullptr;
+            wmoge::Optional<ecs::WorldRun>* run   = nullptr;
+            ecs::ListKind                   kind  = ecs::ListKind::Logic;
+            ecs::Step                       step; ///< Of the next run.
+        };
+
     } // namespace detail
 
     /**
-     * @brief Job graphs for the `tick` and `frame` list of a world definition. Shared by all worlds with it.
+     * @brief Job graphs for the lists of a world definition. Shared by all worlds with it.
      * The definition must outlive the graph, and the graph its instances.
      */
     class WorldGraph {
@@ -52,7 +64,7 @@ namespace wmoge::runtime {
         WorldGraph(const WorldGraph&)            = delete;
         WorldGraph& operator=(const WorldGraph&) = delete;
 
-        /** @brief Translate both lists. Call once during initialization. */
+        /** @brief Translate all lists. Call once during initialization. */
         WG_ENGINE_API Status initialize(const ecs::WorldDefinition& definition) noexcept;
 
     private:
@@ -68,8 +80,7 @@ namespace wmoge::runtime {
     public:
         explicit WorldGraphInstance(Allocator& allocator) noexcept
             : m_nodes(allocator),
-              m_tick(allocator),
-              m_frame(allocator) {}
+              m_lists{detail::WorldList(allocator), detail::WorldList(allocator), detail::WorldList(allocator)} {}
 
         WorldGraphInstance(const WorldGraphInstance&)            = delete;
         WorldGraphInstance& operator=(const WorldGraphInstance&) = delete;
@@ -83,17 +94,18 @@ namespace wmoge::runtime {
          */
         WG_ENGINE_API void run(jobs::JobSystem& jobs, ecs::ListKind list, const ecs::Step& step) noexcept;
 
-    private:
-        [[nodiscard]] jobs::JobGraphInstance& get_instance(ecs::ListKind list) noexcept {
-            return list == ecs::ListKind::Tick ? m_tick : m_frame;
-        }
+        /**
+         * @brief Prepare runs of a list for a subgraph job, which starts the returned instance.
+         * Each run of the `tick` list uses the next tick number. Returns null for an empty list.
+         */
+        [[nodiscard]] WG_ENGINE_API jobs::JobGraphInstance*
+        prepare(ecs::ListKind list, const ecs::Step& first_step) noexcept;
 
     private:
         ecs::World*                    m_world = nullptr;
         wmoge::Optional<ecs::WorldRun> m_run;   ///< Exists while a list runs.
-        Array<detail::WorldNode>       m_nodes; ///< The tick list, followed by the frame list.
-        jobs::JobGraphInstance         m_tick;
-        jobs::JobGraphInstance         m_frame;
+        Array<detail::WorldNode>       m_nodes; ///< All lists in the order of ListKind.
+        detail::WorldList              m_lists[ecs::detail::LIST_COUNT];
     };
 
 } // namespace wmoge::runtime

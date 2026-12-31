@@ -209,7 +209,7 @@ for (const platform::Event& event : m_window_system->pump_events()) {
 }
 m_input.update(time);
 simulation::set_input(world, m_input);
-WG_TRY(m_runtime.execute_frame(time));
+WG_TRY(m_runtime.execute_frame(time.elapsed));
 ```
 
 - **The UI sees events before `input`.** A click on "Resume" does not fire a shot, and typing a name does not move the player.

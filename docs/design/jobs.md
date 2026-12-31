@@ -111,7 +111,7 @@ jobs:
     after: [animate]
 ```
 
-- **Registration.** `JobRegistry` is a plain object. `runtime` owns the one for frame jobs, which engine modules and application executables fill during initialization. Plugins cannot. Reject duplicate names. Compiling the first graph from a registry freezes it.
+- **Registration.** `JobRegistry` is a plain object. `runtime` provides the one for frame jobs as a service, which engine modules and application executables fill during initialization. Plugins cannot. A registration can include the data that is passed to the job. Reject duplicate names. Compiling the first graph from a registry freezes it.
 - **Loading.** `runtime` loads the [selected file](runtime.md#files), where a project file replaces that of the engine, and produces a `JobGraphDesc`, a plain list of nodes and dependencies. Shipping loads the same profile in cooked form. `jobs` never reads files or YAML.
 - **Every graph comes from YAML.** Frame graphs use job profiles and [world graphs](#world-graphs) use the game's system list. A job appears at most once in a graph.
 - **Changes need a restart**, not a rebuild. The topology stays frozen after initialization.
@@ -134,7 +134,7 @@ Game YAML already [selects and orders the ECS systems](../architecture.md#world-
 
 `runtime::WorldGraph` holds all graphs of a definition, and `WorldGraphInstance` runs them for one world with the same result as `ecs::run`. A system finds its messages, commands and chunks as before, so it does not know which of the two runs it.
 
-**Lists.** Three subgraph nodes run the lists in sequence. `simulate_logic` runs the `logic` instance of each active world once, or not at all while it is paused. `simulate_ticks` repeats the `tick` instance once per tick [due in this frame](runtime.md#time). `simulate_frame` runs the `frame` lists. The first node of a world graph prepares the time step. Worlds never wait for each other between ticks, only between lists.
+**Lists.** Three subgraph nodes run the lists in sequence. `simulate_logic` runs the `logic` instance of each active world once, or not at all while it is paused. `simulate_ticks` repeats the `tick` instance once per tick [due in this frame](runtime.md#time). `simulate_frame` runs the `frame` lists. The first node of a world graph begins the run with its time step, and the last one ends it. Worlds never wait for each other between ticks, only between lists.
 
 ### Execution
 

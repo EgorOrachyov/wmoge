@@ -39,6 +39,7 @@ worlds.destroy(world);
 
 - `WorldManager` is a service and owns any number of worlds, such as game, editor, preview, baking and headless worlds. They share assets, workers and devices, but no entities.
 - Programs with a frame graph create worlds through [`Runtime`](runtime.md#api), which also prepares their job graphs.
+- The clock divides the time of each frame into [simulation steps](runtime.md#time) and keeps the rest.
 - Each world has one scene, one [`WorldDefinition`](ecs.md#order) and its own clock with pause and speed.
 - `create` returns at once. The world is ready when the scene file and all regions marked `load: Start` are active. If one of them fails, the world has failed. `get_status` keeps this first result.
 - **`WorldManager::update` runs once per frame before `AssetSystem::update`** and after all systems. It applies late commands first, because they can refer to prefabs that the asset system would release, and then loads, adds and unloads regions.

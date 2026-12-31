@@ -15,11 +15,20 @@
 #include <wmoge/jobs/job_registry.hpp>
 #include <wmoge/jobs/job_system.hpp>
 
+#include <iterator>
+
 namespace wmoge::runtime {
 
     namespace {
 
+        using detail::WorldList;
         using detail::WorldNode;
+
+        constexpr StringView    BEGIN   = "begin";
+        constexpr StringView    END     = "end";
+        constexpr ecs::ListKind LISTS[] = {ecs::ListKind::Logic, ecs::ListKind::Tick, ecs::ListKind::Frame};
+        constexpr StringView    NAMES[] = {"world logic", "world tick", "world frame"};
+        static_assert(std::size(LISTS) == ecs::detail::LIST_COUNT && std::size(NAMES) == ecs::detail::LIST_COUNT);
 
         // Registered systems keep no text, so jobs are named by the position in their list.
         using JobName = FixedString<16>;
@@ -36,6 +45,18 @@ namespace wmoge::runtime {
         /** @brief Messages are grouped in a job of their own. Finding chunks is short enough for the count function. */
         [[nodiscard]] bool has_prepare_job(const ecs::SystemNode& node) noexcept {
             return node.has_messages && node.parallel != ecs::Parallel::Single;
+        }
+
+        void begin_list(jobs::JobContext&, void* data) noexcept {
+            WorldList& list = *static_cast<WorldList*>(data);
+            list.run->emplace(*list.world, list.kind, list.step);
+            if (list.kind == ecs::ListKind::Tick) {
+                ++list.step.tick;
+            }
+        }
+
+        void end_list(jobs::JobContext&, void* data) noexcept {
+            static_cast<WorldList*>(data)->run->reset();
         }
 
         void sync(jobs::JobContext&, void* data) noexcept {
@@ -95,7 +116,7 @@ namespace wmoge::runtime {
             StringView                  graph_name
         ) noexcept {
             const u32 size             = definition.size(list);
-            usize     dependency_count = size;
+            usize     dependency_count = usize{size} * 3; // Of `begin`, preparations and `end`.
             for (u32 i = 0; i < size; ++i) {
                 dependency_count += definition.get_node(list, i).dependencies.size();
             }
@@ -105,17 +126,24 @@ namespace wmoge::runtime {
             Array<JobName>           prepare_names(allocator);
             Array<StringView>        dependencies(allocator);
             Array<jobs::JobNodeDesc> nodes(allocator);
+            Array<bool>              is_last(allocator); ///< No entry waits for this one.
             WG_TRY(names.try_reserve(size, WG_ALLOC_META("world graph compilation")));
             WG_TRY(prepare_names.try_reserve(size, WG_ALLOC_META("world graph compilation")));
             WG_TRY(dependencies.try_reserve(dependency_count, WG_ALLOC_META("world graph compilation")));
-            WG_TRY(nodes.try_reserve(usize{size} * 2, WG_ALLOC_META("world graph compilation")));
+            WG_TRY(nodes.try_reserve(usize{size} * 2 + 2, WG_ALLOC_META("world graph compilation")));
+            WG_TRY(is_last.try_reserve(size, WG_ALLOC_META("world graph compilation")));
 
             jobs::JobRegistry registry(allocator);
-            WG_TRY(registry.initialize({.max_jobs = size * 2, .max_accesses = 0}));
+            WG_TRY(registry.initialize({.max_jobs = size * 2 + 2, .max_accesses = 0}));
             for (u32 i = 0; i < size; ++i) {
                 names.push_back(get_name(i));
                 prepare_names.push_back(get_prepare_name(i));
+                is_last.push_back(true);
             }
+
+            WG_TRY(registry.add_single(StringId::from_string(BEGIN), &begin_list));
+            WG_TRY(registry.add_single(StringId::from_string(END), &end_list));
+            nodes.push_back({.name = BEGIN, .after = {}, .grain = {}, .priority = {}});
 
             for (u32 i = 0; i < size; ++i) {
                 const ecs::SystemNode node = definition.get_node(list, i);
@@ -123,6 +151,11 @@ namespace wmoge::runtime {
                 const usize first = dependencies.size();
                 for (const u32 dependency : node.dependencies) {
                     dependencies.push_back(names[dependency]);
+                    is_last[dependency] = false;
+                }
+
+                if (node.dependencies.empty()) {
+                    dependencies.push_back(BEGIN);
                 }
 
                 Span<const StringView> after = dependencies.as_span().subspan(first);
@@ -135,6 +168,15 @@ namespace wmoge::runtime {
                 nodes.push_back({.name = names[i], .after = after, .grain = {}, .priority = {}});
             }
 
+            const usize first = dependencies.size();
+            for (u32 i = 0; i < size; ++i) {
+                if (is_last[i]) {
+                    dependencies.push_back(names[i]);
+                }
+            }
+
+            const Span<const StringView> last = dependencies.as_span().subspan(first);
+            nodes.push_back({.name = END, .after = last, .grain = {}, .priority = {}});
             return jobs::compile(registry, {.name = graph_name, .nodes = nodes});
         }
 
@@ -143,9 +185,9 @@ namespace wmoge::runtime {
     Status WorldGraph::initialize(const ecs::WorldDefinition& definition) noexcept {
         WG_VERIFY(!m_definition, "The world graph is already initialized");
         m_definition = &definition;
-        for (const ecs::ListKind list : {ecs::ListKind::Tick, ecs::ListKind::Frame}) {
+        for (const ecs::ListKind list : LISTS) {
             if (definition.size(list)) {
-                const StringView       name  = list == ecs::ListKind::Tick ? "world tick" : "world frame";
+                const StringView       name  = NAMES[static_cast<u32>(list)];
                 Result<jobs::JobGraph> graph = compile_list(m_allocator, definition, list, name);
                 if (!graph) {
                     return graph.status();
@@ -169,14 +211,20 @@ namespace wmoge::runtime {
         }
 
         WG_TRY(m_nodes.try_reserve(count, WG_ALLOC_META("world graph nodes")));
-        for (const ecs::ListKind list : {ecs::ListKind::Tick, ecs::ListKind::Frame}) {
+        for (const ecs::ListKind list : LISTS) {
             const auto& job_graph = graph.m_graphs[static_cast<u32>(list)];
             if (!job_graph) {
                 continue;
             }
 
-            jobs::JobGraphInstance& instance = get_instance(list);
+            WorldList&              world_list = m_lists[static_cast<u32>(list)];
+            jobs::JobGraphInstance& instance   = world_list.jobs;
+            world_list.world                   = &world;
+            world_list.run                     = &m_run;
+            world_list.kind                    = list;
             WG_TRY(instance.initialize(*job_graph));
+            WG_VERIFY(instance.bind(StringId::from_string(BEGIN), &world_list));
+            WG_VERIFY(instance.bind(StringId::from_string(END), &world_list));
             for (u32 i = 0; i < definition.size(list); ++i) {
                 m_nodes.push_back({.run = &m_run, .index = i});
                 WorldNode& node = m_nodes.back();
@@ -190,13 +238,21 @@ namespace wmoge::runtime {
         return StatusCode::Ok;
     }
 
+    jobs::JobGraphInstance* WorldGraphInstance::prepare(ecs::ListKind list, const ecs::Step& first_step) noexcept {
+        WG_VERIFY(m_world, "The world graph instance is not initialized");
+        if (!m_world->get_definition().size(list)) {
+            return nullptr;
+        }
+
+        WorldList& world_list = m_lists[static_cast<u32>(list)];
+        world_list.step       = first_step;
+        return &world_list.jobs;
+    }
+
     void WorldGraphInstance::run(jobs::JobSystem& jobs, ecs::ListKind list, const ecs::Step& step) noexcept {
         WG_PROFILE_SCOPE("run world list");
-        WG_VERIFY(m_world, "The world graph instance is not initialized");
-        if (m_world->get_definition().size(list)) {
-            m_run.emplace(*m_world, list, step);
-            jobs.execute(get_instance(list));
-            m_run.reset();
+        if (jobs::JobGraphInstance* const instance = prepare(list, step)) {
+            jobs.execute(*instance);
         }
     }
 

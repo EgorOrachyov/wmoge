@@ -20,7 +20,7 @@ namespace wmoge::ecs {
     /** @brief Time and services of one run of a list. */
     struct Step {
         f32                         delta_time = 0.0f;    ///< Seconds.
-        u64                         tick       = 0;       ///< Number of the simulation step.
+        u64                         tick       = 0;       ///< Number of the simulation step, or of the next one.
         const di::ServiceContainer* services   = nullptr; ///< Outlives the run. Null offers no services.
     };
 
@@ -58,7 +58,7 @@ namespace wmoge::ecs {
         }
 
         const f32 delta_time; ///< Seconds.
-        const u64 tick;       ///< Number of the simulation step.
+        const u64 tick;       ///< Number of the simulation step, or of the next one outside of `tick`.
 
     private:
         const di::ServiceContainer* m_services;

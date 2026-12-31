@@ -4,16 +4,21 @@ wmoge_add_module(
         include/wmoge/project/plugin_file.hpp
         include/wmoge/project/project_file.hpp
         include/wmoge/project/project_loader.hpp
+        include/wmoge/project/runtime_loader.hpp
     PRIVATE_SOURCES
         generated/src/plugin_file.generated.cpp
         generated/src/registration.generated.cpp
+        src/file_utils.cpp
+        src/file_utils_internal.hpp
         src/log.cpp
         src/log_internal.hpp
         src/plugin_file.cpp
         src/project_file.cpp
         src/project_loader.cpp
-    PUBLIC_DEPS app core plugin schema schema_tools serialization_tools
-    PRIVATE_DEPS io reflection serialization
+        src/runtime_loader.cpp
+    PUBLIC_DEPS app core plugin runtime schema schema_tools serialization_tools
+    PRIVATE_DEPS ecs io jobs reflection serialization
+    PRIVATE_EXTERNAL_DEPS yaml
     SCHEMAS schemas/plugin_file.wgschema
 )
 target_include_directories(wmoge_module_project PUBLIC generated/include)

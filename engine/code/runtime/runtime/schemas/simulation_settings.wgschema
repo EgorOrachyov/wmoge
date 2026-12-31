@@ -1,0 +1,9 @@
+namespace wmoge.runtime;
+
+/// Steps of time in all worlds. They belong to the game, not to the player.
+struct SimulationSettings [settings("simulation")] {
+    /// Steps of the `tick` lists per second.
+    tick_rate: u32 = 60 [range(10, 1000)];
+    /// Longer frames lose the remaining time.
+    max_ticks_per_frame: u32 = 4 [range(1, 100)];
+}

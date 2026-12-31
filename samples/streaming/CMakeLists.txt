@@ -6,6 +6,6 @@ add_executable(wmoge_exe_sample_streaming
 set_target_properties(wmoge_exe_sample_streaming PROPERTIES OUTPUT_NAME wmoge_sample_streaming)
 target_include_directories(wmoge_exe_sample_streaming PRIVATE generated/include)
 target_link_libraries(wmoge_exe_sample_streaming PRIVATE
-    wmoge::engine wmoge::scene_tools wmoge::cooking wmoge::asset_tools wmoge::ddc wmoge::serialization_tools
+    wmoge::engine wmoge::project wmoge::scene_tools wmoge::cooking wmoge::asset_tools wmoge::ddc wmoge::serialization_tools
     wmoge::reflection wmoge::schema_tools wmoge_compiler)
 _wmoge_exclude_from_shipping(wmoge_exe_sample_streaming)
