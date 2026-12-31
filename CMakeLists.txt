@@ -36,6 +36,7 @@ add_subdirectory(engine/code/runtime/config)
 add_subdirectory(engine/code/runtime/jobs)
 add_subdirectory(engine/code/runtime/ecs)
 add_subdirectory(engine/code/runtime/compression)
+add_subdirectory(engine/code/runtime/asset)
 add_subdirectory(engine/code/runtime/rhi)
 add_subdirectory(engine/code/runtime/shader)
 add_subdirectory(engine/code/runtime/rdg)
@@ -60,6 +61,12 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
     add_subdirectory(tools/shader_compiler)
     _wmoge_exclude_from_shipping(wmoge_module_shader_tools wmoge_exe_shader_compiler
         wmoge_shader_tools_tests)
+    wmoge_allow_dependencies(ddc asset compression core io schema schema_tools serialization serialization_tools
+        reflection)
+    wmoge_allow_dependencies(cooking asset core ddc io reflection schema serialization serialization_tools)
+    add_subdirectory(engine/code/dev/ddc)
+    add_subdirectory(engine/code/dev/cooking)
+    _wmoge_exclude_from_shipping(wmoge_module_ddc wmoge_module_cooking)
 endif()
 wmoge_resolve_modules()
 
@@ -84,6 +91,9 @@ file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
 add_subdirectory(plugins/graphics/rhi_vulkan)
 if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)
+    if(TARGET wmoge_module_cooking)
+        add_subdirectory(engine/code/runtime/asset/tests)
+    endif()
 endif()
 
 if(WG_BUILD_SAMPLES)

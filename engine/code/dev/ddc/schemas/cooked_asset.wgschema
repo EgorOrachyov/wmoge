@@ -1,0 +1,35 @@
+namespace wmoge.ddc;
+
+/// Independently compressed range of a piece.
+struct CookedBlock {
+    /// Checksum of the stored bytes.
+    checksum:      u64;
+    stored_size:   u32;
+    original_size: u32;
+    /// Value of `compression::Codec`.
+    codec:         u8;
+}
+
+/// Description or part. Its blocks follow those of the piece before.
+struct CookedPiece {
+    size:        u32;
+    block_count: u32;
+}
+
+/// Reference that cooked data contains.
+struct CookedDependency {
+    id:        array<u8, 16>;
+    on_demand: bool;
+}
+
+/// Contents of a `.wgcooked` file with an asset.
+struct CookedAsset {
+    id:           array<u8, 16>;
+    /// Full schema name.
+    type:         string;
+    /// Description, base part and levels.
+    pieces:       array<CookedPiece>;
+    blocks:       array<CookedBlock>;
+    /// Sorted by ID.
+    dependencies: array<CookedDependency>;
+}

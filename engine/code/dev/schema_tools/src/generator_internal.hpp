@@ -640,6 +640,7 @@ namespace wmoge::schema_tools::detail {
 
             tables << "\nnamespace wmoge::schema {\n\n" << indent(1) << "namespace " << scope << " {\n\n";
             std::ostringstream       externs;
+            std::ostringstream       traits;
             std::ostringstream       accessors;
             std::ostringstream       definitions;
             std::ostringstream       declared_lookups;
@@ -655,6 +656,15 @@ namespace wmoge::schema_tools::detail {
                     emit_record(*d, true);
                 } else if (d->kind == "asset") {
                     source << indent(1) << "using " << d->get_source_name() << " = " << d->get_cooked_name() << ";\n\n";
+                }
+
+                if (d->kind == "asset") {
+                    traits << indent(1) << "template<>\n"
+                           << indent(1) << "struct AssetTraits<" << qualified << d->name << "> {\n"
+                           << indent(2) << "using Desc = " << cooked << ";\n\n"
+                           << indent(2) << "static constexpr StringId TYPE = StringId::from_string("
+                           << quote(d->get_full_name()) << ");\n"
+                           << indent(1) << "};\n\n";
                 }
 
                 const Text               record = d->order.empty() ? "{}" : "fields_" + d->name;
@@ -724,8 +734,8 @@ namespace wmoge::schema_tools::detail {
                     << (externs.str().empty() ? "extern const Type types[" : "extern const Type  types[")
                     << types.size() << "];\n\n"
                     << indent(1) << "} // namespace " << scope << "\n\n"
-                    << accessors.str() << indent(1) << "[[nodiscard]] WG_SCHEMA_EXPORT Status register_" << module
-                    << "(TypeRegistry& registry) noexcept;\n\n} // namespace wmoge::schema\n";
+                    << accessors.str() << traits.str() << indent(1) << "[[nodiscard]] WG_SCHEMA_EXPORT Status register_"
+                    << module << "(TypeRegistry& registry) noexcept;\n\n} // namespace wmoge::schema\n";
 
             write_array(tables, "extern constexpr Type types", entries);
             tables << indent(1) << "} // namespace " << scope << "\n\n"

@@ -245,6 +245,27 @@ namespace wmoge::schema {
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::fixture::TextureDesc>() noexcept;
 
+    template<>
+    struct AssetTraits<::fixture::Document> {
+        using Desc = ::fixture::DocumentDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("fixture.Document");
+    };
+
+    template<>
+    struct AssetTraits<::fixture::Mesh> {
+        using Desc = ::fixture::MeshDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("fixture.Mesh");
+    };
+
+    template<>
+    struct AssetTraits<::fixture::Texture> {
+        using Desc = ::fixture::TextureDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("fixture.Texture");
+    };
+
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_serialization_tools_test(TypeRegistry& registry) noexcept;
 
 } // namespace wmoge::schema

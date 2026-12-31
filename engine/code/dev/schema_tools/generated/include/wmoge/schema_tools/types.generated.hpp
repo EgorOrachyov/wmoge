@@ -77,6 +77,13 @@ namespace wmoge::schema {
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::sample::TextureDesc>() noexcept;
 
+    template<>
+    struct AssetTraits<::sample::Texture> {
+        using Desc = ::sample::TextureDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("sample.Texture");
+    };
+
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_schema_tools(TypeRegistry& registry) noexcept;
 
 } // namespace wmoge::schema

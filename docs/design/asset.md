@@ -15,7 +15,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | `cooking` | Development module | Processors, dependency graph and package building |
 | `ddc` | Development module | Derived data cache |
 
-`asset` depends on `core`, `di`, `io`, `jobs`, `compression`, `schema` and `serialization`. It knows no concrete asset type. Modules such as `render` own their types and provide a [loader](#loaders) and a [processor](#processors) for each.
+`asset` depends on `core`, `di`, `platform`, `io`, `jobs`, `compression`, `schema` and `serialization`. It knows no concrete asset type. Modules such as `render` own their types and provide a [loader](#loaders) and a [processor](#processors) for each.
 
 | Term | Meaning |
 | --- | --- |
@@ -158,6 +158,8 @@ Cooking a package fails if an asset is missing, invalid or has unknown fields. R
 
 **Large assets are never loaded in one go**, neither in the game nor in the editor. Each part is a range of bytes that can be read on its own. The base part is small and makes the asset usable. Levels add detail and are [streamed](#streaming), ordered from coarse to fine. Processors choose the split. Small assets have only a base part, and materials and scenes need no parts at all.
 
+The description is always the first piece, followed by the base part and the levels. The blocks of one piece follow each other in one package, so one read fetches it. Description and base part share a package.
+
 **Manifest.** One [cooked file](serialization.md#cooked-files) describes all packages. It stays in memory while the game runs.
 
 | Table | Contents |
@@ -169,7 +171,9 @@ Cooking a package fails if an asset is missing, invalid or has unknown fields. R
 | Blocks | Offset, stored and original size, codec and checksum |
 | Names | Hash of the public name and asset index |
 
-**Package files** contain a short header and compressed blocks. The header holds the build fingerprint, which must match the manifest. Every piece consists of independent [LZ4 blocks](compression.md#using-blocks) of up to 256 KiB. Build a package under a temporary name and rename it when complete.
+**Package files** contain a short header and compressed blocks. The header holds the build fingerprint, which must match the manifest. Every piece consists of independent [LZ4 blocks](compression.md#using-blocks) of up to 256 KiB. Build a package under a temporary name and rename it when complete. The fingerprint is a hash of the manifest, which contains all checksums. Equal content therefore gives equal files.
+
+The asset system checks indices, order and sizes of the manifest once at startup and rejects cycles of ordinary references.
 
 ## Runtime
 
@@ -180,10 +184,12 @@ group.add("ui/cursor"_sid);      // Public name
 WG_TRY(group.request());
 
 // In later frames
-if (group.state() == asset::AssetState::Ready) {
+if (group.get_state() == asset::AssetState::Ready) {
     const Texture& cursor = textures.get(cursor_handle);
 }
 ```
+
+`request` returns the first failure of `add`, so callers check only once.
 
 ### Records and handles
 
@@ -200,7 +206,8 @@ if (group.state() == asset::AssetState::Ready) {
 
 - A handle exists from the request on, but only identifies the asset. Its slot holds an empty object until loading finishes. Accessing it earlier is a programming error, checked in Debug and Development.
 - Data that references an asset keeps its slot, even for `[on_demand]` references. The handle therefore stays the same when the asset is loaded, unloaded or [reloaded](#reloading).
-- Assets without their own runtime class use a pool of `asset` that returns the description.
+- Assets without their own runtime class use a pool of `asset`. Register them with `add_data` and read the description with `AssetSystem::get_data`.
+- The generated [`AssetTraits`](schema.md#assets) link a runtime class to its schema, so typed handles lead back to their assets.
 
 ### Loading
 
@@ -216,7 +223,8 @@ if (group.state() == asset::AssetState::Ready) {
 
 - An asset already loading or loaded is shared.
 - Requests have the [IO priorities](io.md#scheduling) `High`, `Normal` and `Low`.
-- A fixed budget limits the memory of reads and decompressed parts. Further requests wait.
+- A fixed budget limits the memory of reads and decompressed parts. Further requests wait. A part that can never fit fails with `OutOfCapacity`.
+- Initialization reserves all storage except descriptions. Background tasks allocate them once per load.
 - Releasing a group while it loads cancels its queued work. Memory is reused only after running operations end.
 
 ### Streaming
@@ -244,19 +252,22 @@ A loader connects one asset type to the system. The owning module registers it i
 ```cpp
 class AssetLoader {
 public:
-    virtual RawHandle        reserve(AssetIndex asset)         = 0; // Main thread
-    virtual Status           prepare(const LoadContext& load)  = 0; // Background task
-    virtual Result<LoadStep> finish(const LoadContext& load)   = 0; // Main thread
-    virtual void             trim(RawHandle handle, u32 level) = 0; // Main thread
-    virtual void             unload(RawHandle handle)          = 0; // Main thread
-    virtual void             free_slot(RawHandle handle)       = 0; // Main thread
+    virtual RawHandle        reserve(AssetIndex asset)          = 0; // Main thread
+    virtual Status           prepare(const LoadContext& load)   = 0; // Background task
+    virtual Result<LoadStep> finish(const LoadContext& load)    = 0; // Main thread
+    virtual u64              get_memory_size(RawHandle handle)  = 0; // Main thread
+    virtual void             trim(RawHandle handle, u32 level)  = 0; // Main thread
+    virtual void             unload(RawHandle handle)           = 0; // Main thread
+    virtual void             free_slot(RawHandle handle)        = 0; // Main thread
 };
 ```
 
 - `LoadContext` provides handle, description, the part to load, its level and scratch memory. `prepare` and `finish` run once for the base part and again for each level.
-- `trim` removes all levels finer than the given one. Types without levels do nothing.
+- `get_memory_size` returns the CPU and GPU bytes of the object. The system adds the description itself.
+- `trim` removes all levels finer than the given one, including one that was only prepared. Types without levels do nothing.
 - `finish` returns `Pending` while a GPU upload runs and is called again in the next frame. Textures copy their parts into staging memory of the [`Uploader`](rhi.md#uploads). If it is full, return `Pending` and try again.
 - The system frees the part after `finish` returns `Done`. The description stays until `unload`.
+- After `prepare` has run, `unload` follows even if loading was canceled or failed. A canceled or failed level is removed with `trim` instead.
 - `unload` must follow the rules for resources still in use by the GPU.
 
 ### Lifetime and memory
@@ -270,7 +281,7 @@ public:
 
 ### Failures
 
-If an asset fails, every asset that needs it fails too. The group reports `Failed` with the first cause and the chain of assets. The game decides what to do, such as returning to the menu. Nothing is retried automatically.
+If an asset fails, every asset that needs it fails too. The group reports `Failed` and the first cause. `AssetSystem::format_failure` writes the whole chain of assets. The game decides what to do, such as returning to the menu. Nothing is retried automatically. The failure is forgotten once nothing retains the asset.
 
 | Problem | Result |
 | --- | --- |
@@ -288,7 +299,9 @@ If an asset fails, every asset that needs it fails too. The group reports `Faile
 | Packages | Shipping, packaged Development builds | Manifest and `.wgpak` |
 | DDC | Editor, launcher in Development | `.wgcooked`, cooked first if needed |
 
-A `.wgcooked` file lists its pieces at the start, so the DDC source also reads single levels. It belongs to the development modules. When the launcher starts a project, it cooks the roots and their dependencies before the game begins. The editor cooks what it opens and what changes.
+A source returns its manifest and either an open file or a path for each package. Packages stay open. Files with a path are opened for each load, because the cache can hold more files than a process can open.
+
+A `.wgcooked` file starts with a checked table of its pieces, blocks and dependencies, followed by the same compressed blocks as in a package. The DDC source therefore also reads single levels, and packaging copies the blocks. The DDC source belongs to the development modules. When the launcher starts a project, it cooks the roots and their dependencies before the game begins. The editor cooks what it opens and what changes.
 
 **Missing assets are tolerated only in the editor.** Its source supplies a visible replacement for the type, such as a checkerboard texture, and marks the asset as missing. If a type has none, the asset fails. The document keeps the original ID, so saving never loses a reference.
 

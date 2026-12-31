@@ -1,0 +1,17 @@
+wmoge.ddc.CookedAsset
+wmoge.ddc.CookedAsset.blocks
+wmoge.ddc.CookedAsset.dependencies
+wmoge.ddc.CookedAsset.id
+wmoge.ddc.CookedAsset.pieces
+wmoge.ddc.CookedAsset.type
+wmoge.ddc.CookedBlock
+wmoge.ddc.CookedBlock.checksum
+wmoge.ddc.CookedBlock.codec
+wmoge.ddc.CookedBlock.original_size
+wmoge.ddc.CookedBlock.stored_size
+wmoge.ddc.CookedDependency
+wmoge.ddc.CookedDependency.id
+wmoge.ddc.CookedDependency.on_demand
+wmoge.ddc.CookedPiece
+wmoge.ddc.CookedPiece.block_count
+wmoge.ddc.CookedPiece.size

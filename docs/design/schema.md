@@ -157,6 +157,7 @@ struct MaterialInstanceDesc {
 
 - The generator only forward-declares `class Texture`. `ref<Texture>` becomes the typed [`AssetRef<Texture>`](#references), whose handle leads to the runtime object.
 - Assets without own runtime behavior, such as a starting inventory, need no handwritten class. Their handle leads to the description.
+- `schema::AssetTraits<Texture>` names the description and the type ID, so generic code can start from the runtime class.
 - The type name in files stays `wmoge.render.Texture`, without a suffix.
 - Large data such as pixels and vertices is not part of the schema. Packages store it as separate bytes, which can be dropped after the upload to the GPU.
 

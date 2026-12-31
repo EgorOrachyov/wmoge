@@ -1,0 +1,67 @@
+namespace wmoge.asset;
+
+/// File with cooked data.
+struct ManifestPackage {
+    /// Path relative to the folder of the manifest.
+    file:        string;
+    /// Bytes in the file.
+    size:        u64;
+    /// Identifies the build. Must match the header of the file.
+    fingerprint: array<u8, 16>;
+}
+
+/// Cooked asset. The first piece is the description, followed by the base part and the levels, if any.
+struct ManifestAsset {
+    id:               array<u8, 16>;
+    type:             string_id;
+    first_piece:      u32;
+    piece_count:      u32;
+    first_dependency: u32;
+    dependency_count: u32;
+}
+
+/// Reference to another asset. The dependencies of one asset are sorted by index.
+struct ManifestDependency {
+    asset:     u32;
+    /// Packaged, but not loaded with its owner.
+    on_demand: bool;
+}
+
+/// Description or part, made of blocks that follow each other in one package.
+struct ManifestPiece {
+    package:     u32;
+    first_block: u32;
+    block_count: u32;
+    /// Original bytes of all blocks.
+    size:        u32;
+}
+
+/// Range of a package that is compressed and checked on its own.
+struct ManifestBlock {
+    /// Bytes from the start of the package.
+    offset:        u64;
+    /// Checksum of the stored bytes.
+    checksum:      u64;
+    stored_size:   u32;
+    original_size: u32;
+    /// Value of `compression::Codec`.
+    codec:         u8;
+}
+
+/// Public name of an asset.
+struct ManifestName {
+    name:  string_id;
+    asset: u32;
+}
+
+/// Contents of a `.wgmanifest` file, which describes all packages of a game.
+struct Manifest {
+    packages:     array<ManifestPackage>;
+    /// Sorted by ID.
+    assets:       array<ManifestAsset>;
+    dependencies: array<ManifestDependency>;
+    pieces:       array<ManifestPiece>;
+    blocks:       array<ManifestBlock>;
+    /// Sorted by hash.
+    names:        array<ManifestName>;
+}

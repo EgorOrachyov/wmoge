@@ -1,0 +1,12 @@
+wmoge.asset_test.Item
+wmoge.asset_test.Item.children
+wmoge.asset_test.Item.label
+wmoge.asset_test.Item.later
+wmoge.asset_test.Item.note
+wmoge.asset_test.Item.unknown
+wmoge.asset_test.Item.value
+wmoge.asset_test.Note
+wmoge.asset_test.Note.item
+wmoge.asset_test.Note.text
+wmoge.asset_test.Unknown
+wmoge.asset_test.Unknown.value

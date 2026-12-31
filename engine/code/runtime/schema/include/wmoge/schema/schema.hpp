@@ -72,6 +72,10 @@ namespace wmoge::schema {
 
     static_assert(sizeof(AssetRef<void>) == 8 && sizeof(CookedString) == 8);
 
+    /** @brief Links the class of an asset to its schema. Generated with members `Desc` and `TYPE` for every asset. */
+    template<typename T>
+    struct AssetTraits;
+
     /** @brief Start of every cooked block, followed by the asset records and the root value. */
     struct BlockHeader {
         StringId type;        ///< Full name of the root type.

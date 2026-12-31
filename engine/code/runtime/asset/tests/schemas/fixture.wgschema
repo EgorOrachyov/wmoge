@@ -1,0 +1,22 @@
+namespace wmoge.asset_test;
+
+/// Type with a runtime object and levels.
+asset Item {
+    value:    u32;
+    label:    string;
+    children: array<ref<Item>>;
+    note:     ref<Note>;
+    later:    ref<Item> [on_demand];
+    unknown:  ref<Unknown>;
+}
+
+/// Type that consists of its description.
+asset Note {
+    text: string;
+    item: ref<Item>;
+}
+
+/// Type without a loader.
+asset Unknown {
+    value: u32;
+}

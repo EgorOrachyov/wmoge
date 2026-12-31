@@ -94,6 +94,13 @@ namespace wmoge::schema {
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::sample::SettingsDesc>() noexcept;
 
+    template<>
+    struct AssetTraits<::sample::Settings> {
+        using Desc = ::sample::SettingsDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("sample.Settings");
+    };
+
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_schema_tools(TypeRegistry& registry) noexcept;
 
 } // namespace wmoge::schema

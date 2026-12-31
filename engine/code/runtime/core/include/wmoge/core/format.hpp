@@ -11,6 +11,7 @@
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/string_id.hpp>
+#include <wmoge/core/uuid.hpp>
 
 #include <fmt/format.h>
 
@@ -139,6 +140,27 @@ namespace fmt {
         template<typename Context>
         auto format(wmoge::StringId id, Context& ctx) const {
             return formatter<wmoge::u64>::format(id.hash(), ctx);
+        }
+    };
+
+    /** @brief Writes the canonical lowercase text with hyphens. */
+    template<>
+    struct formatter<wmoge::Uuid> : formatter<string_view> {
+        template<typename Context>
+        auto format(const wmoge::Uuid& id, Context& ctx) const {
+            constexpr char DIGITS[] = "0123456789abcdef";
+            char           text[36];
+            char*          out = text;
+            for (wmoge::usize i = 0; i < sizeof(id.bytes); ++i) {
+                if (i == 4 || i == 6 || i == 8 || i == 10) {
+                    *out++ = '-';
+                }
+
+                *out++ = DIGITS[id.bytes[i] >> 4];
+                *out++ = DIGITS[id.bytes[i] & 0xF];
+            }
+
+            return formatter<string_view>::format(string_view(text, sizeof(text)), ctx);
         }
     };
 

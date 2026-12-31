@@ -146,7 +146,7 @@ Apply the [UTF-8 and identity rules](../coding-style.md#strings-and-identity). C
 | `string_view.hpp` | `StringView` aliases `std::string_view`. It borrows bytes and need not be terminated |
 | `fixed_string.hpp` | `FixedString<N>` stores N usable bytes plus a terminator. Expose read-only `data`, `c_str`, `view`, implicit view conversion, `size`, `capacity`, `empty`, `full`, equality and `clear` |
 | `string_id.hpp` | `StringId` is a standard-layout, trivially copyable 64-bit value. Use `"base_color"_sid` at compile time, explicit `from_string` for dynamic text and `from_hash` for validated stored IDs. Provide `hash`, `is_null`, explicit boolean conversion, equality and ordering |
-| `uuid.hpp` | `Uuid` holds a 128-bit persistent value. `PersistentId<T>` keeps identity domains distinct. All-zero is null. Defer generation, parsing and formatting |
+| `uuid.hpp` | `Uuid` holds a 128-bit persistent value. `PersistentId<T>` keeps identity domains distinct. All-zero is null. `format.hpp` writes the canonical text. Defer generation and parsing |
 
 `FixedString` construction from a view is explicit. `assign`, `append` and `push_back` enforce capacity. Their `try_` variants return false and preserve contents on overflow. Compare strings of any capacity by content. Keep the final terminator after every modification. Individual bytes may form part of a multibyte character. Callers ensure valid UTF-8.
 
@@ -158,7 +158,9 @@ ID construction retains no text and requires no registration, locks or allocatio
 
 `checksum.hpp` exposes `u64 compute_checksum(Span<const byte>)`, the 64-bit XXH3 hash with seed zero. The result is identical on all platforms and may be persisted. Empty input is valid. Hash the stored bytes, before any decompression or parsing.
 
-Use it to detect accidental damage in packages, saves and [rebuildable files](io.md#safe-writes). It offers no protection against deliberate changes. Keep it separate from `Hash<K>` for tables, `StringId` for names and content fingerprints for cache keys, which need stronger collision resistance. Keep xxHash private to one source file. Defer incremental hashing.
+Use it to detect accidental damage in packages, saves and [rebuildable files](io.md#safe-writes). It offers no protection against deliberate changes. Keep it separate from `Hash<K>` for tables and `StringId` for names. Keep xxHash private to one source file. Defer incremental hashing.
+
+`Fingerprint compute_fingerprint(Span<const byte>)` returns the 128-bit XXH3 hash in canonical byte order. Use it where equal hashes mean equal content, such as cache keys and builds.
 
 ## Handles and typed pools
 
