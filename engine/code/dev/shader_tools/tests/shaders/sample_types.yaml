@@ -1,0 +1,7 @@
+shader: sample_types
+
+structs:
+  Light:
+    position: float3
+    range: float
+    color: float4

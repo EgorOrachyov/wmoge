@@ -17,7 +17,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [filewatch](https://github.com/ThomasMonkman/filewatch) | `6280a46b8025` | Defer | Asset watches | MIT | Editor | Yes | STL and worker thread |
 | [freetype](https://github.com/freetype/freetype) | `bf6b17828df8` | Keep | Font rasterization | FTL or GPL-2.0 | UI | FTL with credit | FT_Memory |
 | [glfw](https://github.com/glfw/glfw) | `df7cc7475107` | Approved | Windows and input | Zlib | Platform | Yes | glfwInitAllocator |
-| [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | Headers not vendored yet | Keep | HLSL to SPIR-V compilation | University of Illinois/NCSA | Tools | Loaded dynamically | Own allocations |
+| [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | Added below | Approved | HLSL to SPIR-V compilation | University of Illinois/NCSA | Tools | Loaded dynamically | Own allocations |
 | [glslang](https://github.com/KhronosGroup/glslang) | `5e93d9e106b0` | Defer | Shader compilation, replaced by DXC | BSD-style + file notices | Tools | Review selected sources | Internal pools |
 | [imgui](https://github.com/ocornut/imgui) | `157a76828ac4` | Keep | Editor widgets | MIT + bundled notices | Editor | Yes with notices | SetAllocatorFunctions |
 | [lua](https://github.com/walterschell/Lua) | `9869d08e90d6` | Defer | Lua 5.4.4 VM | MIT | Scripting plugin | Yes | lua_Alloc |
@@ -25,7 +25,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [lz4](https://github.com/lz4/lz4) | `65cd0beb6a43` | Approved | Block codec 1.9.4 | BSD-2-Clause | Compression | Yes | Caller buffers or LZ4_USER_MEMORY_FUNCTIONS |
 | [magicenum](https://github.com/Neargye/magic_enum) | `cd16e21cb251` | Approved | Enum names | MIT | Core | Yes | Private view conversion, avoid allocating helpers |
 | [openalsoft](https://github.com/kcat/openal-soft) | `60552231b92e` | Defer | Spatial audio | LGPL v2 family | Audio plugin | Hold for relinking review | Internal allocations |
-| [rapidyaml](https://github.com/biojppm/rapidyaml) | `a716a23203c9` | Keep | Descriptor parsing | MIT + c4core | Tools | Yes with notices | Callbacks |
+| [rapidyaml](https://github.com/biojppm/rapidyaml) | `a716a23203c9` | Approved | Descriptor parsing | MIT + c4core | Tools | Yes with notices | Callbacks |
 | [robinhood](https://github.com/martinus/robin-hood-hashing) | `a314c5fd4d73` | Replace | Hash tables | MIT | Excluded | Yes | Direct heap use, growth conflicts with reserve contract |
 | [sha256](https://github.com/System-Glitch/SHA256) | `93e089902591` | Defer | Content digests | MIT | Tools | Yes | Allocating result API |
 | [stbimage](https://github.com/nothings/stb) | `52ab8e45ba5f` | Keep | Image decode, resize and write | MIT or public domain | Tools | Yes | STBI, STBIR and STBIW macros |
@@ -54,12 +54,16 @@ The [Core design](design/core.md) separates dependency evaluation from the runti
 | `vulkan_headers` | [vulkan-sdk-1.4.370.0](https://github.com/KhronosGroup/Vulkan-Headers/tree/ca4ece43971296ea761ab4d80425b2bdc142db71), `ca4ece43971296ea761ab4d80425b2bdc142db71` | [Apache-2.0 or MIT](../deps/vulkan_headers/LICENSE.md) | Unmodified C headers, README and licenses. Header-only, private to the Vulkan plugin |
 | `volk` | [vulkan-sdk-1.4.370.0](https://github.com/zeux/volk/tree/14a0f437cd0991f7615044b0664d2fc297e95363), `14a0f437cd0991f7615044b0664d2fc297e95363` | [MIT](../deps/volk/LICENSE.md) | Unmodified upstream tree. Static, PIC, private to the Vulkan plugin |
 | `vma` | [Vulkan Memory Allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) 3.0.1, existing `deps/vma` tree above | [MIT](../deps/vma/LICENSE.txt) | Header-only. The Vulkan plugin compiles the implementation in one source file |
+| `rapidyaml` | [rapidyaml](https://github.com/biojppm/rapidyaml) 0.5 with c4core, existing `deps/rapidyaml` tree above | [MIT](../deps/rapidyaml/LICENSE.txt) | Static, private to `shader_tools`. One adapter source is compiled with exceptions, which its error callback requires |
+| `dxc` | [DirectXShaderCompiler v1.8.2505.1](https://github.com/microsoft/DirectXShaderCompiler/tree/b106a961d09221b3c5bdb37be45b679257da08b8), `b106a961d09221b3c5bdb37be45b679257da08b8` | [University of Illinois/NCSA](../deps/dxc/LICENSE.TXT) | Only the unmodified `dxcapi.h` and `WinAdapter.h`, private to `shader_tools`. The library is loaded from the Vulkan SDK |
 
 Keep `magic_enum` private. Return static views from explicit `to_string(Enum)` overloads with a fallback for unknown values. Use explicit mappings for sparse values, aliases or stable external names. Never persist reflected spelling.
 
 The approved hash and formatting templates expose `unordered_dense` and `fmt` through the SDK. Link `wmoge::engine` to inherit their headers, definitions and linkage. The SDK includes both licenses. Tracy header exposure through `profile.hpp` is approved for profiling builds. The [on-demand client](development.md#cpu-profiling) follows `WG_BUILD_SHARED`. Use one client per process. Keep its bundled allocator and worker threads separate from engine accounting. WMOGE installs the client, public includes and license for instrumented configurations. Default Debug and Shipping consumers have no client dependency.
 
 Only the [Vulkan plugin](design/rhi.md#implementation-and-lifetime) uses Vulkan-Headers, `volk` and VMA. Update Vulkan-Headers and `volk` together to the same SDK tag. Builds need no Vulkan SDK.
+
+Compiling shaders needs DXC 1.7 or newer. Linux and macOS need 1.7.2212 or newer, because older versions have another binary interface. Mesh shaders need it on every platform.
 
 DXC compiles [shaders](design/shaders.md#compilation) in tools only. Its sources are too large to vendor, so `shader_tools` loads the library from the installed Vulkan SDK. Vendoring its interface headers `dxcapi.h` and `WinAdapter.h` is approved. Add them with their license when implementing `shader_tools` and record the pin and the minimum DXC version here.
 

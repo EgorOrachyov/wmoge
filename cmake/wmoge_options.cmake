@@ -27,6 +27,7 @@ endif()
 option(WG_BUILD_SHARED "Build shared WMOGE libraries" ${_shared})
 option(WG_BUILD_SAMPLES "Build WMOGE samples" ${PROJECT_IS_TOP_LEVEL})
 option(WG_BUILD_TESTS "Build WMOGE unit tests" OFF)
+set(WG_DXC_PATH "" CACHE PATH "DXC library or its folder. Empty uses the Vulkan SDK")
 option(WG_ENABLE_SIMD "Use native SIMD registers instead of the scalar reference" ON)
 option(WG_ENABLE_WARNINGS_AS_ERRORS "Treat first-party warnings as errors" ON)
 

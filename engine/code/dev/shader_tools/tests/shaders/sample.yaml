@@ -1,0 +1,41 @@
+# Fixture of the tests with one of everything that affects generated code.
+shader: sample
+
+include: [sample_types.yaml]
+
+structs:
+  Params:
+    view: float3x4
+    weights: float2[3]
+    count: uint
+    texture: TextureIndex
+    sampler_index: SamplerIndex
+    bias: int
+
+constants: Params
+
+bindings:
+  set1:
+    color: Texture2D<float4>
+    lights: StructuredBuffer<Light>
+    filtered: SamplerState
+  set2:
+    result: { type: RWTexture2D<float4>, format: rgba16f }
+    bytes: RWByteAddressBuffer
+
+options:
+  FAST_PATH: bool
+  CURVE: [ACES, AGX, AGX_PUNCHY]
+
+passes:
+  draw:
+    vertex: fullscreen_vs
+    pixel: draw_ps
+    options: [FAST_PATH, CURVE]
+    exclude:
+      - { FAST_PATH: true, CURVE: ACES }
+    states:
+      one_sided: { cull: back, depth: read }
+      two_sided: { cull: none, depth: { compare: greater, write: false }, blend: alpha }
+  update:
+    compute: update_cs

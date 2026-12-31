@@ -4,20 +4,22 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-#include "shaders/pixel.generated.hpp"
-#include "shaders/vertex.generated.hpp"
-
+#include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
+#include <wmoge/io/file_system.hpp>
 #include <wmoge/platform/crash_handler.hpp>
 #include <wmoge/platform/platform_services.hpp>
+#include <wmoge/platform/system_paths.hpp>
 #include <wmoge/platform/window_system.hpp>
 #include <wmoge/rhi/command_buffer.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/rhi_services.hpp>
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
+#include <wmoge/shader/shader_library.hpp>
+#include <wmoge/triangle/shaders/triangle.generated.hpp>
 
 #include <cstdio>
 
@@ -35,16 +37,40 @@ namespace {
         }
     };
 
-    /** @brief Matches the constants of the shader. */
-    struct Constants {
-        f32 aspect_ratio = 1.0f;
-    };
+    constexpr StringView LIBRARY_PATH = "bin:/shaders/triangle.wgshaders";
+
+    /** @brief Read the library that the build target wmoge_shaders places beside the executable into the storage. */
+    Result<Span<const byte>> read_library(Array<u64>& storage) noexcept {
+        char       buffer[1024];
+        const auto folder = platform::get_known_path(platform::KnownFolder::Executable, buffer);
+        WG_TRY(folder.status());
+
+        io::FileSystem files;
+        WG_TRY(files.initialize({.max_files = 1}));
+        WG_TRY(files.add_root({.name = "bin", .folder = folder.value()}));
+        const auto file = files.open(LIBRARY_PATH);
+        if (!file) {
+            WG_LOG_ERROR(LOG_SAMPLE, "Cannot open {}. Build the target wmoge_shaders first", LIBRARY_PATH);
+            return file.status();
+        }
+
+        const usize size  = static_cast<usize>(files.get_size(file.value()));
+        const usize count = size / sizeof(u64) + 1;
+        WG_TRY(storage.try_reserve(count, WG_ALLOC_META("shader library")));
+        storage.resize(count);
+        const Span<byte> bytes  = std::as_writable_bytes(storage.as_span()).first(size);
+        const Status     status = files.read(file.value(), 0, bytes);
+        files.close(file.value());
+        WG_TRY(status);
+        return Span<const byte>(bytes);
+    }
 
     /** @brief Draws one triangle into one window. */
     class TriangleSample {
     public:
-        TriangleSample(platform::WindowSystem& window_system, rhi::Device& device) noexcept
-            : m_window_system(window_system),
+        TriangleSample(Allocator& allocator, platform::WindowSystem& window_system, rhi::Device& device) noexcept
+            : m_allocator(allocator),
+              m_window_system(window_system),
               m_device(device) {}
 
         Status initialize() noexcept {
@@ -128,36 +154,55 @@ namespace {
         }
 
         Status create_pipeline() noexcept {
-            const auto vertex = m_device.create_shader({
-                .name        = "triangle vertex",
-                .stage       = rhi::ShaderStage::Vertex,
-                .entry_point = "vertex_main",
-                .code        = std::as_bytes(Span<const unsigned char>(VERTEX_SHADER)),
-                .layout      = {.root_constant_size = sizeof(Constants)},
-            });
+            Array<u64> storage(m_allocator);
+            const auto bytes = read_library(storage);
+            WG_TRY(bytes.status());
+            const auto library = shader::ShaderLibrary::open(bytes.value());
+            WG_TRY(library.status());
+            const auto pass = library.value().find_pass(shaders::triangle::TRIANGLE_PASS);
+            WG_TRY(pass.status());
+            const shader::format::Variant* const variant = library.value().find_variant(*pass.value());
+            if (variant == nullptr) {
+                return StatusCode::NotFound;
+            }
+
+            const auto vertex =
+                m_device.create_shader(library.value().get_shader_desc(*variant, rhi::ShaderStage::Vertex));
             WG_TRY(vertex.status());
-            const auto pixel = m_device.create_shader({
-                .name        = "triangle pixel",
-                .stage       = rhi::ShaderStage::Pixel,
-                .entry_point = "pixel_main",
-                .code        = std::as_bytes(Span<const unsigned char>(PIXEL_SHADER)),
-            });
+            const auto pixel =
+                m_device.create_shader(library.value().get_shader_desc(*variant, rhi::ShaderStage::Pixel));
             if (!pixel) {
                 m_device.destroy(vertex.value());
                 return pixel.status();
             }
 
-            const rhi::ColorTargetDesc target{.format = m_device.get_swapchain_info(m_swapchain).format};
-            const auto                 pipeline = m_device.create_pipeline(
-                rhi::GraphicsPipelineDesc{
-                    .name          = "triangle",
-                    .vertex_shader = vertex.value(),
-                    .pixel_shader  = pixel.value(),
-                    .color_targets = {&target, 1},
-                }
-            );
+            const Status status = create_pipeline(library.value(), *variant, vertex.value(), pixel.value());
             m_device.destroy(vertex.value());
             m_device.destroy(pixel.value());
+            return status;
+        }
+
+        Status create_pipeline(
+            const shader::ShaderLibrary&   library,
+            const shader::format::Variant& variant,
+            rhi::ShaderHandle              vertex,
+            rhi::ShaderHandle              pixel
+        ) noexcept {
+            const rhi::Format    format = m_device.get_swapchain_info(m_swapchain).format;
+            rhi::ColorTargetDesc target;
+            const auto           desc = library.make_pipeline_desc(
+                {
+                    .variant       = &variant,
+                    .state         = {},
+                    .vertex_shader = vertex,
+                    .mesh_shader   = {},
+                    .pixel_shader  = pixel,
+                    .color_formats = {&format, 1},
+                },
+                {&target, 1}
+            );
+            WG_TRY(desc.status());
+            const auto pipeline = m_device.create_pipeline(desc.value());
             WG_TRY(pipeline.status());
             m_pipeline = pipeline.value();
             return StatusCode::Ok;
@@ -213,12 +258,13 @@ namespace {
             commands.set_viewport({.width = width, .height = height});
             commands.set_scissor({.width = info.width, .height = info.height});
             commands.bind_pipeline(m_pipeline);
-            commands.set_root_constants(Constants{.aspect_ratio = width / height});
+            commands.set_root_constants(shaders::triangle::Params{.aspect_ratio = width / height});
             commands.draw(3);
             commands.end_rendering();
         }
 
     private:
+        Allocator&                  m_allocator;
         platform::WindowSystem&     m_window_system;
         rhi::Device&                m_device;
         platform::WindowHandle      m_window;
@@ -240,7 +286,7 @@ namespace {
         di::ServiceLifecycle lifecycle(allocator);
         WG_TRY(lifecycle.initialize(registry, container));
 
-        TriangleSample sample(container.get<platform::WindowSystem>(), container.get<rhi::Device>());
+        TriangleSample sample(allocator, container.get<platform::WindowSystem>(), container.get<rhi::Device>());
         Status         status = sample.initialize();
         if (status) {
             status = sample.run();

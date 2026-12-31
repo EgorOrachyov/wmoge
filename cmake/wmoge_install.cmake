@@ -3,6 +3,7 @@ set(package_dir lib/cmake/wmoge)
 set(exports wmoge_engine fmt unordered_dense)
 # fmt lists paths relative to its own subdirectory. Install its headers from the vendor tree here.
 set_property(TARGET fmt PROPERTY PUBLIC_HEADER "")
+install(DIRECTORY engine/shaders/ DESTINATION share/wmoge/shaders FILES_MATCHING PATTERN "*.hlsl")
 install(FILES deps/glfw/LICENSE.md DESTINATION licenses RENAME glfw.txt)
 install(DIRECTORY deps/fmt/include/fmt deps/unordered_dense/include/ankerl DESTINATION include)
 foreach(dep fmt unordered_dense xxhash magicenum)

@@ -34,9 +34,9 @@ Run `bin/wmoge_sample_build` under the preset directory. It checks the linked LZ
 
 Run `bin/wmoge_sample_windows` to open three windows and print their events. Close them all to exit.
 
-Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Close the window to exit.
+Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Build the target `wmoge_shaders` first. Close the window to exit.
 
-`wmoge_rhi_vulkan_tests` runs on the real GPU without a window and fails on any validation message. It skips itself on machines without a suitable GPU. Its shaders and those of the sample are compiled by hand with the command in the `.hlsl` file and committed as `.generated.hpp`.
+`wmoge_rhi_vulkan_tests` runs on the real GPU without a window and fails on any validation message. It skips itself on machines without a suitable GPU. Its shaders are compiled by hand with the command in the `.hlsl` file and committed as `.generated.hpp`.
 
 ### Schema generation
 
@@ -62,6 +62,23 @@ Imports generate matching includes in both headers. Keep imports acyclic. The ru
 For [assets](design/schema.md#assets), open the generated description with `schema::open_block<TextureDesc>`. Keep `Texture` available for the runtime class. The editable header provides `TextureSource` as an alias of `TextureDesc` when their layouts are identical. A reference stores a typed UUID in the editor and exposes `Handle<Texture>` through `handle()` after loading.
 
 For VS Code highlighting, copy [the extension directory](../tools/schema_compiler/vscode) to your local extensions folder and reload VS Code.
+
+### Shader compilation
+
+List the [declarations](design/shaders.md#shader-files) of a shader library with `wmoge_add_shaders`, including the ones they include. Code generation uses the same targets as schemas and needs no Vulkan SDK. Commit its results.
+
+```cmake
+wmoge_add_shaders(triangle DIRECTORY samples/triangle DECLARATIONS shaders/triangle.yaml)
+```
+
+```sh
+cmake --build --preset windows-msvc-x64-development --target wmoge_generate
+cmake --build --preset windows-msvc-x64-development --target wmoge_shaders
+```
+
+`wmoge_shaders` compiles changed variants and writes `bin/shaders/<name>.wgshaders`. No other target builds it. It uses the DXC of the Vulkan SDK or the one in `WG_DXC_PATH` and needs the [minimum version](dependencies.md#core-integrations). The cache is in `.wmoge/cache/shaders/` and can be deleted at any time. A Shipping build has no tools of its own. Set `WG_HOST_TOOLS_DIR` to compile its library without names and source.
+
+For direct use, run `wmoge_shader_compiler` without arguments to see its commands.
 
 ### Configurations and linkage
 

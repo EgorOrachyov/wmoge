@@ -87,6 +87,8 @@ float4 tonemap_ps(float4 position : SV_Position) : SV_Target {
 | `options` | Named choices, either `bool` or a list of values |
 | `passes` | Entry points per stage, options in use, exclusions and render state |
 
+Included declarations contain only structs. Writable textures also name their texel format, because the compiler would otherwise assume 32 bits per channel, for example `result: { type: RWTexture2D<float4>, format: rgba16f }`.
+
 **A pass is one pipeline.** It names a vertex or mesh entry point with an optional pixel entry point, or one compute entry point. Declare all bindings in YAML. The tool rejects HLSL that declares its own.
 
 Shared code uses plain `.hlsl` includes. The engine provides `bindless.hlsl` with the [global tables](rhi.md#bindless-textures) of set 0 and functions to sample them.
@@ -118,14 +120,23 @@ Each combination of the options of a pass is a variant and is compiled separatel
 
 - A pass lists the options it uses. Other options do not multiply its variants.
 - `exclude` lists combinations that are never used, and the tool skips them.
-- More than 128 variants in a pass are an error. The pass can raise this limit explicitly.
+- More than 128 variants in a pass are an error. The pass can raise this limit with `max_variants`.
 - In HLSL, a `bool` option is 0 or 1. A list option is compared with generated names such as `CURVE_ACES`.
 
 Prefer root constants or material parameters with a branch when the difference is small. Use an option when it changes resources, removes much work or changes the pipeline.
 
 ## Render state
 
-`state` fixes culling, depth, stencil, blending, topology and fill mode, so a pass is complete in one place. C++ supplies only the target formats. A pass with several uses can declare named `states` instead, such as `one_sided` and `two_sided`, and C++ selects one by name. `make_pipeline_desc` combines the variant, state and formats into the [RHI descriptor](rhi.md#shaders-and-pipelines).
+`state` fixes culling, depth, stencil, blending, topology and fill mode, so a pass is complete in one place. C++ supplies only the target formats. A pass with several uses can declare named `states` instead, such as `one_sided` and `two_sided`, and C++ selects one by name.
+
+| Key | Values |
+| --- | --- |
+| `topology`, `fill`, `cull` | Names of the RHI in lower case, such as `triangle_list`, `wireframe` and `none` |
+| `depth` | `disabled`, `read`, `write` or a map with `compare` and `write` |
+| `depth_bias`, `stencil` | Maps with the members of the RHI |
+| `blend` | `opaque`, `alpha`, `premultiplied`, `additive`, a map with factors and `write_mask`, or a list with one entry per target |
+
+`make_pipeline_desc` combines the variant, state and formats into the [RHI descriptor](rhi.md#shaders-and-pipelines).
 
 ## Graph shaders
 
@@ -183,7 +194,7 @@ DXC compiles HLSL to SPIR-V. It is too large to vendor, so developers who compil
 
 ## Shader library
 
-A library is one versioned binary file. Engine shaders form one library. Each cooked material graph has its own.
+A library is one versioned binary file with the extension `.wgshaders`. Engine shaders form one library. Each cooked material graph has its own.
 
 | Part | Contents |
 | --- | --- |
@@ -192,7 +203,7 @@ A library is one versioned binary file. Engine shaders form one library. Each co
 | Layouts | Bindings, root constant size and group size for the [RHI](rhi.md#shaders-and-pipelines) |
 | Code | SPIR-V. Identical code is stored once |
 
-`shader::ShaderLibrary` opens a library from bytes the caller has loaded and keeps. It validates them and copies nothing. `find_variant` takes a pass and an option index and returns null if the variant does not exist. An open library never changes and can be read from any thread.
+`shader::ShaderLibrary` opens a library from bytes the caller has loaded and keeps. It validates them and copies nothing. `find_pass` takes the generated identifier of a pass and checks its interface hash. `find_variant` takes the pass and an option index and returns null if the variant does not exist. An open library never changes and can be read from any thread.
 
 | Problem | Result |
 | --- | --- |
@@ -217,7 +228,7 @@ If compilation fails, keep the previous version and report the error. Without a 
 - Report errors with the original file and line, or with the graph and node. Line directives in composed code preserve this mapping.
 - An HLSL error in generated code is an engine bug, because graphs are checked first. Report the node and keep the generated file.
 - Debug and Development libraries contain names and source for RenderDoc. Shipping removes them.
-- Optimize in every configuration. A pass can disable optimization while it is being debugged.
+- Optimize in every configuration. A pass can disable optimization with `optimize: false` while it is being debugged.
 - The tool reports the number of variants and compile time per pass.
 
 ## Delivery

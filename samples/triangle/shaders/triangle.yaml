@@ -1,0 +1,12 @@
+shader: triangle
+
+structs:
+  Params:
+    aspect_ratio: float
+
+constants: Params
+
+passes:
+  triangle:
+    vertex: vertex_main
+    pixel: pixel_main

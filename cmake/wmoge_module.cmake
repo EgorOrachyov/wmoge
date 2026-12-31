@@ -1,12 +1,5 @@
-function(wmoge_schema_inputs module)
-    if(WG_HOST_TOOLS_DIR)
-        find_program(schema_compiler wmoge_schema_compiler PATHS "${WG_HOST_TOOLS_DIR}"
-            NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH NO_CACHE REQUIRED)
-    elseif(CMAKE_CROSSCOMPILING OR CMAKE_BUILD_TYPE STREQUAL "Shipping")
-        return()
-    else()
-        set(schema_compiler wmoge_exe_schema_compiler)
-    endif()
+# Add a generator command to wmoge_generate and, with --check, to wmoge_check_generated.
+function(_wmoge_add_generation name tool directory)
     if(NOT TARGET wmoge_generate)
         add_custom_target(wmoge_generate)
         if(DEFINED ENV{CI})
@@ -16,16 +9,43 @@ function(wmoge_schema_inputs module)
         endif()
     endif()
     foreach(mode generate check_generated)
-        set(args ${module} generated ${ARGN})
+        set(args ${ARGN})
         if(mode STREQUAL "check_generated")
             list(APPEND args --check)
         endif()
-        add_custom_target(wmoge_${mode}_${module}
-            COMMAND ${schema_compiler} ${args}
-            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-            DEPENDS ${ARGN} ${schema_compiler}
+        add_custom_target(wmoge_${mode}_${name}
+            COMMAND ${tool} ${args}
+            WORKING_DIRECTORY "${directory}"
+            DEPENDS ${tool}
             VERBATIM)
-        add_dependencies(wmoge_${mode} wmoge_${mode}_${module})
+        add_dependencies(wmoge_${mode} wmoge_${mode}_${name})
+    endforeach()
+endfunction()
+
+function(wmoge_schema_inputs module)
+    if(WG_HOST_TOOLS_DIR)
+        find_program(schema_compiler wmoge_schema_compiler PATHS "${WG_HOST_TOOLS_DIR}"
+            NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH NO_CACHE REQUIRED)
+    elseif(CMAKE_CROSSCOMPILING OR CMAKE_BUILD_TYPE STREQUAL "Shipping")
+        return()
+    else()
+        set(schema_compiler wmoge_exe_schema_compiler)
+    endif()
+    _wmoge_add_generation(${module} ${schema_compiler} "${CMAKE_CURRENT_SOURCE_DIR}" ${module} generated ${ARGN})
+endfunction()
+
+# Tools do not exist in Shipping builds, which only multi-config generators can select later.
+function(_wmoge_exclude_from_shipping)
+    if(NOT _multi)
+        return()
+    endif()
+    foreach(target IN LISTS ARGN)
+        if(TARGET ${target})
+            set_property(TARGET ${target} PROPERTY EXCLUDE_FROM_DEFAULT_BUILD_SHIPPING TRUE)
+            if(CMAKE_GENERATOR STREQUAL "Ninja Multi-Config")
+                set_property(TARGET ${target} PROPERTY EXCLUDE_FROM_ALL "$<CONFIG:Shipping>")
+            endif()
+        endif()
     endforeach()
 endfunction()
 
