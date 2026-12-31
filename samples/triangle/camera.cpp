@@ -10,6 +10,7 @@
 #include <wmoge/math/affine.hpp>
 #include <wmoge/math/projection.hpp>
 #include <wmoge/math/quat.hpp>
+#include <wmoge/triangle/triangle_settings.generated.hpp>
 
 #include <algorithm>
 
@@ -100,6 +101,7 @@ namespace wmoge {
 
     Status Camera::initialize(const platform::WindowSystem& window_system) noexcept {
         WG_TRY(schema::register_input(m_types));
+        WG_TRY(schema::register_triangle(m_types));
         m_types.freeze();
         WG_TRY(m_settings.initialize(m_types));
         WG_TRY(m_files.initialize({.max_files = 1}));
@@ -128,9 +130,9 @@ namespace wmoge {
         return m_input.is_pressed("camera.exit"_sid);
     }
 
-    Mat4 Camera::get_clip_from_world(f32 aspect_ratio) const noexcept {
+    Mat4 Camera::get_clip_from_world(f32 aspect_ratio, f32 field_of_view) const noexcept {
         const Affine3 world_from_view(math::to_mat3(get_rotation()), m_position);
-        return math::perspective_infinite(1.0f, aspect_ratio, 0.05f) * math::inverse_rigid(world_from_view);
+        return math::perspective_infinite(field_of_view, aspect_ratio, 0.05f) * math::inverse_rigid(world_from_view);
     }
 
     Quat Camera::get_rotation() const noexcept {

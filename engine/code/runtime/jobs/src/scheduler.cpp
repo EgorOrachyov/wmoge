@@ -328,6 +328,7 @@ namespace wmoge::jobs::detail {
         return {
             .allow_heap_allocation = is_background,
             .allow_blocking_io     = is_background && m_allow_blocking_io,
+            .allow_frame_data      = !is_background,
         };
     }
 

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/allocator.hpp>
 #include <wmoge/core/span.hpp>
@@ -37,6 +38,7 @@ namespace wmoge::config {
      *
      * @par Thread safety
      * Load on one thread during startup. Afterwards use only the main thread. Services keep their own copies.
+     * Frame jobs may read live fields, which change only between frames or at the start of one.
      */
     class Settings {
     public:
@@ -62,6 +64,36 @@ namespace wmoge::config {
             return *static_cast<const T*>(get(schema::type_of<T>()));
         }
 
+#if WG_ENABLE_NON_RETAIL
+        // Fields for the debug UI. Sections are numbered in the order of the registry.
+
+        [[nodiscard]] usize get_section_count() const noexcept { return m_section_count; }
+        [[nodiscard]] WG_ENGINE_API const schema::SettingsTable& get_section(usize index) const noexcept;
+
+        /** @brief Return the current value, stored as the type of the field. */
+        [[nodiscard]] WG_ENGINE_API const void* get_value(usize section, const schema::Setting& field) const noexcept;
+
+        /** @brief Write the current value as text. `get_max_text_size` tells the largest size. */
+        [[nodiscard]] WG_ENGINE_API StringView
+        format_value(usize section, const schema::Setting& field, Span<char> destination) const noexcept;
+
+        /** @brief Read both limits of a live number into variables of its type. */
+        WG_ENGINE_API static void
+        get_limits(const schema::Setting& field, void* out_minimum, void* out_maximum) noexcept;
+
+        /**
+         * @brief Change a `live` field between frames or in `begin_frame`. It is not saved as an option of the player.
+         * Return InvalidArgument for other fields and invalid text.
+         */
+        WG_ENGINE_API Status change_live(usize section, const schema::Setting& field, StringView text) noexcept;
+
+        /** @brief Write all values changed by `change_live` as lines of `game.cfg`. */
+        [[nodiscard]] WG_ENGINE_API StringView format_live_changes(Span<char> destination) const noexcept;
+
+        /** @brief Return the largest size of the text of all live fields. */
+        [[nodiscard]] WG_ENGINE_API usize get_max_live_text_size() const noexcept;
+#endif
+
     private:
         friend class SettingsStore;
 
@@ -70,9 +102,10 @@ namespace wmoge::config {
             Game,    ///< Defaults and game layer.
             Player,  ///< Game copy with the options of the player, which is what a file stores.
             Current, ///< Player copy with the command line, which is what services receive.
+            Start,   ///< Current copy without changes of the debug UI. Missing in Shipping.
         };
 
-        static constexpr usize COPY_COUNT = 3;
+        static constexpr usize COPY_COUNT = WG_ENABLE_NON_RETAIL ? 4 : 3;
 
         struct Section {
             const schema::Type* type;
@@ -89,6 +122,18 @@ namespace wmoge::config {
 
         /** @brief Write all options of the player that differ from the game's value. */
         [[nodiscard]] StringView format_player_options(Span<char> destination) const noexcept;
+
+        /** @brief Write the selected fields whose values differ between two copies. */
+        template<typename Filter>
+        [[nodiscard]] StringView
+        format_changes(Copy from, Copy to, Filter&& filter, Span<char> destination) const noexcept;
+
+        /** @brief Return the largest size of the lines of all selected fields. */
+        template<typename Filter>
+        [[nodiscard]] usize get_max_size(Filter&& filter) const noexcept;
+
+        /** @brief Remember the current value as not changed by the debug UI. */
+        void keep_start_value(const Section& section, const schema::Setting& field) noexcept;
 
         void apply_line(Layer layer, const Line& line, StringView source) noexcept;
         [[nodiscard]] Span<const Section> sections() const noexcept;

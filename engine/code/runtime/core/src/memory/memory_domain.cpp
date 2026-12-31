@@ -75,6 +75,17 @@ namespace wmoge::memory {
 #endif
     }
 
+    u32 get_domain_count() noexcept {
+        const std::lock_guard lock(accounting);
+        return domain_count;
+    }
+
+    StringView get_domain_name(MemoryDomainId id) noexcept {
+        const std::lock_guard lock(accounting);
+        WG_VERIFY(id < domain_count);
+        return domains[id].desc.name;
+    }
+
     bool detail::try_reserve_bytes(MemoryDomainId id, usize size) noexcept {
         const std::lock_guard lock(accounting);
         WG_VERIFY(id < domain_count);

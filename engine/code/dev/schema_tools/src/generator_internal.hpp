@@ -559,6 +559,7 @@ namespace wmoge::schema_tools::detail {
                 }
 
                 field.add_flag("user", attrs.contains("user"));
+                field.add_flag("live", attrs.contains("live"));
                 if (!values.empty()) {
                     field.add("values", values);
                 }

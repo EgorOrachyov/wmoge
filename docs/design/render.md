@@ -170,9 +170,9 @@ Skinning and cloth → Culling → Depth → VFX simulation → G-buffer
 ```cpp
 #if WG_ENABLE_NON_RETAIL
 struct DebugUiContext {
-    rdg::RenderGraph&         graph;
-    RenderTarget              target;      // Window, or the game view of the editor
-    const debug_ui::DrawList& draw_list;   // Valid until the end of the frame
+    rdg::RenderGraph&               graph;
+    RenderTarget                    target;   // Window, or the game view of the editor
+    Span<const debug_ui::DebugQuad> quads;    // Valid until the end of the frame
 };
 
 Status RenderSystem::render_debug_ui(const DebugUiContext& context);
@@ -183,7 +183,7 @@ Status RenderSystem::render_debug_ui(const DebugUiContext& context);
 // render_build, after all renderers
 WG_TRY(main_renderer.render(main_context));
 #if WG_ENABLE_NON_RETAIL
-WG_TRY(render_system.render_debug_ui({graph, window_target, debug_menu.get_draw_list()}));
+WG_TRY(render_system.render_debug_ui({graph, window_target, debug_menu.get_quads()}));
 #endif
 ```
 

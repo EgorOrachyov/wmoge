@@ -1,0 +1,24 @@
+# Draws the rectangles and letters of the debug UI over the finished image.
+shader: debug_ui
+
+structs:
+  # Same layout as `debug_ui::DebugQuad`.
+  Quad:
+    position: uint      # x and y in pixels, 16 bits each
+    size: uint          # Width and height, 16 bits each
+    color: uint         # sRGB with alpha, 8 bits each
+    glyph: uint         # Character code, zero fills the rectangle
+  Params:
+    pixel_to_clip: float2
+
+constants: Params
+
+bindings:
+  set1:
+    quads: StructuredBuffer<Quad>
+
+passes:
+  debug_ui:
+    vertex: debug_ui_vs
+    pixel: debug_ui_ps
+    state: { topology: triangle_list, cull: none, depth: disabled, blend: alpha }

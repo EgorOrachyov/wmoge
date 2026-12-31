@@ -6,6 +6,7 @@
 
 #include <wmoge/asset/asset_services.hpp>
 #include <wmoge/config/config_services.hpp>
+#include <wmoge/debug_ui/debug_ui_services.hpp>
 #include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_registry.hpp>
 #include <wmoge/ecs/ecs_services.hpp>
@@ -30,7 +31,12 @@ namespace wmoge::runtime {
                 jobs::JobRegistry,
                 jobs::JobSystem,
                 asset::AssetSystem,
-                world::WorldManager>()
+                world::WorldManager
+#if WG_ENABLE_NON_RETAIL
+                ,
+                di::Maybe<debug_ui::DebugMenu>
+#endif
+                >()
             .lifecycle(desc);
     }
 

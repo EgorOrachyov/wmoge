@@ -153,6 +153,7 @@ namespace wmoge::config {
             if (!is_equal_value(field, current + field.offset, changed + field.offset)) {
                 copy_value(field, changed + field.offset, player + field.offset);
                 copy_value(field, changed + field.offset, current + field.offset);
+                keep_start_value(*section, field);
             }
         }
 
@@ -160,11 +161,21 @@ namespace wmoge::config {
     }
 
     usize Settings::get_max_player_text_size() const noexcept {
+        return get_max_size([](const schema::Setting& field) { return field.user; });
+    }
+
+    StringView Settings::format_player_options(Span<char> destination) const noexcept {
+        const auto is_option = [](const schema::Setting& field) { return field.user; };
+        return format_changes(Copy::Game, Copy::Player, is_option, destination);
+    }
+
+    template<typename Filter>
+    usize Settings::get_max_size(Filter&& filter) const noexcept {
         usize size = 0;
         for (const Section& section : sections()) {
             const schema::SettingsTable& table = *section.type->settings;
             for (const schema::Setting& field : table.fields) {
-                if (field.user) {
+                if (filter(field)) {
                     size += table.section.size() + field.name.size() + get_max_text_size(field)
                             + StringView(". = \n").size();
                 }
@@ -174,7 +185,8 @@ namespace wmoge::config {
         return size;
     }
 
-    StringView Settings::format_player_options(Span<char> destination) const noexcept {
+    template<typename Filter>
+    StringView Settings::format_changes(Copy from, Copy to, Filter&& filter, Span<char> destination) const noexcept {
         usize      size   = 0;
         const auto append = [&](StringView text) {
             WG_VERIFY(text.size() <= destination.size() - size);
@@ -182,11 +194,11 @@ namespace wmoge::config {
             size += text.size();
         };
         for (const Section& section : sections()) {
-            const schema::SettingsTable& table  = *section.type->settings;
-            const byte* const            game   = get_values(section, Copy::Game);
-            const byte* const            player = get_values(section, Copy::Player);
+            const schema::SettingsTable& table    = *section.type->settings;
+            const byte* const            original = get_values(section, from);
+            const byte* const            changed  = get_values(section, to);
             for (const schema::Setting& field : table.fields) {
-                if (!field.user || is_equal_value(field, game + field.offset, player + field.offset)) {
+                if (!filter(field) || is_equal_value(field, original + field.offset, changed + field.offset)) {
                     continue;
                 }
 
@@ -194,12 +206,55 @@ namespace wmoge::config {
                 append(".");
                 append(field.name);
                 append(" = ");
-                append(format_value(field, player + field.offset, destination.subspan(size)));
+                append(config::format_value(field, changed + field.offset, destination.subspan(size)));
                 append("\n");
             }
         }
 
         return {destination.data(), size};
+    }
+
+#if WG_ENABLE_NON_RETAIL
+    const schema::SettingsTable& Settings::get_section(usize index) const noexcept {
+        return *sections()[index].type->settings;
+    }
+
+    const void* Settings::get_value(usize section, const schema::Setting& field) const noexcept {
+        return get_values(sections()[section], Copy::Current) + field.offset;
+    }
+
+    StringView
+    Settings::format_value(usize section, const schema::Setting& field, Span<char> destination) const noexcept {
+        return config::format_value(field, get_value(section, field), destination);
+    }
+
+    void Settings::get_limits(const schema::Setting& field, void* out_minimum, void* out_maximum) noexcept {
+        WG_VERIFY(parse_value(field, field.minimum, out_minimum) && parse_value(field, field.maximum, out_maximum));
+    }
+
+    Status Settings::change_live(usize section, const schema::Setting& field, StringView text) noexcept {
+        byte* const value = get_values(sections()[section], Copy::Current) + field.offset;
+        return field.live && parse_value(field, text, value) ? StatusCode::Ok : StatusCode::InvalidArgument;
+    }
+
+    StringView Settings::format_live_changes(Span<char> destination) const noexcept {
+        const auto is_live = [](const schema::Setting& field) { return field.live; };
+        return format_changes(Copy::Start, Copy::Current, is_live, destination);
+    }
+
+    usize Settings::get_max_live_text_size() const noexcept {
+        return get_max_size([](const schema::Setting& field) { return field.live; });
+    }
+#endif
+
+    void Settings::keep_start_value(
+        [[maybe_unused]] const Section&         section,
+        [[maybe_unused]] const schema::Setting& field
+    ) noexcept {
+#if WG_ENABLE_NON_RETAIL
+        const byte* const current = get_values(section, Copy::Current);
+        copy_value(field, current + field.offset, get_values(section, Copy::Start) + field.offset);
+#endif
     }
 
     void Settings::apply_line(Layer layer, const Line& line, [[maybe_unused]] StringView source) noexcept {
@@ -233,6 +288,7 @@ namespace wmoge::config {
             return;
         }
 
+        keep_start_value(*section, *field);
         if (layer != Layer::CommandLine) {
             copy_value(*field, current, get_values(*section, Copy::Player) + field->offset);
         }

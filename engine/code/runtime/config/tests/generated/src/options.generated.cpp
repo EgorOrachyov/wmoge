@@ -44,14 +44,61 @@ namespace wmoge::schema {
         };
 
         constexpr Setting options_RenderOptions[] = {
-            {.name = "quality", .type = "i8", .offset = 32, .user = true, .values = values_RenderOptions_quality},
-            {.name = "vsync", .type = "bool", .offset = 33, .user = true},
-            {.name = "scale", .type = "f32", .offset = 24, .minimum = "0.5", .maximum = "2", .user = true},
-            {.name = "gamma", .type = "f64", .offset = 0, .minimum = "0.1", .user = true},
-            {.name = "max_lights", .type = "u32", .offset = 28},
-            {.name = "seed", .type = "i64", .offset = 8, .user = true},
-            {.name = "mask", .type = "u64", .offset = 16, .user = true},
-            {.name = "level", .type = "i8", .offset = 34, .maximum = "100"},
+            {
+                .name   = "quality",
+                .type   = "i8",
+                .offset = 32,
+                .user   = true,
+                .live   = true,
+                .values = values_RenderOptions_quality,
+            },
+            {
+                .name   = "vsync",
+                .type   = "bool",
+                .offset = 33,
+                .user   = true,
+            },
+            {
+                .name    = "scale",
+                .type    = "f32",
+                .offset  = 24,
+                .minimum = "0.5",
+                .maximum = "2",
+                .user    = true,
+                .live    = true,
+            },
+            {
+                .name    = "gamma",
+                .type    = "f64",
+                .offset  = 0,
+                .minimum = "0.1",
+                .user    = true,
+            },
+            {
+                .name   = "max_lights",
+                .type   = "u32",
+                .offset = 28,
+            },
+            {
+                .name   = "seed",
+                .type   = "i64",
+                .offset = 8,
+                .user   = true,
+            },
+            {
+                .name   = "mask",
+                .type   = "u64",
+                .offset = 16,
+                .user   = true,
+            },
+            {
+                .name    = "level",
+                .type    = "i8",
+                .offset  = 34,
+                .minimum = "-100",
+                .maximum = "100",
+                .live    = true,
+            },
         };
 
         constexpr SettingsTable settings_RenderOptions{

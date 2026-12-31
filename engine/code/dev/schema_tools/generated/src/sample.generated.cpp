@@ -228,11 +228,39 @@ namespace wmoge::schema {
         };
 
         constexpr Setting options_RendererSettings[] = {
-            {.name = "quality", .type = "u8", .offset = 56, .user = true, .values = values_RendererSettings_quality},
-            {.name = "vsync", .type = "bool", .offset = 57, .user = true},
-            {.name = "scale", .type = "f32", .offset = 48, .minimum = "0.5", .maximum = "2", .user = true},
-            {.name = "title", .type = "string", .offset = 0, .capacity = 32},
-            {.name = "max_lights", .type = "u32", .offset = 52},
+            {
+                .name   = "quality",
+                .type   = "u8",
+                .offset = 56,
+                .user   = true,
+                .values = values_RendererSettings_quality,
+            },
+            {
+                .name   = "vsync",
+                .type   = "bool",
+                .offset = 57,
+                .user   = true,
+            },
+            {
+                .name    = "scale",
+                .type    = "f32",
+                .offset  = 48,
+                .minimum = "0.5",
+                .maximum = "2",
+                .user    = true,
+                .live    = true,
+            },
+            {
+                .name     = "title",
+                .type     = "string",
+                .offset   = 0,
+                .capacity = 32,
+            },
+            {
+                .name   = "max_lights",
+                .type   = "u32",
+                .offset = 52,
+            },
         };
 
         constexpr SettingsTable settings_RendererSettings{

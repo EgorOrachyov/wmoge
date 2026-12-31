@@ -2,7 +2,7 @@ namespace wmoge.save;
 
 struct SaveSettings [settings("save")] {
     /// Files in rotation. Zero turns autosaves off.
-    autosave_count: u32 = 3 [range(0, 16)];
+    autosave_count: u32 = 3 [range(0, 16), live];
     /// Seconds since the last save of any kind. Zero turns the timer off.
-    autosave_interval: f32 = 300.0 [user, range(0.0, 86400.0)];
+    autosave_interval: f32 = 300.0 [user, live, range(0.0, 86400.0)];
 }

@@ -26,12 +26,14 @@ namespace wmoge {
 
         Status initialize(const platform::WindowSystem& window_system) noexcept;
 
-        void process(const platform::Event& event) noexcept { m_input.process(event); }
+        void process(const platform::Event& event, bool is_consumed) noexcept { m_input.process(event, is_consumed); }
+        void release_input() noexcept { m_input.release_all(); }
         void update(platform::Duration elapsed) noexcept;
 
+        [[nodiscard]] config::Settings& get_settings() noexcept { return m_settings; }
         [[nodiscard]] platform::CursorMode get_cursor_mode() const noexcept { return m_input.get_cursor_mode(); }
         [[nodiscard]] bool wants_to_exit() const noexcept;
-        [[nodiscard]] Mat4 get_clip_from_world(f32 aspect_ratio) const noexcept;
+        [[nodiscard]] Mat4 get_clip_from_world(f32 aspect_ratio, f32 field_of_view) const noexcept;
 
     private:
         [[nodiscard]] Quat get_rotation() const noexcept;

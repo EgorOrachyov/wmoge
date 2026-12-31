@@ -34,6 +34,10 @@ namespace wmoge {
     namespace memory {
         [[nodiscard]] WG_ENGINE_API Result<MemoryDomainId> register_domain(const MemoryDomainDesc& desc) noexcept;
         [[nodiscard]] WG_ENGINE_API MemoryDomainStats get_domain_stats(MemoryDomainId id) noexcept;
+
+        /** @brief Return the number of domains. Their IDs start with zero, which is the root. */
+        [[nodiscard]] WG_ENGINE_API u32 get_domain_count() noexcept;
+        [[nodiscard]] WG_ENGINE_API StringView get_domain_name(MemoryDomainId id) noexcept;
     } // namespace memory
 
 } // namespace wmoge

@@ -2,7 +2,7 @@
 
 [Architecture](../architecture.md#runtime-layers) · [Config](config.md#live-settings) · [Runtime](runtime.md#frame) · [Render](render.md#debug-ui) · [Input](input.md#frame) · [Debug draw](debug-draw.md) · [DI](di.md)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — Steps 1 to 3 of the [delivery](#delivery) are implemented. The triangle sample draws the menu until `render` exists. See [decisions](#decisions).
 
 ## Scope and dependencies
 
@@ -119,7 +119,7 @@ render::register_debug_ui(services);
 | Function of `DebugPanel` | Effect |
 | --- | --- |
 | `heading`, `text`, `value` | Show something |
-| `checkbox`, `slider`, `select` | Change a variable of the caller. Return true if it changed |
+| `checkbox`, `slider`, `select` | Change a variable of the caller. Return true if it changed. `slider` fits all number types, `select` names, a function or an enum |
 | `tweakable` | Change a [tweakable](#tweakables) |
 | `button` | Returns true when pressed |
 
@@ -136,8 +136,8 @@ A pinned panel stays on screen when the menu is closed, for example for frame ti
 ## Frame
 
 1. The program sends [events](#input) to the menu, which only remembers them.
-2. `begin_frame` calls `DebugMenu::update`. It runs the visible panels, which change values, and builds the `DrawList`.
-3. `render_build` [draws the list](render.md#debug-ui) in the same frame.
+2. `begin_frame` calls `DebugMenu::update`. It runs the visible panels, which change values, and collects the quads.
+3. `render_build` [draws them](render.md#debug-ui) in the same frame.
 
 ```cpp
 struct DebugQuad {
@@ -149,7 +149,7 @@ struct DebugQuad {
 ```
 
 - `debug_ui` knows only text and rectangles, no GPU. Tests read the text without a window, and headless programs can skip drawing.
-- The program states the size of the image and its scale with `set_viewport`. Letters are 8×16 pixels, enlarged by whole numbers on dense displays.
+- The program states the size of the image and its scale with `set_viewport`. Letters are 8×16 pixels, enlarged by whole numbers on dense displays, as far as a panel still fits into the image.
 - Text is ASCII. Other characters appear as `?`.
 
 ## Input
@@ -169,11 +169,14 @@ struct DebugQuad {
 | Arrow keys | D-pad | Move, change the value |
 | `Shift` with arrow keys | Right shoulder with D-pad | Change ten times faster |
 | `Enter` | `A` | Open, press, type a number |
-| `Escape` | `B` | Back |
+| `Escape` | `B` | Back. Closes the main menu |
 | `P` | `X` | Pin the panel |
 
 - While the menu has control, it consumes all presses, text, mouse movement and sticks. The cursor mode stays unchanged.
 - **When it takes control, the program calls [`InputSystem::release_all`](input.md#frame).** Otherwise, a stick held at this moment would keep the player walking, because its return to the center is consumed.
+- Each frame executes one command, and the others wait. Every step is therefore visible, and a changed value is applied before the next change.
+- The D-pad repeats while it is held.
+- Releases always reach the game. It ignores those without a press.
 - A key pressed in the menu does nothing in the game, even if it is still held when the menu closes.
 - Window events, connected and disconnected gamepads and lost events always pass through.
 - The game continues while the menu is open. An entry pauses the world.
@@ -196,7 +199,7 @@ struct DebugQuad {
 | 3 | Update in `begin_frame`, panels of `runtime` and `asset`, export | M07 |
 | 4 | [Pass and shader](render.md#debug-ui), panels of `render`, `release_all` | M08 |
 
-Check in step 2 whether MSVC warns about conditions that become constant in Shipping, such as `if (SWAY_ENABLED)`. If so, turn off this one warning for the project.
+Conditions that become constant in Shipping, such as `if (SWAY_ENABLED)`, cause no warnings in the supported compilers.
 
 Later, if needed: a text console, graphs over time, control from another computer.
 

@@ -8,6 +8,7 @@
 #include <wmoge/config_test/options.generated.hpp>
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/memory/allocation_tracker.hpp>
+#include <wmoge/core/panic.hpp>
 
 #include "io_test_utils.hpp"
 
@@ -210,6 +211,55 @@ namespace wmoge::config {
             ASSERT_TRUE(settings.initialize(empty));
             EXPECT_DEATH(static_cast<void>(settings.get<RenderOptions>()), "");
         }
+
+#if WG_ENABLE_NON_RETAIL
+        TEST_F(SettingsTest, ChangesLiveFieldsUntilTheProgramEnds) {
+            m_settings.apply(Layer::Game, "render.scale = 0.75", "game.cfg");
+            const RenderOptions& options = render();
+            usize                section = 0;
+            while (m_settings.get_section(section).section != "render") {
+                ++section;
+            }
+
+            const auto find = [&](StringView name) -> const schema::Setting& {
+                for (const schema::Setting& field : m_settings.get_section(section).fields) {
+                    if (field.name == name) {
+                        return field;
+                    }
+                }
+
+                WG_UNREACHABLE("Unknown field");
+            };
+            char             buffer[512];
+            const Span<char> text     = buffer;
+            const u64        sequence = memory::get_allocation_sequence();
+            ASSERT_LE(m_settings.get_max_live_text_size(), sizeof(buffer));
+            EXPECT_EQ(m_settings.format_live_changes(text), "");
+
+            EXPECT_TRUE(m_settings.change_live(section, find("scale"), "1.5"));
+            EXPECT_TRUE(m_settings.change_live(section, find("quality"), "Low"));
+            EXPECT_TRUE(m_settings.change_live(section, find("level"), "-100"));
+            EXPECT_EQ(options.scale, 1.5f);
+            EXPECT_EQ(options.quality, Quality::Low);
+            EXPECT_EQ(*static_cast<const i8*>(m_settings.get_value(section, find("level"))), -100);
+            EXPECT_EQ(m_settings.format_value(section, find("quality"), text), "Low");
+            f32 minimum = 0.0f;
+            f32 maximum = 0.0f;
+            Settings::get_limits(find("scale"), &minimum, &maximum);
+            EXPECT_EQ(minimum, 0.5f);
+            EXPECT_EQ(maximum, 2.0f);
+            EXPECT_EQ(m_settings.change_live(section, find("scale"), "2.5"), StatusCode::InvalidArgument);
+            EXPECT_EQ(m_settings.change_live(section, find("vsync"), "false"), StatusCode::InvalidArgument);
+            EXPECT_EQ(
+                m_settings.format_live_changes(text),
+                "render.quality = Low\nrender.scale = 1.5\nrender.level = -100\n"
+            );
+
+            EXPECT_TRUE(m_settings.change_live(section, find("scale"), "0.75"));
+            EXPECT_EQ(m_settings.format_live_changes(text), "render.quality = Low\nrender.level = -100\n");
+            EXPECT_EQ(memory::get_allocation_sequence(), sequence);
+        }
+#endif
 
     } // namespace
 

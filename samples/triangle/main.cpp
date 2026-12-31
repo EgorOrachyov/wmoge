@@ -5,12 +5,18 @@
 // -----------------------------------------------------------------------------
 
 #include "camera.hpp"
+#include "debug_ui_pass.hpp"
 
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_ui/debug_menu.hpp>
+#include <wmoge/debug_ui/debug_ui_services.hpp>
+#include <wmoge/debug_ui/tweakable.hpp>
+#include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
+#include <wmoge/engine/shaders/debug_ui.generated.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/platform/crash_handler.hpp>
 #include <wmoge/platform/platform_services.hpp>
@@ -23,9 +29,12 @@
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
 #include <wmoge/shader/shader_library.hpp>
 #include <wmoge/triangle/shaders/triangle.generated.hpp>
+#include <wmoge/triangle/triangle_settings.generated.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <numbers>
 
 namespace {
 
@@ -41,10 +50,53 @@ namespace {
         }
     };
 
-    constexpr StringView LIBRARY_PATH = "bin:/shaders/triangle.wgshaders";
+    constexpr StringView TRIANGLE_LIBRARY = "bin:/shaders/triangle.wgshaders";
 
-    /** @brief Read the library that the build target wmoge_shaders places beside the executable into the storage. */
-    Result<Span<const byte>> read_library(Array<u64>& storage) noexcept {
+    WG_TWEAKABLE(Color, BACKGROUND, Color(0.02f, 0.02f, 0.03f, 1.0f));
+    WG_TWEAKABLE(f32, FIELD_OF_VIEW, 1.0f, 0.5f, 2.0f);
+
+#if WG_ENABLE_NON_RETAIL
+    constexpr StringView ENGINE_LIBRARY = "bin:/shaders/engine.wgshaders";
+
+    /** @brief Panel with the tweakables and settings of the sample. */
+    class TrianglePanel {
+    public:
+        TrianglePanel(debug_ui::DebugMenu& menu, config::Settings& settings) noexcept
+            : m_menu(menu),
+              m_settings(settings) {}
+
+        Status initialize() noexcept { return m_menu.add_panel("Triangle", *this); }
+        void shutdown() noexcept { m_menu.remove_panels(*this); }
+
+        void draw_debug_panel(debug_ui::DebugPanel& panel) noexcept {
+            panel.tweakable(BACKGROUND);
+            panel.tweakable(FIELD_OF_VIEW);
+            for (usize i = 0; i < m_settings.get_section_count(); ++i) {
+                const schema::SettingsTable& section = m_settings.get_section(i);
+                if (section.section != "triangle") {
+                    continue;
+                }
+
+                const schema::Setting& field = section.fields[0];
+                f32                    speed = m_settings.get<triangle::TriangleSettings>().spin_speed;
+                f32                    minimum{};
+                f32                    maximum{};
+                config::Settings::get_limits(field, &minimum, &maximum);
+                if (panel.slider(field.name, speed, minimum, maximum)) {
+                    char buffer[32];
+                    static_cast<void>(m_settings.change_live(i, field, format_to(buffer, "{}", speed)));
+                }
+            }
+        }
+
+    private:
+        debug_ui::DebugMenu& m_menu;
+        config::Settings&    m_settings;
+    };
+#endif
+
+    /** @brief Read a library that the build target wmoge_shaders places beside the executable into the storage. */
+    Result<Span<const byte>> read_library(StringView path, Array<u64>& storage) noexcept {
         char       buffer[1024];
         const auto folder = platform::get_known_path(platform::KnownFolder::Executable, buffer);
         WG_TRY(folder.status());
@@ -52,9 +104,9 @@ namespace {
         io::FileSystem files;
         WG_TRY(files.initialize({.max_files = 1}));
         WG_TRY(files.add_root({.name = "bin", .folder = folder.value()}));
-        const auto file = files.open(LIBRARY_PATH);
+        const auto file = files.open(path);
         if (!file) {
-            WG_LOG_ERROR(LOG_SAMPLE, "Cannot open {}. Build the target wmoge_shaders first", LIBRARY_PATH);
+            WG_LOG_ERROR(LOG_SAMPLE, "Cannot open {}. Build the target wmoge_shaders first", path);
             return file.status();
         }
 
@@ -72,12 +124,19 @@ namespace {
     /** @brief Draws one triangle into one window, seen by a free camera. */
     class TriangleSample {
     public:
-        TriangleSample(Allocator& allocator, platform::WindowSystem& window_system, rhi::Device& device) noexcept
+        TriangleSample(Allocator& allocator, const di::ServiceContainer& services) noexcept
             : m_allocator(allocator),
-              m_window_system(window_system),
-              m_device(device),
-              m_graph(allocator, device),
-              m_camera(allocator) {}
+              m_window_system(services.get<platform::WindowSystem>()),
+              m_device(services.get<rhi::Device>()),
+              m_graph(allocator, m_device),
+              m_camera(allocator)
+#if WG_ENABLE_NON_RETAIL
+              ,
+              m_debug_menu(services.get<debug_ui::DebugMenu>()),
+              m_panel(m_debug_menu, m_camera.get_settings())
+#endif
+        {
+        }
 
         Status initialize() noexcept {
             WG_TRY(m_graph.initialize());
@@ -102,7 +161,11 @@ namespace {
             });
             WG_TRY(swapchain.status());
             m_swapchain = swapchain.value();
-            return create_pipeline();
+#if WG_ENABLE_NON_RETAIL
+            WG_TRY(m_panel.initialize());
+            WG_TRY(create_pipeline(ENGINE_LIBRARY, shaders::debug_ui::DEBUG_UI_PASS, m_debug_ui_pipeline));
+#endif
+            return create_pipeline(TRIANGLE_LIBRARY, shaders::triangle::TRIANGLE_PASS, m_pipeline);
         }
 
         /** @brief Return the first failure, or Ok when the user leaves. */
@@ -116,15 +179,31 @@ namespace {
                         return StatusCode::Ok;
                     }
 
-                    m_is_outdated = m_is_outdated || event.type == platform::EventType::WindowFramebufferResized;
-                    m_camera.process(event);
+                    m_is_outdated    = m_is_outdated || event.type == platform::EventType::WindowFramebufferResized;
+                    bool is_consumed = false;
+#if WG_ENABLE_NON_RETAIL
+                    is_consumed = m_debug_menu.process(event);
+                    if (m_debug_menu.has_taken_control()) {
+                        m_camera.release_input();
+                    }
+#endif
+                    m_camera.process(event, is_consumed);
                 }
 
                 // A long pause must not move the camera far.
                 const platform::TimePoint now     = platform::Clock::now();
                 const platform::Duration  elapsed = std::min<platform::Duration>(now - last_time, MAX_FRAME_TIME);
                 last_time                         = now;
+#if WG_ENABLE_NON_RETAIL
+                const platform::WindowState state = m_window_system.get_window_state(m_window);
+                m_debug_menu
+                    .set_viewport(state.framebuffer_size.width, state.framebuffer_size.height, state.content_scale);
+                m_debug_menu.update(static_cast<f32>(platform::to_seconds(elapsed)));
+#endif
                 m_camera.update(elapsed);
+                m_turn += m_camera.get_settings().get<triangle::TriangleSettings>().spin_speed
+                          * static_cast<f32>(platform::to_seconds(elapsed));
+                m_turn -= std::floor(m_turn);
                 if (m_camera.wants_to_exit()) {
                     return StatusCode::Ok;
                 }
@@ -139,6 +218,13 @@ namespace {
 
         void shutdown() noexcept {
             m_graph.shutdown();
+#if WG_ENABLE_NON_RETAIL
+            m_panel.shutdown();
+            if (m_debug_ui_pipeline) {
+                m_device.destroy(m_debug_ui_pipeline);
+            }
+#endif
+
             if (m_pipeline) {
                 m_device.destroy(m_pipeline);
             }
@@ -174,13 +260,14 @@ namespace {
             return rhi::SurfaceKind::Win32;
         }
 
-        Status create_pipeline() noexcept {
+        Status
+        create_pipeline(StringView path, const shader::PassId& id, rhi::GraphicsPipelineHandle& out_pipeline) noexcept {
             Array<u64> storage(m_allocator);
-            const auto bytes = read_library(storage);
+            const auto bytes = read_library(path, storage);
             WG_TRY(bytes.status());
             const auto library = shader::ShaderLibrary::open(bytes.value());
             WG_TRY(library.status());
-            const auto pass = library.value().find_pass(shaders::triangle::TRIANGLE_PASS);
+            const auto pass = library.value().find_pass(id);
             WG_TRY(pass.status());
             const shader::format::Variant* const variant = library.value().find_variant(*pass.value());
             if (variant == nullptr) {
@@ -197,13 +284,15 @@ namespace {
                 return pixel.status();
             }
 
-            const Status status = create_pipeline(library.value(), *variant, vertex.value(), pixel.value());
+            const auto pipeline = create_pipeline(library.value(), *variant, vertex.value(), pixel.value());
             m_device.destroy(vertex.value());
             m_device.destroy(pixel.value());
-            return status;
+            WG_TRY(pipeline.status());
+            out_pipeline = pipeline.value();
+            return StatusCode::Ok;
         }
 
-        Status create_pipeline(
+        Result<rhi::GraphicsPipelineHandle> create_pipeline(
             const shader::ShaderLibrary&   library,
             const shader::format::Variant& variant,
             rhi::ShaderHandle              vertex,
@@ -223,10 +312,7 @@ namespace {
                 {&target, 1}
             );
             WG_TRY(desc.status());
-            const auto pipeline = m_device.create_pipeline(desc.value());
-            WG_TRY(pipeline.status());
-            m_pipeline = pipeline.value();
-            return StatusCode::Ok;
+            return m_device.create_pipeline(desc.value());
         }
 
         Status render_frame() noexcept {
@@ -258,11 +344,14 @@ namespace {
         }
 
         void build_graph(rhi::TextureHandle image) noexcept {
-            const rhi::SwapchainInfo        info = m_device.get_swapchain_info(m_swapchain);
+            const rhi::SwapchainInfo info         = m_device.get_swapchain_info(m_swapchain);
+            const f32                aspect_ratio = static_cast<f32>(info.width) / static_cast<f32>(info.height);
+            const Quat rotation = math::from_axis_angle({0.0f, 1.0f, 0.0f}, m_turn * 2.0f * std::numbers::pi_v<f32>);
+            const Mat4 clip_from_camera = m_camera.get_clip_from_world(aspect_ratio, FIELD_OF_VIEW);
             const shaders::triangle::Params params{
-                .clip_from_world =
-                    m_camera.get_clip_from_world(static_cast<f32>(info.width) / static_cast<f32>(info.height)),
+                .clip_from_world = clip_from_camera * Affine3(math::to_mat3(rotation), {}),
             };
+            const Color background = BACKGROUND;
             m_graph.begin();
             const rdg::TextureRef output = m_graph.import_texture(
                 "backbuffer",
@@ -272,7 +361,7 @@ namespace {
             m_graph.add_pass(
                 "triangle",
                 [&](rdg::PassBuilder& pass) {
-                    pass.render_target(0, output, rhi::LoadOp::Clear, {0.02f, 0.02f, 0.03f, 1.0f});
+                    pass.render_target(0, output, rhi::LoadOp::Clear, {background.r, background.g, background.b, 1.0f});
                 },
                 [params, pipeline = m_pipeline](rdg::PassContext& context) {
                     rhi::CommandBuffer& commands = context.get_command_buffer();
@@ -281,6 +370,9 @@ namespace {
                     commands.draw(3);
                 }
             );
+#if WG_ENABLE_NON_RETAIL
+            add_debug_ui_pass(m_graph, m_device, output, info, m_debug_ui_pipeline, m_debug_menu);
+#endif
         }
 
     private:
@@ -294,7 +386,14 @@ namespace {
         platform::WindowHandle      m_window;
         rhi::SwapchainHandle        m_swapchain;
         rhi::GraphicsPipelineHandle m_pipeline;
+        f32                         m_turn        = 0.0f; ///< Of the triangle, from 0 to 1.
         bool                        m_is_outdated = false;
+
+#if WG_ENABLE_NON_RETAIL
+        debug_ui::DebugMenu&        m_debug_menu;
+        TrianglePanel               m_panel;
+        rhi::GraphicsPipelineHandle m_debug_ui_pipeline;
+#endif
     };
 
     Status run_application(Allocator& allocator, MemoryDomainId window_domain, MemoryDomainId device_domain) {
@@ -304,13 +403,18 @@ namespace {
         rhi_vulkan::register_services(registry, {.memory_domain = device_domain});
         registry.require<platform::WindowSystem>();
         registry.require<rhi::Device>();
+#if WG_ENABLE_NON_RETAIL
+        registry.bind<Allocator>().to_instance(allocator);
+        debug_ui::register_services(registry);
+        registry.require<debug_ui::DebugMenu>();
+#endif
 
         di::ServiceContainer container(allocator);
         WG_TRY(container.construct(registry));
         di::ServiceLifecycle lifecycle(allocator);
         WG_TRY(lifecycle.initialize(registry, container));
 
-        TriangleSample sample(allocator, container.get<platform::WindowSystem>(), container.get<rhi::Device>());
+        TriangleSample sample(allocator, container);
         Status         status = sample.initialize();
         if (status) {
             status = sample.run();

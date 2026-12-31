@@ -228,7 +228,7 @@ namespace wmoge::schema_tools {
                 .name         = "scale",
                 .type         = &value_f32,
                 .initial      = "1.0",
-                .attributes   = "range(0.5, 2), user",
+                .attributes   = "live, range(0.5, 2), user",
                 .offset       = offsetof(::sample::RendererSettings, scale),
                 .cooked_field = 1,
             },

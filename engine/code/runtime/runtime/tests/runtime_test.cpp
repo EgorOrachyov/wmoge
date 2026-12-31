@@ -15,6 +15,8 @@
 #include <wmoge/core/memory/allocation_tracker.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_ui/debug_menu.hpp>
+#include <wmoge/debug_ui/debug_ui_services.hpp>
 #include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_container.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
@@ -28,6 +30,8 @@
 #include <wmoge/jobs/job_registry.hpp>
 #include <wmoge/jobs/job_system.hpp>
 #include <wmoge/jobs/jobs_services.hpp>
+#include <wmoge/platform/event.hpp>
+#include <wmoge/platform/system_paths.hpp>
 #include <wmoge/runtime/runtime.hpp>
 #include <wmoge/runtime/runtime_services.hpp>
 #include <wmoge/runtime/simulation_settings.generated.hpp>
@@ -216,7 +220,10 @@ namespace wmoge::runtime {
             }
 
             [[nodiscard]] Status start(const std::string& settings = {}, u32 workers = 2) {
-                WG_TRY(m_files.initialize({}));
+                if (!m_has_debug_menu) {
+                    WG_TRY(m_files.initialize({}));
+                }
+
                 WG_TRY(schema::register_world(m_types));
                 WG_TRY(schema::register_runtime(m_types));
                 m_types.freeze();
@@ -240,6 +247,14 @@ namespace wmoge::runtime {
                 world::register_services(*m_registry, {}, {});
                 asset::register_services(*m_registry, {.source = &m_source});
                 runtime::register_services(*m_registry, {.loader = &m_loader, .log_lists = true});
+#if WG_ENABLE_NON_RETAIL
+                if (m_has_debug_menu) {
+                    debug_ui::register_services(*m_registry);
+                    asset::register_debug_ui(*m_registry);
+                    runtime::register_debug_ui(*m_registry);
+                    m_registry->require<debug_ui::DebugMenu>();
+                }
+#endif
                 m_registry->require<Runtime>();
                 m_registry->require<world::WorldManager>();
                 m_registry->require<Registry>();
@@ -298,9 +313,10 @@ namespace wmoge::runtime {
             std::unique_ptr<di::ServiceRegistry>  m_registry;
             std::unique_ptr<di::ServiceContainer> m_container;
             std::unique_ptr<di::ServiceLifecycle> m_lifecycle;
-            Runtime*                              m_runtime      = nullptr;
-            u32                                   m_custom_count = 0;
-            u64                                   m_sequence     = 0;
+            Runtime*                              m_runtime        = nullptr;
+            bool                                  m_has_debug_menu = false;
+            u32                                   m_custom_count   = 0;
+            u64                                   m_sequence       = 0;
         };
 
         TEST_F(RuntimeTest, RunsLogicOncePerFrameAtEveryRate) {
@@ -431,6 +447,115 @@ namespace wmoge::runtime {
                 elapsed / FRAMES
             );
         }
+
+#if WG_ENABLE_NON_RETAIL
+        class RuntimeDebugUiTest : public RuntimeTest {
+        protected:
+            void SetUp() override {
+                RuntimeTest::SetUp();
+                m_has_debug_menu = true;
+                ASSERT_TRUE(m_files.initialize({}));
+                ASSERT_TRUE(m_files.add_root({
+                    .name              = "user",
+                    .folder            = get_folder(),
+                    .access            = io::RootAccess::ReadWrite,
+                    .create_if_missing = true,
+                }));
+                ASSERT_TRUE(start());
+                m_menu = &m_container->get<debug_ui::DebugMenu>();
+            }
+
+            [[nodiscard]] static std::string get_folder() {
+                char buffer[1'024];
+                return std::string(platform::get_known_path(platform::KnownFolder::Executable, buffer).value())
+                       + "/runtime_debug_ui_test";
+            }
+
+            void press(std::initializer_list<platform::Key> keys) {
+                for (const platform::Key key : keys) {
+                    platform::Event event{};
+                    event.type = platform::EventType::KeyPressed;
+                    event.key  = {.key = key, .modifiers = {}};
+                    m_menu->process(event);
+                    run(1, std::chrono::milliseconds(10));
+                }
+            }
+
+            /** @brief Open a panel below the previous one. They are sorted by name. */
+            void open(u32 distance) {
+                using platform::Key;
+                press({Key::F1});
+                for (u32 i = 0; i < distance; ++i) {
+                    press({Key::Down});
+                }
+
+                press({Key::Enter});
+                run(2, std::chrono::milliseconds(10));
+            }
+
+            /** @brief Return all letters in the order of drawing. */
+            [[nodiscard]] std::string get_text() const {
+                std::string text;
+                for (const debug_ui::DebugQuad& quad : m_menu->get_quads()) {
+                    if (quad.glyph) {
+                        text.push_back(static_cast<char>(quad.glyph));
+                    }
+                }
+
+                return text;
+            }
+
+            debug_ui::DebugMenu* m_menu = nullptr;
+        };
+
+        TEST_F(RuntimeDebugUiTest, ShowsStatisticsWithoutAllocations) {
+            static_cast<void>(create("game"_sid));
+            const StringView expected[] =
+                {"Beingloaded", "simulate_ticks", "Backgroundtasks", "root", "Exportchanges", "World1,ready"};
+            for (u32 i = 0; i < std::size(expected); ++i) {
+                open(i ? 1 : 0);
+                const u64 sequence = memory::get_allocation_sequence();
+                run(5, std::chrono::milliseconds(10));
+                EXPECT_EQ(memory::get_allocation_sequence(), sequence);
+                EXPECT_NE(get_text().find(expected[i]), std::string::npos) << get_text();
+                press({platform::Key::Escape, platform::Key::Escape});
+                EXPECT_FALSE(m_menu->is_open());
+            }
+        }
+
+        TEST_F(RuntimeDebugUiTest, PausesWorldInTheSameFrame) {
+            const world::WorldHandle world = create("game"_sid);
+            open(5);
+            const f64 time = get_world(world).get_clock().get_time();
+            EXPECT_GT(time, 0.0);
+            press({platform::Key::Enter});
+            EXPECT_TRUE(get_world(world).get_clock().is_paused());
+            EXPECT_EQ(get_world(world).get_clock().get_time(), time);
+            press({platform::Key::Enter});
+            EXPECT_GT(get_world(world).get_clock().get_time(), time);
+        }
+
+        TEST_F(RuntimeDebugUiTest, ExportsLiveSettings) {
+            using platform::Key;
+            open(4);
+            const auto& settings = m_settings->get<SimulationSettings>();
+            EXPECT_NE(get_text().find("tick_rate60"), std::string::npos) << get_text();
+            press({Key::Down, Key::Left});
+            EXPECT_EQ(settings.max_ticks_per_frame, 3u);
+            EXPECT_EQ(settings.tick_rate, 60u);
+            press({Key::Up, Key::Enter});
+            while (get_text().find("Writtento") == std::string::npos) {
+                run(1, std::chrono::milliseconds(1));
+            }
+
+            const auto file = m_files.open("user:/live_changes.cfg");
+            ASSERT_TRUE(file);
+            std::string text(static_cast<usize>(m_files.get_size(file.value())), ' ');
+            ASSERT_TRUE(m_files.read(file.value(), 0, std::as_writable_bytes(Span<char>(text))));
+            m_files.close(file.value());
+            EXPECT_EQ(text, "simulation.max_ticks_per_frame = 3\n");
+        }
+#endif
 
     } // namespace
 

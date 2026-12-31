@@ -151,6 +151,13 @@ namespace wmoge::schema_tools::detail {
         return bytes;
     }
 
+    /** @brief Whether the debug UI can change the value. It steps through numbers between two limits. */
+    inline bool fits_live(const Shape& shape, const Attributes& attrs) {
+        return shape.name != "string"
+               && (shape.name == "bool" || !shape.target.empty() || attrs.contains("range")
+                   || (attrs.contains("min") && attrs.contains("max")));
+    }
+
     /** @brief Check the attributes of a field and its default against their limits. */
     inline bool has_valid_attributes(const Attributes& attrs, const Text& type, const Text& value) {
         const bool numeric = get_integer_size(type) || type == "f32" || type == "f64";
@@ -175,7 +182,7 @@ namespace wmoge::schema_tools::detail {
                 }
             } else if (!args.empty()
                        || !(
-                           key == "hidden" || key == "editor_only" || key == "user" || key == "save"
+                           key == "hidden" || key == "editor_only" || key == "user" || key == "live" || key == "save"
                            || (key == "on_demand" && type == "ref" && !attrs.contains("editor_only"))
                            || (key == "multiline" && type == "string")
                            || (key == "required"
@@ -497,7 +504,8 @@ namespace wmoge::schema_tools::detail {
                     bool  editor = m.attributes.contains("editor_only");
                     bool  save   = m.attributes.contains("save");
                     if (!resolve(d, s, m.value) || !has_valid_attributes(m.attributes, s.name, m.value)
-                        || (!settings && m.attributes.contains("user"))
+                        || (!settings && (m.attributes.contains("user") || m.attributes.contains("live")))
+                        || (m.attributes.contains("live") && !fits_live(s, m.attributes))
                         || (save && (editor || settings || d.kind == "asset" || s.contains_entities))
                         || (settings
                             && (editor

@@ -7,8 +7,10 @@
 #pragma once
 
 #include <wmoge/asset/asset_types.hpp>
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/export.hpp>
+#include <wmoge/core/fixed_string.hpp>
 #include <wmoge/core/optional.hpp>
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/span.hpp>
@@ -27,6 +29,12 @@ namespace wmoge {
     namespace config {
         class Settings;
     } // namespace config
+
+#if WG_ENABLE_NON_RETAIL
+    namespace debug_ui {
+        class DebugMenu;
+    } // namespace debug_ui
+#endif
 
     namespace di {
         class ServiceContainer;
@@ -57,6 +65,15 @@ namespace wmoge::runtime {
         u32                                max_entities = 65'536;
     };
 
+#if WG_ENABLE_NON_RETAIL
+    /** @brief Timings of a frame job for the debug UI. */
+    struct FrameJobTimes {
+        FixedString<47>    name;
+        StringId           id;
+        jobs::JobNodeStats stats;
+    };
+#endif
+
     /**
      * @brief Runs the frame graph and the systems of all worlds.
      *
@@ -77,6 +94,10 @@ namespace wmoge::runtime {
             jobs::JobSystem&        jobs,
             asset::AssetSystem&     assets,
             world::WorldManager&    worlds
+#if WG_ENABLE_NON_RETAIL
+            ,
+            debug_ui::DebugMenu* debug_menu
+#endif
         ) noexcept;
         ~Runtime() { shutdown(); }
 
@@ -115,6 +136,14 @@ namespace wmoge::runtime {
             return m_frame.get_node_stats(name);
         }
 
+#if WG_ENABLE_NON_RETAIL
+        /** @brief Return the times of the previous frame. Panels of the debug UI run while the current one is measured. */
+        [[nodiscard]] Span<const FrameJobTimes> get_frame_job_times() const noexcept { return m_job_times.as_span(); }
+
+        /** @brief Return the real time between the last two frames in seconds. */
+        [[nodiscard]] f64 get_frame_time() const noexcept { return m_real_seconds; }
+#endif
+
     private:
         struct Kind;
         struct RunningWorld;
@@ -151,6 +180,11 @@ namespace wmoge::runtime {
         f64                             m_real_seconds = 0.0; ///< Of the current frame.
         f64                             m_dropped_time = 0.0; ///< Seconds lost by all worlds in this frame.
         bool                            m_is_started   = false;
+
+#if WG_ENABLE_NON_RETAIL
+        debug_ui::DebugMenu* m_debug_menu;
+        Array<FrameJobTimes> m_job_times;
+#endif
     };
 
 } // namespace wmoge::runtime

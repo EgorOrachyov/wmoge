@@ -39,7 +39,7 @@ namespace wmoge::schema_tools {
                 .name          = "max_ticks_per_frame",
                 .type          = &value_u32,
                 .initial       = "4",
-                .attributes    = "range(1, 100)",
+                .attributes    = "live, range(1, 100)",
                 .documentation = " Longer frames lose the remaining time.\n",
                 .offset        = offsetof(::wmoge::runtime::SimulationSettings, max_ticks_per_frame),
                 .cooked_field  = 1,

@@ -21,6 +21,7 @@ namespace wmoge::schema {
                 .offset  = 0,
                 .minimum = "0",
                 .maximum = "16",
+                .live    = true,
             },
             {
                 .name    = "autosave_interval",
@@ -29,6 +30,7 @@ namespace wmoge::schema {
                 .minimum = "0.0",
                 .maximum = "86400.0",
                 .user    = true,
+                .live    = true,
             },
         };
 

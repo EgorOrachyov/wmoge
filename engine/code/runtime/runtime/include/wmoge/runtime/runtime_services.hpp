@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/di/service_traits.hpp>
 
@@ -34,5 +35,13 @@ namespace wmoge::runtime {
      * `jobs`, `asset` and `world`. The program also adds the settings with `schema::register_runtime`.
      */
     WG_ENGINE_API void register_services(di::ServiceRegistry& registry, const RuntimeDesc& desc);
+
+#if WG_ENABLE_NON_RETAIL
+    /**
+     * @brief Add the panels "Settings", "Frame", "Jobs", "Memory" and "Worlds" to the debug menu. The settings are
+     * exported to `user:/live_changes.cfg`.
+     */
+    WG_ENGINE_API void register_debug_ui(di::ServiceRegistry& registry);
+#endif
 
 } // namespace wmoge::runtime

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/memory_domain.hpp>
 #include <wmoge/di/service_traits.hpp>
@@ -43,5 +44,10 @@ namespace wmoge::asset {
      */
     WG_ENGINE_API void
     register_services(di::ServiceRegistry& registry, const AssetSystemDesc& desc, MemoryDomainId memory_domain = 0);
+
+#if WG_ENABLE_NON_RETAIL
+    /** @brief Add the panel "Assets" about loading and files to the debug menu. */
+    WG_ENGINE_API void register_debug_ui(di::ServiceRegistry& registry);
+#endif
 
 } // namespace wmoge::asset

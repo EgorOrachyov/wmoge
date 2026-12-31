@@ -15,6 +15,7 @@ namespace wmoge {
     struct ExecutionContext {
         bool allow_heap_allocation = true; ///< Disable for steady-state frame work.
         bool allow_blocking_io     = true; ///< Disable for frame work and latency-sensitive workers.
+        bool allow_frame_data      = true; ///< Disable for tasks that run across frames.
     };
 
 #if WG_ENABLE_NON_RETAIL

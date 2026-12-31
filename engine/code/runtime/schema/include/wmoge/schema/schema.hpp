@@ -139,6 +139,7 @@ namespace wmoge::schema {
         StringView            maximum{};        ///< Exact decimal limit or text length. Empty if unbounded.
         u32                   capacity = 0;     ///< Maximum bytes of a string, otherwise zero.
         bool                  user     = false; ///< Players may change the value.
+        bool                  live     = false; ///< Changes take effect while running. Numbers have both limits.
         Span<const EnumValue> values{};         ///< Allowed values of an enum, otherwise empty.
     };
 

@@ -31,6 +31,7 @@ add_subdirectory(engine/code/runtime/serialization)
 add_subdirectory(engine/code/runtime/di)
 add_subdirectory(engine/code/runtime/platform)
 add_subdirectory(engine/code/runtime/plugin)
+add_subdirectory(engine/code/runtime/debug_ui)
 add_subdirectory(engine/code/runtime/io)
 add_subdirectory(engine/code/runtime/config)
 add_subdirectory(engine/code/runtime/input)
@@ -102,6 +103,7 @@ file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
     INPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/config.hpp.in")
 
 add_subdirectory(engine/runtime)
+wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS shaders/debug_ui.yaml)
 add_subdirectory(plugins/graphics/rhi_vulkan)
 if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)
@@ -126,9 +128,15 @@ if(WG_BUILD_SAMPLES)
         add_subdirectory(samples/streaming)
     endif()
 
-    add_executable(wmoge_exe_sample_triangle samples/triangle/camera.cpp samples/triangle/main.cpp)
+    wmoge_schema_inputs(triangle "${CMAKE_CURRENT_SOURCE_DIR}/samples/triangle" schemas/triangle_settings.wgschema)
+    add_executable(wmoge_exe_sample_triangle
+        samples/triangle/camera.cpp
+        samples/triangle/debug_ui_pass.cpp
+        samples/triangle/main.cpp
+        samples/triangle/generated/src/registration.generated.cpp
+        samples/triangle/generated/src/triangle_settings.generated.cpp)
     set_target_properties(wmoge_exe_sample_triangle PROPERTIES OUTPUT_NAME wmoge_sample_triangle)
-    target_include_directories(wmoge_exe_sample_triangle PRIVATE samples/triangle/generated/include)
+    target_include_directories(wmoge_exe_sample_triangle PRIVATE engine/generated/include samples/triangle/generated/include)
     target_link_libraries(wmoge_exe_sample_triangle PRIVATE wmoge_compiler)
     wmoge_link_plugins(wmoge_exe_sample_triangle rhi_vulkan)
     wmoge_add_shaders(triangle DIRECTORY samples/triangle DECLARATIONS shaders/triangle.yaml)

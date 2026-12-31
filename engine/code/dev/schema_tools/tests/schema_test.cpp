@@ -123,6 +123,8 @@ namespace wmoge::schema {
             EXPECT_EQ(quality.values[1].value, "3");
             EXPECT_EQ(table.fields[2].minimum, "0.5");
             EXPECT_EQ(table.fields[2].maximum, "2");
+            EXPECT_TRUE(table.fields[2].live);
+            EXPECT_FALSE(quality.live);
             EXPECT_EQ(table.fields[3].capacity, 32u);
             EXPECT_FALSE(table.fields[3].user);
             alignas(sample::RendererSettings) byte storage_bytes[sizeof(sample::RendererSettings)]{};
@@ -586,6 +588,10 @@ namespace wmoge::schema {
                   R"(component A [settings("a")] { x: u8; })",
                   "struct A { x: string<32>; }",
                   "struct A { x: bool [user]; }",
+                  "struct A { x: bool [live]; }",
+                  R"(struct A [settings("a")] { x: u32 [live]; })",
+                  R"(struct A [settings("a")] { x: f32 [min(0), live]; })",
+                  R"(struct A [settings("a")] { x: string<4> [live]; })",
                   "struct A { x: bool [on_demand]; }",
                   "asset A { x: bool [save]; }",
                   "component A { x: entity [save]; }",

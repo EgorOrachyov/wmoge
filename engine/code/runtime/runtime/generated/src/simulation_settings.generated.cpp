@@ -16,7 +16,7 @@ namespace wmoge::schema {
 
         constexpr Setting options_SimulationSettings[] = {
             {.name = "tick_rate", .type = "u32", .offset = 0, .minimum = "10", .maximum = "1000"},
-            {.name = "max_ticks_per_frame", .type = "u32", .offset = 4, .minimum = "1", .maximum = "100"},
+            {.name = "max_ticks_per_frame", .type = "u32", .offset = 4, .minimum = "1", .maximum = "100", .live = true},
         };
 
         constexpr SettingsTable settings_SimulationSettings{

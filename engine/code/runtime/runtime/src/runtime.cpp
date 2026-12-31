@@ -12,6 +12,7 @@
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_ui/debug_menu.hpp>
 #include <wmoge/ecs/registry.hpp>
 #include <wmoge/jobs/job_registry.hpp>
 #include <wmoge/jobs/job_system.hpp>
@@ -74,6 +75,10 @@ namespace wmoge::runtime {
         jobs::JobSystem&        jobs,
         asset::AssetSystem&     assets,
         world::WorldManager&    worlds
+#if WG_ENABLE_NON_RETAIL
+        ,
+        debug_ui::DebugMenu* debug_menu
+#endif
     ) noexcept
         : m_allocator(allocator),
           m_files(files),
@@ -90,7 +95,14 @@ namespace wmoge::runtime {
               Array<jobs::SubgraphRun>(allocator),
               Array<jobs::SubgraphRun>(allocator),
               Array<jobs::SubgraphRun>(allocator)
-          } {}
+          }
+#if WG_ENABLE_NON_RETAIL
+          ,
+          m_debug_menu(debug_menu),
+          m_job_times(allocator)
+#endif
+    {
+    }
 
     Status Runtime::initialize(const RuntimeDesc& desc) noexcept {
         if (!desc.loader) {
@@ -135,6 +147,10 @@ namespace wmoge::runtime {
         for (Array<jobs::SubgraphRun>& runs : m_runs) {
             runs.release();
         }
+
+#if WG_ENABLE_NON_RETAIL
+        m_job_times.release();
+#endif
     }
 
     void Runtime::release() noexcept {
@@ -153,9 +169,7 @@ namespace wmoge::runtime {
         m_desc.loader->release();
         WG_TRY(status);
 
-        const auto& settings  = m_settings.get<SimulationSettings>();
-        m_ticks.length        = 1.0 / settings.tick_rate;
-        m_ticks.max_per_frame = settings.max_ticks_per_frame;
+        m_ticks.length = 1.0 / m_settings.get<SimulationSettings>().tick_rate;
         WG_TRY(m_frame.initialize(*m_graph));
         m_is_started = true;
         return StatusCode::Ok;
@@ -172,6 +186,14 @@ namespace wmoge::runtime {
             Result<jobs::JobGraph> graph = jobs::compile(m_frame_jobs, files.frame);
             if (graph) {
                 m_graph.emplace(std::move(graph).value());
+#if WG_ENABLE_NON_RETAIL
+                m_job_times.reserve(files.frame.nodes.size(), WG_ALLOC_META("times of frame jobs"));
+                for (const jobs::JobNodeDesc& node : files.frame.nodes) {
+                    FrameJobTimes& times = m_job_times.emplace_back();
+                    times.name.assign(node.name.substr(0, times.name.capacity()));
+                    times.id = StringId::from_string(node.name);
+                }
+#endif
             } else {
                 is_valid = false;
             }
@@ -289,11 +311,26 @@ namespace wmoge::runtime {
         WG_VERIFY(m_is_started, "Start the runtime before the first frame");
         m_real_seconds = platform::to_seconds(real_time);
         m_jobs.execute(m_frame);
+#if WG_ENABLE_NON_RETAIL
+        if (m_debug_menu && !m_debug_menu->get_quads().empty()) {
+            for (FrameJobTimes& times : m_job_times) {
+                times.stats = m_frame.get_node_stats(times.id);
+            }
+        }
+#endif
         return StatusCode::Ok;
     }
 
     void Runtime::begin_frame() noexcept {
-        m_dropped_time = 0.0;
+#if WG_ENABLE_NON_RETAIL
+        // Panels change values, so they run before anything else reads them.
+        if (m_debug_menu) {
+            m_debug_menu->update(static_cast<f32>(m_real_seconds));
+        }
+#endif
+
+        m_dropped_time        = 0.0;
+        m_ticks.max_per_frame = m_settings.get<SimulationSettings>().max_ticks_per_frame;
         for (Array<jobs::SubgraphRun>& runs : m_runs) {
             runs.clear();
         }

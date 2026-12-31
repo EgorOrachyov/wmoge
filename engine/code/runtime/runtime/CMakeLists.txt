@@ -9,11 +9,12 @@ wmoge_add_module(
         src/log.cpp
         src/log_internal.hpp
         src/runtime.cpp
+        src/runtime_debug_ui.cpp
         src/runtime_files.cpp
         src/runtime_services.cpp
         src/world_graph.cpp
     PUBLIC_DEPS asset core di ecs jobs platform schema world
-    PRIVATE_DEPS config io serialization
+    PRIVATE_DEPS config debug_ui io serialization
     SCHEMAS schemas/runtime_files.wgschema schemas/simulation_settings.wgschema
 )
 

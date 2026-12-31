@@ -11,6 +11,7 @@ wmoge_add_module(
         include/wmoge/asset/package_format.hpp
         include/wmoge/asset/package_source.hpp
     PRIVATE_SOURCES
+        src/asset_debug_ui.cpp
         src/asset_graph.cpp
         src/asset_graph_internal.hpp
         src/asset_group.cpp
@@ -27,6 +28,6 @@ wmoge_add_module(
         src/staging_arena.cpp
         src/staging_arena_internal.hpp
     PUBLIC_DEPS core di io platform schema
-    PRIVATE_DEPS compression jobs serialization
+    PRIVATE_DEPS compression debug_ui jobs serialization
     SCHEMAS schemas/manifest.wgschema
 )
