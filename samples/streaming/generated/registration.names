@@ -1,0 +1,11 @@
+wmoge.streaming.Crate
+wmoge.streaming.Crate.weight
+wmoge.streaming.Door
+wmoge.streaming.Door.active_distance
+wmoge.streaming.Door.ready_distance
+wmoge.streaming.Door.region
+wmoge.streaming.Door.requested
+wmoge.streaming.Spawner
+wmoge.streaming.Spawner.count
+wmoge.streaming.Walker
+wmoge.streaming.Walker.speed

@@ -94,6 +94,32 @@ namespace wmoge::ecs {
         return m_world.get_state().registry().get_component(key);
     }
 
+    Entity Commands::instantiate_one(
+        const EntityPrefab& prefab,
+        EntityGroup         group,
+        ComponentId         component,
+        const void*         value
+    ) noexcept {
+        detail::WorldState& state = m_world.get_state();
+        const Entity        root  = state.storage.reserve_entity();
+        if (!root) {
+            state.report_full();
+            return {};
+        }
+
+        record(
+            state,
+            m_list,
+            {.type      = CommandType::Instantiate,
+             .component = component,
+             .entity    = root,
+             .group     = group,
+             .prefab    = &prefab},
+            value
+        );
+        return root;
+    }
+
     void Commands::instantiate(
         const EntityPrefab& prefab,
         EntityGroup         group,

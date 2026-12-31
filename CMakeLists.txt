@@ -104,6 +104,7 @@ if(WG_BUILD_TESTS)
     if(TARGET wmoge_module_cooking)
         add_subdirectory(engine/code/runtime/asset/tests)
         add_subdirectory(engine/code/dev/scene_tools/tests)
+        add_subdirectory(engine/code/runtime/world/tests)
     endif()
 endif()
 
@@ -117,6 +118,9 @@ if(WG_BUILD_SAMPLES)
     target_link_libraries(wmoge_exe_sample_windows PRIVATE wmoge::engine wmoge_compiler)
 
     add_subdirectory(samples/options)
+    if(TARGET wmoge::scene_tools)
+        add_subdirectory(samples/streaming)
+    endif()
 
     add_executable(wmoge_exe_sample_triangle samples/triangle/main.cpp)
     set_target_properties(wmoge_exe_sample_triangle PROPERTIES OUTPUT_NAME wmoge_sample_triangle)

@@ -62,6 +62,7 @@ namespace wmoge::asset::detail {
     } // namespace
 
     AssetStore::AssetStore(
+        AssetSystem&                owner,
         io::AsyncIo&                async_io,
         io::FileSystem&             files,
         jobs::JobSystem&            jobs,
@@ -69,7 +70,8 @@ namespace wmoge::asset::detail {
         const LoaderRegistry&       loaders,
         Allocator&                  allocator
     ) noexcept
-        : m_async_io(async_io),
+        : m_owner(owner),
+          m_async_io(async_io),
           m_files(files),
           m_jobs(jobs),
           m_types(types),
@@ -817,6 +819,7 @@ namespace wmoge::asset::detail {
                 .description = load.root,
                 .part        = load.part.unpacked,
                 .level       = load.level,
+                .system      = &m_owner,
             });
             if (step && step.value() == LoadStep::Done) {
                 const u32 asset = load.asset;

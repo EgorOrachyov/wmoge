@@ -139,16 +139,25 @@ namespace wmoge::ecs {
             const EntityPrefab& prefab,
             EntityGroup         group,
             ComponentId         component,
-            const void*         value
+            const void*         value,
+            Entity              root
         ) noexcept {
             u32 count = 0;
             if (!storage.contains(group) || !check_blocks(registry(), prefab.blocks, count) || !count) {
+                if (root) {
+                    storage.release_entity(root);
+                }
+
                 return {};
             }
 
             new_entities.clear();
             make_room(new_entities, count, WG_ALLOC_META("ecs prefab entities"));
-            for (u32 i = 0; i < count; ++i) {
+            if (root) {
+                new_entities.push_back(root);
+            }
+
+            while (new_entities.size() < count) {
                 const Entity entity = storage.reserve_entity();
                 if (!entity) {
                     report_full();
@@ -262,7 +271,7 @@ namespace wmoge::ecs {
                     } else if (record.type == CommandType::Destroy) {
                         storage.destroy(record.entity);
                     } else {
-                        instantiate(*record.prefab, record.group, record.component, value);
+                        instantiate(*record.prefab, record.group, record.component, value, record.entity);
                     }
                 }
             }
@@ -331,6 +340,11 @@ namespace wmoge::ecs {
         }
 
         return entity;
+    }
+
+    void World::sync() noexcept {
+        WG_VERIFY(!m_state->is_running.load(), "Use WorldRun::sync while a list runs");
+        m_state->sync();
     }
 
     void World::destroy(Entity entity) noexcept {
@@ -515,7 +529,7 @@ namespace wmoge::ecs {
         return batch;
     }
 
-    void World::commit(EntityBatch& batch) noexcept {
+    bool World::commit(EntityBatch& batch, u32 max_entities) noexcept {
         check_exclusive(*m_state);
         WG_VERIFY(batch.m_world == this, "The entity batch belongs to another world or is closed");
         WG_VERIFY(
@@ -524,28 +538,38 @@ namespace wmoge::ecs {
         );
         WG_VERIFY(m_state->storage.contains(batch.m_desc.group), "The group of the entity batch does not exist");
         const u32 version = m_state->get_change_version();
-        for (detail::Chunk* chunk : batch.m_chunks) {
-            m_state->storage.attach_chunk(*chunk, batch.m_desc.group.get_index(), version);
+        const u32 first   = batch.m_committed_entities;
+        while (batch.m_committed_chunks < batch.m_chunks.size()) {
+            if (batch.m_committed_entities - first >= max_entities) {
+                return false;
+            }
+
+            detail::Chunk& chunk = *batch.m_chunks[batch.m_committed_chunks++];
+            batch.m_committed_entities += chunk.count;
+            m_state->storage.attach_chunk(chunk, batch.m_desc.group.get_index(), version);
         }
 
-        batch.m_chunks.release();
-        batch.m_world = nullptr;
-        m_state->open_batches.fetch_sub(1, std::memory_order_relaxed);
+        close(batch);
+        return true;
     }
 
     void World::cancel(EntityBatch& batch) noexcept {
         check_exclusive(*m_state);
         WG_VERIFY(batch.m_world == this, "The entity batch belongs to another world or is closed");
-        for (detail::Chunk* chunk : batch.m_chunks) {
+        for (detail::Chunk* chunk : batch.m_chunks.as_span().subspan(batch.m_committed_chunks)) {
             m_state->storage.release_chunk(chunk);
         }
 
-        for (const Entity entity : batch.m_entities) {
+        for (const Entity entity : batch.m_entities.as_span().subspan(batch.m_committed_entities)) {
             m_state->storage.release_entity(entity);
         }
 
-        batch.m_chunks.release();
         batch.m_entities.release();
+        close(batch);
+    }
+
+    void World::close(EntityBatch& batch) noexcept {
+        batch.m_chunks.release();
         batch.m_world = nullptr;
         m_state->open_batches.fetch_sub(1, std::memory_order_relaxed);
     }

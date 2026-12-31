@@ -36,7 +36,7 @@ namespace wmoge::asset {
             return StatusCode::OutOfMemory;
         }
 
-        m_store             = std::construct_at(memory, m_async_io, m_files, m_jobs, m_types, m_loaders, m_allocator);
+        m_store = std::construct_at(memory, *this, m_async_io, m_files, m_jobs, m_types, m_loaders, m_allocator);
         const Status status = m_store->initialize(desc);
         if (!status) {
             shutdown();
@@ -136,7 +136,7 @@ namespace wmoge::asset {
     }
 
     RawHandle AssetSystem::get_handle(AssetIndex asset, StringId type) const noexcept {
-        if (m_store->get_graph().get_asset(detail::to_index(asset)).type != type) {
+        if (asset == AssetIndex::Invalid || m_store->get_graph().get_asset(detail::to_index(asset)).type != type) {
             return {};
         }
 

@@ -58,6 +58,9 @@ namespace wmoge::ecs {
         /** @brief Create a copy of a prefab. Return its first entity, or null like `create`. */
         WG_ENGINE_API Entity instantiate(const EntityPrefab& prefab, EntityGroup group = {}) noexcept;
 
+        /** @brief Apply the commands that systems recorded after the last `sync` of their list. */
+        WG_ENGINE_API void sync() noexcept;
+
         [[nodiscard]] WG_ENGINE_API bool contains(Entity entity) const noexcept;
         [[nodiscard]] WG_ENGINE_API u32 get_entity_count() const noexcept;
         [[nodiscard]] WG_ENGINE_API u32 get_chunk_count() const noexcept;
@@ -164,20 +167,30 @@ namespace wmoge::ecs {
          */
         [[nodiscard]] WG_ENGINE_API Result<EntityBatch> begin_batch(const EntityBatchDesc& desc) noexcept;
 
-        /** @brief Attach the chunks of a completely filled batch. Its group must still exist. */
-        WG_ENGINE_API void commit(EntityBatch& batch) noexcept;
+        /**
+         * @brief Attach the chunks of a completely filled batch. Its group must still exist.
+         *
+         * The limit ends the call after the chunk that reaches it. Call again until everything is attached, which
+         * returns true and closes the batch.
+         */
+        WG_ENGINE_API bool commit(EntityBatch& batch, u32 max_entities = 0xffff'ffff) noexcept;
 
-        /** @brief Return the chunks and entities of a batch. No block may be filled at the same time. */
+        /**
+         * @brief Return the chunks and entities that were not attached. No block may be filled at the same time.
+         * Attached entities remain. Destroy their group to remove them.
+         */
         WG_ENGINE_API void cancel(EntityBatch& batch) noexcept;
 
         [[nodiscard]] WG_ENGINE_API const WorldDefinition& get_definition() const noexcept;
 
         // Used by commands and systems.
         [[nodiscard]] detail::WorldState& get_state() noexcept { return *m_state; }
+        [[nodiscard]] const detail::WorldState& get_state() const noexcept { return *m_state; }
 
     private:
         [[nodiscard]] WG_ENGINE_API ComponentId get_component(const TypeKey& key) const noexcept;
         [[nodiscard]] WG_ENGINE_API void* find_data(const TypeKey& key) const noexcept;
+        void close(EntityBatch& batch) noexcept;
         WG_ENGINE_API void send_message(Entity target, const TypeKey& key, const void* message) noexcept;
 
     private:

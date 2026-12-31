@@ -1,0 +1,18 @@
+type: wmoge.world.Scene
+id: 4030aaf0-4972-4624-a7e3-3dd5655000b5
+version: 1
+data:
+  regions:
+    - { name: lobby, file: 6c1e5cd0-1e0b-49b8-a975-80ab2341f5ee, load: Start }
+    - { name: storage, file: da2ca317-fe13-4d06-a231-e4e005e43b34 }
+    - { name: warehouse, file: a993f237-3dcc-4db1-aebe-bd7f68a844fe }
+  nodes:
+    - { id: 1, name: visitor, components: { wmoge.streaming.Walker: { speed: 20 } } }
+    - id: 2
+      name: storage_door
+      transform: { translation: [50, 0, 0] }
+      components: { wmoge.streaming.Door: { region: storage } }
+    - id: 3
+      name: warehouse_door
+      transform: { translation: [100, 0, 0] }
+      components: { wmoge.streaming.Door: { region: warehouse } }

@@ -278,6 +278,7 @@ namespace wmoge::ecs {
 
             static constexpr u32 ENTITY_OFFSETS[] = {offsetof(Target, entity)};
             static constexpr u32 ASSET_OFFSETS[]  = {offsetof(Mesh, asset)};
+            static constexpr u64 ASSETS[]         = {0x100000001, 0x100000002};
 
             std::vector<Position>     m_positions;
             std::vector<Target>       m_targets;
@@ -288,10 +289,9 @@ namespace wmoge::ecs {
         };
 
         TEST_F(BatchTest, CommitsEntitiesWithResolvedReferences) {
-            constexpr u32     COUNT    = 3'000;
-            constexpr u64     ASSETS[] = {0x100000001, 0x100000002};
-            World&            world    = make_world();
-            const EntityGroup group    = world.create_group();
+            constexpr u32     COUNT = 3'000;
+            World&            world = make_world();
+            const EntityGroup group = world.create_group();
             make_blocks(COUNT);
             Result<EntityBatch> result = world.begin_batch({.blocks = m_blocks, .group = group});
             ASSERT_TRUE(result);
@@ -322,6 +322,45 @@ namespace wmoge::ecs {
             EXPECT_EQ(world.get_entity_count(), 0u);
             EXPECT_EQ(world.get_chunk_count(), 0u);
             EXPECT_EQ(m_pages->used(), 0u);
+        }
+
+        TEST_F(BatchTest, CommitsInSteps) {
+            World&            world = make_world();
+            const EntityGroup group = world.create_group();
+            make_blocks(3'000);
+            Result<EntityBatch> result = world.begin_batch({.blocks = m_blocks, .group = group});
+            ASSERT_TRUE(result);
+            EntityBatch& batch = result.value();
+            ASSERT_TRUE(batch.fill(0));
+            ASSERT_TRUE(batch.fill(1, Span<const u64>{ASSETS}));
+
+            // Whole chunks are attached in the order of the entities.
+            EXPECT_FALSE(world.commit(batch, 0));
+            EXPECT_EQ(world.get_entity_count(), 0u);
+            EXPECT_FALSE(world.commit(batch, 1));
+            const u32 first = world.get_entity_count();
+            EXPECT_EQ(world.get_chunk_count(), 1u);
+            EXPECT_TRUE(world.contains(batch.get_entities()[first - 1]));
+            EXPECT_FALSE(world.contains(batch.get_entities()[first]));
+
+            // The attached part stays until its group is destroyed.
+            world.cancel(batch);
+            EXPECT_EQ(world.get_entity_count(), first);
+            world.destroy_group(group);
+            EXPECT_EQ(m_pages->used(), 0u);
+
+            Result<EntityBatch> second = world.begin_batch({.blocks = m_blocks});
+            ASSERT_TRUE(second);
+            ASSERT_TRUE(second.value().fill(0));
+            ASSERT_TRUE(second.value().fill(1, Span<const u64>{ASSETS}));
+            u32 steps = 1;
+            while (!world.commit(second.value(), 1'000)) {
+                ++steps;
+            }
+
+            EXPECT_GE(steps, 5u);
+            EXPECT_LE(steps, 6u);
+            EXPECT_EQ(world.get_entity_count(), 6'000u);
         }
 
         TEST_F(BatchTest, CancellingReturnsEverything) {
@@ -386,8 +425,7 @@ namespace wmoge::ecs {
         }
 
         TEST_F(BatchTest, InstantiatesPrefabs) {
-            constexpr u64 ASSETS[] = {0x100000001, 0x100000002};
-            World&        world    = make_world();
+            World& world = make_world();
             make_blocks(2);
             const EntityPrefab prefab{.blocks = m_blocks, .asset_handles = ASSETS};
             const Entity       first  = world.instantiate(prefab);

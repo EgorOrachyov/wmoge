@@ -18,6 +18,7 @@ wmoge_add_module(
         include/wmoge/ecs/world_run.hpp
     PRIVATE_SOURCES
         src/commands.cpp
+        src/context.cpp
         src/ecs_services.cpp
         src/entity_batch.cpp
         src/entity_block.cpp

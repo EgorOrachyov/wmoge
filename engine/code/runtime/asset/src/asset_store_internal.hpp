@@ -130,6 +130,7 @@ namespace wmoge::asset::detail {
     class AssetStore {
     public:
         AssetStore(
+            AssetSystem&                owner,
             io::AsyncIo&                async_io,
             io::FileSystem&             files,
             jobs::JobSystem&            jobs,
@@ -219,6 +220,7 @@ namespace wmoge::asset::detail {
             u32 count = 0;
         };
 
+        AssetSystem&                           m_owner;
         io::AsyncIo&                           m_async_io;
         io::FileSystem&                        m_files;
         jobs::JobSystem&                       m_jobs;

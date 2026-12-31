@@ -77,6 +77,16 @@ namespace wmoge::ecs {
         }
 
         /**
+         * @brief Create a copy of the prefab and return its first entity for further commands.
+         * The value replaces that component of the entity. Null if the world is full. The prefab must stay valid until
+         * `sync`.
+         */
+        template<Component T>
+        Entity instantiate(const EntityPrefab& prefab, const T& value, EntityGroup group = {}) noexcept {
+            return instantiate_one(prefab, group, find_component(TYPE_KEY<T>), &value);
+        }
+
+        /**
          * @brief Create one copy of the prefab per value, which replaces that component of the first entity.
          * The prefab must stay valid until `sync`.
          */
@@ -94,6 +104,12 @@ namespace wmoge::ecs {
 
     private:
         [[nodiscard]] WG_ENGINE_API ComponentId find_component(const TypeKey& key) const noexcept;
+        WG_ENGINE_API Entity instantiate_one(
+            const EntityPrefab& prefab,
+            EntityGroup         group,
+            ComponentId         component,
+            const void*         value
+        ) noexcept;
         WG_ENGINE_API void
         instantiate(const EntityPrefab& prefab, EntityGroup group, ComponentId component, const void* value) noexcept;
 

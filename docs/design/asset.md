@@ -268,7 +268,7 @@ public:
 };
 ```
 
-- `LoadContext` provides handle, description, the part to load, its level and scratch memory. `prepare` and `finish` run once for the base part and again for each level.
+- `LoadContext` provides handle, description, the part to load, its level and scratch memory. `prepare` and `finish` run once for the base part and again for each level. In `finish`, it also provides the asset system, so a loader can look up handles of other assets.
 - `get_memory_size` returns the CPU and GPU bytes of the object. The system adds the description itself.
 - `trim` removes all levels finer than the given one, including one that was only prepared. Types without levels do nothing.
 - `finish` returns `Pending` while a GPU upload runs and is called again in the next frame. Textures copy their parts into staging memory of the [`Uploader`](rhi.md#uploads). If it is full, return `Pending` and try again.

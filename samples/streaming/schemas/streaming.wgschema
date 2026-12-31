@@ -1,0 +1,24 @@
+namespace wmoge.streaming;
+
+/// Moves along the x axis.
+component Walker {
+    speed: f32;
+}
+
+/// Loads a region while a walker approaches and shows it while one is near.
+component Door {
+    region: string_id;
+    ready_distance:  f32 = 30.0;
+    active_distance: f32 = 15.0;
+    /// Region state that was requested last.
+    requested: u32;
+}
+
+/// Drops crates as soon as its region is active.
+component Spawner {
+    count: u32 = 1;
+}
+
+component Crate {
+    weight: f32 = 1.0;
+}

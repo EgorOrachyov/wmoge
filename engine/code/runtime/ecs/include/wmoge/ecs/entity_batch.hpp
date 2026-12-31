@@ -40,6 +40,8 @@ namespace wmoge::ecs {
               m_entities(std::move(other.m_entities)),
               m_chunks(std::move(other.m_chunks)),
               m_blocks(std::move(other.m_blocks)),
+              m_committed_chunks(other.m_committed_chunks),
+              m_committed_entities(other.m_committed_entities),
               m_filled_count(other.m_filled_count.load(std::memory_order_relaxed)) {}
 
         WG_ENGINE_API ~EntityBatch();
@@ -80,6 +82,8 @@ namespace wmoge::ecs {
         Array<Entity>         m_entities;
         Array<detail::Chunk*> m_chunks;
         Array<Block>          m_blocks;
+        u32                   m_committed_chunks   = 0;
+        u32                   m_committed_entities = 0;
         std::atomic<usize>    m_filled_count{0};
     };
 

@@ -133,7 +133,11 @@ commands.instantiate(crate_prefab, transforms);    // One copy per transform
 
 Commands are applied in the order of systems and chunks, regardless of the number of threads. A new entity is visible to queries after `sync`. `add` replaces the value of a component that already exists.
 
-A second form of `instantiate` creates one copy and returns its first entity for further commands. Games usually spawn prefabs through [`world::spawn`](world.md#spawning), which adds region and permanent ID.
+A second form of `instantiate` creates one copy with a given value and returns its first entity for further commands. Games usually spawn prefabs through [`world::spawn`](world.md#spawning), which adds region and permanent ID.
+
+Systems without a later `sync` in their list can still record commands. `World::sync` applies them between lists.
+
+`Context::contains` and `Context::find_group` look up any entity while systems run. They do not see recorded commands.
 
 **Removal.** Some components refer to objects elsewhere, such as a render instance or physics body. If registered with `track_removal`, `sync` keeps their last values in a list. Each reader has its own position in it, so nothing is lost when several ticks run in one frame. Readers declare `Removed<T>` and call `query.each_removed<T>`.
 
@@ -256,12 +260,12 @@ Large groups are prepared in the background and attached as whole chunks.
 ```cpp
 ecs::EntityBatch batch = world.begin_batch({.blocks = blocks, .group = region_group});
 batch.fill(block_index, asset_handles);            // Background, blocks in parallel
-world.commit(batch);                               // Later sync
+world.commit(batch, 8'192);                        // Later syncs, until it returns true
 ```
 
 - Entities have their final IDs from the start, so references need only one pass. They do not exist for others before `commit`.
-- 10,000 entities with 128 bytes are about 85 chunks. The systems that react to them can cost more, so `world` limits how much it commits per frame.
-- `cancel` returns chunks and entities.
+- 10,000 entities with 128 bytes are about 85 chunks. The systems that react to them can cost more, so `world` limits how much it commits per frame. `commit` stops after the chunk that reaches the limit.
+- `cancel` returns the chunks and entities that were not attached.
 - **`destroy_group` unloads a region** by releasing its chunks. Entities that should survive must be in another group. `set_group` moves them and is never called automatically. `world` keeps [roaming objects](world.md#roaming-objects) outside region groups from the start.
 
 Operations on many entities, such as `destroy`, `add`, `remove` and `send`, accept spans and work chunk by chunk.

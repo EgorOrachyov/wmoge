@@ -123,6 +123,9 @@ namespace wmoge::asset {
             return to_handle<T>(get_handle(asset, schema::AssetTraits<T>::TYPE));
         }
 
+        /** @brief Return the handle of an asset whose type is known only by name, or null as above. */
+        [[nodiscard]] WG_ENGINE_API RawHandle get_handle(AssetIndex asset, StringId type) const noexcept;
+
         /** @brief Borrow the description of a ready asset without its own runtime object. */
         template<typename T>
         [[nodiscard]] const typename schema::AssetTraits<T>::Desc& get_data(Handle<T> handle) const noexcept {
@@ -143,7 +146,6 @@ namespace wmoge::asset {
         friend class AssetGroup;
 
         [[nodiscard]] WG_ENGINE_API AssetIndex find(StringId type, RawHandle handle) const noexcept;
-        [[nodiscard]] WG_ENGINE_API RawHandle get_handle(AssetIndex asset, StringId type) const noexcept;
         [[nodiscard]] WG_ENGINE_API const void* get_data(StringId type, RawHandle handle) const noexcept;
 
     private:

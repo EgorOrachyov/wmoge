@@ -440,6 +440,55 @@ namespace wmoge::ecs {
             }
         }
 
+        /** @brief Create a copy in the group of each target and configure it. */
+        void spawn_near(Context& context, Query<Read<Target>> query) {
+            query.each([&](Entity spawner, const Target& target) {
+                EXPECT_TRUE(context.contains(spawner));
+                const wmoge::Optional<EntityGroup> group = context.find_group(target.entity);
+                EXPECT_EQ(group.has_value(), context.contains(target.entity));
+                if (group) {
+                    const Entity copy = context.commands().instantiate(PREFAB, Position{5.0f, 0.0f}, *group);
+                    EXPECT_TRUE(copy);
+                    EXPECT_FALSE(context.contains(copy));
+                    context.commands().add(copy, Health{7});
+                    context.commands().remove<Target>(spawner);
+                }
+            });
+        }
+
+        TEST_F(CommandTest, InstantiatesOneConfiguredCopy) {
+            m_registry->add("spawn_near"_sid, &spawn_near);
+            World&            world  = make_world(make_list({"spawn_near", "sync"}));
+            const EntityGroup group  = world.create_group();
+            const Entity      target = world.create(group);
+            world.add(world.create(), Target{.entity = target});
+            world.add(world.create(), Target{.entity = Entity(500, 1)});
+            tick(world);
+            ASSERT_EQ(world.get_entity_count(), 5u);
+            const Entity copy(3, 1);
+            EXPECT_EQ(world.get_group(copy), group);
+            EXPECT_EQ(world.find<Position>(copy)->x, 5.0f);
+            EXPECT_EQ(world.find<Health>(copy)->value, 7);
+            const Entity second = world.find<Target>(copy)->entity;
+            EXPECT_EQ(world.get_group(second), group);
+            EXPECT_EQ(world.find<Target>(second)->entity, copy);
+        }
+
+        TEST_F(CommandTest, AppliesLateCommandsBetweenRuns) {
+            m_registry->add("spawn_near"_sid, &spawn_near);
+            World&            world = make_world(make_list({"spawn_near"}));
+            const EntityGroup group = world.create_group();
+            world.add(world.create(), Target{.entity = world.create(group)});
+            tick(world);
+            EXPECT_EQ(world.get_entity_count(), 2u);
+
+            // The root is returned if its group is gone.
+            world.destroy_group(group);
+            world.sync();
+            EXPECT_EQ(world.get_entity_count(), 1u);
+            EXPECT_EQ(world.create().get_index(), 2u);
+        }
+
         TEST_F(CommandTest, IgnoresCommandsForMissingEntitiesAndGroups) {
             World&            world  = make_world(make_list({"misuse_commands", "sync"}));
             const Entity      dead   = world.create();

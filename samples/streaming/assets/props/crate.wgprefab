@@ -1,0 +1,7 @@
+type: wmoge.world.Prefab
+id: 2ba88441-4505-46fe-a398-182295c101f3
+version: 1
+data:
+  nodes:
+    - { id: 1, name: crate, components: { wmoge.streaming.Crate: { weight: 20 } } }
+    - { id: 2, parent: 1, name: lid, transform: { translation: [0, 1, 0] }, components: { wmoge.streaming.Crate: {} } }

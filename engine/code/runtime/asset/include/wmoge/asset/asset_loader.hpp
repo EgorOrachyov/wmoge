@@ -20,6 +20,8 @@ namespace wmoge {
 
 namespace wmoge::asset {
 
+    class AssetSystem;
+
     /** @brief One part to load. All memory is borrowed for the duration of the call, except the description. */
     struct LoadContext {
         RawHandle         handle;
@@ -28,6 +30,7 @@ namespace wmoge::asset {
         Span<const byte>  part;                  ///< Base part or level, aligned to 64 bytes. Empty if there is none.
         u32               level   = 0;           ///< Zero for the base part.
         ScratchAllocator* scratch = nullptr;     ///< Temporary memory in `prepare`, null in `finish`.
+        AssetSystem*      system  = nullptr;     ///< For lookups in `finish`, null in `prepare`.
 
         /** @brief Return the description as the type that belongs to the loader. */
         template<typename Desc>

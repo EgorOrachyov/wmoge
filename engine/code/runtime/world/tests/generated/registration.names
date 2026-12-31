@@ -1,0 +1,9 @@
+wmoge.world_test.Door
+wmoge.world_test.Door.panel
+wmoge.world_test.Door.speed
+wmoge.world_test.Mesh
+wmoge.world_test.Mesh.mesh
+wmoge.world_test.Model
+wmoge.world_test.Model.value
+wmoge.world_test.Timer
+wmoge.world_test.Timer.value

@@ -111,9 +111,17 @@ namespace wmoge::ecs::detail {
         /** @brief Report a full world once until the next `sync`. */
         void report_full() noexcept;
 
-        /** @brief Create all entities of a prefab. A value replaces that component of the first entity. */
-        Entity
-        instantiate(const EntityPrefab& prefab, EntityGroup group, ComponentId component, const void* value) noexcept;
+        /**
+         * @brief Create all entities of a prefab. A value replaces that component of the first entity.
+         * @param root Reserved identity of the first entity, or null to choose one. Released if nothing is created.
+         */
+        Entity instantiate(
+            const EntityPrefab& prefab,
+            EntityGroup         group,
+            ComponentId         component,
+            const void*         value,
+            Entity              root = {}
+        ) noexcept;
 
         /** @brief Apply all pending commands in order. */
         void sync() noexcept;

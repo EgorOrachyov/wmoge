@@ -38,7 +38,8 @@ worlds.destroy(world);
 
 - `WorldManager` is a service and owns any number of worlds, such as game, editor, preview, baking and headless worlds. They share assets, workers and devices, but no entities.
 - Each world has one scene, one [`WorldDefinition`](ecs.md#order) and its own clock with pause and speed.
-- `create` returns at once. The world is ready when the scene file and all regions marked `load: Start` are active.
+- `create` returns at once. The world is ready when the scene file and all regions marked `load: Start` are active. If one of them fails, the world has failed. `get_status` keeps this first result.
+- **`WorldManager::update` runs once per frame before `AssetSystem::update`** and after all systems. It applies late commands first, because they can refer to prefabs that the asset system would release, and then loads, adds and unloads regions.
 - `destroy` cancels loading and waits for background work of this world before it releases memory.
 - **Objects are never moved to another world.** To change the scene, the game creates a new world. Whatever should survive, such as facts, is kept by its owner.
 - Playing in the editor compiles the open documents into a separate world, so the edited scene stays unchanged.
@@ -99,7 +100,7 @@ The list is flat, so moving a node to another parent changes one line. Nodes can
 - A moving child of a static node starts at its final position without a parent.
 - Cooking fails if parents scale a rotated child unevenly, because a `Transform` cannot store the result.
 - Moving children have a `Parent` and a local transform. A system in `simulation` calculates their world transform in every tick.
-- Destroying a parent destroys its children.
+- Destroying a parent destroys its children. The system `destroy_orphans` does this at the next `sync` after it, so list it behind the systems that destroy objects.
 - Static objects cannot be destroyed individually, only with their region. A crate that can break is therefore not `static`.
 
 ## Loading regions
@@ -115,6 +116,7 @@ world.release_region("basement"_sid, "door_12"_sid);
 | `Unloaded` | Not in memory |
 | `Loading` | Assets load, and entities are prepared in the background |
 | `Ready` | Everything is in memory, but no entity exists in the world yet |
+| `Activating` | Entities are being added, a limited number in each frame |
 | `Active` | All entities exist |
 | `Failed` | An asset could not be loaded. The game decides what to do |
 
@@ -122,6 +124,10 @@ world.release_region("basement"_sid, "door_12"_sid);
 - **`Ready` is made for doors.** The slow work is done while the player approaches, so opening the door only adds the prepared entities.
 - **Every request has a name.** Several requests for one region can exist at once. The highest requested state wins, and the region unloads when the last request is released. A door therefore cannot unload a room in which a sequence is still playing.
 - Requesting again under the same name replaces the state. Requests are part of [save games](save.md).
+- Only `Ready` and `Active` can be requested. Regions with `load: Start` are requested as `Active` under the name `start`, which the game can release as well.
+- A region that goes back from `Active` to `Ready` destroys its entities and prepares new ones. Its assets stay loaded.
+- A failed region stays `Failed` until all its requests are released. `format_failure` describes the cause.
+- Systems send the world message `RegionRequest` instead. The state `Unloaded` releases the request. The system `apply_region_requests` must be part of the definition, and the request takes effect in the next `WorldManager::update`.
 
 `world` uses [batches](ecs.md#loading-regions) and limits how many entities it adds per frame. A large region becomes active over several frames, so systems may see it partly. When all entities exist, it sends the world message `RegionActivated`. **Gameplay that needs the whole region waits for this message.** Unloading destroys the entity group in one step and then releases the assets.
 
@@ -204,7 +210,7 @@ context.commands().add(enemy, Health{50.0f});
 - The root is returned at once and can be used in further commands. Adding a component that already exists replaces its value.
 - All entities and values appear together at the next `sync`. No system sees a partly configured object, and there are no callbacks on creation.
 - With `same_region_as`, the object unloads with the region of that entity. Otherwise it belongs to the scene. [Roaming](#persistent-objects) objects follow their own rule.
-- The prefab must be loaded. A `ref<Prefab>` field of a spawner ensures this, because it loads with the region.
+- The prefab must stay loaded while copies of it exist, because they use its assets. A `ref<Prefab>` field of a spawner ensures this, because it loads with the region. Prefabs that the game spawns elsewhere belong in an [asset group](asset.md#lifetime-and-memory).
 - Spawners are components of the game. The engine has none.
 
 There are no object pools, because ECS chunks are reused, and no limit per frame until measurements show the need. Thousands of sparks are [VFX particles](render-vfx.md), not prefabs.
@@ -346,7 +352,8 @@ Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#coo
 | Asset of a region missing or damaged | Region state `Failed` with the cause |
 | Unknown region name | `NotFound` and an error in the log |
 | `spawn` with a prefab that is not loaded | Null entity and an error. It never waits for the disk |
-| `spawn` into a region that unloads before `sync` | Nothing is spawned |
+| `spawn` into a region that unloads before `sync`, or near an entity that is gone | Nothing is spawned |
+| Component changed since the file was cooked | `VersionMismatch` and an error in the log |
 | `ObjectId` already in use | Nothing is spawned, error in the log |
 | Entity limit or memory exhausted | As in [`ecs`](ecs.md#failures) |
 | `object` field with an unmarked target, invalid override, prefab cycle | Cooking fails |
@@ -355,8 +362,8 @@ Commands and messages for a null entity do nothing.
 
 ## Memory and threading
 
-- Loading, preparing entities and encoding state run as [background tasks](jobs.md). Entities are added and removed only at `sync`.
-- Functions of the world itself belong to the main thread while no system runs. Systems request regions and objects through [world messages](ecs.md#messages) instead, which take effect at the next `sync`.
+- Loading, preparing entities and encoding state run as [background tasks](jobs.md). Entities are added and removed only at `sync` or in `WorldManager::update`.
+- Functions of the world itself belong to the main thread while no system runs. Systems request regions and objects through [world messages](ecs.md#messages) instead.
 - `find_object` and `get_object_status` can be used by all systems in parallel.
 - `WorldState` uses pages with a budget. Stored entries never change. A new state replaces the entry, so a running [save](save.md#saving) can read the old one safely.
 

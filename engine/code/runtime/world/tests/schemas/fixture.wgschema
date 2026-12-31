@@ -1,0 +1,19 @@
+namespace wmoge.world_test;
+
+asset Model {
+    value: u32;
+}
+
+component Mesh {
+    mesh: ref<Model>;
+}
+
+component Door {
+    speed: f32 = 1.5;
+    panel: entity;
+}
+
+/// Decreases with every tick.
+component Timer {
+    value: u32;
+}
