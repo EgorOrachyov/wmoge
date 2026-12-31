@@ -17,6 +17,10 @@ namespace wmoge::compression {
 
     static_assert(alignof(LZ4_streamHC_t) <= Allocator::DEFAULT_ALIGNMENT);
 
+    u32 get_high_compression_version() noexcept {
+        return LZ4_VERSION_NUMBER * 100 + LZ4HC_CLEVEL_MAX;
+    }
+
     usize get_high_workspace_size(Codec codec) noexcept {
         return codec == Codec::Lz4 ? sizeof(LZ4_streamHC_t) : 0;
     }

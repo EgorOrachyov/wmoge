@@ -52,6 +52,11 @@ namespace wmoge::schema {
             },
         };
 
+        extern constexpr Field fields_ItemImport[] = {
+            // scale: u32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+        };
+
         constexpr Field element_Note_text[] = {
             {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
         };
@@ -83,6 +88,13 @@ namespace wmoge::schema {
                 .fields    = fields_Item,
             },
             {
+                .id        = StringId::from_string("wmoge.asset_test.ItemImport"),
+                .layout    = 0x974c37d43e8181b,
+                .size      = 4,
+                .alignment = 4,
+                .fields    = fields_ItemImport,
+            },
+            {
                 .id        = StringId::from_string("wmoge.asset_test.Note"),
                 .layout    = 0x63bf0e31d91decb7,
                 .size      = 16,
@@ -106,13 +118,18 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::asset_test::NoteDesc>() noexcept {
+    const Type& type_of<::wmoge::asset_test::ItemImport>() noexcept {
         return generated::asset_test::fixture::types[1];
     }
 
     template<>
-    const Type& type_of<::wmoge::asset_test::UnknownDesc>() noexcept {
+    const Type& type_of<::wmoge::asset_test::NoteDesc>() noexcept {
         return generated::asset_test::fixture::types[2];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::asset_test::UnknownDesc>() noexcept {
+        return generated::asset_test::fixture::types[3];
     }
 
 } // namespace wmoge::schema

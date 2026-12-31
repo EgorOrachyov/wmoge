@@ -12,6 +12,14 @@ wmoge.ddc.CookedBlock.stored_size
 wmoge.ddc.CookedDependency
 wmoge.ddc.CookedDependency.id
 wmoge.ddc.CookedDependency.on_demand
+wmoge.ddc.CookedDependency.type
 wmoge.ddc.CookedPiece
 wmoge.ddc.CookedPiece.block_count
 wmoge.ddc.CookedPiece.size
+wmoge.ddc.FileHashEntry
+wmoge.ddc.FileHashEntry.hash
+wmoge.ddc.FileHashEntry.modified_time
+wmoge.ddc.FileHashEntry.path
+wmoge.ddc.FileHashEntry.size
+wmoge.ddc.FileHashList
+wmoge.ddc.FileHashList.entries

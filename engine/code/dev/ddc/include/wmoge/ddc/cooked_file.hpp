@@ -9,18 +9,23 @@
 #include <wmoge/asset/asset_types.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/status.hpp>
+#include <wmoge/core/string_id.hpp>
 #include <wmoge/core/string_view.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/ddc/cooked_asset.generated.hpp>
 #include <wmoge/io/file_system.hpp>
 
+#include <functional>
 #include <string>
 #include <vector>
 
 namespace wmoge::ddc {
 
+    inline constexpr u32 COOKED_ASSET_VERSION = 1; ///< Version of the file format, also part of cache keys.
+
     struct AssetDependency {
         asset::AssetId id;
+        StringId       type; ///< Full schema name.
         bool           on_demand = false;
     };
 
@@ -42,11 +47,27 @@ namespace wmoge::ddc {
     /** @brief Table of a `.wgcooked` file. The compressed blocks stay in the file. */
     class CookedTable {
     public:
+        CookedTable() noexcept = default;
+
+        CookedTable(CookedTable&&) noexcept            = default;
+        CookedTable& operator=(CookedTable&&) noexcept = default;
+        CookedTable(const CookedTable&)                = delete;
+        CookedTable& operator=(const CookedTable&)     = delete;
+
         /**
          * @brief Read and check the table of a file.
          * Return VersionMismatch for an old format and CorruptData for damage or a wrong size.
          */
         [[nodiscard]] Status read(io::FileSystem& files, StringView path);
+
+        using BlockVisitor = std::function<Status(const CookedBlock& block, Span<const byte> stored_data)>;
+
+        /** @brief Read all blocks in order. Return CorruptData for a wrong checksum or the failure of the visitor. */
+        [[nodiscard]] Status visit_blocks(io::FileSystem& files, StringView path, const BlockVisitor& visitor) const;
+
+        /** @brief Read and decompress the description and all parts. */
+        [[nodiscard]] Status
+        read_pieces(io::FileSystem& files, StringView path, std::vector<std::vector<byte>>& out_pieces) const;
 
         [[nodiscard]] const CookedAsset& get() const noexcept { return *m_asset; }
         [[nodiscard]] asset::AssetId get_id() const noexcept;

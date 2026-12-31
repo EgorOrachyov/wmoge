@@ -95,6 +95,9 @@ Each asset type has one processor in a development module. It reads the asset fi
 - A processor has a version. Raise it when its output changes.
 - It declares every input before it runs: source files, additional files and other assets whose content affects the result. It may read nothing else.
 - Processing runs in background tasks and is deterministic. Results baked on the GPU may differ slightly between machines. Their key covers only the inputs.
+- Types without a processor use their fields as the description. This suits types without parts.
+- Every read goes through the context, which rejects undeclared files and files that changed after their hash was taken.
+- Another asset is available as cooked data. It is cooked first, and assets that need each other's contents are an error.
 - [Reflection](schema.md#collecting-references) collects references from the description. The script system reports those of scripts and script data.
 
 ### Derived assets
@@ -103,7 +106,7 @@ Cooking an asset can produce further assets, such as the [HLOD](render-lod.md#hl
 
 - They have no asset file. Their **synthetic ID** is computed from the ID of the owner, the kind and a stable key such as level and area.
 - They belong to their owner, are cooked and removed with it and do not appear in the editor as separate files. Authors cannot reference them.
-- Each has its own cache entry, so a small change rebuilds only a part.
+- The processor of the owner declares them with their own inputs and parameters. They see nothing else of the owner, so each has its own cache entry and a small change rebuilds only a part.
 - In the manifest, packages and runtime they are ordinary assets.
 
 ### Derived data cache
@@ -112,11 +115,12 @@ The DDC stores finished results under `.wmoge/`, one `.wgcooked` file per asset.
 
 | Included in the key |
 | --- |
-| Asset file, contents of all declared inputs |
+| Type, ID, all values of the asset file including defaults, import settings |
+| Contents of all declared files, keys of all declared assets |
 | Processor version, [layout hash](schema.md#tables-and-registration), LZ4 version and level |
 | Target platform |
 
-If the key exists, use the stored result. Otherwise cook and store it with a [rebuildable write](io.md#safe-writes). Remember size and modification time of inputs, so unchanged files need no new hash. Damaged entries are cooked again. A cache shared by a team can come later.
+If the key exists, use the stored result. Otherwise cook and store it with a [rebuildable write](io.md#safe-writes). Remember size and modification time of inputs, so unchanged files need no new hash. Comments and formatting of an asset file do not matter. Damaged entries are cooked again. Packaging checks all blocks of the entries it uses, other runs only their tables, because that would read the whole cache. A cache shared by a team can come later.
 
 ### Dependency graph
 
@@ -144,7 +148,7 @@ assets:
   - { name: ui/cursor, path: ui/cursor.wgtexture }
 ```
 
-Cook the roots and everything they reference. Unused assets stay out. An optional `name` lets code find an asset without a reference. Names are unique.
+Cook the roots and everything they reference. Unused assets stay out. An optional `name` lets code find an asset without a reference. The name of a scene is its path without the extension, such as `ui/main_menu`. Names are unique.
 
 Cooking a package fails if an asset is missing, invalid or has unknown fields. Report all problems together.
 

@@ -344,7 +344,8 @@ namespace wmoge::serialization_tools {
     bool Document::parse(const std::string& file, const std::string& text, Diagnostics& diagnostics) {
         m_root = std::make_unique<yaml::Node>();
         m_type.clear();
-        m_id             = {};
+        m_id = {};
+        m_import.reset();
         diagnostics.file = file;
 
         const usize count = diagnostics.items.size();
@@ -365,7 +366,9 @@ namespace wmoge::serialization_tools {
                 if (node.value != std::to_string(DOCUMENT_VERSION)) {
                     diagnostics.add(node.line, "version", "unsupported version " + quote(node.value));
                 }
-            } else if (node.key != "data" && node.key != "import") {
+            } else if (node.key == "import") {
+                parse_import(node, diagnostics);
+            } else if (node.key != "data") {
                 diagnostics.add(node.line, node.key, "unknown section");
             }
         }
@@ -378,6 +381,68 @@ namespace wmoge::serialization_tools {
             diagnostics.add(m_root->line, "version", "a value is required");
         }
 
+        return diagnostics.items.size() == count;
+    }
+
+    void Document::parse_import(const yaml::Node& node, Diagnostics& diagnostics) {
+        m_import.emplace();
+        for (const yaml::Node& child : node.children) {
+            std::string* const value = child.key == "importer" ? &m_import->importer
+                                       : child.key == "source" ? &m_import->source
+                                       : child.key == "part"   ? &m_import->part
+                                                               : nullptr;
+            if (value && child.kind == yaml::Kind::Scalar) {
+                *value = child.value;
+            } else if (value) {
+                diagnostics.add(child.line, "import." + child.key, "expected a text");
+            } else if (child.key != "settings") {
+                diagnostics.add(child.line, "import." + child.key, "unknown field");
+            }
+        }
+
+        if (m_import->importer.empty()) {
+            diagnostics.add(node.line, "import.importer", "a value is required");
+        }
+
+        if (m_import->source.empty()) {
+            diagnostics.add(node.line, "import.source", "a value is required");
+        }
+    }
+
+    bool Document::has_data() const noexcept {
+        return m_root && m_root->find("data");
+    }
+
+    bool Document::read_import_settings(ObjectView settings, Diagnostics& diagnostics) const {
+        settings.reset();
+        const yaml::Node* const section = m_root ? m_root->find("import") : nullptr;
+        const yaml::Node* const node    = section ? section->find("settings") : nullptr;
+        if (!node) {
+            return section != nullptr;
+        }
+
+        Diagnostics found;
+        DocumentReader(found).read(*node, settings);
+        for (Diagnostic& item : found.items) {
+            const char* const separator = item.path.empty() || item.path.front() == '[' ? "" : ".";
+            diagnostics.add(item.line, "import.settings" + (separator + item.path), std::move(item.message));
+        }
+
+        return found.empty();
+    }
+
+    bool
+    read_plain_document(const std::string& file, const std::string& text, ObjectView object, Diagnostics& diagnostics) {
+        object.reset();
+        diagnostics.file = file;
+        yaml::Node root;
+        if (yaml::Error error = yaml::parse(file, text, root); !error.message.empty()) {
+            diagnostics.add(error.line, {}, std::move(error.message));
+            return false;
+        }
+
+        const usize count = diagnostics.items.size();
+        DocumentReader(diagnostics).read(root, object);
         return diagnostics.items.size() == count;
     }
 

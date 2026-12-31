@@ -7,6 +7,7 @@
 #include <wmoge/ddc/cooked_file.hpp>
 
 #include <wmoge/asset/package_format.hpp>
+#include <wmoge/compression/compression.hpp>
 #include <wmoge/compression/high_compression.hpp>
 #include <wmoge/core/checksum.hpp>
 #include <wmoge/core/try.hpp>
@@ -28,7 +29,6 @@ namespace wmoge::ddc {
     namespace {
 
         constexpr u32   MAGIC       = 0x41434757; ///< `WGCA` as text.
-        constexpr u32   VERSION     = 1;
         constexpr usize HEADER_SIZE = serialization::COOKED_FILE_ALIGNMENT;
         constexpr u64   MAX_TABLE   = u64{64} << 20;
 
@@ -90,7 +90,9 @@ namespace wmoge::ddc {
 
         for (const AssetDependency& dependency : content.dependencies) {
             table.dependencies.push_back(
-                {.id = std::bit_cast<Fingerprint>(dependency.id.uuid()), .on_demand = dependency.on_demand}
+                {.type      = dependency.type.hash(),
+                 .id        = std::bit_cast<Fingerprint>(dependency.id.uuid()),
+                 .on_demand = dependency.on_demand}
             );
         }
 
@@ -107,7 +109,7 @@ namespace wmoge::ddc {
         out_file.assign(data_offset + data.size(), byte{});
         serialization::ByteWriter writer(out_file);
         writer.write_u32(MAGIC);
-        writer.write_u32(VERSION);
+        writer.write_u32(COOKED_ASSET_VERSION);
         writer.write_u64(table_size);
         writer.write_u64(out_file.size());
         WG_TRY(writer.status());
@@ -129,6 +131,60 @@ namespace wmoge::ddc {
         return status;
     }
 
+    Status CookedTable::visit_blocks(io::FileSystem& files, StringView path, const BlockVisitor& visitor) const {
+        const Result<io::FileHandle> file = files.open(path);
+        WG_TRY(file.status());
+        std::vector<byte> buffer;
+        Status            status;
+        u64               offset = m_data_offset;
+        for (const CookedBlock& block : m_asset->blocks) {
+            buffer.resize(block.stored_size);
+            status = files.read(file.value(), offset, buffer);
+            if (status && compute_checksum(buffer) != block.checksum) {
+                status = StatusCode::CorruptData;
+            }
+
+            if (status) {
+                status = visitor(block, buffer);
+            }
+
+            if (!status) {
+                break;
+            }
+
+            offset += block.stored_size;
+        }
+
+        files.close(file.value());
+        return status;
+    }
+
+    Status
+    CookedTable::read_pieces(io::FileSystem& files, StringView path, std::vector<std::vector<byte>>& out_pieces) const {
+        out_pieces.clear();
+        for (const CookedPiece& piece : m_asset->pieces) {
+            out_pieces.emplace_back(piece.size);
+        }
+
+        usize piece  = 0;
+        usize offset = 0;
+        return visit_blocks(files, path, [&](const CookedBlock& block, Span<const byte> data) -> Status {
+            if (offset == out_pieces[piece].size() && piece + 1 < out_pieces.size()) {
+                ++piece;
+                offset = 0;
+            }
+
+            const Span<byte> target = Span<byte>(out_pieces[piece]).subspan(offset);
+            if (block.original_size > target.size()) {
+                return StatusCode::CorruptData;
+            }
+
+            offset += block.original_size;
+            const auto codec = static_cast<compression::Codec>(block.codec);
+            return compression::decompress(codec, data, target.first(block.original_size));
+        });
+    }
+
     Status CookedTable::read_file(io::FileSystem& files, io::FileHandle file) {
         byte header[HEADER_SIZE];
         m_file_size = files.get_size(file);
@@ -142,7 +198,7 @@ namespace wmoge::ddc {
             return StatusCode::CorruptData;
         }
 
-        if (reader.read_u32() != VERSION) {
+        if (reader.read_u32() != COOKED_ASSET_VERSION) {
             return StatusCode::VersionMismatch;
         }
 

@@ -1,0 +1,16 @@
+namespace wmoge.cooking;
+
+/// Asset that nothing references.
+struct RootAsset {
+    /// Lets code find the asset without a reference.
+    name: string;
+    /// Relative to the asset folder.
+    path: string;
+}
+
+/// Contents of a `.wgroots` file. Determines what a game contains.
+struct RootsFile {
+    /// Paths relative to the asset folder. Code finds a scene by its path without the extension.
+    scenes: array<string>;
+    assets: array<RootAsset>;
+}

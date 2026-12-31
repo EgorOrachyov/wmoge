@@ -37,6 +37,16 @@ namespace wmoge::asset_test {
     static_assert(offsetof(ItemDesc, later) == 28);
     static_assert(offsetof(ItemDesc, unknown) == 36);
 
+    /// Import settings of the test importer.
+    struct ItemImport {
+        ::wmoge::u32 scale = 1;
+    };
+
+    static_assert(sizeof(ItemImport) == 4);
+    static_assert(alignof(ItemImport) == 4);
+    static_assert(std::is_trivially_copyable_v<ItemImport>);
+    static_assert(offsetof(ItemImport, scale) == 0);
+
     /// Type that consists of its description.
     struct NoteDesc {
         ::wmoge::schema::CookedString                        text{};
@@ -66,14 +76,18 @@ namespace wmoge::schema {
     namespace generated::asset_test::fixture {
 
         extern const Field fields_Item[6];
+        extern const Field fields_ItemImport[1];
         extern const Field fields_Note[2];
         extern const Field fields_Unknown[1];
-        extern const Type  types[3];
+        extern const Type  types[4];
 
     } // namespace generated::asset_test::fixture
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::asset_test::ItemDesc>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::asset_test::ItemImport>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::asset_test::NoteDesc>() noexcept;

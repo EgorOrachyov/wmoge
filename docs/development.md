@@ -80,6 +80,17 @@ cmake --build --preset windows-msvc-x64-development --target wmoge_shaders
 
 For direct use, run `wmoge_shader_compiler` without arguments to see its commands.
 
+### Assets
+
+`wmoge_asset_tool` checks, imports, cooks and packages the [assets](design/asset.md) of a project. Its caches are in `.wmoge/cache/assets/` and can be deleted at any time.
+
+```powershell
+build/windows-msvc-x64-development/bin/wmoge_asset_tool import games/hospital sources/walls/brick.png --folder walls
+build/windows-msvc-x64-development/bin/wmoge_asset_tool package games/hospital game.wgroots build/hospital
+```
+
+Run it without arguments to see all commands. The engine has no asset types yet. New ones are registered in [its main file](../tools/asset_tool/src/main.cpp). The commands themselves are the library function `cooking::run_asset_tool`.
+
 ### Projects
 
 The [options sample](../samples/options/main.cpp) starts from a `.wgame` file with typed settings and a small plugin. It needs no window or GPU.

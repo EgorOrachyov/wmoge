@@ -129,7 +129,7 @@ namespace wmoge::asset_test {
         TEST_F(PackageTest, ChecksCookedFiles) {
             ddc::AssetContent content{.id = make_id(1), .type = "x", .description = make_bytes(100, 1)};
             content.parts        = {make_bytes(600'000, 1)};
-            content.dependencies = {{make_id(9), true}, {make_id(2), false}};
+            content.dependencies = {{make_id(9), {}, true}, {make_id(2), {}, false}};
             Bytes file;
             ASSERT_TRUE(ddc::build_cooked_file(content, file));
             ASSERT_TRUE(m_files.write_file("test:/a.wgcooked", file));

@@ -1,0 +1,5 @@
+add_executable(wmoge_exe_asset_tool src/main.cpp)
+set_target_properties(wmoge_exe_asset_tool PROPERTIES OUTPUT_NAME wmoge_asset_tool)
+target_link_libraries(wmoge_exe_asset_tool PRIVATE
+    wmoge::engine wmoge::cooking wmoge::asset_tools wmoge::ddc wmoge::serialization_tools wmoge::reflection
+    wmoge::schema_tools wmoge_compiler)

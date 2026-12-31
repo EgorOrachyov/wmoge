@@ -19,7 +19,22 @@ struct CookedPiece {
 /// Reference that cooked data contains.
 struct CookedDependency {
     id:        array<u8, 16>;
+    /// Hash of the full schema name.
+    type:      u64;
     on_demand: bool;
+}
+
+/// Contents hash of a file, valid while size and time stay the same.
+struct FileHashEntry {
+    path:          string;
+    size:          u64;
+    modified_time: i64;
+    hash:          array<u8, 16>;
+}
+
+/// Contents of the local list of file hashes.
+struct FileHashList {
+    entries: array<FileHashEntry>;
 }
 
 /// Contents of a `.wgcooked` file with an asset.

@@ -26,6 +26,19 @@ namespace wmoge::ddc {
         std::vector<::wmoge::ddc::CookedDependency> dependencies{};
     };
 
+    /// Contents hash of a file, valid while size and time stay the same.
+    struct FileHashEntrySource {
+        std::string                 path{};
+        ::wmoge::u64                size{};
+        ::wmoge::i64                modified_time{};
+        std::array<::wmoge::u8, 16> hash{};
+    };
+
+    /// Contents of the local list of file hashes.
+    struct FileHashListSource {
+        std::vector<::wmoge::ddc::FileHashEntrySource> entries{};
+    };
+
 } // namespace wmoge::ddc
 
 namespace wmoge::schema_tools {
@@ -41,6 +54,12 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::ddc::CookedAssetSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::ddc::FileHashEntrySource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::ddc::FileHashListSource>() noexcept;
 
     namespace generated::ddc::cooked_asset {
 
@@ -125,13 +144,20 @@ namespace wmoge::schema_tools {
                 .name         = "id",
                 .type         = &value_array_u8_16,
                 .offset       = offsetof(::wmoge::ddc::CookedDependency, id),
-                .cooked_field = 0,
+                .cooked_field = 1,
+            },
+            {
+                .name          = "type",
+                .type          = &value_u64,
+                .documentation = " Hash of the full schema name.\n",
+                .offset        = offsetof(::wmoge::ddc::CookedDependency, type),
+                .cooked_field  = 0,
             },
             {
                 .name         = "on_demand",
                 .type         = &value_bool,
                 .offset       = offsetof(::wmoge::ddc::CookedDependency, on_demand),
-                .cooked_field = 1,
+                .cooked_field = 2,
             },
         };
 
@@ -222,6 +248,63 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_i64{
+            .kind = ValueKind::Signed,
+            .name = "i64",
+            .size = sizeof(::wmoge::i64),
+        };
+
+        inline constexpr MemberDescription members_FileHashEntry[] = {
+            {
+                .name         = "path",
+                .type         = &value_string,
+                .offset       = offsetof(::wmoge::ddc::FileHashEntrySource, path),
+                .cooked_field = 2,
+            },
+            {
+                .name         = "size",
+                .type         = &value_u64,
+                .offset       = offsetof(::wmoge::ddc::FileHashEntrySource, size),
+                .cooked_field = 0,
+            },
+            {
+                .name         = "modified_time",
+                .type         = &value_i64,
+                .offset       = offsetof(::wmoge::ddc::FileHashEntrySource, modified_time),
+                .cooked_field = 1,
+            },
+            {
+                .name         = "hash",
+                .type         = &value_array_u8_16,
+                .offset       = offsetof(::wmoge::ddc::FileHashEntrySource, hash),
+                .cooked_field = 3,
+            },
+        };
+
+        inline constexpr ValueDescription value_wmoge_ddc_FileHashEntry{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.ddc.FileHashEntry",
+            .size   = sizeof(::wmoge::ddc::FileHashEntrySource),
+            .target = &description_of<::wmoge::ddc::FileHashEntrySource>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_ddc_FileHashEntry{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.ddc.FileHashEntry>",
+            .size    = sizeof(std::vector<::wmoge::ddc::FileHashEntrySource>),
+            .element = &value_wmoge_ddc_FileHashEntry,
+            .array   = &array_ops<::wmoge::ddc::FileHashEntrySource>,
+        };
+
+        inline constexpr MemberDescription members_FileHashList[] = {
+            {
+                .name         = "entries",
+                .type         = &value_array_wmoge_ddc_FileHashEntry,
+                .offset       = offsetof(::wmoge::ddc::FileHashListSource, entries),
+                .cooked_field = 0,
+            },
+        };
+
         inline constexpr Description descriptions[] = {
             {
                 .name          = "wmoge.ddc.CookedPiece",
@@ -255,6 +338,22 @@ namespace wmoge::schema_tools {
                 .object        = &object_ops<::wmoge::ddc::CookedAssetSource>,
                 .cooked        = &schema::type_of<::wmoge::ddc::CookedAsset>,
             },
+            {
+                .name          = "wmoge.ddc.FileHashEntry",
+                .kind          = "struct",
+                .documentation = " Contents hash of a file, valid while size and time stay the same.\n",
+                .members       = members_FileHashEntry,
+                .object        = &object_ops<::wmoge::ddc::FileHashEntrySource>,
+                .cooked        = &schema::type_of<::wmoge::ddc::FileHashEntry>,
+            },
+            {
+                .name          = "wmoge.ddc.FileHashList",
+                .kind          = "struct",
+                .documentation = " Contents of the local list of file hashes.\n",
+                .members       = members_FileHashList,
+                .object        = &object_ops<::wmoge::ddc::FileHashListSource>,
+                .cooked        = &schema::type_of<::wmoge::ddc::FileHashList>,
+            },
         };
 
     } // namespace generated::ddc::cooked_asset
@@ -277,6 +376,16 @@ namespace wmoge::schema_tools {
     template<>
     inline const Description& description_of<::wmoge::ddc::CookedAssetSource>() noexcept {
         return generated::ddc::cooked_asset::descriptions[3];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::ddc::FileHashEntrySource>() noexcept {
+        return generated::ddc::cooked_asset::descriptions[4];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::ddc::FileHashListSource>() noexcept {
+        return generated::ddc::cooked_asset::descriptions[5];
     }
 
 } // namespace wmoge::schema_tools

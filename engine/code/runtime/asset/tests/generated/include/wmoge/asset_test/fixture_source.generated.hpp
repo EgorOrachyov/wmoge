@@ -40,6 +40,9 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::asset_test::ItemSource>() noexcept;
 
     template<>
+    inline const Description& description_of<::wmoge::asset_test::ItemImport>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::asset_test::NoteSource>() noexcept;
 
     template<>
@@ -133,6 +136,16 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr MemberDescription members_ItemImport[] = {
+            {
+                .name         = "scale",
+                .type         = &value_u32,
+                .initial      = "1",
+                .offset       = offsetof(::wmoge::asset_test::ItemImport, scale),
+                .cooked_field = 0,
+            },
+        };
+
         inline constexpr MemberDescription members_Note[] = {
             {
                 .name         = "text",
@@ -169,6 +182,14 @@ namespace wmoge::schema_tools {
                 .cooked              = &schema::type_of<::wmoge::asset_test::ItemDesc>,
             },
             {
+                .name          = "wmoge.asset_test.ItemImport",
+                .kind          = "struct",
+                .documentation = " Import settings of the test importer.\n",
+                .members       = members_ItemImport,
+                .object        = &object_ops<::wmoge::asset_test::ItemImport>,
+                .cooked        = &schema::type_of<::wmoge::asset_test::ItemImport>,
+            },
+            {
                 .name                = "wmoge.asset_test.Note",
                 .kind                = "asset",
                 .documentation       = " Type that consists of its description.\n",
@@ -195,13 +216,18 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::asset_test::NoteSource>() noexcept {
+    inline const Description& description_of<::wmoge::asset_test::ItemImport>() noexcept {
         return generated::asset_test::fixture::descriptions[1];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::asset_test::UnknownSource>() noexcept {
+    inline const Description& description_of<::wmoge::asset_test::NoteSource>() noexcept {
         return generated::asset_test::fixture::descriptions[2];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::asset_test::UnknownSource>() noexcept {
+        return generated::asset_test::fixture::descriptions[3];
     }
 
 } // namespace wmoge::schema_tools

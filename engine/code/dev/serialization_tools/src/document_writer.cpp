@@ -362,23 +362,53 @@ namespace wmoge::serialization_tools {
         std::string& out_text,
         Diagnostics& diagnostics
     ) {
-        out_text.clear();
-        const usize count = diagnostics.items.size();
         if ((object.type().kind == "asset") != !id.is_null()) {
+            out_text.clear();
             diagnostics.add(0, "id", id ? "only assets have an ID" : "an asset needs an ID");
+            return false;
         }
 
-        OutputNode root;
+        return write_document({.type = object.type().name, .id = id, .data = &object}, format, out_text, diagnostics);
+    }
+
+    bool
+    write_document(const DocumentContent& content, TextFormat format, std::string& out_text, Diagnostics& diagnostics) {
+        out_text.clear();
+        const usize count = diagnostics.items.size();
+        OutputNode  root;
         root.kind = OutputKind::Map;
-        root.children.push_back({OutputKind::Text, "type", std::string(object.type().name), {}});
-        if (id) {
-            root.children.push_back({OutputKind::Plain, "id", format_uuid(id), {}});
+        root.children.push_back({OutputKind::Text, "type", std::string(content.type), {}});
+        if (content.id) {
+            root.children.push_back({OutputKind::Plain, "id", format_uuid(content.id), {}});
         }
 
         root.children.push_back({OutputKind::Literal, "version", std::to_string(DOCUMENT_VERSION), {}});
-        OutputNode& data = root.children.emplace_back();
-        data.key         = "data";
-        DocumentWriter(diagnostics).convert(object, data);
+        if (content.import) {
+            OutputNode section{OutputKind::Map, "import", {}, {}};
+            section.children.push_back({OutputKind::Text, "importer", content.import->importer, {}});
+            section.children.push_back({OutputKind::Text, "source", content.import->source, {}});
+            if (!content.import->part.empty()) {
+                section.children.push_back({OutputKind::Text, "part", content.import->part, {}});
+            }
+
+            if (content.settings) {
+                OutputNode settings;
+                settings.key = "settings";
+                DocumentWriter(diagnostics).convert(*content.settings, settings);
+                if (!settings.children.empty()) {
+                    section.children.push_back(std::move(settings));
+                }
+            }
+
+            root.children.push_back(std::move(section));
+        }
+
+        if (content.data) {
+            OutputNode& data = root.children.emplace_back();
+            data.key         = "data";
+            DocumentWriter(diagnostics).convert(*content.data, data);
+        }
+
         if (diagnostics.items.size() != count) {
             return false;
         }

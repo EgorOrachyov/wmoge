@@ -179,6 +179,36 @@ namespace wmoge::asset_test {
         BoundedPool<Item> m_items;
     };
 
+    /** @brief Collects cooked files for a package. */
+    class PackageWriter {
+    public:
+        void add(std::string path) { m_paths.push_back(std::move(path)); }
+        void add_name(std::string name, AssetId id) { m_names.push_back({std::move(name), id}); }
+
+        [[nodiscard]] bool write(
+            io::FileSystem&                   files,
+            StringView                        folder,
+            StringView                        name,
+            serialization_tools::Diagnostics& diagnostics
+        ) {
+            std::vector<ddc::CookedEntry> entries;
+            for (const std::string& path : m_paths) {
+                ddc::CookedEntry& entry = entries.emplace_back();
+                entry.path              = path;
+                if (!entry.table.read(files, path)) {
+                    diagnostics.add(0, {}, "cannot read " + path);
+                    entries.pop_back();
+                }
+            }
+
+            return cooking::write_package(files, entries, m_names, folder, name, diagnostics);
+        }
+
+    private:
+        std::vector<std::string>     m_paths;
+        std::vector<ddc::PublicName> m_names;
+    };
+
     /** @brief Provides a folder with one package and an asset system that reads it. */
     class AssetTest : public ::testing::Test {
     protected:
@@ -224,7 +254,7 @@ namespace wmoge::asset_test {
             ASSERT_TRUE(serialization_tools::cook_object(view, {}, content.description, diagnostics))
                 << diagnostics.to_string();
             for (const reflection::AssetRef& reference : reflection::collect_asset_refs(view)) {
-                content.dependencies.push_back({AssetId(reference.id), reference.on_demand});
+                content.dependencies.push_back({AssetId(reference.id), reference.type, reference.on_demand});
             }
 
             add_content(id, content);
@@ -328,7 +358,7 @@ namespace wmoge::asset_test {
         schema::TypeRegistry             m_types{m_type_storage};
         LoaderRegistry                   m_loaders;
         std::unique_ptr<ItemLoader>      m_items = std::make_unique<ItemLoader>(m_allocator);
-        cooking::PackageWriter           m_writer;
+        PackageWriter                    m_writer;
         std::unique_ptr<PackageSource>   m_source;
         std::unique_ptr<AssetSystem>     m_system;
     };

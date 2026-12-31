@@ -43,7 +43,7 @@ add_subdirectory(engine/code/runtime/rdg)
 add_subdirectory(engine/code/runtime/app)
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT WG_HOST_TOOLS_DIR)
     wmoge_allow_dependencies(reflection core schema schema_tools)
-    wmoge_allow_dependencies(serialization_tools core schema reflection)
+    wmoge_allow_dependencies(serialization_tools core schema serialization reflection)
     add_subdirectory(engine/code/dev/yaml)
     add_subdirectory(engine/code/dev/reflection)
     add_subdirectory(engine/code/dev/serialization_tools)
@@ -63,10 +63,16 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
         wmoge_shader_tools_tests)
     wmoge_allow_dependencies(ddc asset compression core io schema schema_tools serialization serialization_tools
         reflection)
-    wmoge_allow_dependencies(cooking asset core ddc io reflection schema serialization serialization_tools)
+    wmoge_allow_dependencies(asset_tools asset core io reflection schema schema_tools serialization
+        serialization_tools)
+    wmoge_allow_dependencies(cooking asset asset_tools compression core ddc io jobs reflection schema schema_tools
+        serialization serialization_tools)
+    add_subdirectory(engine/code/dev/asset_tools)
     add_subdirectory(engine/code/dev/ddc)
     add_subdirectory(engine/code/dev/cooking)
-    _wmoge_exclude_from_shipping(wmoge_module_ddc wmoge_module_cooking)
+    add_subdirectory(tools/asset_tool)
+    _wmoge_exclude_from_shipping(wmoge_module_asset_tools wmoge_module_ddc wmoge_module_cooking
+        wmoge_exe_asset_tool)
 endif()
 wmoge_resolve_modules()
 

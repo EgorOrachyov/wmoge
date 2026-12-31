@@ -12,6 +12,7 @@
 #include <wmoge/serialization_tools/diagnostics.hpp>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace wmoge::yaml {
@@ -24,6 +25,13 @@ namespace wmoge::serialization_tools {
 
     /** @brief Version of the editable file format. */
     inline constexpr u32 DOCUMENT_VERSION = 1;
+
+    /** @brief Origin of an imported asset. */
+    struct ImportInfo {
+        std::string importer{};
+        std::string source{}; ///< Path relative to the content root.
+        std::string part{};   ///< Object inside the source. Empty if the source has only one.
+    };
 
     /** @brief Parsed YAML or JSON file with one editable object. */
     class Document {
@@ -46,22 +54,56 @@ namespace wmoge::serialization_tools {
         /** @brief Return the ID of an asset, or null for plain structs. */
         [[nodiscard]] Uuid id() const noexcept { return m_id; }
 
+        /** @brief Return the origin of an imported asset, or null for others. */
+        [[nodiscard]] const ImportInfo* import_info() const noexcept { return m_import ? &*m_import : nullptr; }
+
+        /** @brief Return whether the file has fields edited in the engine. */
+        [[nodiscard]] bool has_data() const noexcept;
+
         /**
          * @brief Reset an object to its defaults, read all fields of the file and validate the result.
          * Continues after problems and keeps the default of each invalid field. Return false if there was any problem.
          */
         bool read(reflection::ObjectView object, Diagnostics& diagnostics) const;
 
+        /** @brief Read the import settings like `read` does for the object. */
+        bool read_import_settings(reflection::ObjectView settings, Diagnostics& diagnostics) const;
+
+    private:
+        void parse_import(const yaml::Node& node, Diagnostics& diagnostics);
+
     private:
         std::unique_ptr<yaml::Node> m_root;
         std::string                 m_type;
         Uuid                        m_id;
+        std::optional<ImportInfo>   m_import;
     };
+
+    /** @brief Read a file that has only the fields of an object, without a header. */
+    [[nodiscard]] bool read_plain_document(
+        const std::string&     file,
+        const std::string&     text,
+        reflection::ObjectView object,
+        Diagnostics&           diagnostics
+    );
 
     enum class TextFormat : u8 {
         Yaml,
         Json,
     };
+
+    /** @brief Sections of a file to write. */
+    struct DocumentContent {
+        StringView                    type;
+        Uuid                          id{}; ///< Null for plain structs.
+        const ImportInfo*             import   = nullptr;
+        const reflection::ObjectView* settings = nullptr; ///< Import settings, if the importer has any.
+        const reflection::ObjectView* data     = nullptr; ///< Omitted for assets without edited fields.
+    };
+
+    /** @brief Write a file with the given sections. */
+    [[nodiscard]] bool
+    write_document(const DocumentContent& content, TextFormat format, std::string& out_text, Diagnostics& diagnostics);
 
     /**
      * @brief Write the fields that differ from their defaults in schema order.

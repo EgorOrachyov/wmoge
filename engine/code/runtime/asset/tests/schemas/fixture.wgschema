@@ -20,3 +20,8 @@ asset Note {
 asset Unknown {
     value: u32;
 }
+
+/// Import settings of the test importer.
+struct ItemImport {
+    scale: u32 = 1;
+}

@@ -46,15 +46,19 @@ namespace wmoge::ddc {
 
     /// Reference that cooked data contains.
     struct CookedDependency {
+        /// Hash of the full schema name.
+        ::wmoge::u64                type{};
         std::array<::wmoge::u8, 16> id{};
         bool                        on_demand{};
+        ::wmoge::byte               _padding[7]{};
     };
 
-    static_assert(sizeof(CookedDependency) == 17);
-    static_assert(alignof(CookedDependency) == 1);
+    static_assert(sizeof(CookedDependency) == 32);
+    static_assert(alignof(CookedDependency) == 8);
     static_assert(std::is_trivially_copyable_v<CookedDependency>);
-    static_assert(offsetof(CookedDependency, id) == 0);
-    static_assert(offsetof(CookedDependency, on_demand) == 16);
+    static_assert(offsetof(CookedDependency, type) == 0);
+    static_assert(offsetof(CookedDependency, id) == 8);
+    static_assert(offsetof(CookedDependency, on_demand) == 24);
 
     /// Contents of a `.wgcooked` file with an asset.
     struct CookedAsset {
@@ -77,6 +81,32 @@ namespace wmoge::ddc {
     static_assert(offsetof(CookedAsset, dependencies) == 24);
     static_assert(offsetof(CookedAsset, id) == 32);
 
+    /// Contents hash of a file, valid while size and time stay the same.
+    struct FileHashEntry {
+        ::wmoge::u64                  size{};
+        ::wmoge::i64                  modified_time{};
+        ::wmoge::schema::CookedString path{};
+        std::array<::wmoge::u8, 16>   hash{};
+    };
+
+    static_assert(sizeof(FileHashEntry) == 40);
+    static_assert(alignof(FileHashEntry) == 8);
+    static_assert(std::is_trivially_copyable_v<FileHashEntry>);
+    static_assert(offsetof(FileHashEntry, size) == 0);
+    static_assert(offsetof(FileHashEntry, modified_time) == 8);
+    static_assert(offsetof(FileHashEntry, path) == 16);
+    static_assert(offsetof(FileHashEntry, hash) == 24);
+
+    /// Contents of the local list of file hashes.
+    struct FileHashList {
+        ::wmoge::schema::CookedArray<::wmoge::ddc::FileHashEntry> entries{};
+    };
+
+    static_assert(sizeof(FileHashList) == 8);
+    static_assert(alignof(FileHashList) == 4);
+    static_assert(std::is_trivially_copyable_v<FileHashList>);
+    static_assert(offsetof(FileHashList, entries) == 0);
+
 } // namespace wmoge::ddc
 
 namespace wmoge::schema {
@@ -85,9 +115,11 @@ namespace wmoge::schema {
 
         extern const Field fields_CookedPiece[2];
         extern const Field fields_CookedBlock[4];
-        extern const Field fields_CookedDependency[2];
+        extern const Field fields_CookedDependency[3];
         extern const Field fields_CookedAsset[5];
-        extern const Type  types[4];
+        extern const Field fields_FileHashEntry[4];
+        extern const Field fields_FileHashList[1];
+        extern const Type  types[6];
 
     } // namespace generated::ddc::cooked_asset
 
@@ -102,6 +134,12 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::ddc::CookedAsset>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::ddc::FileHashEntry>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::ddc::FileHashList>() noexcept;
 
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_ddc(TypeRegistry& registry) noexcept;
 

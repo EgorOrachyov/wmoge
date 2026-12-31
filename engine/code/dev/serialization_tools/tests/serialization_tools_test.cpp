@@ -330,7 +330,14 @@ test.yaml:4: error: mode: a value is required
             EXPECT_NE(parse("type: fixture.Document\nversion: 1\n").find("needs an ID"), std::string::npos);
             EXPECT_NE(parse("type: fixture.Document\nversion: 1\nid: 5\n").find("valid UUID"), std::string::npos);
             EXPECT_NE(parse(id + "type: fixture.Document\nversion: 1\nx: 1\n").find("unknown sec"), std::string::npos);
-            EXPECT_EQ(parse(id + "type: fixture.Document\nversion: 1\nimport: { source: a }\n"), "");
+            EXPECT_EQ(parse(id + "type: fixture.Document\nversion: 1\nimport: { importer: a, source: b }\n"), "");
+            EXPECT_EQ(
+                parse(id + "type: fixture.Document\nversion: 1\nimport: { source: [], other: 1 }\n"),
+                "test:4: error: import.source: expected a text\n"
+                "test:4: error: import.other: unknown field\n"
+                "test:4: error: import.importer: a value is required\n"
+                "test:4: error: import.source: a value is required\n"
+            );
         }
 
         TEST(DocumentTest, ReadsCompactJson) {

@@ -28,17 +28,19 @@ namespace wmoge::schema {
         };
 
         extern constexpr Field fields_CookedDependency[] = {
+            // type: u64
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
             // id: array<u8, 16>
             {
                 .kind      = Kind::Fixed,
-                .offset    = 0,
+                .offset    = 8,
                 .size      = 16,
                 .alignment = 1,
                 .count     = 16,
                 .children  = element_CookedDependency_id,
             },
             // on_demand: bool
-            {.kind = Kind::Value, .offset = 16, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 24, .size = 1, .alignment = 1},
         };
 
         constexpr Field element_CookedAsset_type[] = {
@@ -71,8 +73,8 @@ namespace wmoge::schema {
             {
                 .kind      = Kind::Record,
                 .offset    = 0,
-                .size      = 17,
-                .alignment = 1,
+                .size      = 32,
+                .alignment = 8,
                 .target    = StringId::from_string("wmoge.ddc.CookedDependency"),
                 .children  = fields_CookedDependency,
             },
@@ -108,6 +110,48 @@ namespace wmoge::schema {
             },
         };
 
+        constexpr Field element_FileHashEntry_path[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_FileHashEntry_hash[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        extern constexpr Field fields_FileHashEntry[] = {
+            // size: u64
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
+            // modified_time: i64
+            {.kind = Kind::Value, .offset = 8, .size = 8, .alignment = 8},
+            // path: string
+            {.kind = Kind::Array, .offset = 16, .size = 8, .alignment = 4, .children = element_FileHashEntry_path},
+            // hash: array<u8, 16>
+            {
+                .kind      = Kind::Fixed,
+                .offset    = 24,
+                .size      = 16,
+                .alignment = 1,
+                .count     = 16,
+                .children  = element_FileHashEntry_hash,
+            },
+        };
+
+        constexpr Field element_FileHashList_entries[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 40,
+                .alignment = 8,
+                .target    = StringId::from_string("wmoge.ddc.FileHashEntry"),
+                .children  = fields_FileHashEntry,
+            },
+        };
+
+        extern constexpr Field fields_FileHashList[] = {
+            // entries: array<wmoge.ddc.FileHashEntry>
+            {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_FileHashList_entries},
+        };
+
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.ddc.CookedPiece"),
@@ -125,17 +169,31 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.ddc.CookedDependency"),
-                .layout    = 0x8ddeccfcf1f6b6d7,
-                .size      = 17,
-                .alignment = 1,
+                .layout    = 0x165c9b3c50ff54,
+                .size      = 32,
+                .alignment = 8,
                 .fields    = fields_CookedDependency,
             },
             {
                 .id        = StringId::from_string("wmoge.ddc.CookedAsset"),
-                .layout    = 0x6f1772422556cdfa,
+                .layout    = 0x1087378662986511,
                 .size      = 48,
                 .alignment = 4,
                 .fields    = fields_CookedAsset,
+            },
+            {
+                .id        = StringId::from_string("wmoge.ddc.FileHashEntry"),
+                .layout    = 0xc9c705ac5cab57a2,
+                .size      = 40,
+                .alignment = 8,
+                .fields    = fields_FileHashEntry,
+            },
+            {
+                .id        = StringId::from_string("wmoge.ddc.FileHashList"),
+                .layout    = 0x54a87c38f5ab78c1,
+                .size      = 8,
+                .alignment = 4,
+                .fields    = fields_FileHashList,
             },
         };
 
@@ -159,6 +217,16 @@ namespace wmoge::schema {
     template<>
     const Type& type_of<::wmoge::ddc::CookedAsset>() noexcept {
         return generated::ddc::cooked_asset::types[3];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::ddc::FileHashEntry>() noexcept {
+        return generated::ddc::cooked_asset::types[4];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::ddc::FileHashList>() noexcept {
+        return generated::ddc::cooked_asset::types[5];
     }
 
 } // namespace wmoge::schema

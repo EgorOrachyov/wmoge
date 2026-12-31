@@ -1,0 +1,26 @@
+namespace wmoge.asset_tools;
+
+/// Asset used by another one.
+struct IndexReference {
+    id: array<u8, 16>;
+}
+
+/// Asset file found by the last scan.
+struct IndexEntry {
+    id:              array<u8, 16>;
+    type:            string;
+    path:            string;
+    size:            u64;
+    modified_time:   i64;
+    /// Origin of an imported asset.
+    importer:        string;
+    source:          string;
+    part:            string;
+    /// Referenced assets, including those used only by the editor.
+    references:      array<IndexReference>;
+}
+
+/// Contents of the local index.
+struct IndexFile {
+    entries: array<IndexEntry>;
+}

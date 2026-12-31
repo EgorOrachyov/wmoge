@@ -1,11 +1,13 @@
 wmoge_add_module(
     NAME serialization_tools DOMAIN dev
     PUBLIC_HEADERS
+        include/wmoge/serialization_tools/block_file.hpp
         include/wmoge/serialization_tools/cooking.hpp
         include/wmoge/serialization_tools/diagnostics.hpp
         include/wmoge/serialization_tools/document.hpp
         include/wmoge/serialization_tools/validation.hpp
     PRIVATE_SOURCES
+        src/block_file.cpp
         src/cooking.cpp
         src/diagnostics.cpp
         src/document_reader.cpp
@@ -14,7 +16,7 @@ wmoge_add_module(
         src/scalar_internal.hpp
         src/validation.cpp
     PUBLIC_DEPS core reflection
-    PRIVATE_DEPS schema
+    PRIVATE_DEPS schema serialization
     PRIVATE_EXTERNAL_DEPS yaml
 )
 
