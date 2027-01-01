@@ -120,7 +120,7 @@ component PlayerInput {
 ```
 
 - **Input is data on the entity of the player.** Logic does not know whether it comes from a device, a test or later the network.
-- Only one world receives input, such as the game but not a preview. In all others, every action is at rest.
+- Only one world receives input, such as the game but not a preview. In all others, every action is at rest. When the input moves to another world, the program calls `clear_input` for the old one.
 - Tests fill `WorldInput` without any device. Systems never use the `InputSystem` itself.
 - Systems send a message to let the gamepad [vibrate](input.md#vibration).
 - Presses while the world is paused are dropped, so nobody jumps when the game continues.
