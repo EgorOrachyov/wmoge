@@ -95,6 +95,7 @@ namespace wmoge::asset::detail {
         u32               previous          = NO_ASSET;
         Handle<AssetLoad> load;
         Status            failure;
+        u64               release_update = 0; ///< Number of the last update before the release.
         u32               loaded_level   = 0;
         u32               wanted_level   = 0;
         AssetState        state          = AssetState::Unloaded;
@@ -210,6 +211,7 @@ namespace wmoge::asset::detail {
         void check_budget() noexcept;
         void trim_excess(u32 asset) noexcept;
         [[nodiscard]] bool make_room_in(const AssetLoader& loader) noexcept;
+        [[nodiscard]] bool can_unload(u32 asset) const noexcept;
         void retry_blocked_levels() noexcept;
         void update_memory_size(AssetRecord& record) noexcept;
 
@@ -251,6 +253,7 @@ namespace wmoge::asset::detail {
         u64                                    m_expected_size  = 0; ///< Parts of levels that are being loaded.
         u32                                    m_loaded_count   = 0;
         bool                                   m_is_over_budget = false;
+        u64                                    m_update_count   = 0;
         bool                                   m_has_new_room   = false; ///< Blocked levels may fit now.
     };
 

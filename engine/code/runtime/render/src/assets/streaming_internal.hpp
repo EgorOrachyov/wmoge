@@ -24,16 +24,19 @@ namespace wmoge::render::detail {
         explicit Streaming(RenderSystemState& system) noexcept
             : m_system(system) {}
 
-        /** @brief Check a part of the instances. After a full round, state the wishes of all assets. */
-        void update(asset::AssetSystem& assets, const SceneState& scene, const StreamingView& view) noexcept;
+        /** @brief Check a part of the instances. A full round takes several frames. */
+        void update(const SceneState& scene, const StreamingView& view) noexcept;
+
+        /** @brief State the wishes of all assets after a full round. */
+        void apply(asset::AssetSystem& assets) noexcept;
 
     private:
         void check_instance(const SceneState& scene, u32 index, const StreamingView& view) noexcept;
-        void apply(asset::AssetSystem& assets) noexcept;
 
     private:
         RenderSystemState& m_system;
         u32                m_next_instance = 0;
+        bool               m_is_complete   = false; ///< A round has ended, and its wishes were not stated yet.
     };
 
 } // namespace wmoge::render::detail

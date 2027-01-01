@@ -348,7 +348,7 @@ namespace wmoge::ecs {
         return count;
     }
 
-    void WorldRun::execute(u32 node, u32 batch, ScratchAllocator& scratch) noexcept {
+    void WorldRun::execute(u32 node, u32 batch, ScratchAllocator& scratch, u32 worker_index) noexcept {
         detail::WorldState&       state      = m_world.get_state();
         const u32                 index      = state.definition.get_first_node(m_list) + node;
         const detail::NodeRecord& record     = state.definition.get_nodes()[index];
@@ -367,7 +367,7 @@ namespace wmoge::ecs {
             .version    = node_state.version,
             .last_run   = node_state.last_run,
         };
-        Context context(m_step, m_world, node_state.commands[batch], scratch);
+        Context context(m_step, m_world, node_state.commands[batch], scratch, worker_index);
         record.system->invoke(record.system->function, context, system_batch);
 
         const Span<const TypeIndex> types = state.definition.get_types(record);

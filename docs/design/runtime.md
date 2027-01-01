@@ -50,7 +50,7 @@ WG_TRY(m_runtime.execute_frame(time.elapsed));
 
 ```mermaid
 flowchart LR
-    Begin[begin_frame] --> Worlds[update_worlds] --> Assets[update_assets]
+    Begin[begin_frame] --> Swap[render_begin] --> Worlds[update_worlds] --> Assets[update_assets]
     Assets --> Logic[simulate_logic] --> Ticks[simulate_ticks] --> Frame[simulate_frame] --> End[end_frame]
     Assets --> Apply[render_apply] --> Prepare[render_prepare] --> Build[render_build] --> Record[render_record] --> Submit[render_submit] --> End
 ```
@@ -59,7 +59,8 @@ If each branch takes 10 ms, the frame takes about 10 ms instead of 20, provided 
 
 | Job | Type | Work |
 | --- | --- | --- |
-| `begin_frame` | Main thread | Reset frame scratch, swap [packets](#shared-data), update the [debug UI](debug-ui.md#frame), calculate the steps of each world |
+| `begin_frame` | Main thread | Reset frame scratch, update the [debug UI](debug-ui.md#frame), calculate the steps of each world |
+| `render_begin` | Main thread | Swap [packets](#shared-data), let [streaming](render-lod.md#streaming) request assets. Separate because `runtime` does not know `render` |
 | `update_worlds` | Main thread | [`WorldManager::update`](world.md#worlds): add and remove regions |
 | `update_assets` | Main thread | [`AssetSystem::update`](asset.md#loading): publish and release assets |
 | `simulate_logic`, `simulate_ticks`, `simulate_frame` | Subgraph | Run the [lists](#system-lists) of all active worlds |
@@ -80,7 +81,7 @@ The branches run at the same time and must not share data that changes.
 
 | Data | Rule |
 | --- | --- |
-| Frame packet | Two per render scene. Simulation fills one while rendering reads the other. `begin_frame` swaps them |
+| Frame packet | Two per render scene. Simulation fills one while rendering reads the other. `render_begin` swaps them |
 | Memory of a packet | Two frame scratch arenas take turns, so data lives until the end of the next frame |
 | Components and world data | Rendering never reads them. Everything it needs, including cameras and [debug draw](debug-draw.md#into-the-frame-packet), is in the packet |
 | [Live settings and tweakables](debug-ui.md#values-that-can-change) | Change only in `begin_frame` or between frames. Background tasks use copies |
@@ -90,6 +91,18 @@ The branches run at the same time and must not share data that changes.
 | Results of rendering, such as VFX events | Published by `begin_frame`, so systems see them in a later frame |
 
 A world is destroyed between frames. Its render scene goes with it, and the waiting packet is discarded.
+
+### Window
+
+`render::FrameRenderer` owns the rendering jobs for one window. The application calls it around the graph:
+
+```cpp
+WG_TRY(renderer.begin_frame(width, height)); // Waits for the GPU and takes an image of the window
+WG_TRY(runtime.execute_frame(real_time));
+WG_TRY(renderer.end_frame());                // Returns the first error of the jobs
+```
+
+A size of zero stands for a minimized window. Packets are then still applied, so no change is lost, but nothing is drawn. `runtime/frame.yaml` contains both branches, `runtime/frame_headless.yaml` only simulation.
 
 ### Delay
 

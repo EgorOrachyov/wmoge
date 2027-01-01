@@ -28,6 +28,9 @@ namespace wmoge::scene_tools {
             return add(schema_tools::description_of<Source>(), diagnostics);
         }
 
+        /** @brief Register the components of `simulation`. Those of `world` follow from the nodes. */
+        [[nodiscard]] bool add_engine_components(serialization_tools::Diagnostics& diagnostics);
+
         /** @brief Return the component with a full schema name, or null. */
         [[nodiscard]] const schema_tools::Description* find(StringView name) const noexcept;
 

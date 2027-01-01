@@ -1,0 +1,7 @@
+type: wmoge.render.MaterialInstance
+id: 5eafcbba-5ae9-41bd-a48b-4a3af5729258
+version: 1
+data:
+  parent: d7bb53fb-e894-4bd2-a2ee-1d44acbb1c91
+  parameters:
+    - { name: color, value: [0.55, 0.35, 0.18] }

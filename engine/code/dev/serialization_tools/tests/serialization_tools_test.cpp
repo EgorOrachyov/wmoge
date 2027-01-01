@@ -247,7 +247,7 @@ namespace wmoge::serialization_tools {
   owner: nobody
   old: 1
   big: -1
-  pair: []
+  pair: [a, b, c]
   placement: { translation: [1, 2, 3], shear: 1 }
   flags: [yes]
   amount: 1
@@ -262,7 +262,7 @@ test.yaml:15: error: position: expected a list of 3 numbers
 test.yaml:16: error: owner: 'nobody' is not a valid entity
 test.yaml:17: error: old: unknown field of fixture.Document
 test.yaml:18: error: big: '-1' is not a valid u64
-test.yaml:19: error: pair: expected 2 elements
+test.yaml:19: error: pair: expected at most 2 elements
 test.yaml:20: error: placement.shear: unknown field of Transform
 test.yaml:21: error: flags[0]: 'yes' is not a valid bool
 test.yaml:22: error: count: the field is set twice by its current and previous name

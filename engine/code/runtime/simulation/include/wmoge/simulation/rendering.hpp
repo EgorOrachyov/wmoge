@@ -1,0 +1,51 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/string_view.hpp>
+#include <wmoge/core/types.hpp>
+#include <wmoge/ecs/entity.hpp>
+#include <wmoge/render/render_types.hpp>
+
+namespace wmoge::simulation {
+
+    /**
+     * @brief World data with the scene that shows the world.
+     *
+     * Set it before the first frame, otherwise existing objects do not appear. Without a scene, nothing is collected.
+     */
+    struct WorldScene {
+        static constexpr StringView NAME = "wmoge.simulation.WorldScene";
+
+        render::RenderScene* scene = nullptr;
+    };
+
+    /** @brief World data that selects the camera to draw. */
+    struct ActiveCamera {
+        static constexpr StringView NAME = "wmoge.simulation.ActiveCamera";
+
+        ecs::Entity entity;         ///< Has the component Camera.
+        bool        is_cut = false; ///< Set it after the camera jumped. Changing the entity has the same effect.
+    };
+
+    /** @brief World data with light and look where nothing else is set. */
+    struct WorldLook {
+        static constexpr StringView NAME = "wmoge.simulation.WorldLook";
+
+        render::Environment         environment;
+        render::PostProcessSettings post_process;
+    };
+
+    /** @brief Object in the render scene, a companion of MeshRenderer. */
+    struct RenderInstance {
+        static constexpr StringView NAME = "wmoge.simulation.RenderInstance";
+
+        render::InstanceHandle handle;     ///< Null if nothing is drawn.
+        u64                    assets = 0; ///< Hash of the mesh and the materials in use.
+    };
+
+} // namespace wmoge::simulation

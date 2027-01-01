@@ -34,8 +34,8 @@ namespace wmoge::ecs {
         /** @brief Find the entities, group the messages and return the number of batches. Zero completes the system. */
         [[nodiscard]] WG_ENGINE_API u32 prepare(u32 node) noexcept;
 
-        /** @brief Run one batch. The scratch memory is not reset. */
-        WG_ENGINE_API void execute(u32 node, u32 batch, ScratchAllocator& scratch) noexcept;
+        /** @brief Run one batch. The scratch memory is not reset. Systems read the worker index from Context. */
+        WG_ENGINE_API void execute(u32 node, u32 batch, ScratchAllocator& scratch, u32 worker_index = 0) noexcept;
 
         /** @brief Apply all recorded commands. */
         WG_ENGINE_API void sync() noexcept;

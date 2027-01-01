@@ -137,7 +137,42 @@ namespace wmoge::render {
         m_memory.reset(m_memory.get_storage());
         m_sun.reset();
         m_environment.reset();
+        m_view.reset();
+#if WG_ENABLE_NON_RETAIL
+        m_debug_lines  = {};
+        m_debug_shapes = {};
+        m_debug_texts  = {};
+#endif
         m_is_applied = false;
     }
+
+#if WG_ENABLE_NON_RETAIL
+    template<typename T>
+    Span<const T> FramePacket::copy(Span<const T> items) noexcept {
+        if (items.empty()) {
+            return {};
+        }
+
+        void* const memory = m_memory.try_allocate(items.size_bytes(), alignof(T));
+        if (memory == nullptr) {
+            WG_LOG_ERROR(LOG_RENDER, "No space for debug shapes. Raise render.packet_memory_mb");
+            return {};
+        }
+
+        T* const copies = static_cast<T*>(memory);
+        std::uninitialized_copy(items.begin(), items.end(), copies);
+        return {copies, items.size()};
+    }
+
+    void FramePacket::set_debug_shapes(
+        Span<const debug_draw::DebugLine>  lines,
+        Span<const debug_draw::DebugShape> shapes,
+        Span<const debug_draw::DebugText>  texts
+    ) noexcept {
+        m_debug_lines  = copy(lines);
+        m_debug_shapes = copy(shapes);
+        m_debug_texts  = copy(texts);
+    }
+#endif
 
 } // namespace wmoge::render

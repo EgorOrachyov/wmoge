@@ -15,6 +15,7 @@ namespace wmoge::ecs {
 namespace wmoge::simulation::detail {
 
     void register_lifetimes(ecs::Registry& registry) noexcept;
+    void register_rendering(ecs::Registry& registry) noexcept;
     void register_transforms(ecs::Registry& registry) noexcept;
 
 } // namespace wmoge::simulation::detail

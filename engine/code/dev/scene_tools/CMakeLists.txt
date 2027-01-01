@@ -19,6 +19,7 @@ wmoge_add_module(
         src/scene_processor_internal.hpp
         src/scene_types.cpp
     PUBLIC_DEPS asset asset_tools cooking core math reflection schema schema_tools serialization_tools world
+    PRIVATE_DEPS simulation
     PRIVATE_EXTERNAL_DEPS yaml
     SCHEMAS schemas/scene_file.wgschema
 )

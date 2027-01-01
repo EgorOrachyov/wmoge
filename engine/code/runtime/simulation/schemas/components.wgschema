@@ -1,5 +1,8 @@
 namespace wmoge.simulation;
 
+import <render/material.wgschema>;
+import <render/mesh.wgschema>;
+
 /// Destroys the entity after some time.
 component Lifetime {
     /// Seconds.
@@ -13,4 +16,39 @@ component DrawTransform {
     value:    Transform;
     /// Whether the previous placement is valid. New and teleported objects start without one.
     is_continuous: bool;
+}
+
+/// View along the negative z axis of the entity. Only the active one of a world is drawn.
+component Camera {
+    vertical_fov:  f32 = 1.0 [unit("rad"), range(0.01, 3.1)];
+    /// Nothing closer is visible. There is no largest distance.
+    near_distance: f32 = 0.05 [unit("m"), range(0.001, 10)];
+}
+
+/// Object made of a mesh.
+component MeshRenderer {
+    mesh:           ref<wmoge.render.Mesh>;
+    /// One per slot of the mesh.
+    materials:      array<ref<wmoge.render.MaterialInstance>, 8>;
+    visible:        bool = true;
+    cast_shadows:   bool = true;
+    receive_decals: bool = true;
+}
+
+enum LightType : u8 { Directional, Point, Spot }
+
+/// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
+component Light {
+    type:          LightType = Point;
+    /// Black without a value, so always state it.
+    color:         Color;
+    /// Lux for directional lights, lumens for others.
+    intensity:     f32 = 1000 [min(0)];
+    range:         f32 = 10 [unit("m"), min(0.01)];
+    /// Angles between the axis and the borders of a spot light. Full strength inside, nothing outside.
+    inner_angle:   f32 = 0.4 [unit("rad"), range(0, 1.5)];
+    outer_angle:   f32 = 0.6 [unit("rad"), range(0.01, 1.5)];
+    /// Larger sources have larger highlights.
+    source_radius: f32 = 0.02 [unit("m"), min(0)];
+    cast_shadows:  bool = false;
 }

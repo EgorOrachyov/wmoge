@@ -9,3 +9,4 @@ tick:
   - group: wmoge.begin_tick
 frame:
   - group: wmoge.interpolation
+  - group: wmoge.render_collect

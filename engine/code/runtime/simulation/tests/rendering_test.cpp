@@ -1,0 +1,496 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include <wmoge/asset/asset_system.hpp>
+#include <wmoge/asset/loader_registry.hpp>
+#include <wmoge/core/log.hpp>
+#include <wmoge/core/memory/allocation_tracker.hpp>
+#include <wmoge/core/memory/page_allocator.hpp>
+#include <wmoge/core/memory/system_allocator.hpp>
+#include <wmoge/debug_draw/debug_draw.hpp>
+#include <wmoge/di/core_services.hpp>
+#include <wmoge/di/service_container.hpp>
+#include <wmoge/di/service_lifecycle.hpp>
+#include <wmoge/di/service_registry.hpp>
+#include <wmoge/ecs/world_definition.hpp>
+#include <wmoge/ecs/world_run.hpp>
+#include <wmoge/io/async_io.hpp>
+#include <wmoge/io/file_system.hpp>
+#include <wmoge/jobs/job_graph.hpp>
+#include <wmoge/jobs/job_registry.hpp>
+#include <wmoge/jobs/job_system.hpp>
+#include <wmoge/render/frame_renderer.hpp>
+#include <wmoge/render/render_scene.hpp>
+#include <wmoge/render/render_services.hpp>
+#include <wmoge/render/render_system.hpp>
+#include <wmoge/rhi/device.hpp>
+#include <wmoge/rhi/null_device.hpp>
+#include <wmoge/rhi/rhi_services.hpp>
+#include <wmoge/rhi/uploader.hpp>
+#include <wmoge/simulation/components.generated.hpp>
+#include <wmoge/simulation/rendering.hpp>
+#include <wmoge/simulation/simulation_systems.hpp>
+#include <wmoge/world/scene_data.generated.hpp>
+#include <wmoge/world/world_clock.hpp>
+#include <wmoge/world/world_systems.hpp>
+
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <string>
+
+namespace wmoge::simulation {
+
+    namespace {
+
+        using ecs::Entity;
+
+        class MemorySink final : public LogSink {
+        public:
+            void write(const LogMessage& message) noexcept override {
+                text.append(message.text.data(), message.text.size());
+                text += '\n';
+            }
+
+            std::string text;
+        };
+
+        /** @brief Runs the group `wmoge.render_collect` and the rendering jobs on a device without a GPU. */
+        class RenderingTest : public ::testing::Test {
+        protected:
+            void SetUp() override {
+                m_sequence = memory::get_allocation_sequence();
+                ASSERT_TRUE(log::initialize({m_allocator, m_sink}));
+                m_objects = std::make_unique<Objects>(m_allocator);
+                create_services();
+                create_world();
+            }
+
+            void TearDown() override {
+                m_world.reset();
+                m_objects.reset();
+                log::shutdown();
+                EXPECT_EQ(memory::report_leaks_since(m_sequence), 0u);
+            }
+
+            void create_services() {
+                Objects& objects = *m_objects;
+                ASSERT_TRUE(objects.jobs.initialize({.frame_worker_count = 3}));
+                ASSERT_TRUE(objects.frame_jobs.initialize());
+                ASSERT_TRUE(objects.services.initialize({}));
+                objects.services.bind<Allocator>().to_instance(m_allocator);
+                rhi::NullDeviceDesc device;
+                device.device.needs_presentation = true;
+                rhi::register_null_device(objects.services, device);
+                rhi::register_uploader(objects.services, {.staging_size = 8 * 1024 * 1024});
+                render::RenderSystemDesc render;
+                render.settings.max_instances       = 1024;
+                render.settings.geometry_memory_mb  = 1;
+                render.settings.upload_mb_per_frame = 1;
+                render.settings.packet_memory_mb    = 1;
+                render::register_services(objects.services, render);
+                objects.services.require<rhi::Device>();
+                objects.services.require<rhi::Uploader>();
+                objects.services.require<render::RenderSystem>();
+                ASSERT_TRUE(objects.container.construct(objects.services));
+                ASSERT_TRUE(objects.lifecycle.initialize(objects.services, objects.container));
+                objects.device = &objects.container.get<rhi::Device>();
+                m_system       = &objects.container.get<render::RenderSystem>();
+                m_renderer     = &objects.renderer.emplace(
+                    m_allocator,
+                    *objects.device,
+                    objects.container.get<rhi::Uploader>(),
+                    *m_system,
+                    objects.assets,
+                    objects.frame_jobs
+                );
+                ASSERT_TRUE(m_renderer->initialize({}));
+                const auto simulate = [](jobs::JobContext&, void* data) noexcept {
+                    static_cast<RenderingTest*>(data)->simulate();
+                };
+                ASSERT_TRUE(objects.frame_jobs.add_single("simulate"_sid, simulate, {.data = this}));
+                constexpr StringView    AFTER_BEGIN[]   = {"render_begin"};
+                constexpr StringView    AFTER_APPLY[]   = {"render_apply"};
+                constexpr StringView    AFTER_PREPARE[] = {"render_prepare"};
+                constexpr StringView    AFTER_BUILD[]   = {"render_build"};
+                constexpr StringView    AFTER_RECORD[]  = {"render_record"};
+                const jobs::JobNodeDesc NODES[]         = {
+                    {.name = "render_begin"},
+                    {.name = "simulate", .after = AFTER_BEGIN},
+                    {.name = "render_apply", .after = AFTER_BEGIN},
+                    {.name = "render_prepare", .after = AFTER_APPLY},
+                    {.name = "render_build", .after = AFTER_PREPARE},
+                    {.name = "render_record", .after = AFTER_BUILD},
+                    {.name = "render_submit", .after = AFTER_RECORD},
+                };
+                auto graph = jobs::compile(objects.frame_jobs, {.name = "frame", .nodes = NODES});
+                ASSERT_TRUE(graph);
+                objects.graph.emplace(std::move(graph).value());
+                ASSERT_TRUE(objects.frame.initialize(*objects.graph));
+
+                const auto swapchain = objects.device->create_swapchain(
+                    {.name    = "test",
+                     .surface = {.kind = rhi::SurfaceKind::Cocoa, .window = 1},
+                     .width   = 64,
+                     .height  = 32}
+                );
+                ASSERT_TRUE(swapchain);
+                ASSERT_TRUE(m_renderer->open_window(swapchain.value(), "preview"_sid));
+                m_swapchain = swapchain.value();
+
+                constexpr Vec3            POSITIONS[] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
+                constexpr u32             INDICES[]   = {0, 1, 2};
+                render::SubmeshData       submesh{.index_count = 3};
+                render::PackedVertex      vertices[3]{};
+                const render::MeshLodData lod{
+                    .screen_size = 1.0f,
+                    .positions   = POSITIONS,
+                    .attributes  = std::as_bytes(Span<const render::PackedVertex>(vertices)),
+                    .indices     = INDICES,
+                    .submeshes   = {&submesh, 1},
+                };
+                m_mesh = m_system->create_mesh({.bounds = {{0, 0, 0}, {1, 1, 0}}, .lods = {&lod, 1}}).value();
+                const auto material = m_system->create_engine_material({}).value();
+                for (Handle<render::MaterialInstance>& instance : m_materials) {
+                    instance = m_system->create_engine_instance(material, {}).value();
+                }
+            }
+
+            void create_world() {
+                Objects& objects = *m_objects;
+                ASSERT_TRUE(objects.pages.initialize({
+                    .page_size      = ecs::WORLD_PAGE_SIZE,
+                    .page_alignment = ecs::MAX_ALIGNMENT,
+                    .max_pages      = 1'024,
+                }));
+                world::register_types(objects.types);
+                simulation::register_types(objects.types);
+                objects.types.add_world_data<debug_draw::DebugDraw>();
+                constexpr ecs::SystemEntry FRAME[] = {
+                    {.name = "collect_removed_meshes"},
+                    {.name = "collect_transforms"},
+                    {.name = "collect_draw_transforms"},
+                    {.name = "collect_meshes"},
+                    {.name = "collect_lights"},
+                    {.name = "collect_camera"},
+                    {.name = "collect_debug_draw"},
+                };
+                auto definition = ecs::create_definition(objects.types, {.name = "test", .frame = FRAME});
+                ASSERT_TRUE(definition);
+                objects.definition.emplace(std::move(definition).value());
+                m_world = std::make_unique<ecs::World>(
+                    *objects.definition,
+                    ecs::WorldDesc{.allocator = objects.pages, .max_entities = 1'024}
+                );
+                m_scene_handle                        = m_system->create_scene().value();
+                m_scene                               = &m_system->get_scene(m_scene_handle);
+                m_world->get_data<WorldScene>().scene = m_scene;
+                m_renderer->set_scene(m_scene_handle);
+            }
+
+            void simulate() noexcept {
+                if (m_world) {
+                    m_world->get_data<world::WorldTime>().time += m_delta_time;
+                    ecs::run(*m_world, ecs::ListKind::Frame, {.delta_time = m_delta_time});
+                }
+            }
+
+            /** @brief Run a whole frame. Rendering draws what the previous one collected. */
+            void run_frame(u32 width = 64, u32 height = 32) {
+                ASSERT_TRUE(m_renderer->begin_frame(width, height));
+                m_objects->jobs.execute(m_objects->frame);
+                ASSERT_TRUE(m_renderer->end_frame());
+            }
+
+            [[nodiscard]] Entity add_object(const Vec3& position = {}) {
+                const Entity entity = m_world->create();
+                m_world->add(entity, world::Transform{.value = {.translation = position}});
+                MeshRenderer renderer;
+                renderer.mesh         = schema::AssetRef<render::Mesh>(m_mesh);
+                renderer.materials[0] = schema::AssetRef<render::MaterialInstance>(m_materials[0]);
+                m_world->add(entity, renderer);
+                return entity;
+            }
+
+            [[nodiscard]] Entity add_camera() {
+                const Entity entity = m_world->create();
+                m_world->add(entity, world::Transform{.value = {.translation = {0, 0, 5}}});
+                m_world->add(entity, Camera{.vertical_fov = 0.5f});
+                return entity;
+            }
+
+            [[nodiscard]] render::InstanceHandle get_handle(Entity entity) const {
+                return m_world->find<RenderInstance>(entity)->handle;
+            }
+
+            /** @brief Bytes of changes collected by the last frame. */
+            [[nodiscard]] usize get_collected_size() const { return m_scene->get_write_packet().get_memory_size(); }
+
+            [[nodiscard]] const auto& get_view() const { return m_scene->get_write_packet().get_view(); }
+
+            [[nodiscard]] usize count_messages(const std::string& text) {
+                log::flush();
+                usize count = 0;
+                for (usize i = m_sink.text.find(text); i != std::string::npos; i = m_sink.text.find(text, i + 1)) {
+                    ++count;
+                }
+
+                return count;
+            }
+
+            /** @brief Destroyed in reverse order, so users come after what they use. */
+            struct Objects {
+                explicit Objects(Allocator& allocator)
+                    : services(allocator),
+                      container(allocator),
+                      lifecycle(allocator),
+                      frame_jobs(allocator),
+                      frame(allocator),
+                      types(allocator) {}
+
+                ~Objects() {
+                    if (renderer) {
+                        renderer->shutdown();
+                    }
+                }
+
+                rhi::Device*                    device = nullptr;
+                io::FileSystem                  files;
+                io::AsyncIo                     async_io{files};
+                jobs::JobSystem                 jobs;
+                schema::TypeRegistry            schemas{{}};
+                asset::LoaderRegistry           loaders;
+                asset::AssetSystem              assets{async_io, files, jobs, schemas, loaders};
+                di::ServiceRegistry             services;
+                di::ServiceContainer            container;
+                di::ServiceLifecycle            lifecycle;
+                jobs::JobRegistry               frame_jobs;
+                Optional<jobs::JobGraph>        graph;
+                jobs::JobGraphInstance          frame;
+                Optional<render::FrameRenderer> renderer;
+                PageAllocator                   pages;
+                ecs::Registry                   types;
+                Optional<ecs::WorldDefinition>  definition;
+            };
+
+            SystemAllocator                  m_allocator{0};
+            MemorySink                       m_sink;
+            std::unique_ptr<Objects>         m_objects;
+            std::unique_ptr<ecs::World>      m_world;
+            render::RenderSystem*            m_system   = nullptr;
+            render::FrameRenderer*           m_renderer = nullptr;
+            render::RenderScene*             m_scene    = nullptr;
+            render::SceneHandle              m_scene_handle;
+            rhi::SwapchainHandle             m_swapchain;
+            Handle<render::Mesh>             m_mesh;
+            Handle<render::MaterialInstance> m_materials[2];
+            f32                              m_delta_time = 0.016f;
+            u64                              m_sequence   = 0;
+        };
+
+        TEST_F(RenderingTest, StaticObjectsAreWrittenOnce) {
+            const Entity entity = add_object();
+            run_frame();
+            EXPECT_TRUE(get_handle(entity));
+            EXPECT_GT(get_collected_size(), 0u);
+            EXPECT_EQ(m_scene->get_stats().instance_count, 0u);
+
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+            EXPECT_EQ(get_collected_size(), 0u);
+
+            const render::InstanceHandle handle                        = get_handle(entity);
+            m_world->edit<world::Transform>(entity)->value.translation = {1, 2, 3};
+            run_frame();
+            EXPECT_GT(get_collected_size(), 0u);
+            EXPECT_EQ(get_handle(entity), handle);
+            run_frame();
+            EXPECT_EQ(get_collected_size(), 0u);
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+        }
+
+        TEST_F(RenderingTest, OnlyNewAssetsReplaceTheInstance) {
+            const Entity entity = add_object();
+            run_frame();
+            const render::InstanceHandle first           = get_handle(entity);
+            m_world->edit<MeshRenderer>(entity)->visible = false;
+            run_frame();
+            EXPECT_EQ(get_handle(entity), first);
+
+            m_world->edit<MeshRenderer>(entity)->materials[0] =
+                schema::AssetRef<render::MaterialInstance>(m_materials[1]);
+            run_frame();
+            EXPECT_TRUE(get_handle(entity));
+            EXPECT_NE(get_handle(entity), first);
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+
+            // Without a mesh, there is nothing to draw.
+            m_world->edit<MeshRenderer>(entity)->mesh = {};
+            run_frame();
+            EXPECT_FALSE(get_handle(entity));
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 0u);
+            EXPECT_EQ(m_sink.text, "");
+        }
+
+        TEST_F(RenderingTest, RemovedObjectsFreeTheirHandle) {
+            const Entity entity = add_object();
+            const Entity other  = add_object();
+            run_frame();
+            const render::InstanceHandle old = get_handle(entity);
+            m_world->destroy(entity);
+            m_world->remove<MeshRenderer>(other);
+
+            // The handle stays reserved until rendering applied the removal.
+            const Entity next = add_object();
+            run_frame();
+            EXPECT_NE(static_cast<u32>(get_handle(next).hash()), static_cast<u32>(old.hash()));
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+
+            // Created and destroyed between two frames, so it was never seen.
+            m_world->destroy(add_object());
+            run_frame();
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+            m_world->destroy(next);
+            run_frame();
+            run_frame();
+            m_system->destroy_mesh(m_mesh);
+        }
+
+        TEST_F(RenderingTest, DrawnPositionsReplaceExactOnes) {
+            const Entity entity = add_object();
+            m_world->add(entity, DrawTransform{.value = {.translation = {5, 0, 0}}});
+            run_frame();
+            run_frame();
+            m_world->edit<world::Transform>(entity)->value.translation = {1, 0, 0};
+            run_frame();
+            EXPECT_EQ(get_collected_size(), 0u);
+            m_world->edit<DrawTransform>(entity)->value.translation = {6, 0, 0};
+            run_frame();
+            EXPECT_GT(get_collected_size(), 0u);
+        }
+
+        TEST_F(RenderingTest, HiddenWindowsKeepAllChanges) {
+            m_world->get_data<ActiveCamera>().entity = add_camera();
+            const Entity first                       = add_object();
+            run_frame(0, 0);
+            const Entity second = add_object();
+            m_world->destroy(first);
+            for (u32 i = 0; i < 3; ++i) {
+                run_frame(0, 0);
+                EXPECT_FALSE(m_renderer->get_stats().is_drawn);
+            }
+
+            EXPECT_TRUE(get_handle(second));
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+            run_frame(128, 64);
+            EXPECT_TRUE(m_renderer->get_stats().is_drawn);
+            EXPECT_EQ(m_objects->device->get_swapchain_info(m_swapchain).width, 128u);
+        }
+
+        TEST_F(RenderingTest, OneCameraIsActive) {
+            static_cast<void>(add_object());
+            run_frame();
+            run_frame();
+            EXPECT_FALSE(get_view());
+            EXPECT_EQ(count_messages("no active camera"), 1u);
+
+            const Entity first  = add_camera();
+            const Entity next   = add_camera();
+            auto&        active = m_world->get_data<ActiveCamera>();
+            active.entity       = first;
+            run_frame();
+            ASSERT_TRUE(get_view());
+            EXPECT_TRUE(get_view()->camera_cut);
+            EXPECT_EQ(get_view()->camera.vertical_fov, 0.5f);
+            EXPECT_EQ(get_view()->camera.world_from_camera.get_translation(), Vec3(0, 0, 5));
+            run_frame();
+            EXPECT_FALSE(get_view()->camera_cut);
+            active.entity = next;
+            run_frame();
+            EXPECT_TRUE(get_view()->camera_cut);
+            active.is_cut = true;
+            run_frame();
+            EXPECT_TRUE(get_view()->camera_cut);
+            run_frame();
+            EXPECT_FALSE(get_view()->camera_cut);
+
+            m_world->destroy(next);
+            run_frame();
+            EXPECT_FALSE(get_view());
+            EXPECT_EQ(count_messages("no active camera"), 2u);
+        }
+
+        TEST_F(RenderingTest, PausedWorldsAreStillDrawn) {
+            m_world->get_data<ActiveCamera>().entity = add_camera();
+            run_frame();
+            m_delta_time        = 0.0f;
+            const Entity entity = add_object();
+            run_frame();
+            EXPECT_TRUE(get_view());
+            EXPECT_TRUE(get_handle(entity));
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+        }
+
+        TEST_F(RenderingTest, DestroyedWorldsDropTheirPacket) {
+            static_cast<void>(add_object());
+            run_frame();
+            m_world.reset();
+            m_renderer->set_scene({});
+            m_system->destroy_scene(m_scene_handle);
+            run_frame();
+            run_frame();
+
+            // Nothing uses the mesh any more.
+            m_system->destroy_mesh(m_mesh);
+        }
+
+        TEST_F(RenderingTest, IncompleteMaterialsHideTheObject) {
+            const Entity entity    = add_object();
+            auto*        renderer  = m_world->edit<MeshRenderer>(entity);
+            renderer->materials[2] = renderer->materials[0];
+            run_frame();
+            EXPECT_FALSE(get_handle(entity));
+            EXPECT_EQ(count_messages("without a material"), 1u);
+
+            // The component cannot know how many slots the mesh has.
+            m_world->edit<MeshRenderer>(entity)->materials[1] = renderer->materials[0];
+            run_frame();
+            EXPECT_TRUE(get_handle(entity));
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 0u);
+            EXPECT_EQ(count_messages("It is not drawn"), 1u);
+            m_world->destroy(entity);
+            run_frame();
+            run_frame();
+        }
+
+#if WG_ENABLE_NON_RETAIL
+        TEST_F(RenderingTest, PacketsCopyDebugShapes) {
+            auto& draw = m_world->get_data<debug_draw::DebugDraw>();
+            ASSERT_TRUE(draw.reserve({.max_lines = 16, .max_shapes = 16, .max_texts = 16}));
+            draw.line({0, 0, 0}, {1, 2, 3});
+            draw.sphere({1, 1, 1}, 2.0f);
+            draw.text({0, 1, 0}, "door {}", 7);
+            run_frame();
+            draw.begin_frame(0.0);
+            draw.begin_frame(0.0);
+            const render::FramePacket& packet = m_scene->get_write_packet();
+            ASSERT_EQ(packet.get_debug_lines().size(), 1u);
+            EXPECT_EQ(packet.get_debug_lines()[0].end, Vec3(1, 2, 3));
+            EXPECT_EQ(packet.get_debug_shapes().size(), 1u);
+            ASSERT_EQ(packet.get_debug_texts().size(), 1u);
+            EXPECT_EQ(packet.get_debug_texts()[0].text.view(), StringView("door 7"));
+        }
+#endif
+
+    } // namespace
+
+} // namespace wmoge::simulation

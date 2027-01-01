@@ -1,9 +1,11 @@
 # Standard files of the runtime. A project replaces them with files of the same path.
 set(files
+    frame.yaml
     frame_headless.yaml
     groups/begin_logic.yaml
     groups/begin_tick.yaml
     groups/interpolation.yaml
+    groups/render_collect.yaml
     groups/transforms.yaml
     worlds/edit.yaml
     worlds/game.yaml

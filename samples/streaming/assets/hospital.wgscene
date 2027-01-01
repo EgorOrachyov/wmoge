@@ -7,8 +7,23 @@ data:
     - { name: storage, file: da2ca317-fe13-4d06-a231-e4e005e43b34 }
     - { name: warehouse, file: a993f237-3dcc-4db1-aebe-bd7f68a844fe }
   nodes:
+    # The visitor carries the lamp and the camera.
     - { id: 1, name: visitor, components: { wmoge.streaming.Walker: { speed: 20 } } }
-    - { id: 4, parent: 1, name: lamp, transform: { translation: [1, 2, 0] }, components: { wmoge.streaming.Lamp: {} } }
+    - id: 4
+      parent: 1
+      name: lamp
+      transform: { translation: [1, 2, 0], scale: [0.2, 0.3, 0.2] }
+      components: { wmoge.streaming.Lamp: {}, wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [a83959de-9b92-4bae-b4bc-c0685dd7796d] } }
+    - id: 5
+      parent: 1
+      name: body
+      transform: { scale: [0.4, 1.8, 0.6] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [7da6298e-0aa7-4207-b70c-ab555dd59d9f] } }
+    - id: 6
+      parent: 1
+      name: camera
+      transform: { translation: [-7, 3.5, 0], rotation: [-0.1056687, -0.6991667, -0.1056687, 0.6991667] }
+      components: { wmoge.simulation.Camera: { vertical_fov: 1.1 } }
     - id: 2
       name: storage_door
       transform: { translation: [50, 0, 0] }
@@ -17,3 +32,44 @@ data:
       name: warehouse_door
       transform: { translation: [100, 0, 0] }
       components: { wmoge.streaming.Door: { region: warehouse } }
+
+    - id: 10
+      name: sun
+      static: true
+      transform: { rotation: [-0.1972987, -0.8024851, -0.3876445, 0.4084393] }
+      components: { wmoge.simulation.Light: { type: Directional, color: [1, 0.95, 0.85, 1], intensity: 60000 } }
+    - id: 11
+      name: floor
+      static: true
+      transform: { translation: [70, -0.1, 0], scale: [200, 0.1, 30] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [1324b967-bcae-4881-a9ea-db823844ff49] } }
+    - id: 12
+      name: storage_wall_left
+      static: true
+      transform: { translation: [50, 0, -8.5], scale: [0.3, 4, 13] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }
+    - id: 13
+      name: storage_wall_right
+      static: true
+      transform: { translation: [50, 0, 8.5], scale: [0.3, 4, 13] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }
+    - id: 14
+      name: storage_lintel
+      static: true
+      transform: { translation: [50, 3, 0], scale: [0.3, 1, 4] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }
+    - id: 15
+      name: warehouse_wall_left
+      static: true
+      transform: { translation: [100, 0, -8.5], scale: [0.3, 4, 13] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }
+    - id: 16
+      name: warehouse_wall_right
+      static: true
+      transform: { translation: [100, 0, 8.5], scale: [0.3, 4, 13] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }
+    - id: 17
+      name: warehouse_lintel
+      static: true
+      transform: { translation: [100, 3, 0], scale: [0.3, 1, 4] }
+      components: { wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }

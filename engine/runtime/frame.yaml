@@ -1,0 +1,19 @@
+# Frame of programs with a window. Rendering draws the previous frame while the next one is simulated.
+graph: frame
+jobs:
+  - name: begin_frame
+  - { name: render_begin, after: [begin_frame] }
+  - { name: update_worlds, after: [render_begin] }
+  - { name: update_assets, after: [update_worlds] }
+
+  - { name: simulate_logic, after: [update_assets] }
+  - { name: simulate_ticks, after: [simulate_logic] }
+  - { name: simulate_frame, after: [simulate_ticks] }
+
+  - { name: render_apply, after: [update_assets] }
+  - { name: render_prepare, after: [render_apply] }
+  - { name: render_build, after: [render_prepare] }
+  - { name: render_record, after: [render_build] }
+  - { name: render_submit, after: [render_record] }
+
+  - { name: end_frame, after: [simulate_frame, render_submit] }

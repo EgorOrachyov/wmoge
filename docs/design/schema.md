@@ -69,7 +69,7 @@ This example shows the language. The [render design](render-materials.md) define
 | Math types such as `Vec3`, `Quat`, `Transform`, `Color` | Mapped to [Math](math.md) |
 | `string`, `string_id` | UTF-8 text, or a name of which cooking keeps only the hash |
 | `string<64>` | Text with a fixed maximum size in bytes, stored in a `FixedString`. Only in [settings](#settings) for now |
-| `array<T>`, `array<T, 4>` | Growable or fixed length |
+| `array<T>`, `array<T, 4>` | Growable or fixed length. A file can leave out the last elements of a fixed one, which then have their default |
 | `optional<T>` | Value that may be absent |
 | `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene, region or prefab file, written as its node ID |
 | `object` | Reference to a [persistent object](world.md#persistent-objects) in any file of the scene, stored as its `ObjectId` |

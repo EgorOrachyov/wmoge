@@ -218,7 +218,8 @@ namespace wmoge::render::test {
             void run_frame() {
                 m_assets->update();
                 if (m_is_streaming) {
-                    m_system->update_streaming(*m_assets, {m_scene_handle, m_camera, 1080});
+                    m_system->update_streaming({m_scene_handle, m_camera, 1080});
+                    m_system->apply_streaming(*m_assets);
                 }
 
                 m_scene->swap_packets();

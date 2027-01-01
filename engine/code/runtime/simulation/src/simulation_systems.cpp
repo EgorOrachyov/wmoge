@@ -13,6 +13,7 @@ namespace wmoge::simulation {
     void register_types(ecs::Registry& registry) noexcept {
         detail::register_lifetimes(registry);
         detail::register_transforms(registry);
+        detail::register_rendering(registry);
     }
 
 } // namespace wmoge::simulation

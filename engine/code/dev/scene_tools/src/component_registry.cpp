@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/scene_tools/component_registry.hpp>
+#include <wmoge/simulation/components_source.generated.hpp>
 
 namespace wmoge::scene_tools {
 
@@ -21,6 +22,11 @@ namespace wmoge::scene_tools {
         }
 
         return true;
+    }
+
+    bool ComponentRegistry::add_engine_components(serialization_tools::Diagnostics& diagnostics) {
+        return add<simulation::Camera>(diagnostics) && add<simulation::Lifetime>(diagnostics)
+               && add<simulation::Light>(diagnostics) && add<simulation::MeshRendererSource>(diagnostics);
     }
 
     const schema_tools::Description* ComponentRegistry::find(StringView name) const noexcept {

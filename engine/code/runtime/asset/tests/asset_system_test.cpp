@@ -98,7 +98,10 @@ namespace wmoge::asset_test {
             EXPECT_EQ(m_items->get(handle).value, 2u);
 
             later.release();
-            m_system->update();
+            for (u32 i = 0; i < 3; ++i) {
+                m_system->update();
+            }
+
             EXPECT_EQ(get_state(2), AssetState::Unloaded);
             EXPECT_FALSE(m_items->get(handle).is_loaded);
             EXPECT_EQ(m_system->get_handle<Item>(find(2)), handle);
@@ -191,8 +194,12 @@ namespace wmoge::asset_test {
             log::flush();
             EXPECT_NE(m_sink.text.find("Assets in use take"), std::string::npos);
 
+            // Rendering can still use them during the next two updates.
             groups[1].release();
             groups[0].release();
+            m_system->update();
+            m_system->update();
+            EXPECT_TRUE(m_items->unloaded.empty());
             m_system->update();
             const std::vector<u32> expected = {2, 1};
             EXPECT_EQ(m_items->unloaded, expected);

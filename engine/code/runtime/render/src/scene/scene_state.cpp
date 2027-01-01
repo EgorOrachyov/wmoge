@@ -136,8 +136,17 @@ namespace wmoge::render::detail {
         const u32 index = get_index(add.handle);
         m_index_count   = std::max(m_index_count, index + 1);
 
+        // Assets can contain this error, so it must not end the game.
         MeshRecord& mesh = m_system.geometry.get(add.mesh);
-        WG_VERIFY(add.material_count == mesh.slot_count, "An instance needs one material per slot of its mesh");
+        if (add.material_count != mesh.slot_count) {
+            WG_LOG_ERROR(
+                LOG_RENDER,
+                "An object has {} materials, but its mesh has {} slots. It is not drawn",
+                add.material_count,
+                mesh.slot_count
+            );
+            return;
+        }
 
         // The handle stays valid without an object if a limit is reached, so later changes are harmless.
         const u32 first_slot = m_slots.allocate(add.material_count);

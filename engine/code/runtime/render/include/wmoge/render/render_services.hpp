@@ -16,7 +16,9 @@ namespace wmoge {
     } // namespace di
 
     namespace render {
+        class FrameRenderer;
         class RenderSystem;
+        struct FrameRendererDesc;
         struct RenderSystemDesc;
     } // namespace render
 
@@ -25,11 +27,19 @@ namespace wmoge {
         static constexpr StringView NAME = "render.render_system";
     };
 
+    template<>
+    struct di::ServiceTraits<render::FrameRenderer> {
+        static constexpr StringView NAME = "render.frame_renderer";
+    };
+
 } // namespace wmoge
 
 namespace wmoge::render {
 
     /** @brief Register the render system. Requires `rhi::Device`, `rhi::Uploader` and an allocator. */
     WG_ENGINE_API void register_services(di::ServiceRegistry& registry, const RenderSystemDesc& desc);
+
+    /** @brief Register the rendering jobs of a frame. Requires also the assets and `jobs::JobRegistry`. */
+    WG_ENGINE_API void register_frame_renderer(di::ServiceRegistry& registry, const FrameRendererDesc& desc);
 
 } // namespace wmoge::render

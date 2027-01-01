@@ -228,8 +228,12 @@ namespace wmoge::render {
         return loaders.add<MaterialInstance>(m_state->instance_loader);
     }
 
-    void RenderSystem::update_streaming(asset::AssetSystem& assets, const StreamingView& view) noexcept {
-        m_state->streaming.update(assets, get_scene(view.scene).get_state(), view);
+    void RenderSystem::update_streaming(const StreamingView& view) noexcept {
+        m_state->streaming.update(get_scene(view.scene).get_state(), view);
+    }
+
+    void RenderSystem::apply_streaming(asset::AssetSystem& assets) noexcept {
+        m_state->streaming.apply(assets);
     }
 
     Result<SceneHandle> RenderSystem::create_scene() noexcept {
@@ -265,6 +269,19 @@ namespace wmoge::render {
 
     RenderScene& RenderSystem::get_scene(SceneHandle scene) noexcept {
         return m_state->scenes.get(scene)->scene;
+    }
+
+    void RenderSystem::swap_packets() noexcept {
+        m_state->scenes.for_each([](SceneHandle, auto* entry) { entry->scene.swap_packets(); });
+    }
+
+    Status RenderSystem::apply_packets(rdg::RenderGraph& graph) noexcept {
+        Status result;
+        m_state->scenes.for_each([&](SceneHandle, auto* entry) {
+            const Status status = entry->scene.apply(entry->scene.get_read_packet(), graph);
+            result              = result ? status : result;
+        });
+        return result;
     }
 
     Status RenderSystem::add_renderer_type(StringId name, RendererFactory factory) noexcept {

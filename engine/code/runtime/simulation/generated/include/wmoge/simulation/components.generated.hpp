@@ -11,7 +11,30 @@
 #include <cstddef>
 #include <type_traits>
 
+namespace wmoge::render {
+
+    class MaterialInstance;
+    class Mesh;
+
+} // namespace wmoge::render
+
 namespace wmoge::simulation {
+
+    /// View along the negative z axis of the entity. Only the active one of a world is drawn.
+    struct Camera {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Camera";
+
+        ::wmoge::f32 vertical_fov = 1.0f;
+        /// Nothing closer is visible. There is no largest distance.
+        ::wmoge::f32 near_distance = 0.05f;
+    };
+
+    static_assert(sizeof(Camera) == 8);
+    static_assert(alignof(Camera) == 4);
+    static_assert(std::is_trivially_copyable_v<Camera>);
+    static_assert(offsetof(Camera, vertical_fov) == 0);
+    static_assert(offsetof(Camera, near_distance) == 4);
 
     /// Position for the camera, sound and rendering. It lies between the last two ticks.
     struct DrawTransform {
@@ -47,23 +70,103 @@ namespace wmoge::simulation {
     static_assert(std::is_trivially_copyable_v<Lifetime>);
     static_assert(offsetof(Lifetime, remaining) == 0);
 
+    enum class LightType : ::wmoge::u8 {
+        Directional = 0,
+        Point       = 1,
+        Spot        = 2,
+    };
+
+    static_assert(sizeof(LightType) == 1);
+    static_assert(alignof(LightType) == 1);
+    static_assert(std::is_trivially_copyable_v<LightType>);
+
+    /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
+    struct Light {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Light";
+
+        /// Black without a value, so always state it.
+        ::wmoge::Color color{};
+        /// Lux for directional lights, lumens for others.
+        ::wmoge::f32 intensity = 1000.0f;
+        ::wmoge::f32 range     = 10.0f;
+        /// Angles between the axis and the borders of a spot light. Full strength inside, nothing outside.
+        ::wmoge::f32 inner_angle = 0.4f;
+        ::wmoge::f32 outer_angle = 0.6f;
+        /// Larger sources have larger highlights.
+        ::wmoge::f32                   source_radius = 0.02f;
+        ::wmoge::simulation::LightType type          = ::wmoge::simulation::LightType::Point;
+        bool                           cast_shadows  = false;
+        ::wmoge::byte                  _padding[2]{};
+    };
+
+    static_assert(sizeof(Light) == 40);
+    static_assert(alignof(Light) == 4);
+    static_assert(std::is_trivially_copyable_v<Light>);
+    static_assert(offsetof(Light, color) == 0);
+    static_assert(offsetof(Light, intensity) == 16);
+    static_assert(offsetof(Light, range) == 20);
+    static_assert(offsetof(Light, inner_angle) == 24);
+    static_assert(offsetof(Light, outer_angle) == 28);
+    static_assert(offsetof(Light, source_radius) == 32);
+    static_assert(offsetof(Light, type) == 36);
+    static_assert(offsetof(Light, cast_shadows) == 37);
+
+    /// Object made of a mesh.
+    struct MeshRenderer {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.MeshRenderer";
+
+        ::wmoge::schema::AssetRef<::wmoge::render::Mesh> mesh{};
+        /// One per slot of the mesh.
+        std::array<::wmoge::schema::AssetRef<::wmoge::render::MaterialInstance>, 8> materials{};
+        bool                                                                        visible        = true;
+        bool                                                                        cast_shadows   = true;
+        bool                                                                        receive_decals = true;
+        ::wmoge::byte                                                               _padding[1]{};
+    };
+
+    static_assert(sizeof(MeshRenderer) == 76);
+    static_assert(alignof(MeshRenderer) == 4);
+    static_assert(std::is_trivially_copyable_v<MeshRenderer>);
+    static_assert(offsetof(MeshRenderer, mesh) == 0);
+    static_assert(offsetof(MeshRenderer, materials) == 8);
+    static_assert(offsetof(MeshRenderer, visible) == 72);
+    static_assert(offsetof(MeshRenderer, cast_shadows) == 73);
+    static_assert(offsetof(MeshRenderer, receive_decals) == 74);
+
 } // namespace wmoge::simulation
 
 namespace wmoge::schema {
 
     namespace generated::simulation::components {
 
+        extern const Field fields_Camera[2];
         extern const Field fields_DrawTransform[3];
         extern const Field fields_Lifetime[1];
-        extern const Type  types[2];
+        extern const Field fields_Light[8];
+        extern const Field fields_MeshRenderer[5];
+        extern const Type  types[6];
 
     } // namespace generated::simulation::components
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Camera>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::DrawTransform>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Lifetime>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::LightType>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Light>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept;
 
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_simulation(TypeRegistry& registry) noexcept;
 

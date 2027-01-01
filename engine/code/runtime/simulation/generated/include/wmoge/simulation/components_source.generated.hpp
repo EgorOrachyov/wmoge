@@ -12,7 +12,24 @@
     #include <string>
     #include <vector>
 
+namespace wmoge::simulation {
+
+    /// Object made of a mesh.
+    struct MeshRendererSource {
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Mesh> mesh{};
+        /// One per slot of the mesh.
+        std::array<::wmoge::schema::AssetRefSource<::wmoge::render::MaterialInstance>, 8> materials{};
+        bool                                                                              visible        = true;
+        bool                                                                              cast_shadows   = true;
+        bool                                                                              receive_decals = true;
+    };
+
+} // namespace wmoge::simulation
+
 namespace wmoge::schema_tools {
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::Camera>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::simulation::DrawTransform>() noexcept;
@@ -20,12 +37,41 @@ namespace wmoge::schema_tools {
     template<>
     inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept;
 
+    template<>
+    inline const Description& description_of<::wmoge::simulation::LightType>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::Light>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept;
+
     namespace generated::simulation::components {
 
         inline constexpr ValueDescription value_f32{
             .kind = ValueKind::Float,
             .name = "f32",
             .size = sizeof(::wmoge::f32),
+        };
+
+        inline constexpr MemberDescription members_Camera[] = {
+            {
+                .name         = "vertical_fov",
+                .type         = &value_f32,
+                .initial      = "1.0",
+                .attributes   = "range(0.01, 3.1), unit(\"rad\")",
+                .offset       = offsetof(::wmoge::simulation::Camera, vertical_fov),
+                .cooked_field = 0,
+            },
+            {
+                .name          = "near_distance",
+                .type          = &value_f32,
+                .initial       = "0.05",
+                .attributes    = "range(0.001, 10), unit(\"m\")",
+                .documentation = " Nothing closer is visible. There is no largest distance.\n",
+                .offset        = offsetof(::wmoge::simulation::Camera, near_distance),
+                .cooked_field  = 1,
+            },
         };
 
         inline constexpr ValueDescription value_Transform{
@@ -76,7 +122,170 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_u8{
+            .kind = ValueKind::Unsigned,
+            .name = "u8",
+            .size = sizeof(::wmoge::u8),
+        };
+
+        inline constexpr MemberDescription members_LightType[] = {
+            {.name = "Directional", .type = &value_u8, .initial = "0"},
+            {.name = "Point", .type = &value_u8, .initial = "1"},
+            {.name = "Spot", .type = &value_u8, .initial = "2"},
+        };
+
+        inline constexpr ValueDescription value_wmoge_simulation_LightType{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.simulation.LightType",
+            .size   = sizeof(::wmoge::simulation::LightType),
+            .target = &description_of<::wmoge::simulation::LightType>,
+        };
+
+        inline constexpr ValueDescription value_Color{
+            .kind    = ValueKind::Math,
+            .name    = "Color",
+            .size    = sizeof(::wmoge::Color),
+            .count   = 4,
+            .element = &value_f32,
+        };
+
+        inline constexpr MemberDescription members_Light[] = {
+            {
+                .name         = "type",
+                .type         = &value_wmoge_simulation_LightType,
+                .initial      = "Point",
+                .offset       = offsetof(::wmoge::simulation::Light, type),
+                .cooked_field = 6,
+            },
+            {
+                .name          = "color",
+                .type          = &value_Color,
+                .documentation = " Black without a value, so always state it.\n",
+                .offset        = offsetof(::wmoge::simulation::Light, color),
+                .cooked_field  = 0,
+            },
+            {
+                .name          = "intensity",
+                .type          = &value_f32,
+                .initial       = "1000",
+                .attributes    = "min(0)",
+                .documentation = " Lux for directional lights, lumens for others.\n",
+                .offset        = offsetof(::wmoge::simulation::Light, intensity),
+                .cooked_field  = 1,
+            },
+            {
+                .name         = "range",
+                .type         = &value_f32,
+                .initial      = "10",
+                .attributes   = "min(0.01), unit(\"m\")",
+                .offset       = offsetof(::wmoge::simulation::Light, range),
+                .cooked_field = 2,
+            },
+            {
+                .name          = "inner_angle",
+                .type          = &value_f32,
+                .initial       = "0.4",
+                .attributes    = "range(0, 1.5), unit(\"rad\")",
+                .documentation = " Angles between the axis and the borders of a spot light. Full strength inside, nothing outside.\n",
+                .offset        = offsetof(::wmoge::simulation::Light, inner_angle),
+                .cooked_field  = 3,
+            },
+            {
+                .name         = "outer_angle",
+                .type         = &value_f32,
+                .initial      = "0.6",
+                .attributes   = "range(0.01, 1.5), unit(\"rad\")",
+                .offset       = offsetof(::wmoge::simulation::Light, outer_angle),
+                .cooked_field = 4,
+            },
+            {
+                .name          = "source_radius",
+                .type          = &value_f32,
+                .initial       = "0.02",
+                .attributes    = "min(0), unit(\"m\")",
+                .documentation = " Larger sources have larger highlights.\n",
+                .offset        = offsetof(::wmoge::simulation::Light, source_radius),
+                .cooked_field  = 5,
+            },
+            {
+                .name         = "cast_shadows",
+                .type         = &value_bool,
+                .initial      = "false",
+                .offset       = offsetof(::wmoge::simulation::Light, cast_shadows),
+                .cooked_field = 7,
+            },
+        };
+
+        inline constexpr ValueDescription value_ref_wmoge_render_Mesh{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.Mesh>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::Mesh>),
+            .asset_type = "wmoge.render.Mesh",
+        };
+
+        inline constexpr ValueDescription value_ref_wmoge_render_MaterialInstance{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.MaterialInstance>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::MaterialInstance>),
+            .asset_type = "wmoge.render.MaterialInstance",
+        };
+
+        inline constexpr ValueDescription value_array_ref_wmoge_render_MaterialInstance_8{
+            .kind    = ValueKind::FixedArray,
+            .name    = "array<ref<wmoge.render.MaterialInstance>, 8>",
+            .size    = sizeof(std::array<::wmoge::schema::AssetRefSource<::wmoge::render::MaterialInstance>, 8>),
+            .count   = 8,
+            .element = &value_ref_wmoge_render_MaterialInstance,
+        };
+
+        inline constexpr MemberDescription members_MeshRenderer[] = {
+            {
+                .name                = "mesh",
+                .type                = &value_ref_wmoge_render_Mesh,
+                .offset              = offsetof(::wmoge::simulation::MeshRendererSource, mesh),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name                = "materials",
+                .type                = &value_array_ref_wmoge_render_MaterialInstance_8,
+                .documentation       = " One per slot of the mesh.\n",
+                .offset              = offsetof(::wmoge::simulation::MeshRendererSource, materials),
+                .cooked_field        = 1,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "visible",
+                .type         = &value_bool,
+                .initial      = "true",
+                .offset       = offsetof(::wmoge::simulation::MeshRendererSource, visible),
+                .cooked_field = 2,
+            },
+            {
+                .name         = "cast_shadows",
+                .type         = &value_bool,
+                .initial      = "true",
+                .offset       = offsetof(::wmoge::simulation::MeshRendererSource, cast_shadows),
+                .cooked_field = 3,
+            },
+            {
+                .name         = "receive_decals",
+                .type         = &value_bool,
+                .initial      = "true",
+                .offset       = offsetof(::wmoge::simulation::MeshRendererSource, receive_decals),
+                .cooked_field = 4,
+            },
+        };
+
         inline constexpr Description descriptions[] = {
+            {
+                .name          = "wmoge.simulation.Camera",
+                .kind          = "component",
+                .documentation = " View along the negative z axis of the entity. Only the active one of a world is drawn.\n",
+                .members       = members_Camera,
+                .object        = &object_ops<::wmoge::simulation::Camera>,
+                .cooked        = &schema::type_of<::wmoge::simulation::Camera>,
+            },
             {
                 .name          = "wmoge.simulation.DrawTransform",
                 .kind          = "component",
@@ -93,18 +302,61 @@ namespace wmoge::schema_tools {
                 .object        = &object_ops<::wmoge::simulation::Lifetime>,
                 .cooked        = &schema::type_of<::wmoge::simulation::Lifetime>,
             },
+            {
+                .name    = "wmoge.simulation.LightType",
+                .kind    = "enum",
+                .members = members_LightType,
+                .cooked  = &schema::type_of<::wmoge::simulation::LightType>,
+            },
+            {
+                .name          = "wmoge.simulation.Light",
+                .kind          = "component",
+                .documentation = " Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.\n",
+                .members       = members_Light,
+                .object        = &object_ops<::wmoge::simulation::Light>,
+                .cooked        = &schema::type_of<::wmoge::simulation::Light>,
+            },
+            {
+                .name                = "wmoge.simulation.MeshRenderer",
+                .kind                = "component",
+                .documentation       = " Object made of a mesh.\n",
+                .members             = members_MeshRenderer,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::MeshRendererSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::MeshRenderer>,
+            },
         };
 
     } // namespace generated::simulation::components
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::DrawTransform>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::Camera>() noexcept {
         return generated::simulation::components::descriptions[0];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::DrawTransform>() noexcept {
         return generated::simulation::components::descriptions[1];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept {
+        return generated::simulation::components::descriptions[2];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::LightType>() noexcept {
+        return generated::simulation::components::descriptions[3];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::Light>() noexcept {
+        return generated::simulation::components::descriptions[4];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
+        return generated::simulation::components::descriptions[5];
     }
 
 } // namespace wmoge::schema_tools

@@ -224,8 +224,9 @@ namespace wmoge::serialization_tools {
                 if (value.kind() == ValueKind::Array) {
                     value.resize(0);
                     value.resize(count);
-                } else if (count != value.size()) {
-                    fail(node, "expected " + std::to_string(value.size()) + " elements");
+                } else if (count > value.size()) {
+                    // Missing elements keep their default, such as unused materials.
+                    fail(node, "expected at most " + std::to_string(value.size()) + " elements");
                     return;
                 }
 

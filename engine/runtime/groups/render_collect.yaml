@@ -1,0 +1,11 @@
+# Writes what changed in a world into the frame packet of its render scene. Belongs at the end of `frame`.
+group: wmoge.render_collect
+systems:
+  - collect_removed_meshes
+  # Before new objects, which are added at their final position.
+  - collect_transforms
+  - collect_draw_transforms
+  - collect_meshes
+  - collect_lights
+  - collect_camera
+  - collect_debug_draw

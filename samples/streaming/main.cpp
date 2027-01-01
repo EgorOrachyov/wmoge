@@ -4,7 +4,9 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include "viewer.hpp"
 #include <wmoge/asset/asset_services.hpp>
+
 #include <wmoge/asset/asset_system.hpp>
 #include <wmoge/config/config_services.hpp>
 #include <wmoge/config/settings.hpp>
@@ -27,9 +29,15 @@
 #include <wmoge/io/io_services.hpp>
 #include <wmoge/jobs/job_system.hpp>
 #include <wmoge/jobs/jobs_services.hpp>
+#include <wmoge/material_tools/material_types.hpp>
+#include <wmoge/mesh_tools/mesh_types.hpp>
 #include <wmoge/platform/clock.hpp>
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/project/runtime_loader.hpp>
+#include <wmoge/render/frame_renderer.hpp>
+#include <wmoge/render/render_scene.hpp>
+#include <wmoge/render/render_services.hpp>
+#include <wmoge/render/render_system.hpp>
 #include <wmoge/runtime/runtime.hpp>
 #include <wmoge/runtime/runtime_services.hpp>
 #include <wmoge/runtime/simulation_settings.generated.hpp>
@@ -37,8 +45,10 @@
 #include <wmoge/scene_tools/scene_types.hpp>
 #include <wmoge/schema/schema_services.hpp>
 #include <wmoge/simulation/components.generated.hpp>
+#include <wmoge/simulation/rendering.hpp>
 #include <wmoge/simulation/simulation_systems.hpp>
 #include <wmoge/streaming/streaming_source.generated.hpp>
+#include <wmoge/texture_tools/texture_types.hpp>
 #include <wmoge/world/region.hpp>
 #include <wmoge/world/scene_assets.hpp>
 #include <wmoge/world/spawn.hpp>
@@ -105,6 +115,14 @@ namespace {
         });
     }
 
+    /** @brief Draw the only camera of the scene. */
+    void select_camera(
+        ecs::Context&,
+        ecs::Query<ecs::With<simulation::Camera>, ecs::WriteWorld<simulation::ActiveCamera>> query
+    ) {
+        query.each([&](ecs::Entity entity) { query.write_data<simulation::ActiveCamera>().entity = entity; });
+    }
+
     void open_doors(
         ecs::Context&,
         ecs::Query<
@@ -147,19 +165,27 @@ namespace {
 
     [[nodiscard]] Status add_components(scene_tools::ComponentRegistry& components) {
         serialization_tools::Diagnostics diagnostics;
-        const bool is_ok = components.add<Walker>(diagnostics) && components.add<Lamp>(diagnostics)
-                           && components.add<DoorSource>(diagnostics) && components.add<SpawnerSource>(diagnostics)
-                           && components.add<Crate>(diagnostics);
+        const bool is_ok = components.add_engine_components(diagnostics) && components.add<Walker>(diagnostics)
+                           && components.add<Lamp>(diagnostics) && components.add<DoorSource>(diagnostics)
+                           && components.add<SpawnerSource>(diagnostics) && components.add<Crate>(diagnostics);
         return is_ok ? StatusCode::Ok : StatusCode::InvalidArgument;
     }
 
-    /** @brief Write a region with many crates, which would be too large for the repository. */
+    /** @brief Write a region with many crates on both sides of the path, which would be too large for the repository. */
     [[nodiscard]] Status write_warehouse(io::FileSystem& files, u32 entity_count) {
+        constexpr u32 ROW_SIZE = 50;
+
         std::string text =
             "type: wmoge.world.Region\nid: a993f237-3dcc-4db1-aebe-bd7f68a844fe\nversion: 1\ndata:\n  nodes:\n";
         for (u32 i = 0; i < entity_count; ++i) {
-            text += "    - { id: " + std::to_string(i + 1) + ", transform: { translation: [" + std::to_string(i % 100)
-                    + ", 0, " + std::to_string(i / 100) + "] }, components: { wmoge.streaming.Crate: {} } }\n";
+            const u32  row = i / ROW_SIZE;
+            const u32  z   = 4 + row / 2 * 2;
+            const auto x   = std::to_string(106 + i % ROW_SIZE * 2);
+            text += "    - { id: " + std::to_string(i + 1) + ", static: true, transform: { translation: [" + x + ", 0, "
+                    + (row % 2 ? "-" : "") + std::to_string(z)
+                    + "] }, components: { wmoge.streaming.Crate: {}, wmoge.simulation.MeshRenderer: "
+                      "{ mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, "
+                      "materials: [5eafcbba-5ae9-41bd-a48b-4a3af5729258] } } }\n";
         }
 
         return files.write_file("generated:/assets/rooms/warehouse.wgregion", std::as_bytes(Span<const char>(text)));
@@ -168,12 +194,18 @@ namespace {
     [[nodiscard]] Status cook(io::FileSystem& files, cooking::ContentCookResult& out_result) {
         scene_tools::ComponentRegistry components;
         WG_TRY(add_components(components));
-        const scene_tools::SceneTypes    scene_types(components);
-        asset_tools::AssetTypeRegistry   types;
-        asset_tools::ImporterRegistry    importers;
-        cooking::ProcessorRegistry       processors;
-        serialization_tools::Diagnostics diagnostics;
-        if (!scene_types.add_to(types, processors, diagnostics)) {
+        const scene_tools::SceneTypes       scene_types(components);
+        const mesh_tools::MeshTypes         mesh_types;
+        const texture_tools::TextureTypes   texture_types;
+        const material_tools::MaterialTypes material_types;
+        asset_tools::AssetTypeRegistry      types;
+        asset_tools::ImporterRegistry       importers;
+        cooking::ProcessorRegistry          processors;
+        serialization_tools::Diagnostics    diagnostics;
+        if (!scene_types.add_to(types, processors, diagnostics)
+            || !mesh_types.add_to(types, importers, processors, diagnostics)
+            || !texture_types.add_to(types, importers, processors, diagnostics)
+            || !material_types.add_to(types, processors, diagnostics)) {
             return StatusCode::InvalidArgument;
         }
 
@@ -215,18 +247,27 @@ namespace {
         registry.add("open_doors"_sid, &open_doors);
         registry.add("drop_crates"_sid, &drop_crates);
         registry.add("follow_lamp"_sid, &follow_lamp, {.parallel = ecs::Parallel::Single});
+        registry.add("select_camera"_sid, &select_camera, {.parallel = ecs::Parallel::Single});
     }
 
-    /** @brief Times of the main thread while the warehouse comes and goes. */
+    /** @brief Times of the main thread while the warehouse comes and goes, and of all frames. */
     struct Measurement {
         f64 longest_step = 0.0;
         f64 adding       = 0.0;
         f64 unloading    = 0.0;
         u32 steps        = 0;
+        u32 frames       = 0;
+        u32 allocating   = 0;   ///< Frames that requested memory from the heap.
+        f64 rendering    = 0.0; ///< Without submission, which waits for the display.
+        f64 total        = 0.0; ///< Time until simulation and rendering were complete.
     };
 
+    [[nodiscard]] f64 get_job_time(const runtime::Runtime& runtime, StringId job) noexcept {
+        return platform::to_seconds(runtime.get_job_stats(job).run_time) * 1000.0;
+    }
+
     /** @brief Walk past all doors. Return NotFound if a region did not follow. */
-    [[nodiscard]] Status walk_through(runtime::Runtime& runtime, di::ServiceContainer& services) {
+    [[nodiscard]] Status walk_through(runtime::Runtime& runtime, di::ServiceContainer& services, Viewer& viewer) {
         const Result<world::WorldHandle> handle = runtime.create_world(
             "streaming"_sid,
             {.scene = services.get<asset::AssetSystem>().find("hospital"_sid), .max_entities = MAX_ENTITIES}
@@ -235,15 +276,45 @@ namespace {
             return handle.status();
         }
 
-        world::World& hospital                       = services.get<world::WorldManager>().get(handle.value());
-        RegionState   states[std::size(REGIONS)]     = {};
-        bool          was_active[std::size(REGIONS)] = {};
-        Measurement   measurement;
-        bool          is_done = false;
+        auto&      render_system = services.get<render::RenderSystem>();
+        auto&      renderer      = services.get<render::FrameRenderer>();
+        const auto scene         = render_system.create_scene();
+        WG_TRY(scene.status());
+        renderer.set_scene(scene.value());
+
+        world::World& hospital = services.get<world::WorldManager>().get(handle.value());
+        hospital.get_entities().get_data<simulation::WorldScene>().scene = &render_system.get_scene(scene.value());
+        hospital.get_entities().get_data<simulation::WorldLook>()        = {
+            .environment = {.ambient_color = {0.6f, 0.75f, 1.0f}, .ambient_intensity = 4'000.0f},
+        };
+
+        RegionState states[std::size(REGIONS)]     = {};
+        bool        was_active[std::size(REGIONS)] = {};
+        Measurement measurement;
+        bool        is_done   = false;
+        bool        is_closed = false;
         for (u32 frame = 0; frame < MAX_FRAMES && !is_done; ++frame) {
-            const auto begin = platform::Clock::now();
+            const auto begin      = platform::Clock::now();
+            const u64  sequence   = memory::get_allocation_sequence();
+            const auto is_running = viewer.begin_frame();
+            WG_TRY(is_running.status());
+            if (!is_running.value()) {
+                is_closed = true;
+                break;
+            }
+
+            const auto frame_begin = platform::Clock::now();
             WG_TRY(runtime.execute_frame(FRAME_TIME));
-            const f64 time     = platform::to_seconds(runtime.get_job_stats("update_worlds"_sid).run_time) * 1000.0;
+            measurement.total += get_milliseconds(frame_begin);
+            WG_TRY(viewer.end_frame());
+            ++measurement.frames;
+            measurement.allocating += memory::get_allocation_sequence() != sequence ? 1 : 0;
+            for (const StringId job :
+                 {"render_apply"_sid, "render_prepare"_sid, "render_build"_sid, "render_record"_sid}) {
+                measurement.rendering += get_job_time(runtime, job);
+            }
+
+            const f64 time     = get_job_time(runtime, "update_worlds"_sid);
             const f32 position = hospital.get_entities().get_data<Shared>().camera_position;
             const f32 distance = hospital.get_entities().get_data<Shared>().visitor_position - position;
             if (hospital.get_status() == world::WorldStatus::Ready && std::abs(distance) > MAX_DISTANCE) {
@@ -295,12 +366,26 @@ namespace {
             measurement.longest_step,
             measurement.unloading
         );
+        const f64 frames = measurement.frames;
+        std::printf(
+            "%u frames of %.2f ms with %.2f ms for rendering, %u frames used the heap\n",
+            measurement.frames,
+            measurement.total / frames,
+            measurement.rendering / frames,
+            measurement.allocating
+        );
         runtime.destroy_world(handle.value());
+        renderer.set_scene({});
+        render_system.destroy_scene(scene.value());
+        if (is_closed) {
+            return StatusCode::Ok;
+        }
+
         return is_done && std::ranges::all_of(was_active, [](bool value) { return value; }) ? StatusCode::Ok
                                                                                             : StatusCode::NotFound;
     }
 
-    [[nodiscard]] Status run(const std::string& project, u32 entity_count, Allocator& allocator) {
+    [[nodiscard]] Status run(const std::string& project, u32 entity_count, bool has_window, Allocator& allocator) {
         io::FileSystem files;
         WG_TRY(files.initialize({.max_files = 64}));
         WG_TRY(files.add_root({.name = "project", .folder = project, .access = io::RootAccess::ReadWrite}));
@@ -333,6 +418,8 @@ namespace {
         WG_TRY(schema::register_world(types));
         WG_TRY(schema::register_streaming(types));
         WG_TRY(schema::register_runtime(types));
+        WG_TRY(schema::register_render(types));
+        WG_TRY(schema::register_simulation(types));
         types.freeze();
         config::Settings settings(allocator);
         WG_TRY(settings.initialize(types));
@@ -354,8 +441,10 @@ namespace {
         project::YamlRuntimeLoader loader;
         runtime::register_services(
             services,
-            {.loader = &loader, .files = {.frame = "runtime/frame_headless.yaml", .worlds = WORLDS}, .log_lists = true}
+            {.loader = &loader, .files = {.frame = "runtime/frame.yaml", .worlds = WORLDS}, .log_lists = true}
         );
+        Viewer viewer(allocator);
+        WG_TRY(viewer.add_services(services, files, has_window));
         services.require<runtime::Runtime>();
         services.require<world::WorldManager>();
         services.require<asset::AssetSystem>();
@@ -366,28 +455,48 @@ namespace {
         WG_TRY(container.construct(services));
         WG_TRY(lifecycle.initialize(services, container));
         register_systems(container.get<ecs::Registry>());
-        auto& runtime = container.get<runtime::Runtime>();
-        WG_TRY(runtime.start(container));
-        return walk_through(runtime, container);
+        auto&  runtime = container.get<runtime::Runtime>();
+        Status status  = viewer.open(container);
+        if (status) {
+            status = runtime.start(container);
+        }
+
+        if (status) {
+            status = walk_through(runtime, container, viewer);
+        }
+
+        // The assets go before the render system that stores them.
+        viewer.close();
+        runtime.shutdown();
+        container.get<world::WorldManager>().shutdown();
+        container.get<asset::AssetSystem>().shutdown();
+        return status;
     }
 
 } // namespace
 
-/** Walks through a hospital without a window. Rooms load before their door opens and unload behind the visitor. */
+/**
+ * Walks through a hospital. Rooms load before their door opens and unload behind the visitor.
+ *
+ * `--window 1` shows the walk. Otherwise, rendering runs on a device without a GPU.
+ */
 int main(int argc, char** argv) {
     std::string project;
     u32         entity_count = 20'000;
+    bool        has_window   = false;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--project") {
             project = std::filesystem::absolute(argv[i + 1]).string();
         } else if (option == "--entities") {
             entity_count = static_cast<u32>(std::strtoul(argv[i + 1], nullptr, 10));
+        } else if (option == "--window") {
+            has_window = std::string(argv[i + 1]) == "1";
         }
     }
 
     if (project.empty() || !entity_count || entity_count > MAX_ENTITIES / 2) {
-        std::printf("usage: wmoge_sample_streaming --project samples/streaming [--entities N]\n");
+        std::printf("usage: wmoge_sample_streaming --project samples/streaming [--entities N] [--window 1]\n");
         return 2;
     }
 
@@ -398,7 +507,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    const Status status = run(project, entity_count, allocator);
+    const Status status = run(project, entity_count, has_window, allocator);
     log::shutdown();
     const usize leaks = memory::report_leaks_since(sequence);
     std::printf("%s, %zu leaks\n", status ? "Finished" : "Failed", leaks);

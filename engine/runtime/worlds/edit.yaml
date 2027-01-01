@@ -4,3 +4,4 @@ frame:
   - group: wmoge.transforms
   - group: wmoge.begin_tick
   - group: wmoge.interpolation
+  - group: wmoge.render_collect

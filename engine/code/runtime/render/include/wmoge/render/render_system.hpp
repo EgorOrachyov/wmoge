@@ -126,12 +126,21 @@ namespace wmoge::render {
         /** @brief Let meshes, textures, materials and their instances load. Unload them all before the shutdown. */
         WG_ENGINE_API Status add_loaders(asset::LoaderRegistry& loaders) noexcept;
 
-        /** @brief Check a part of the instances and state which levels of their assets are worth loading. */
-        WG_ENGINE_API void update_streaming(asset::AssetSystem& assets, const StreamingView& view) noexcept;
+        /** @brief Check a part of the instances to find the levels of their assets that are worth loading. */
+        WG_ENGINE_API void update_streaming(const StreamingView& view) noexcept;
+
+        /** @brief Ask for the levels found by update_streaming. Main thread, while no other uses the assets. */
+        WG_ENGINE_API void apply_streaming(asset::AssetSystem& assets) noexcept;
 
         [[nodiscard]] WG_ENGINE_API Result<SceneHandle> create_scene() noexcept;
         WG_ENGINE_API void destroy_scene(SceneHandle scene) noexcept;
         [[nodiscard]] WG_ENGINE_API RenderScene& get_scene(SceneHandle scene) noexcept;
+
+        /** @brief Exchange the packets of all scenes between frames. */
+        WG_ENGINE_API void swap_packets() noexcept;
+
+        /** @brief Apply the packets of all scenes after begin_frame, even if nothing is drawn. */
+        WG_ENGINE_API Status apply_packets(rdg::RenderGraph& graph) noexcept;
 
         /** @brief Add an implementation of Renderer. `preview` already exists. */
         WG_ENGINE_API Status add_renderer_type(StringId name, RendererFactory factory) noexcept;

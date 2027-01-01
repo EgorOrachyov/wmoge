@@ -7,6 +7,7 @@
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/allocation_tracker.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
+#include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/ecs/registry.hpp>
 #include <wmoge/ecs/world_definition.hpp>
 #include <wmoge/io/file_system.hpp>
@@ -274,10 +275,15 @@ namespace wmoge::project {
                 ecs::Registry systems(allocator);
                 world::register_types(systems);
                 simulation::register_types(systems);
+                systems.add_world_data<debug_draw::DebugDraw>();
                 for (const ecs::WorldDefinitionDesc& world : lists.value().worlds) {
                     EXPECT_TRUE(ecs::create_definition(systems, world)) << world.name;
                 }
 
+                loader.release();
+                const auto window_frame = loader.load(files, allocator, {.frame = "runtime/frame.yaml"});
+                ASSERT_TRUE(window_frame);
+                EXPECT_FALSE(window_frame.value().has_errors);
                 loader.release();
                 files.shutdown();
             }

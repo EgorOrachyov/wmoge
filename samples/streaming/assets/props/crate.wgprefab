@@ -3,5 +3,11 @@ id: 2ba88441-4505-46fe-a398-182295c101f3
 version: 1
 data:
   nodes:
-    - { id: 1, name: crate, components: { wmoge.streaming.Crate: { weight: 20 } } }
-    - { id: 2, parent: 1, name: lid, transform: { translation: [0, 1, 0] }, components: { wmoge.streaming.Crate: {} } }
+    - id: 1
+      name: crate
+      components: { wmoge.streaming.Crate: { weight: 20 }, wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [5eafcbba-5ae9-41bd-a48b-4a3af5729258] } }
+    - id: 2
+      parent: 1
+      name: lid
+      transform: { translation: [0, 1, 0], scale: [1.1, 0.1, 1.1] }
+      components: { wmoge.streaming.Crate: {}, wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [c212badb-65b6-45a8-a7cf-a945f18551d4] } }

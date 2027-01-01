@@ -3,4 +3,4 @@ id: 6c1e5cd0-1e0b-49b8-a975-80ab2341f5ee
 version: 1
 data:
   nodes:
-    - { id: 1, name: crate, prefab: 2ba88441-4505-46fe-a398-182295c101f3, transform: { translation: [2, 0, 1] } }
+    - { id: 1, name: crate, prefab: 2ba88441-4505-46fe-a398-182295c101f3, transform: { translation: [8, 0, 3] } }

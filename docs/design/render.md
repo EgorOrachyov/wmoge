@@ -139,8 +139,9 @@ WG_TRY(preview_renderer.render(preview_context));
 
 | Job | Type | Work |
 | --- | --- | --- |
+| `render_begin` | Main thread | Swap the packets and request the [streaming levels](render-lod.md#streaming) chosen in the previous frame |
 | `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
-| `render_prepare` | Parallel | Cull and sort [transparent objects](render-geometry.md#transparent-objects), choose visible lights and decals, [shadow tiles](render-lighting.md#shadows) and [streaming levels](render-lod.md#streaming) |
+| `render_prepare` | Single | Choose [streaming levels](render-lod.md#streaming). Culling and sorting [transparent objects](render-geometry.md#transparent-objects), lights, decals and [shadow tiles](render-lighting.md#shadows) move here once `render_build` takes too long |
 | `render_build` | Single | Call the renderers, add the [debug UI](#debug-ui), compile the graph |
 | `render_record` | Parallel | [Record batches](rdg.md#recording) |
 | `render_submit` | Single | Submit and present |

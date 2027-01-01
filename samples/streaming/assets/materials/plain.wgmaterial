@@ -1,0 +1,20 @@
+type: wmoge.render.Material
+id: d7bb53fb-e894-4bd2-a2ee-1d44acbb1c91
+version: 1
+data:
+  parameters:
+    - { name: color, value: [1, 1, 1] }
+    - { name: roughness, value: [0.8] }
+    - { name: glow, value: [0] }
+  graph:
+    nodes:
+      - { name: color, type: parameter, slot: color }
+      - { name: roughness, type: parameter, slot: roughness }
+      - { name: glow, type: parameter, slot: glow }
+      - name: glowing
+        type: multiply
+        inputs: [{ name: a, source: color }, { name: b, source: glow }]
+    outputs:
+      - { name: base_color, source: color }
+      - { name: roughness, source: roughness }
+      - { name: emission, source: glowing }

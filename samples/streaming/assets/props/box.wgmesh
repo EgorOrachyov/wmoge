@@ -1,0 +1,7 @@
+type: wmoge.render.Mesh
+id: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b
+version: 1
+import:
+  importer: wmoge.mesh
+  source: sources/box.glb
+  part: box

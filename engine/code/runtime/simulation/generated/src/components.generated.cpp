@@ -5,6 +5,13 @@ namespace wmoge::schema {
 
     namespace generated::simulation::components {
 
+        extern constexpr Field fields_Camera[] = {
+            // vertical_fov: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // near_distance: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+        };
+
         extern constexpr Field fields_DrawTransform[] = {
             // previous: Transform
             {.kind = Kind::Value, .offset = 0, .size = 40, .alignment = 4},
@@ -19,7 +26,75 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
         };
 
+        extern constexpr Field fields_Light[] = {
+            // color: Color
+            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 4},
+            // intensity: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+            // range: f32
+            {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
+            // inner_angle: f32
+            {.kind = Kind::Value, .offset = 24, .size = 4, .alignment = 4},
+            // outer_angle: f32
+            {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
+            // source_radius: f32
+            {.kind = Kind::Value, .offset = 32, .size = 4, .alignment = 4},
+            // type: wmoge.simulation.LightType
+            {
+                .kind      = Kind::Value,
+                .offset    = 36,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.simulation.LightType"),
+            },
+            // cast_shadows: bool
+            {.kind = Kind::Value, .offset = 37, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_MeshRenderer_materials[] = {
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.MaterialInstance"),
+            },
+        };
+
+        extern constexpr Field fields_MeshRenderer[] = {
+            // mesh: ref<wmoge.render.Mesh>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Mesh"),
+            },
+            // materials: array<ref<wmoge.render.MaterialInstance>, 8>
+            {
+                .kind      = Kind::Fixed,
+                .offset    = 8,
+                .size      = 64,
+                .alignment = 4,
+                .count     = 8,
+                .children  = element_MeshRenderer_materials,
+            },
+            // visible: bool
+            {.kind = Kind::Value, .offset = 72, .size = 1, .alignment = 1},
+            // cast_shadows: bool
+            {.kind = Kind::Value, .offset = 73, .size = 1, .alignment = 1},
+            // receive_decals: bool
+            {.kind = Kind::Value, .offset = 74, .size = 1, .alignment = 1},
+        };
+
         extern constexpr Type types[] = {
+            {
+                .id        = StringId::from_string("wmoge.simulation.Camera"),
+                .layout    = 0x84c075cf91a5e4ad,
+                .size      = 8,
+                .alignment = 4,
+                .fields    = fields_Camera,
+            },
             {
                 .id        = StringId::from_string("wmoge.simulation.DrawTransform"),
                 .layout    = 0x42e880549756b861,
@@ -34,18 +109,58 @@ namespace wmoge::schema {
                 .alignment = 4,
                 .fields    = fields_Lifetime,
             },
+            {
+                .id        = StringId::from_string("wmoge.simulation.LightType"),
+                .layout    = 0x3a7912f0ecc37930,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.Light"),
+                .layout    = 0x47aada6c93df8761,
+                .size      = 40,
+                .alignment = 4,
+                .fields    = fields_Light,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.MeshRenderer"),
+                .layout    = 0xc305e34394fa234,
+                .size      = 76,
+                .alignment = 4,
+                .fields    = fields_MeshRenderer,
+            },
         };
 
     } // namespace generated::simulation::components
 
     template<>
-    const Type& type_of<::wmoge::simulation::DrawTransform>() noexcept {
+    const Type& type_of<::wmoge::simulation::Camera>() noexcept {
         return generated::simulation::components::types[0];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::Lifetime>() noexcept {
+    const Type& type_of<::wmoge::simulation::DrawTransform>() noexcept {
         return generated::simulation::components::types[1];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::Lifetime>() noexcept {
+        return generated::simulation::components::types[2];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::LightType>() noexcept {
+        return generated::simulation::components::types[3];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::Light>() noexcept {
+        return generated::simulation::components::types[4];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
+        return generated::simulation::components::types[5];
     }
 
 } // namespace wmoge::schema

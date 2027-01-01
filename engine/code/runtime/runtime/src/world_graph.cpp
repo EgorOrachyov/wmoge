@@ -94,7 +94,7 @@ namespace wmoge::runtime {
             const WorldNode& node = *static_cast<WorldNode*>(data);
             ecs::WorldRun&   run  = **node.run;
             for (u32 batch = 0, count = run.prepare(node.index); batch < count; ++batch) {
-                run.execute(node.index, batch, context.get_scratch());
+                run.execute(node.index, batch, context.get_scratch(), context.get_worker_index());
             }
         }
 
@@ -114,8 +114,9 @@ namespace wmoge::runtime {
 
         /** @brief Every chunk of the job has one batch, because its scratch memory is reset only afterwards. */
         void run_batch(jobs::JobContext& context, void* data) noexcept {
-            const WorldNode& node = *static_cast<WorldNode*>(data);
-            (*node.run)->execute(node.index, context.get_range().begin, context.get_scratch());
+            const WorldNode& node  = *static_cast<WorldNode*>(data);
+            const u32        batch = context.get_range().begin;
+            (*node.run)->execute(node.index, batch, context.get_scratch(), context.get_worker_index());
         }
 
         [[nodiscard]] Status add_jobs(jobs::JobRegistry& registry, const ecs::SystemNode& node, u32 index) noexcept {

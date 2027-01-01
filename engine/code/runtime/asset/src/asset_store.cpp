@@ -136,6 +136,7 @@ namespace wmoge::asset::detail {
 
     void AssetStore::update() noexcept {
         WG_PROFILE_FUNCTION();
+        ++m_update_count;
         poll_requests();
         poll_tasks();
         submit_work();
@@ -347,9 +348,10 @@ namespace wmoge::asset::detail {
         }
 
         if (record.state == AssetState::Ready) {
-            record.wanted_level  = 0;
-            record.level_blocked = false;
-            m_has_new_room       = true;
+            record.wanted_level   = 0;
+            record.level_blocked  = false;
+            record.release_update = m_update_count;
+            m_has_new_room        = true;
             link(asset, to_list(ListId::Released));
         } else {
             unload(asset);
@@ -953,7 +955,7 @@ namespace wmoge::asset::detail {
         while (m_memory_budget && m_memory_size + m_expected_size + size > m_memory_budget) {
             const u32 released = m_lists[to_list(ListId::Released)].first;
             const u32 excess   = m_lists[to_list(ListId::Excess)].first;
-            if (released != NO_ASSET && !m_records[released].load) {
+            if (released != NO_ASSET && can_unload(released)) {
                 unload(released);
             } else if (excess != NO_ASSET) {
                 trim_excess(excess);
@@ -974,13 +976,34 @@ namespace wmoge::asset::detail {
         unlink(asset);
     }
 
-    /** @brief Remove one unneeded object or level of a loader that ran out of memory. Return false if it has none. */
+    /**
+     * @brief Return whether nothing uses a released asset any more.
+     *
+     * Rendering draws the previous frame. The removal of an object that used the asset is collected after the next
+     * update at the latest and applied after the one that follows.
+     */
+    bool AssetStore::can_unload(u32 asset) const noexcept {
+        constexpr u64 WAITING_UPDATES = 2;
+        return !m_records[asset].load && m_update_count > m_records[asset].release_update + WAITING_UPDATES;
+    }
+
+    /**
+     * @brief Remove one unneeded object or level of a loader that ran out of memory.
+     * @return False if it has none. True if one is gone or can go in one of the next updates.
+     */
     bool AssetStore::make_room_in(const AssetLoader& loader) noexcept {
+        bool has_waiting = false;
         for (u32 asset = m_lists[to_list(ListId::Released)].first; asset != NO_ASSET; asset = m_records[asset].next) {
-            if (m_records[asset].loader == &loader && !m_records[asset].load) {
+            if (m_records[asset].loader != &loader) {
+                continue;
+            }
+
+            if (can_unload(asset)) {
                 unload(asset);
                 return true;
             }
+
+            has_waiting = true;
         }
 
         for (u32 asset = m_lists[to_list(ListId::Excess)].first; asset != NO_ASSET; asset = m_records[asset].next) {
@@ -990,7 +1013,7 @@ namespace wmoge::asset::detail {
             }
         }
 
-        return false;
+        return has_waiting;
     }
 
     void AssetStore::retry_blocked_levels() noexcept {

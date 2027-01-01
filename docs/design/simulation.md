@@ -54,13 +54,13 @@ frame:
 | --- | --- | --- |
 | `Lifetime` | Remaining seconds. The entity is destroyed at zero | M07 |
 | `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
-| `Camera` | Field of view, near and far distance | M08 |
+| `Camera` | Field of view and near distance. There is no far distance, because [depth is infinite](render.md) | M08 |
 | `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals | M08 |
-| `Light` | Fields of [`LightDesc`](render-lighting.md#lights) | M08 |
+| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). Patterns, light groups, baking and fog follow with their effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
 | `Decal`, `FakeLight`, `Flare`, `FogVolume`, `ReflectionProbe` | Fields of the matching [render](render-lighting.md) descriptor | M08, with the effect |
 
-- **An object has at most 8 materials.** Cooking reports a mesh that needs more. The fixed number keeps the component plain data.
+- **An object has at most 8 materials.** An object whose materials do not match the slots of its mesh is not drawn, and the log names the problem. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.
 - VFX effects, physics, animation and sound follow with their designs.
 
@@ -180,7 +180,15 @@ The systems of `wmoge.render_collect` run at the end of `frame`. They are ordina
 2. Write them, the active camera and the blended post-process settings into the [frame packet](render.md#scene-and-frame-packet). It is reached through world data. `collect_debug_draw` also copies the shapes of [debug draw](debug-draw.md#into-the-frame-packet).
 3. Rendering [applies the packet in the next frame](runtime.md#frame).
 
+| World data | Set by | Content |
+| --- | --- | --- |
+| `WorldScene` | Application, before the first frame | The render scene that the systems fill. Without one, they do nothing |
+| `ActiveCamera` | Game code | [Camera entity](#cameras) and a mark for cuts |
+| `WorldLook` | Game code | Sky and post-process settings until volumes exist |
+
 - Each world with rendering has its own render scene. A headless world leaves out the group.
+- **Destroy a world before its render scene.** An inactive world collects nothing, so its removed objects stay in the scene until it is active again.
+- The strongest directional light is the sun. Others of this type are ignored.
 - An object uses `DrawTransform` if it has one, otherwise `Transform`.
 - Static objects are written once and cost nothing afterwards.
 

@@ -396,7 +396,8 @@ namespace {
                 WG_TRY(m_field.update(writer, m_seconds, m_frame));
                 if (m_pillars) {
                     m_assets->update();
-                    m_system.update_streaming(*m_assets, {m_scene_handle, get_camera(), get_target().height});
+                    m_system.apply_streaming(*m_assets);
+                    m_system.update_streaming({m_scene_handle, get_camera(), get_target().height});
                     WG_TRY(m_pillars->update(writer));
                 }
 

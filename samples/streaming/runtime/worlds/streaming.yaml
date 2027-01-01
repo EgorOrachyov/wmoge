@@ -13,3 +13,5 @@ tick:
 frame:
   - group: wmoge.interpolation
   - follow_lamp
+  - select_camera
+  - group: wmoge.render_collect

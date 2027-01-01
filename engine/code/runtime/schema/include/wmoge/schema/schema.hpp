@@ -58,6 +58,12 @@ namespace wmoge::schema {
     template<typename T>
     class AssetRef {
     public:
+        AssetRef() noexcept = default;
+
+        /** @brief Refer to an object created by code. */
+        explicit AssetRef(Handle<T> handle) noexcept
+            : m_handle(handle) {}
+
         [[nodiscard]] Handle<T> handle() const noexcept { return m_handle; }
 
     private:

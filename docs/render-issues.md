@@ -37,7 +37,22 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **The systems for children run on one thread.** Each child searches its root, which reads the component that the system writes. 10,000 moving children take 0.5 ms for `Transform` and 0.5 ms for `DrawTransform` in Development. Running them in parallel would need a third component with the intermediate result.
 - **Children are compared instead of skipped.** Every child is calculated in every frame, but only written if it differs. Checking all parents for changes reads the same memory and saves little.
 
+### Rendering worlds (#136)
+
+- **`render_begin` is a job of its own.** The design swapped the packets in `begin_frame`, but `runtime` may not depend on `render`.
+- **`render_prepare` only chooses streaming levels.** Culling on the CPU takes about 1 ms for 20,000 objects in Debug and stays in `render_build` until [GPU culling](design/render-geometry.md) replaces most of it.
+- **One `FrameRenderer` draws one world into one window.** An editor with several views needs more.
+- **A packet accepts at most 128 writing workers.** A machine with more stops with an error. The limit costs 8 KB per packet and can be raised.
+- **`Camera` has no far distance**, because depth is infinite. Fog hides distant objects.
+- **Schemas cannot give vectors and colors a default.** A light without a color is therefore black. Support in the schema compiler would be small and useful for other components.
+- **Files can leave out the last elements of fixed arrays.** Otherwise, each `MeshRenderer` would have to list 8 materials. This applies to all schemas.
+- **`WorldLook` holds sky and post-process settings** until volumes and the sky component exist.
+
 ## Known problems
+
+- **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.
+- **An inactive world keeps drawing removed objects.** If a region unloads in such a world and its mesh is freed, the engine stops with an error. Regions of inactive worlds should wait, or collecting should continue.
+- **Materials and meshes must be created between frames**, not by systems, because rendering reads the same tables.
 
 - **Mirrored instances** (negative scale) show their back faces, because the winding flips. Draw groups would need to separate them, or cooking could forbid negative scale.
 - **A graph that cannot be compiled loses its uploads**, because the scene regards the data as copied. This happens only if the device runs out of memory for temporary textures.

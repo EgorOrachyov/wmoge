@@ -76,7 +76,7 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
     wmoge_allow_dependencies(cooking asset asset_tools compression core ddc io jobs reflection schema schema_tools
         serialization serialization_tools)
     wmoge_allow_dependencies(scene_tools asset asset_tools cooking core ddc io jobs math reflection schema schema_tools
-        serialization serialization_tools world)
+        serialization serialization_tools simulation world)
     foreach(_module mesh_tools texture_tools)
         wmoge_allow_dependencies(${_module} asset asset_tools cooking core ddc io jobs math reflection render rhi schema
             schema_tools serialization serialization_tools)

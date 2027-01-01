@@ -15,6 +15,7 @@
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
+#include <wmoge/debug_draw/shapes.hpp>
 #include <wmoge/render/render_types.hpp>
 
 #include <algorithm>
@@ -201,6 +202,14 @@ namespace wmoge::render {
         [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.
     };
 
+    /** @brief What the active camera of a scene shows in one frame. */
+    struct SceneView {
+        Camera              camera;
+        FrameTime           time;
+        PostProcessSettings post_process;
+        bool                camera_cut = false; ///< The camera jumped, so earlier images do not match.
+    };
+
     /**
      * @brief Changes to one scene, collected during one frame.
      *
@@ -211,7 +220,7 @@ namespace wmoge::render {
      */
     class FramePacket {
     public:
-        static constexpr u32 MAX_WRITERS = 64;
+        static constexpr u32 MAX_WRITERS = 128;
 
         FramePacket() noexcept = default;
 
@@ -228,6 +237,23 @@ namespace wmoge::render {
         void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
         void set_environment(const Environment& environment) noexcept { m_environment = environment; }
 
+        /** @brief Draw the scene in this frame. Without a call, its view stays empty. */
+        void set_view(const SceneView& view) noexcept { m_view = view; }
+        [[nodiscard]] const Optional<SceneView>& get_view() const noexcept { return m_view; }
+
+#if WG_ENABLE_NON_RETAIL
+        /** @brief Copy the shapes of this frame. Drop those without space and log the setting that is too small. */
+        WG_ENGINE_API void set_debug_shapes(
+            Span<const debug_draw::DebugLine>  lines,
+            Span<const debug_draw::DebugShape> shapes,
+            Span<const debug_draw::DebugText>  texts
+        ) noexcept;
+
+        [[nodiscard]] Span<const debug_draw::DebugLine> get_debug_lines() const noexcept { return m_debug_lines; }
+        [[nodiscard]] Span<const debug_draw::DebugShape> get_debug_shapes() const noexcept { return m_debug_shapes; }
+        [[nodiscard]] Span<const debug_draw::DebugText> get_debug_texts() const noexcept { return m_debug_texts; }
+#endif
+
         /** @brief Bytes used by the changes. */
         [[nodiscard]] usize get_memory_size() const noexcept { return m_memory.get_used(); }
 
@@ -237,12 +263,23 @@ namespace wmoge::render {
         void initialize(MemoryBlock storage, detail::HandleTable& instances) noexcept;
         void clear() noexcept;
 
+#if WG_ENABLE_NON_RETAIL
+        template<typename T>
+        [[nodiscard]] Span<const T> copy(Span<const T> items) noexcept;
+#endif
+
     private:
         detail::PacketMemory       m_memory;
         PacketWriter               m_writers[MAX_WRITERS];
         Optional<DirectionalLight> m_sun;
         Optional<Environment>      m_environment;
+        Optional<SceneView>        m_view;
         bool                       m_is_applied = true; ///< An applied or empty packet can be filled again.
+#if WG_ENABLE_NON_RETAIL
+        Span<const debug_draw::DebugLine>  m_debug_lines;
+        Span<const debug_draw::DebugShape> m_debug_shapes;
+        Span<const debug_draw::DebugText>  m_debug_texts;
+#endif
     };
 
 } // namespace wmoge::render

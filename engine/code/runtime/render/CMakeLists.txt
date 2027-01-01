@@ -2,6 +2,7 @@ wmoge_add_module(
     NAME render DOMAIN runtime LAYER 3
     PUBLIC_HEADERS
         include/wmoge/render/frame_packet.hpp
+        include/wmoge/render/frame_renderer.hpp
         include/wmoge/render/mesh_data.hpp
         include/wmoge/render/render_scene.hpp
         include/wmoge/render/render_services.hpp
@@ -26,6 +27,7 @@ wmoge_add_module(
         src/assets/texture_loader_internal.hpp
         src/assets/textures.cpp
         src/assets/textures_internal.hpp
+        src/frame_renderer.cpp
         src/log.cpp
         src/log_internal.hpp
         src/passes/draw_lists.cpp
@@ -50,8 +52,8 @@ wmoge_add_module(
         src/scene/scene_state_internal.hpp
         src/scene/slot_allocator_internal.hpp
         src/system_state_internal.hpp
-    PUBLIC_DEPS asset core di math rdg rhi schema
-    PRIVATE_DEPS shader
+    PUBLIC_DEPS asset core debug_draw di math rdg rhi schema
+    PRIVATE_DEPS jobs shader
     SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/renderer_settings.wgschema
         schemas/shader_graph.wgschema schemas/texture.wgschema
 )

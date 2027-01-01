@@ -24,19 +24,20 @@ namespace wmoge::render::detail {
 
     } // namespace
 
-    void Streaming::update(asset::AssetSystem& assets, const SceneState& scene, const StreamingView& view) noexcept {
+    void Streaming::update(const SceneState& scene, const StreamingView& view) noexcept {
         WG_PROFILE_FUNCTION();
+        if (m_is_complete) {
+            return;
+        }
+
         const u32 count = static_cast<u32>(scene.get_spheres().size());
         const u32 end   = std::min(m_next_instance + count / ROUND_FRAMES + 1, count);
         for (u32 i = m_next_instance; i < end; ++i) {
             check_instance(scene, i, view);
         }
 
-        m_next_instance = end;
-        if (end == count) {
-            apply(assets);
-            m_next_instance = 0;
-        }
+        m_is_complete   = end == count;
+        m_next_instance = m_is_complete ? 0 : end;
     }
 
     void Streaming::check_instance(const SceneState& scene, u32 index, const StreamingView& view) noexcept {
@@ -80,6 +81,12 @@ namespace wmoge::render::detail {
     }
 
     void Streaming::apply(asset::AssetSystem& assets) noexcept {
+        WG_PROFILE_SCOPE("Streaming::apply");
+        if (!m_is_complete) {
+            return;
+        }
+
+        m_is_complete = false;
         m_system.geometry.for_each_mesh([&](MeshRecord& mesh) {
             if (mesh.asset != asset::AssetIndex::Invalid && mesh.lod_count > 0) {
                 const u32 coarsest = mesh.lod_count - 1;

@@ -27,13 +27,20 @@ namespace wmoge::ecs {
     /** @brief State of a running system. Valid only during its call. */
     class Context {
     public:
-        Context(const Step& step, World& world, detail::CommandList& commands, ScratchAllocator& scratch) noexcept
+        Context(
+            const Step&          step,
+            World&               world,
+            detail::CommandList& commands,
+            ScratchAllocator&    scratch,
+            u32                  worker_index
+        ) noexcept
             : delta_time(step.delta_time),
               tick(step.tick),
               m_services(step.services),
               m_world(world),
               m_commands(world, commands),
-              m_scratch(scratch) {}
+              m_scratch(scratch),
+              m_worker_index(worker_index) {}
 
         Context(const Context&)            = delete;
         Context& operator=(const Context&) = delete;
@@ -43,6 +50,9 @@ namespace wmoge::ecs {
 
         /** @brief Temporary memory, reset when the system returns. */
         [[nodiscard]] ScratchAllocator& scratch() const noexcept { return m_scratch; }
+
+        /** @brief Number of the thread, which selects its own part of shared memory. Zero without jobs. */
+        [[nodiscard]] u32 get_worker_index() const noexcept { return m_worker_index; }
 
         /** @brief Whether an entity exists. Recorded commands do not count. */
         [[nodiscard]] WG_ENGINE_API bool contains(Entity entity) const noexcept;
@@ -65,6 +75,7 @@ namespace wmoge::ecs {
         const World&                m_world;
         Commands                    m_commands;
         ScratchAllocator&           m_scratch;
+        u32                         m_worker_index;
     };
 
 } // namespace wmoge::ecs
