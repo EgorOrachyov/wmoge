@@ -44,13 +44,20 @@ namespace wmoge::rhi_vulkan {
             }
         }
 
-        /**
-         * @brief Return whether an old layer compares a pipeline with one of an earlier render pass. The rules apply
-         * only to pipelines of the same pass.
-         */
-        [[nodiscard]] bool is_known_false_error(StringView id) noexcept {
-            return id == "VUID-vkCmdBindPipeline-pipeline-06195" || id == "VUID-vkCmdBindPipeline-pipeline-06196"
-                   || id == "VUID-vkCmdBindPipeline-pipeline-06197";
+        /** @brief Return whether only layers before 1.3.226 report this message. */
+        [[nodiscard]] bool is_known_false_error(StringView id, StringView text) noexcept {
+            // They compare a pipeline with one of an earlier render pass, although the rules apply within one pass.
+            if (id == "VUID-vkCmdBindPipeline-pipeline-06195" || id == "VUID-vkCmdBindPipeline-pipeline-06196"
+                || id == "VUID-vkCmdBindPipeline-pipeline-06197") {
+                return true;
+            }
+
+            // They assume that a draw reads all bindless textures, then wonder about the next write to any of them.
+            const auto contains = [&](StringView part) { return text.find(part) != StringView::npos; };
+            return contains("SYNC-HAZARD")
+                   && (contains("[bindless tables]")
+                       || contains("prior_usage: SYNC_FRAGMENT_SHADER_SHADER_STORAGE_READ")
+                       || contains("prior_usage: SYNC_COMPUTE_SHADER_SHADER_STORAGE_READ"));
         }
 
         /** @brief Log records are short, so long validation messages take several of them. */
@@ -61,11 +68,12 @@ namespace wmoge::rhi_vulkan {
             void*                                       has_old_layer
         ) {
             constexpr usize MAX_PART_SIZE = 480;
-            if (has_old_layer != nullptr && data->pMessageIdName && is_known_false_error(data->pMessageIdName)) {
+            StringView      text          = data->pMessage ? data->pMessage : "";
+            if (has_old_layer != nullptr
+                && is_known_false_error(data->pMessageIdName ? data->pMessageIdName : "", text)) {
                 return VK_FALSE;
             }
 
-            StringView text = data->pMessage ? data->pMessage : "";
             while (!text.empty()) {
                 const StringView part = text.substr(0, MAX_PART_SIZE);
                 if (severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) {

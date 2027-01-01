@@ -194,6 +194,8 @@ function(wmoge_link_plugins target)
     foreach(name IN LISTS ARGN)
         target_link_libraries(${target} PRIVATE wmoge::plugin::${name})
         if(WG_BUILD_SHARED AND WIN32)
+            # A plugin can change without its import library, so link again to refresh the copy.
+            set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "$<TARGET_FILE:wmoge_plugin_${name}>")
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:wmoge_plugin_${name}>"
                     "$<TARGET_FILE_DIR:${target}>"

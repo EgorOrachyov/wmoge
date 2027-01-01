@@ -263,7 +263,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 
 ## Diagnostics
 
-- **Validation.** Enable the Vulkan validation layers by default in Debug and optionally in Development. Send their messages to the engine log. A missing layer causes a warning. Layers older than 1.3.226 do not know mesh shaders and report false errors, so the device turns mesh shaders off while such a layer is active. They also compare pipelines of different render passes. The device hides these three messages.
+- **Validation.** Enable the Vulkan validation layers by default in Debug and optionally in Development. Send their messages to the engine log. A missing layer causes a warning. Layers older than 1.3.226 do not know mesh shaders and report false errors, so the device turns mesh shaders off while such a layer is active. They also compare pipelines of different render passes. They assume that a draw reads every bindless texture, which makes synchronization checks of sampled textures useless. The device hides these messages, so update the layer to see real problems of this kind.
 - **Regions.** `begin_region` marks commands for RenderDoc and Nsight. The scoped macro `WG_RHI_REGION` wraps it.
 
 **Null device.** `register_null_device` provides a `Device` without a GPU. It checks handles, descriptors and recording order, and completes all submitted work immediately. It produces no images. Use it for headless programs, tools and tests of code that needs a device.
