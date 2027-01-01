@@ -69,7 +69,7 @@ rdg::TextureRef       color     = m_lighting.add(frame, gbuffer, cells, shadows,
 
 - Stages up to transparent run at render resolution. TAA keeps it, FSR changes it, and all later passes use the [output resolution](render-post.md#order).
 - **Lighting writes a new HDR texture**, because a pass cannot read and write the same one in this way.
-- Image effects are compute shaders. The window may not allow shader writes, so the last pass copies the result.
+- Image effects are compute shaders. The window may not allow shader writes, so they write to a normal texture, and `copy_vs_ps` draws the last one to the target. `RendererPreview` does the same.
 - The scene stage runs [once per frame](render.md#scene-and-frame-packet), in the first renderer that draws the scene. Sky tables that depend on the camera are the exception.
 
 ## Shaders

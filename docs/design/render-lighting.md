@@ -160,7 +160,7 @@ struct FakeLightDesc {
 | Spot | Selected lights | 1 |
 | Point | Few lights | 6 |
 
-Most lights cast no shadow. **Two atlases of 4096 × 4096 with the same layout** serve all others. They live across frames, are [imported](rdg.md#resources-across-frames) into the graph and take about 128 MB.
+Most lights cast no shadow. **Cascades have their own texture array** of 4 × 2048 × 2048, about 64 MB, and take no space from the atlases. **Two atlases of 4096 × 4096 with the same layout** serve spot and point lights. They live across frames, are [imported](rdg.md#resources-across-frames) into the graph and take about 128 MB.
 
 | Atlas | Contents |
 | --- | --- |

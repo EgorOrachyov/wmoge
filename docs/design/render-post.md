@@ -114,7 +114,7 @@ Set `min_ev` and `max_ev` in every dark place. Automatic exposure otherwise turn
 
 `color_lut_cs` combines tone curve, contrast, saturation and the color table into one 3D texture, only after a change. `tonemap_cs` applies it together with exposure, bloom, aberration, vignette and grain. Noise hides banding.
 
-The curve is part of the texture, so several are possible without cost per pixel. Implement the one of *Gran Turismo 7*, which is made for physical units, and AgX. Choose the default by comparing both in a dark test room. Check the license of published code before using it.
+The curve is part of the texture, so several are possible without cost per pixel. The first version implements AgX. The curve of *Gran Turismo 7*, which is made for physical units, can follow. Compare both in a dark test room and check the license of its published code first.
 
 ## Flares and sparkles
 

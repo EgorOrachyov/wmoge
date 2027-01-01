@@ -82,14 +82,14 @@ float4 tonemap_ps(float4 position : SV_Position) : SV_Target {
 
 | Section | Contents |
 | --- | --- |
-| `include` | Other declaration files, for example for shared scene structs |
+| `include` | Other declaration files, for example for shared scene structs and the common set |
 | `structs` | Data shared by C++ and HLSL |
 | `constants` | The struct used as root constants, up to 128 bytes |
 | `bindings` | Resources of sets 1 and 2 with their HLSL types. Order defines the slots |
 | `options` | Named choices, either `bool` or a list of values |
 | `passes` | Entry points per stage, options in use, exclusions and render state |
 
-Included declarations contain only structs. Writable textures also name their texel format, because the compiler would otherwise assume 32 bits per channel, for example `result: { type: RWTexture2D<float4>, format: rgba16f }`.
+Included declarations contain structs and can declare `set1`, so many shaders share the [common set](render-geometry.md#common-set). A shader that includes such a set declares no own bindings in it. Writable textures also name their texel format, because the compiler would otherwise assume 32 bits per channel, for example `result: { type: RWTexture2D<float4>, format: rgba16f }`.
 
 **A pass is one pipeline.** It names a vertex or mesh entry point with an optional pixel entry point, or one compute entry point. Declare all bindings in YAML. The tool rejects HLSL that declares its own.
 

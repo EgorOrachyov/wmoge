@@ -8,10 +8,10 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 
 | Folder / upstream | Tree | Decision | Purpose | License | Scope | Static | Allocation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [assimp](https://github.com/assimp/assimp) | `e2999d15a70d` | Defer | Mesh import | BSD-3-Clause + bundled | Tools | Review bundled codecs | Partial, internal STL |
+| [assimp](https://github.com/assimp/assimp) | `e2999d15a70d` | Approved | Mesh import, readers for glTF, FBX and OBJ only | BSD-3-Clause + bundled | Tools | Review bundled codecs | Partial, internal STL |
 | [audiofile](https://github.com/adamstark/AudioFile) | `85ea50bcc18a` | Defer | WAV import | MIT | Tools | Yes | STL storage |
 | [base64](https://github.com/ReneNyffenegger/cpp-base64) | `68651a88665d` | Defer | Text encoding | zlib-style | Tools | Yes | STL strings |
-| [compressonator](https://github.com/GPUOpen-Tools/compressonator) | `2d6fe5cd22c1` | Defer | Texture cooking | MIT SDK + mixed components | Tools | Review selected codecs | No common hook verified |
+| [compressonator](https://github.com/GPUOpen-Tools/compressonator) | `2d6fe5cd22c1` | Approved | Texture cooking, `cmp_core` only | MIT SDK + mixed components | Tools | Review selected codecs | No common hook verified |
 | [cxxopts](https://github.com/jarro2783/cxxopts) | `eb8c1eebfe23` | Defer | CLI parsing | MIT | Tools | Yes | STL and exception policy review |
 | [dynalo](https://github.com/maddouri/dynalo) | `3eac39f99eea` | Replace | Plugin loading | MIT | Excluded | Yes | Throwing wrapper, prefer platform API |
 | [filewatch](https://github.com/ThomasMonkman/filewatch) | `6280a46b8025` | Defer | Asset watches | MIT | Editor | Yes | STL and worker thread |

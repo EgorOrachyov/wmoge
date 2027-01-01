@@ -92,8 +92,8 @@ The RHI gives sets 1 and 2 no meaning. `render` uses this layout for material pa
 | Slot | Contents | Changes |
 | --- | --- | --- |
 | Set 0 | Material textures and samplers | Never |
-| Set 1, scene | Vertices, instances and materials, each in one large buffer | Once per scene |
-| Set 2, view and pass | Camera, view parameters, lights, shadow atlas | Per view or pass |
+| Set 1, [common](render-geometry.md#common-set) | Read-only data of material passes: view, vertices, instances, materials, lights, shadows | About twice per view |
+| Set 2, pass | Writable resources and everything else a shader needs | Per pass |
 | Root constants | Small values such as the view index | Per draw command, direct or indirect |
 
 System passes such as sky, fog and tone mapping use sets 1 and 2 for their own bindings.

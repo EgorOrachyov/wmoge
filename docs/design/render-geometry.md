@@ -88,7 +88,25 @@ All data stays on the GPU and only changes are uploaded.
 | Draw groups, draw sets | [Which draws an instance needs](#draw-groups) |
 | Visibility | One bit per instance and view, from the last frame |
 
-Bind these buffers as [set 1](rhi.md#binding). The CPU keeps a compact copy of position and radius per instance for sorting and streaming. Freed ranges and entries are reused only after the GPU has finished with them.
+### Common set
+
+**[Set 1](rhi.md#binding) contains only read-only data that material passes need.** It is the same for all of them and stays small. One shared declaration defines it, which shaders [include](shaders.md#shader-files).
+
+| Binding | Contents |
+| --- | --- |
+| View | Camera, time, exposure, directional light, ambient light |
+| Positions, attributes, deformed vertices | Input of [`get_vertex`](#deformation) |
+| Instances, material slots, materials | Transform and surface |
+| Lights, view cells | [Lighting](render-lighting.md#view-cells) |
+| Shadow data, shadow atlas, shadow cascades | [Shadows](render-lighting.md#shadows) |
+
+**Set 2 belongs to each shader.** It contains everything writable and everything that only some passes need, such as skin weights, bones, draw groups, visibility, decals, flares and the textures of probes, reflections and fog.
+
+- Bindings are added with the effect that needs them.
+- Passes before the shadows receive placeholder textures for the atlas and cascades, because a texture cannot be written and bound for reading at the same time. The set is therefore bound about twice per view.
+- A pass still declares to [RDG](rdg.md) what it reads from this set.
+
+The CPU keeps a compact copy of position and radius per instance for sorting and streaming. Freed ranges and entries are reused only after the GPU has finished with them.
 
 ## Uploads
 
@@ -196,6 +214,7 @@ Decide with measurements on real scenes.
 | Occluders and one test | Every object is tested and drawn once. Some hidden pixels are shaded in the G-buffer | Drawing everything in two rounds hides more but doubles the depth and G-buffer passes |
 | Vertex format as a branch | 2 pipelines per material graph and pass instead of one for each format | Pipelines per format avoid the branch but multiply loading time |
 | Transparent objects sorted on the CPU | Exact order with simple code. Cost grows with their number | Sorting on the GPU scales better but makes order across pipelines hard |
+| Small common set | All material passes share one binding, and it fits the limit of 16. Shaders repeat rarely used bindings in set 2 | Everything about the scene in set 1 exceeds the limit and mixes reading with writing |
 | Persistent GPU scene | Cost follows changes, not scene size | Rebuilding instance data every frame is simple but wastes bandwidth |
 | One upload path with a compute shader | Scattered updates need one dispatch, and geometry avoids sharing its buffer between queues. Uses graphics time | Many small copies are slow. Uploading geometry on the transfer queue needs ownership changes for a buffer in use |
 | Fixed deformation list | Few shaders, shared depth pipelines and one skin cache. New kinds need engine work | Vertex graphs multiply shaders and break shared depth passes |

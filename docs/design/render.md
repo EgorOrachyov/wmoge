@@ -110,7 +110,7 @@ struct MeshInstanceDesc {
 
 **One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
 
-A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data).
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data). Two arenas take turns, and each is reset when it is filled again.
 
 1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
 2. **Apply.** `RenderScene::apply(packet, graph)` runs once in the next frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
@@ -295,15 +295,15 @@ All limits come from [configuration](config.md) and never grow while running. Wo
 | --- | --- | --- |
 | 1 | G-buffer, lighting, tone mapping, debug panels and views, with direct draws | M06 |
 | 2 | GPU culling, draw lists, occluders | 1 |
-| 3 | View cells, shadows, light types | 2 |
-| 4 | TAA, exposure, bloom, ambient occlusion | 1 |
+| 3 | TAA, exposure, bloom, ambient occlusion | 1 |
+| 4 | View cells, shadows, light types | 2, 3 |
 | 5 | Decals, fake lights, flares and sparkles | 3, 4 |
-| 6 | Depth of field, motion blur, screen effects, post-process volumes | 4 |
-| 7 | Baking of probes and cubemaps | 3 |
-| 8 | Light probes, screen-space reflections, reflection probes | 4, 7 |
+| 6 | Depth of field, motion blur, screen effects, post-process volumes | 3 |
+| 7 | Baking of probes and cubemaps | 4 |
+| 8 | Light probes, screen-space reflections, reflection probes | 3, 7 |
 | 9 | Fog | 8 |
 | 10 | Sky and clouds | 9 |
-| 11 | FSR | 4 |
+| 11 | FSR | 3 |
 
 Only the contracts of later parts are fixed now. Implement nothing before its step.
 

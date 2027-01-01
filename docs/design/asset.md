@@ -117,7 +117,7 @@ They are separate, so a texture importer does not depend on scenes.
 
 - The program creates both, adds the types of the engine and offers them to the plugins in [`register_types`](plugin.md#registration-context). They do not change afterwards.
 - `AssetRegistry` creates and owns the importers and processors. They create expensive objects, such as a compiler, on first use.
-- **Importers and processors get no settings or services.** A result that depends on something undeclared would come from the cache although it is outdated. How [baking](render-lod.md#baking-requirements) gets a GPU device is decided when it is implemented.
+- **Importers and processors get no settings or services.** A result that depends on something undeclared would come from the cache although it is outdated. [Baking](render-lod.md#baking-requirements) is the exception. The context of a processor offers a GPU device without a window. The tool creates it on first use, so a run that finds all results in the cache needs no GPU. Without one, a missing result is an error.
 - Two plugins with the same type, extension, importer name, component or processor for one type are an error that names both. The program does not start.
 
 In shared builds, the tool and all plugins use the development modules of one [library](build-system.md#03-static-and-shared-linkage). In static builds, plugins are linked, so a game builds its own asset tool with [`wmoge_add_asset_tool()`](build-system.md#06-plugins-and-executables).
