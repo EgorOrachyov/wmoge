@@ -13,6 +13,7 @@
     #include <wmoge/core/containers/fixed_array.hpp>
     #include <wmoge/rdg/resources.hpp>
     #include <wmoge/render/debug_view.hpp>
+    #include <wmoge/render/post_process.generated.hpp>
     #include <wmoge/render/render_types.hpp>
 
 namespace wmoge::debug_ui {
@@ -43,6 +44,8 @@ namespace wmoge::render::detail {
     /** @brief Show the tweakables of one effect. Each function is next to its tweakables. */
     void draw_view_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_visibility_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_taa_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_exposure_tuning(debug_ui::DebugPanel& panel) noexcept;
 
 } // namespace wmoge::render::detail
 

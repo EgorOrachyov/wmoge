@@ -68,20 +68,21 @@ namespace wmoge::render::detail {
             RendererFactory factory = nullptr;
         };
 
-        Allocator&             allocator;
-        rhi::Device&           device;
-        RendererSettings       settings;
-        MaterialPasses         passes;
-        PipelineCache          pipeline_cache;
-        Geometry               geometry;
-        Textures               textures;
-        Materials              materials;
-        EnginePipelines        pipelines;
-        MeshLoader             mesh_loader;
-        TextureLoader          texture_loader;
-        MaterialLoader         material_loader;
-        MaterialInstanceLoader instance_loader;
-        Streaming              streaming;
+        Allocator&              allocator;
+        rhi::Device&            device;
+        RendererSettings        settings;
+        const RendererSettings& live_settings; ///< Only for fields marked `live`.
+        MaterialPasses          passes;
+        PipelineCache           pipeline_cache;
+        Geometry                geometry;
+        Textures                textures;
+        Materials               materials;
+        EnginePipelines         pipelines;
+        MeshLoader              mesh_loader;
+        TextureLoader           texture_loader;
+        MaterialLoader          material_loader;
+        MaterialInstanceLoader  instance_loader;
+        Streaming               streaming;
 #if WG_ENABLE_NON_RETAIL
         DebugUiPass debug_ui_pass;
         DebugState  debug;

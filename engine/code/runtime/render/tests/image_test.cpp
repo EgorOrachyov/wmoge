@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 
 namespace wmoge::render::test {
 
@@ -50,6 +51,10 @@ namespace wmoge::render::test {
     }
 
     void ImageTest::SetUp() {
+        m_post_process.anti_aliasing              = AntiAliasing::None;
+        m_post_process.ambient_occlusion.strength = 0.0f;
+        m_post_process.bloom.strength             = 0.0f;
+        m_post_process.exposure.ev                = 0.0f;
         ASSERT_TRUE(log::initialize({m_allocator, m_sink}));
         std::ifstream file(std::filesystem::path(WG_TEST_SHADERS), std::ios::binary);
         if (!file) {
@@ -197,6 +202,7 @@ namespace wmoge::render::test {
             .camera       = m_camera,
             .time         = m_time,
             .post_process = m_post_process,
+            .camera_cut   = std::exchange(m_is_cut, false),
         }));
 #if WG_ENABLE_NON_RETAIL
         EXPECT_TRUE(m_system->render_debug_ui({

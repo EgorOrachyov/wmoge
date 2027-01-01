@@ -3,6 +3,7 @@ shader: copy_vs_ps
 
 structs:
   Params:
+    target_size: float2       # Pixels
     is_srgb_target: uint      # The target encodes sRGB itself
 
 constants: Params

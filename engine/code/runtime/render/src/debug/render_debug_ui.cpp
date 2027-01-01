@@ -174,7 +174,36 @@ namespace wmoge::render {
         void draw_image(debug_ui::DebugPanel& panel) noexcept {
             DebugState& debug = m_system.get_state().debug;
             panel.checkbox("Override the world", debug.overrides_image);
-            panel.slider("Exposure, EV100", debug.image.exposure.ev, -8.0f, 20.0f);
+            PostProcessSettings& image    = debug.image;
+            bool                 uses_taa = image.anti_aliasing == AntiAliasing::Taa;
+            if (panel.checkbox("Antialiasing", uses_taa)) {
+                image.anti_aliasing = uses_taa ? AntiAliasing::Taa : AntiAliasing::None;
+            }
+
+            panel.heading("Ambient occlusion");
+            panel.slider("Strength", image.ambient_occlusion.strength, 0.0f, 4.0f);
+            panel.slider("Radius, m", image.ambient_occlusion.radius, 0.05f, 5.0f);
+            panel.heading("Exposure");
+            bool is_automatic = image.exposure.mode == ExposureMode::Automatic;
+            if (panel.checkbox("Automatic", is_automatic)) {
+                image.exposure.mode = is_automatic ? ExposureMode::Automatic : ExposureMode::Fixed;
+            }
+
+            panel.slider("Fixed, EV100", image.exposure.ev, -8.0f, 20.0f);
+            panel.slider("Minimum, EV100", image.exposure.min_ev, -8.0f, 20.0f);
+            panel.slider("Maximum, EV100", image.exposure.max_ev, -8.0f, 20.0f);
+            panel.slider("Compensation, EV", image.exposure.compensation, -8.0f, 8.0f);
+            panel.slider("Brighter, EV/s", image.exposure.speed_up, 0.1f, 20.0f);
+            panel.slider("Darker, EV/s", image.exposure.speed_down, 0.1f, 20.0f);
+            panel.heading("Lens");
+            panel.slider("Bloom", image.bloom.strength, 0.0f, 1.0f);
+            panel.slider("Bloom radius", image.bloom.radius, 0.0f, 1.0f);
+            panel.slider("Chromatic aberration", image.chromatic_aberration, 0.0f, 0.1f);
+            panel.slider("Vignette", image.vignette, 0.0f, 1.0f);
+            panel.slider("Film grain", image.film_grain, 0.0f, 1.0f);
+            panel.heading("Color");
+            panel.slider("Contrast", image.tone_mapping.contrast, 0.1f, 4.0f);
+            panel.slider("Saturation", image.tone_mapping.saturation, 0.0f, 4.0f);
         }
 
         void draw_views(debug_ui::DebugPanel& panel) noexcept {
@@ -201,6 +230,8 @@ namespace wmoge::render {
         void draw_tuning(debug_ui::DebugPanel& panel) noexcept {
             draw_view_tuning(panel);
             draw_visibility_tuning(panel);
+            draw_taa_tuning(panel);
+            draw_exposure_tuning(panel);
         }
 
     private:

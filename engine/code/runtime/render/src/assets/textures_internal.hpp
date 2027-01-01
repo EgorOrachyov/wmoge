@@ -90,6 +90,15 @@ namespace wmoge::render::detail {
         [[nodiscard]] u32 get_shader_index(Handle<Texture> texture, TextureUse use) const noexcept;
         [[nodiscard]] u32 get_sampler_index(TextureFilter filter, TextureWrap wrap) const noexcept;
 
+        [[nodiscard]] rhi::SamplerHandle get_linear_clamp() const noexcept {
+            return m_samplers
+                [static_cast<usize>(TextureFilter::Linear) * WRAP_COUNT + static_cast<usize>(TextureWrap::Clamp)];
+        }
+
+        /** @brief Neutral inputs of passes in the current graph, one pixel large. */
+        [[nodiscard]] rdg::TextureRef get_white() const noexcept { return m_white_ref; }
+        [[nodiscard]] rdg::TextureRef get_black() const noexcept { return m_black_ref; }
+
         /** @brief Continue all changes. Textures marked with `has_changed` need new indices in the same frame. */
         void update(rdg::RenderGraph& graph, u32 frame) noexcept;
 
@@ -115,7 +124,7 @@ namespace wmoge::render::detail {
         create_image(const TextureDesc& desc, u32 first_mip, u32 end_mip) noexcept;
         [[nodiscard]] Status upload(TextureRecord& record, TextureChange& change, Span<const byte> data) noexcept;
         void add_copy_pass(rdg::RenderGraph& graph, TextureChange& change) noexcept;
-        void add_clear_passes(rdg::RenderGraph& graph) noexcept;
+        void import_replacements(rdg::RenderGraph& graph) noexcept;
         void finish_change(Handle<TextureChange> change) noexcept;
         void cancel_change(TextureRecord& record) noexcept;
         void cancel_block(TextureRecord& record) noexcept;
@@ -131,7 +140,10 @@ namespace wmoge::render::detail {
         BoundedPool<TextureChange>          m_changes;
         Array<RetiredTexture>               m_retired;
         rhi::TextureHandle                  m_white; ///< Replaces missing textures.
-        rhi::TextureHandle                  m_flat;  ///< Replaces missing normal maps.
+        rhi::TextureHandle                  m_black;
+        rhi::TextureHandle                  m_flat; ///< Replaces missing normal maps.
+        rdg::TextureRef                     m_white_ref;
+        rdg::TextureRef                     m_black_ref;
         rhi::SamplerHandle                  m_samplers[FILTER_COUNT * WRAP_COUNT];
         u32                                 m_frame        = 0;
         bool                                m_has_changed  = false;

@@ -362,18 +362,23 @@ namespace wmoge::render::detail {
         record_all(context, system, draws, common, [&](Handle<Material>) { return pipeline; });
     }
 
-    void add_transparent_pass(
+    rdg::TextureRef add_transparent_pass(
         const FrameBuild& frame,
         const ViewDraws&  draws,
         rdg::TextureRef   depth,
         rdg::TextureRef   light
     ) noexcept {
-        if (!draws.is_empty()) {
-            add_draw_pass(frame, "transparent", draws, DrawPass::Transparent, [&](rdg::PassBuilder& pass) {
-                pass.render_target(0, light, rhi::LoadOp::Load);
-                pass.depth_target(depth, rdg::DepthAccess::ReadOnly, rhi::LoadOp::Load);
-            });
+        if (draws.is_empty()) {
+            return frame.system.textures.get_black();
         }
+
+        const rdg::TextureRef reactive = frame.create_image("reactive mask", REACTIVE_FORMAT);
+        add_draw_pass(frame, "transparent", draws, DrawPass::Transparent, [&](rdg::PassBuilder& pass) {
+            pass.render_target(0, light, rhi::LoadOp::Load);
+            pass.render_target(1, reactive, rhi::LoadOp::Clear);
+            pass.depth_target(depth, rdg::DepthAccess::ReadOnly, rhi::LoadOp::Load);
+        });
+        return reactive;
     }
 
 } // namespace wmoge::render::detail

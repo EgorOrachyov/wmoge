@@ -9,4 +9,6 @@
 [[vk::binding(3, 2)]] Texture2D<float4> gbuffer_light;
 [[vk::binding(4, 2)]] Texture2D<uint> gbuffer_object;
 [[vk::binding(5, 2)]] Texture2D<float> depth;
-[[vk::image_format("rgba16f")]] [[vk::binding(6, 2)]] RWTexture2D<float4> output;
+[[vk::binding(6, 2)]] Texture2D<float> ambient_occlusion;
+[[vk::binding(7, 2)]] SamplerState linear_clamp;
+[[vk::image_format("rgba16f")]] [[vk::binding(8, 2)]] RWTexture2D<float4> output;

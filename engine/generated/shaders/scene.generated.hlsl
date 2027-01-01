@@ -16,6 +16,9 @@ struct View {
     uint frame;
     float2 resolution;
     float2 pixel_size;
+    float2 jitter;
+    float mip_bias;
+    float previous_exposure;
 };
 
 struct Instance {

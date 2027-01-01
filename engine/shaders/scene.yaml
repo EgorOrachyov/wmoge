@@ -5,7 +5,7 @@ structs:
   View:
     clip_from_world: float4x4
     world_from_clip: float4x4
-    previous_clip_from_world: float4x4
+    previous_clip_from_world: float4x4 # Without jitter
     view_from_world: float3x4
     camera_position: float3       # Meters
     time: float                   # Seconds
@@ -17,6 +17,9 @@ structs:
     frame: uint                   # Number of the frame, compared with Instance.moved_frame
     resolution: float2            # Pixels
     pixel_size: float2            # One divided by the resolution
+    jitter: float2                # Offset of the image in parts of its size, different in every frame with TAA
+    mip_bias: float               # Added to the mips of materials
+    previous_exposure: float      # `exposure` of the previous image
 
   Instance:
     world_from_local: float3x4

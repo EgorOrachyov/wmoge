@@ -43,6 +43,10 @@ namespace wmoge::render {
     /** @brief Startup parameters of FrameRenderer. */
     struct FrameRendererDesc {
         u32 max_recording_threads = 32; ///< At most DeviceDesc::recording_slot_count.
+
+        /// Parts of a frame that threads record. Less than DeviceDesc::max_command_buffers, because one thread may
+        /// record all of them after the uploads.
+        u32 max_batch_count = 16;
     };
 
     /** @brief Times and sizes of the last frame. */

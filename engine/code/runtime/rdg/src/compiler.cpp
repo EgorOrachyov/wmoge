@@ -371,6 +371,7 @@ namespace wmoge::rdg::detail {
         const u32 has_work    = pass_count != 0 || !m_graph.m_final_barriers.empty() ? 1 : 0;
         m_graph.m_batch_count = std::max(std::min(max_batch_count, pass_count), has_work);
 
+        m_graph.m_stats.batch_count   = m_graph.m_batch_count;
         const Span<BatchNode> batches = allocate<BatchNode>(m_graph.m_batch_count);
         const PassNode*       pass    = m_graph.m_first_pass;
         u32                   first   = 0;

@@ -12,6 +12,7 @@
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/string_id.hpp>
 #include <wmoge/rdg/render_graph.hpp>
+#include <wmoge/render/post_process.generated.hpp>
 #include <wmoge/render/render_scene.hpp>
 #include <wmoge/render/render_types.hpp>
 

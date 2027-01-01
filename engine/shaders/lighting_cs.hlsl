@@ -20,9 +20,10 @@ void lighting_cs(uint2 pixel : SV_DispatchThreadID) {
     float3     light  = gbuffer_light[pixel].rgb;
     const uint object = gbuffer_object[pixel];
     if (get_object_shading(object) != SHADING_MODEL_UNLIT) {
-        const Surface surface =
+        Surface surface =
             unpack_surface(gbuffer_color[pixel], gbuffer_normal[pixel], gbuffer_surface[pixel], object);
-        const float2 uv = (float2(pixel) + 0.5) * view.pixel_size;
+        const float2 uv   = (float2(pixel) + 0.5) * view.pixel_size;
+        surface.occlusion = min(surface.occlusion, ambient_occlusion.SampleLevel(linear_clamp, uv, 0));
         light += light_surface(surface, get_world_position(uv, pixel_depth)) * view.exposure;
     }
 

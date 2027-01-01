@@ -74,6 +74,7 @@ namespace wmoge::render {
             : allocator(memory),
               device(gpu),
               settings(desc.settings),
+              live_settings(desc.live_settings != nullptr ? *desc.live_settings : settings),
               passes(desc.passes),
               pipeline_cache(gpu),
               geometry(memory, gpu),

@@ -1,5 +1,5 @@
 # Images from a real GPU. These tests need the Vulkan plugin, so the root adds them after all plugins.
-add_executable(wmoge_render_image_tests debug_passes_test.cpp image_test.cpp
+add_executable(wmoge_render_image_tests debug_passes_test.cpp image_effects_test.cpp image_test.cpp
     renderer_deferred_test.cpp renderer_preview_test.cpp visibility_test.cpp)
 target_compile_definitions(wmoge_render_image_tests PRIVATE
     WG_TEST_SHADERS="${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/shaders/engine.wgshaders")

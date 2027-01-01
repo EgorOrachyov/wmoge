@@ -435,7 +435,7 @@ namespace {
             return StatusCode::CorruptData;
         }
 
-        const schema::Type*  storage[64] = {};
+        const schema::Type*  storage[128] = {};
         schema::TypeRegistry types(storage);
         WG_TRY(schema::register_world(types));
         WG_TRY(schema::register_streaming(types));

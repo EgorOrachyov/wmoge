@@ -52,10 +52,10 @@ namespace wmoge::render::test {
 
             const auto center = image.get(CENTER, CENTER);
             EXPECT_GT(center.r, 200);
-            EXPECT_LT(center.g, 10);
+            EXPECT_GT(center.r, center.g + 60) << "Bright colors lose saturation, but the strongest stays";
             const auto right = image.get(CENTER + 31, CENTER);
             EXPECT_GT(right.g, 200);
-            EXPECT_LT(right.r, 10);
+            EXPECT_GT(right.g, right.r + 60);
             const auto top = image.get(CENTER, CENTER - 34);
             EXPECT_GT(top.b, 200) << "The image is upside down or wrong in depth";
             const auto corner = image.get(1, 1);
@@ -85,12 +85,13 @@ namespace wmoge::render::test {
             const auto    one_sided = add(m_quad, create_unlit(RED), turned);
             EXPECT_EQ(render(m_renderer).get(CENTER, CENTER).r, 0);
             add(m_quad, create_unlit(GREEN, BlendMode::Opaque, true), turned);
-            EXPECT_GT(render(m_renderer).get(CENTER, CENTER).g, 200);
+            const auto green = render(m_renderer).get(CENTER, CENTER);
+            EXPECT_GT(green.g, green.r + 60);
 
             ASSERT_TRUE(
                 m_scene->get_write_packet().get_writer().set_transform(one_sided, make_translation({0.0f, 0.0f, 20.0f}))
             );
-            EXPECT_EQ(render(m_renderer).get(CENTER, CENTER).r, 0);
+            EXPECT_EQ(render(m_renderer).get(CENTER, CENTER).r, green.r);
         }
 
         TEST_F(RendererPreviewTest, BlendsFromBackToFront) {
@@ -119,7 +120,8 @@ namespace wmoge::render::test {
 
             // Nothing behind an opaque object shines through.
             add(m_quad, create_unlit(GREEN), make_translation({0.0f, 0.0f, 2.0f}));
-            EXPECT_LT(render(m_renderer).get(CENTER, CENTER).r, 10);
+            const auto front = render(m_renderer).get(CENTER, CENTER);
+            EXPECT_EQ(front.r, front.b);
         }
 
         TEST_F(RendererPreviewTest, LightsSurfacesThatFaceTheSun) {

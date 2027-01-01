@@ -28,15 +28,19 @@ namespace wmoge::shaders::lighting_cs {
         rhi::TextureViewHandle gbuffer_light;
         rhi::TextureViewHandle gbuffer_object;
         rhi::TextureViewHandle depth;
+        rhi::TextureViewHandle ambient_occlusion;
+        rhi::SamplerHandle linear_clamp;
         rhi::TextureViewHandle output;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 7> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 9> get_bindings() const noexcept {
             WG_ASSERT(gbuffer_color, "Set the binding 'gbuffer_color'");
             WG_ASSERT(gbuffer_normal, "Set the binding 'gbuffer_normal'");
             WG_ASSERT(gbuffer_surface, "Set the binding 'gbuffer_surface'");
             WG_ASSERT(gbuffer_light, "Set the binding 'gbuffer_light'");
             WG_ASSERT(gbuffer_object, "Set the binding 'gbuffer_object'");
             WG_ASSERT(depth, "Set the binding 'depth'");
+            WG_ASSERT(ambient_occlusion, "Set the binding 'ambient_occlusion'");
+            WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
             WG_ASSERT(output, "Set the binding 'output'");
             return {{
                 rhi::make_texture_binding(0, gbuffer_color),
@@ -45,7 +49,9 @@ namespace wmoge::shaders::lighting_cs {
                 rhi::make_texture_binding(3, gbuffer_light),
                 rhi::make_texture_binding(4, gbuffer_object),
                 rhi::make_texture_binding(5, depth),
-                rhi::make_writable_texture_binding(6, output),
+                rhi::make_texture_binding(6, ambient_occlusion),
+                rhi::make_sampler_binding(7, linear_clamp),
+                rhi::make_writable_texture_binding(8, output),
             }};
         }
     };
@@ -53,7 +59,7 @@ namespace wmoge::shaders::lighting_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x8d48e24e5b613bdd;
+    inline constexpr u64 INTERFACE_HASH = 0x5796e9964735bef;
 
     inline constexpr shader::PassId LIGHTING_PASS{
         .shader         = "lighting_cs",

@@ -1,0 +1,26 @@
+# Combines the image with earlier ones, each with another offset of the camera.
+shader: taa_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    has_history: uint
+    blend: float                  # Part of the new image
+    range: float                  # Allowed difference to the neighbors in standard deviations
+    reactive: float               # Part of the new image behind opaque particles and glass
+
+constants: Params
+
+bindings:
+  set2:
+    light: Texture2D<float4>
+    depth: Texture2D<float>
+    motion: Texture2D<float4>
+    reactive_mask: Texture2D<float>
+    history: Texture2D<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f } # With depth as alpha
+
+passes:
+  taa:
+    compute: taa_cs

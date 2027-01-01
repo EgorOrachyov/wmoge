@@ -19,7 +19,8 @@ namespace wmoge::render {
 
     RendererPreview::RendererPreview(Allocator& allocator, RenderSystemState& system) noexcept
         : m_system(system),
-          m_draws(allocator)
+          m_draws(allocator),
+          m_tonemap(system.device)
 #if WG_ENABLE_NON_RETAIL
           ,
           m_debug_draw(system)
@@ -31,6 +32,7 @@ namespace wmoge::render {
 
     Status RendererPreview::initialize(const RenderTarget& target) noexcept {
         WG_TRY(m_draws.initialize(m_system.settings));
+        WG_TRY(m_exposure.initialize(m_system.pipeline_cache));
         WG_TRY(m_tonemap.initialize(m_system.pipeline_cache));
         return set_target(target);
     }
@@ -50,16 +52,18 @@ namespace wmoge::render {
 
     Status RendererPreview::render(const RenderContext& context) noexcept {
         WG_PROFILE_SCOPE("RendererPreview::render");
-        ViewState   view;
-        ViewHistory history;
-        WG_TRY(make_view(m_system, context, context.post_process, m_target, history, view));
+        ViewState           view;
+        ViewHistory         history(m_system.device);
+        const rhi::Extent3D extent{.width = m_target.width, .height = m_target.height};
+        WG_TRY(make_view(m_system, context, context.post_process.exposure, {.extent = extent}, history, view));
 
         const FrameBuild frame{
-            .graph  = context.graph,
-            .system = m_system,
-            .scene  = context.scene.get_state(),
-            .view   = view,
-            .extent = {.width = m_target.width, .height = m_target.height},
+            .graph         = context.graph,
+            .system        = m_system,
+            .scene         = context.scene.get_state(),
+            .view          = view,
+            .extent        = extent,
+            .output_extent = extent,
         };
         WG_TRY(m_draws.update(frame, DrawLists::Selection::All));
 
@@ -73,8 +77,17 @@ namespace wmoge::render {
             pass.render_target(0, light, rhi::LoadOp::Clear, {ambient.x, ambient.y, ambient.z, 1.0f});
             pass.depth_target(depth, rdg::DepthAccess::ReadOnly, rhi::LoadOp::Load);
         });
-        add_transparent_pass(frame, m_draws.get_transparent(), depth, light);
-        m_copy.add(frame.graph, m_tonemap.add(frame, light), context.target);
+        static_cast<void>(add_transparent_pass(frame, m_draws.get_transparent(), depth, light));
+
+        // Only the color grading of all image effects.
+        PostProcessSettings post_process;
+        post_process.exposure     = {.ev = context.post_process.exposure.ev};
+        post_process.tone_mapping = context.post_process.tone_mapping;
+        post_process.bloom        = {.strength = 0.0f};
+        ExposureResult exposure;
+        WG_TRY(m_exposure.add(frame, light, extent, post_process.exposure, history, 0.0f, true, exposure));
+        const rdg::TextureRef black = m_system.textures.get_black();
+        m_copy.add(frame, m_tonemap.add(frame, light, black, exposure, post_process), context.target);
 #if WG_ENABLE_NON_RETAIL
         m_debug_draw.add(
             frame,

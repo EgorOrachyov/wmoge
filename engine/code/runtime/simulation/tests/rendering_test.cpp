@@ -398,6 +398,22 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_objects->device->get_swapchain_info(m_swapchain).width, 128u);
         }
 
+        TEST_F(RenderingTest, OneThreadCanRecordALargeFrame) {
+            m_renderer->close_window();
+            ASSERT_TRUE(m_renderer->open_window(m_swapchain, "deferred"_sid));
+            m_world->get_data<ActiveCamera>().entity = add_camera();
+            static_cast<void>(add_object());
+            for (u32 i = 0; i < 4; ++i) {
+                run_frame();
+            }
+
+            // The uploads already took one command buffer of the first thread.
+            const auto& graph = m_renderer->get_stats().graph;
+            EXPECT_GT(graph.pass_count, render::FrameRendererDesc{}.max_batch_count);
+            EXPECT_LT(render::FrameRendererDesc{}.max_batch_count, rhi::DeviceDesc{}.max_command_buffers);
+            EXPECT_LE(graph.batch_count, render::FrameRendererDesc{}.max_batch_count);
+        }
+
         TEST_F(RenderingTest, OneCameraIsActive) {
             static_cast<void>(add_object());
             run_frame();

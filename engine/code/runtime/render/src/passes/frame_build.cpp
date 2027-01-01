@@ -6,9 +6,12 @@
 
 #include "frame_build_internal.hpp"
 
+#include "exposure_pass_internal.hpp"
+
 #include <wmoge/core/try.hpp>
 #include <wmoge/debug_ui/debug_panel.hpp>
 #include <wmoge/debug_ui/tweakable.hpp>
+#include <wmoge/engine/shaders/exposure.generated.hpp>
 #include <wmoge/math/projection.hpp>
 
 #include <cmath>
@@ -23,11 +26,6 @@ namespace wmoge::render::detail {
 
         [[nodiscard]] Vec3 to_vec3(const Color& color, f32 scale) noexcept {
             return Vec3(color.r, color.g, color.b) * scale;
-        }
-
-        /** @brief Return the factor that brings the brightest value of the exposure to one. */
-        [[nodiscard]] f32 get_exposure_factor(f32 ev) noexcept {
-            return 1.0f / (1.2f * std::exp2(ev));
         }
 
     } // namespace
@@ -55,17 +53,15 @@ namespace wmoge::render::detail {
         return graph.create_texture(name, {.format = format, .extent = extent});
     }
 
-    void dispatch_image(rhi::CommandBuffer& commands, const rhi::Extent3D& extent) noexcept {
-        constexpr u32 GROUP_SIZE = 8;
-        commands.dispatch((extent.width + GROUP_SIZE - 1) / GROUP_SIZE, (extent.height + GROUP_SIZE - 1) / GROUP_SIZE);
-    }
-
     void FrameBuild::read_common_set(rdg::PassBuilder& pass, Flags<rhi::ShaderStage> stages) const noexcept {
         pass.read(system.geometry.get_buffer(GeometryStream::Positions).ref, stages);
         pass.read(system.geometry.get_buffer(GeometryStream::Attributes).ref, stages);
         pass.read(scene.get_instance_buffer().ref, stages);
         pass.read(scene.get_slot_buffer().ref, stages);
         pass.read(system.materials.get_buffer().ref, stages);
+        if (view.buffer_ref) {
+            pass.read(view.buffer_ref, stages);
+        }
     }
 
     Result<shader::BufferRange> copy_to_frame(rhi::Device& device, Span<const byte> data) noexcept {
@@ -79,50 +75,142 @@ namespace wmoge::render::detail {
         };
     }
 
+    /** @brief Copy the view to a buffer of its own and replace the exposure with the one from the GPU. */
+    static void add_view_pass(rdg::RenderGraph& graph, ViewHistory& history, bool is_automatic, ViewState& view) {
+        struct Part {
+            u32 source      = 0; ///< In `ExposureState`.
+            u32 destination = 0; ///< In `View`.
+        };
+
+        using shaders::exposure::ExposureState;
+        using shaders::scene::View;
+        static_assert(offsetof(View, exposure) < offsetof(View, previous_exposure));
+        constexpr Part EXPOSURE{.source = offsetof(ExposureState, exposure), .destination = offsetof(View, exposure)};
+        constexpr Part PREVIOUS{
+            .source      = offsetof(ExposureState, previous_exposure),
+            .destination = offsetof(View, previous_exposure),
+        };
+        history.view.import(graph, "view");
+        const shader::BufferRange source = view.buffer;
+        graph.add_pass(
+            "prepare view",
+            [&](rdg::PassBuilder& pass) {
+                pass.copy_source(history.exposure_state.ref);
+                pass.copy_destination(history.view.ref);
+            },
+            [=, state = history.exposure_state.handle, target = history.view.handle](rdg::PassContext& context) {
+                rhi::CommandBuffer& commands = context.get_command_buffer();
+                u32                 offset   = 0;
+                const auto          copy     = [&](const Part& part) {
+                    commands.copy_buffer({
+                        .source             = source.buffer,
+                        .source_offset      = source.offset + offset,
+                        .destination        = target,
+                        .destination_offset = offset,
+                        .size               = part.destination - offset,
+                    });
+                    commands.copy_buffer({
+                        .source             = state,
+                        .source_offset      = part.source,
+                        .destination        = target,
+                        .destination_offset = part.destination,
+                        .size               = sizeof(f32),
+                    });
+                    offset = part.destination + sizeof(f32);
+                };
+                if (is_automatic) {
+                    copy(EXPOSURE);
+                }
+
+                copy(PREVIOUS);
+                if (offset < sizeof(View)) {
+                    commands.copy_buffer({
+                        .source             = source.buffer,
+                        .source_offset      = source.offset + offset,
+                        .destination        = target,
+                        .destination_offset = offset,
+                        .size               = sizeof(View) - offset,
+                    });
+                }
+            }
+        );
+        view.buffer     = {.buffer = history.view.handle};
+        view.buffer_ref = history.view.ref;
+    }
+
     Status make_view(
-        RenderSystemState&         system,
-        const RenderContext&       context,
-        const PostProcessSettings& post_process,
-        const RenderTarget&        target,
-        ViewHistory&               history,
-        ViewState&                 out_view
+        RenderSystemState&   system,
+        const RenderContext& context,
+        const Exposure&      exposure,
+        const ViewSetup&     setup,
+        ViewHistory&         history,
+        ViewState&           out_view
     ) noexcept {
-        const Camera&           camera          = context.camera;
-        const SceneState&       scene           = context.scene.get_state();
-        const DirectionalLight& sun             = scene.get_sun();
-        const Environment&      environment     = scene.get_environment();
-        const Vec2              resolution      = {static_cast<f32>(target.width), static_cast<f32>(target.height)};
-        const Affine3           view_from_world = math::inverse_rigid(camera.world_from_camera);
-        const Mat4              clip_from_view =
+        const Camera&           camera      = context.camera;
+        const SceneState&       scene       = context.scene.get_state();
+        const DirectionalLight& sun         = scene.get_sun();
+        const Environment&      environment = scene.get_environment();
+        const Vec2              resolution  = {
+            static_cast<f32>(setup.extent.width),
+            static_cast<f32>(setup.extent.height),
+        };
+        const Vec2    jitter          = {setup.jitter.x / resolution.x, setup.jitter.y / resolution.y};
+        const Affine3 view_from_world = math::inverse_rigid(camera.world_from_camera);
+        const Mat4    clip_from_view =
             math::perspective_infinite(camera.vertical_fov, resolution.x / resolution.y, camera.near_distance);
-        const Mat4 clip_from_world = clip_from_view * view_from_world;
+        const Mat4 steady_clip_from_world = clip_from_view * view_from_world;
+
+        // Image coordinates grow downward, clip coordinates upward.
+        Mat4 offset;
+        offset[0][3]               = jitter.x * 2.0f;
+        offset[1][3]               = jitter.y * -2.0f;
+        const Mat4 clip_from_world = offset * steady_clip_from_world;
+
+        // The GPU replaces the automatic exposure, except in the first image.
+        const bool is_automatic = exposure.mode == ExposureMode::Automatic && setup.allows_automatic_exposure;
+        const f32  ev = is_automatic ? std::clamp(exposure.ev, exposure.min_ev, exposure.max_ev) : exposure.ev;
+        const bool keeps_factor = is_automatic && history.is_valid;
+        const f32  factor       = keeps_factor ? history.exposure : get_exposure_factor(ev - exposure.compensation);
 
         out_view.gpu = {
             .clip_from_world          = clip_from_world,
             .world_from_clip          = math::inverse(clip_from_world),
-            .previous_clip_from_world = history.is_valid ? history.clip_from_world : clip_from_world,
+            .previous_clip_from_world = history.is_valid ? history.clip_from_world : steady_clip_from_world,
             .view_from_world          = view_from_world,
             .camera_position          = camera.world_from_camera.get_translation(),
             .time                     = static_cast<f32>(context.time.seconds),
             .sun_direction            = -sun.direction,
-            .exposure                 = get_exposure_factor(post_process.exposure.ev),
+            .exposure                 = factor,
             .sun_illuminance          = IS_SUN_ENABLED ? to_vec3(sun.color, sun.intensity) : Vec3(),
             .near_distance            = camera.near_distance,
             .ambient_luminance =
                 IS_AMBIENT_ENABLED ? to_vec3(environment.ambient_color, environment.ambient_intensity) : Vec3(),
-            .frame      = system.frame,
-            .resolution = resolution,
-            .pixel_size = {1.0f / resolution.x, 1.0f / resolution.y},
+            .frame             = system.frame,
+            .resolution        = resolution,
+            .pixel_size        = {1.0f / resolution.x, 1.0f / resolution.y},
+            .jitter            = jitter,
+            .mip_bias          = setup.mip_bias,
+            .previous_exposure = history.is_valid ? history.exposure : factor,
         };
-        history             = {.clip_from_world = clip_from_world, .is_valid = true};
         out_view.frustum    = math::extract_frustum(clip_from_world);
         out_view.position   = out_view.gpu.camera_position;
         out_view.size_scale = 1.0f / std::tan(camera.vertical_fov * 0.5f);
 
-        const auto buffer =
-            copy_to_frame(system.device, std::as_bytes(Span<const shaders::scene::View>(&out_view.gpu, 1)));
+        const auto buffer = copy_to_frame(system.device, out_view.gpu);
         WG_TRY(buffer.status());
         out_view.buffer = buffer.value();
+        if (is_automatic || history.has_state_exposure) {
+            history.exposure_state.import(context.graph, "exposure");
+        }
+
+        if (history.has_state_exposure) {
+            add_view_pass(context.graph, history, is_automatic, out_view);
+        }
+
+        history.clip_from_world    = steady_clip_from_world;
+        history.exposure           = factor;
+        history.is_valid           = true;
+        history.has_state_exposure = is_automatic;
         return StatusCode::Ok;
     }
 

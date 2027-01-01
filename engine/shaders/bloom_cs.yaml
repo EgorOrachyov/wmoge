@@ -1,0 +1,23 @@
+# Spreads light over its surroundings with smaller and smaller images.
+shader: bloom_cs
+
+structs:
+  Params:
+    size: uint2                   # Of the output
+    is_first: uint                # The source is the image itself
+    radius: float                 # Part of the wider image, from zero to one
+
+constants: Params
+
+bindings:
+  set1:
+    source: Texture2D<float4>
+    wider: Texture2D<float4>      # Next smaller image, already enlarged
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  reduce:
+    compute: reduce_cs
+  enlarge:
+    compute: enlarge_cs

@@ -18,11 +18,13 @@ namespace wmoge::shaders::copy_vs_ps {
     // Structs
 
     struct Params {
+        ::wmoge::Vec2 target_size;
         u32 is_srgb_target = 0;
     };
 
-    static_assert(sizeof(Params) == 4);
-    static_assert(offsetof(Params, is_srgb_target) == 0);
+    static_assert(sizeof(Params) == 12);
+    static_assert(offsetof(Params, target_size) == 0);
+    static_assert(offsetof(Params, is_srgb_target) == 8);
 
     // Binding sets
 
@@ -41,7 +43,7 @@ namespace wmoge::shaders::copy_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xcfe2d4cc4cd65d50;
+    inline constexpr u64 INTERFACE_HASH = 0x26950fe33c39e2e3;
 
     inline constexpr shader::PassId COPY_PASS{
         .shader         = "copy_vs_ps",

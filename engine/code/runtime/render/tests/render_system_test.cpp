@@ -447,8 +447,8 @@ namespace wmoge::render::test {
             const RendererHandle renderer =
                 m_system->create_renderer({.implementation = "deferred"_sid, .target = target}).value();
             static_cast<void>(add());
-            const PostProcessSettings post_process;
-            const auto                render = [&] {
+            PostProcessSettings post_process;
+            const auto          render = [&] {
                 const rdg::TextureRef image =
                     m_graph->create_texture("image", {.format = target.format, .extent = {64, 32}});
                 ASSERT_TRUE(m_system->get_renderer(renderer).render({
@@ -474,8 +474,16 @@ namespace wmoge::render::test {
             run_frame(render);
             EXPECT_EQ(memory::get_allocation_sequence(), allocations);
 
-            // Occluders, depth pyramid, culling, the lists of draws, G-buffer, lighting, tone mapping, copy and the
+            // Ambient occlusion, TAA and bloom with four sizes.
+            constexpr u32 ALL_COUNT = WG_ENABLE_NON_RETAIL ? 29 : 28;
+            EXPECT_EQ(m_graph->get_stats().pass_count, ALL_COUNT);
+
+            // Disabled effects add nothing. Occluders, depth pyramid, culling, the lists of draws, G-buffer, lighting, tone mapping, copy and the
             // reader of the image. Other builds than Shipping read counters back.
+            post_process.anti_aliasing              = AntiAliasing::None;
+            post_process.ambient_occlusion.strength = 0.0f;
+            post_process.bloom.strength             = 0.0f;
+            run_frame(render);
             constexpr u32 PASS_COUNT = WG_ENABLE_NON_RETAIL ? 18 : 17;
             EXPECT_EQ(m_graph->get_stats().pass_count, PASS_COUNT);
 #if WG_ENABLE_NON_RETAIL

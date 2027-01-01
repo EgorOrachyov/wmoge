@@ -67,6 +67,7 @@ namespace wmoge::rdg {
     struct RenderGraphStats {
         u32 pass_count           = 0; ///< Without removed passes.
         u32 removed_pass_count   = 0;
+        u32 batch_count          = 0; ///< Command buffers of the last compiled graph.
         u32 barrier_count        = 0; ///< Single barriers, not calls.
         u32 texture_count        = 0; ///< Temporary textures that passes use.
         u32 reused_texture_count = 0; ///< Those that share a texture with an earlier one of the same frame.

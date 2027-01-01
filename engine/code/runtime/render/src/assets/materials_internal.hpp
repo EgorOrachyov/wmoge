@@ -21,8 +21,9 @@
 namespace wmoge::render::detail {
 
     /** @brief Formats of the images that material passes fill. */
-    inline constexpr rhi::Format LIGHT_FORMAT = rhi::Format::Rgba16Float;
-    inline constexpr rhi::Format DEPTH_FORMAT = rhi::Format::D32Float;
+    inline constexpr rhi::Format LIGHT_FORMAT    = rhi::Format::Rgba16Float;
+    inline constexpr rhi::Format REACTIVE_FORMAT = rhi::Format::R8Unorm;
+    inline constexpr rhi::Format DEPTH_FORMAT    = rhi::Format::D32Float;
 
     /** @brief Properties that decide how a material is drawn. */
     struct MaterialTraits {

@@ -43,7 +43,7 @@ GBufferOutput gbuffer_ps(Varyings varyings, bool is_front : SV_IsFrontFace) {
     output.color   = float4(surface.base_color, surface.occlusion);
     output.normal  = float4(surface.normal * 0.5 + 0.5, 0.0);
     output.surface = float4(surface.roughness, surface.metallic, surface.specular, surface.custom.x);
-    output.motion  = material.position.xy * view.pixel_size - get_uv(varyings.previous_position);
+    output.motion  = material.position.xy * view.pixel_size - view.jitter - get_uv(varyings.previous_position);
     output.light   = float4(luminance * view.exposure, 0.0);
     output.object  = pack_object(
         material.instance,

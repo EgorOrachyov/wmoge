@@ -1,0 +1,20 @@
+# Combines tone curve and color grading in one table.
+shader: color_lut_cs
+
+structs:
+  Params:
+    curve: uint                   # ToneCurve
+    contrast: float
+    saturation: float
+    color_table: uint             # Index of the texture of an artist. Zero without one
+    color_table_sampler: uint
+
+constants: Params
+
+bindings:
+  set1:
+    output: { type: RWTexture3D<float4>, format: rgba16f }
+
+passes:
+  table:
+    compute: color_lut_cs

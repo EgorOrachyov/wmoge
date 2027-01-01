@@ -117,17 +117,24 @@ file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
 
 add_subdirectory(engine/runtime)
 wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
+    shaders/ambient_occlusion_cs.yaml
+    shaders/bloom_cs.yaml
+    shaders/color_lut_cs.yaml
     shaders/copy_vs_ps.yaml
     shaders/cull_cs.yaml
     shaders/culling.yaml
     shaders/debug_draw_vs_ps.yaml
     shaders/debug_geometry_vs_ps.yaml
+    shaders/debug_histogram_cs.yaml
+    shaders/debug_history_cs.yaml
     shaders/debug_texture_cs.yaml
     shaders/debug_ui_vs_ps.yaml
     shaders/debug_view_cs.yaml
     shaders/depth_pyramid_cs.yaml
     shaders/depth_vs_ps.yaml
     shaders/draw_lists_cs.yaml
+    shaders/exposure.yaml
+    shaders/exposure_cs.yaml
     shaders/lighting_cs.yaml
     shaders/material_forward_vs_ps.yaml
     shaders/material_gbuffer_vs_ps.yaml
@@ -135,6 +142,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/occluders_cs.yaml
     shaders/scene.yaml
     shaders/scene_update_cs.yaml
+    shaders/taa_cs.yaml
     shaders/tonemap_cs.yaml
     shaders/transparent_cull_cs.yaml)
 add_subdirectory(plugins/graphics/rhi_vulkan)

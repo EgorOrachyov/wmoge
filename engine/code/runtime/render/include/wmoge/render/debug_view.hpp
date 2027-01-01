@@ -33,7 +33,9 @@ namespace wmoge::render {
         Depth,
         DirectLight,
         IndirectLight,
-        Overdraw, ///< Pixels that are drawn often are bright.
+        RejectedHistory, ///< Red where TAA does not use the last image.
+        Histogram,       ///< Brightness of the image, if the exposure is automatic.
+        Overdraw,        ///< Pixels that are drawn often are bright.
         Wireframe,
         Texture, ///< One texture of the frame, selected by name.
         Count,
@@ -41,24 +43,10 @@ namespace wmoge::render {
 
     [[nodiscard]] constexpr StringView to_string(DebugView view) noexcept {
         constexpr StringView NAMES[] = {
-            "Off",
-            "Base color",
-            "Normal",
-            "Roughness",
-            "Metallic",
-            "Specular",
-            "Occlusion",
-            "Emission",
-            "Shading model",
-            "Instance",
-            "Draw set",
-            "Motion",
-            "Depth",
-            "Direct light",
-            "Indirect light",
-            "Overdraw",
-            "Wireframe",
-            "Texture",
+            "Off",       "Base color",   "Normal",         "Roughness",        "Metallic",  "Specular",
+            "Occlusion", "Emission",     "Shading model",  "Instance",         "Draw set",  "Motion",
+            "Depth",     "Direct light", "Indirect light", "Rejected history", "Histogram", "Overdraw",
+            "Wireframe", "Texture",
         };
         static_assert(sizeof(NAMES) / sizeof(StringView) == static_cast<usize>(DebugView::Count));
         return view < DebugView::Count ? NAMES[static_cast<usize>(view)] : StringView("?");

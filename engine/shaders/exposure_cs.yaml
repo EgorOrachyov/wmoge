@@ -1,0 +1,28 @@
+# Measures the brightness of the image and moves the exposure toward it.
+shader: exposure_cs
+include: [scene.yaml, exposure.yaml]
+
+structs:
+  Params:
+    size: uint2
+    min_ev: float                 # EV100
+    max_ev: float
+    compensation: float           # EV
+    max_rise: float               # EV in this frame
+    max_fall: float
+    low_part: float               # Darker pixels are ignored
+    high_part: float              # Brighter pixels are ignored
+
+constants: Params
+
+bindings:
+  set2:
+    image: Texture2D<float4>
+    histogram: RWStructuredBuffer<uint>
+    state: RWStructuredBuffer<ExposureState>
+
+passes:
+  count:
+    compute: count_cs
+  adapt:
+    compute: adapt_cs

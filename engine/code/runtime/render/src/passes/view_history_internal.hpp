@@ -1,0 +1,68 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include "../scene/record_upload_internal.hpp"
+
+#include <wmoge/math/mat.hpp>
+
+namespace wmoge::render::detail {
+
+    /**
+     * @brief What a renderer remembers about its earlier images.
+     * Without textures and buffers, it can also serve for a single image.
+     */
+    class ViewHistory {
+    public:
+        explicit ViewHistory(rhi::Device& device) noexcept
+            : m_device(device) {}
+        ~ViewHistory();
+
+        ViewHistory(const ViewHistory&)            = delete;
+        ViewHistory& operator=(const ViewHistory&) = delete;
+
+        /** @brief Create the buffers for automatic exposure. */
+        Status initialize() noexcept;
+
+        /** @brief Start again, for example after a cut. Nothing seems to move in the next image. */
+        void drop() noexcept;
+
+        /** @brief Use another size. Drops the history if it changed. */
+        void set_extent(const rhi::Extent3D& extent) noexcept;
+
+        /** @brief Add both images to the graph and create them first if necessary. */
+        Status import_images(rdg::RenderGraph& graph) noexcept;
+
+        /** @brief Return the previous image with depth as alpha, or null if there is none. */
+        [[nodiscard]] rdg::TextureRef get_old_image() const noexcept { return m_old_image; }
+
+        /** @brief Return the image that the current frame writes. */
+        [[nodiscard]] rdg::TextureRef get_new_image() const noexcept { return m_new_image; }
+
+        /** @brief Finish a frame. The new image becomes the old one if it was imported. */
+        void end_frame() noexcept;
+
+    public:
+        Mat4 clip_from_world; ///< Without jitter.
+        f32  exposure           = 1.0f;
+        bool is_valid           = false;
+        bool has_state_exposure = false; ///< Only `exposure_state` knows the exposure of the last image.
+
+        PersistentBuffer exposure_state; ///< One `ExposureState`.
+        PersistentBuffer view;           ///< `View` with an exposure that only the GPU knows.
+
+    private:
+        rhi::Device&       m_device;
+        rhi::Extent3D      m_extent;
+        rhi::TextureHandle m_images[2];
+        u32                m_index     = 0; ///< Image to write.
+        bool               m_has_image = false;
+        rdg::TextureRef    m_old_image;
+        rdg::TextureRef    m_new_image;
+    };
+
+} // namespace wmoge::render::detail

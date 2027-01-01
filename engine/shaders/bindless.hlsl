@@ -4,9 +4,9 @@
 [[vk::binding(0, 0)]] Texture2D<float4> g_textures[];
 [[vk::binding(1, 0)]] SamplerState g_samplers[];
 
-float4 sample_texture(uint texture_index, uint sampler_index, float2 uv) {
-    return g_textures[NonUniformResourceIndex(texture_index)].Sample(
-        g_samplers[NonUniformResourceIndex(sampler_index)], uv);
+float4 sample_texture(uint texture_index, uint sampler_index, float2 uv, float mip_bias) {
+    return g_textures[NonUniformResourceIndex(texture_index)].SampleBias(
+        g_samplers[NonUniformResourceIndex(sampler_index)], uv, mip_bias);
 }
 
 // Compute shaders have no derivatives and select the mip themselves.

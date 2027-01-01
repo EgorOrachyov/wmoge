@@ -32,9 +32,12 @@ namespace wmoge::shaders::scene {
         u32 frame = 0;
         ::wmoge::Vec2 resolution;
         ::wmoge::Vec2 pixel_size;
+        ::wmoge::Vec2 jitter;
+        f32 mip_bias = 0;
+        f32 previous_exposure = 0;
     };
 
-    static_assert(sizeof(View) == 320);
+    static_assert(sizeof(View) == 336);
     static_assert(offsetof(View, clip_from_world) == 0);
     static_assert(offsetof(View, world_from_clip) == 64);
     static_assert(offsetof(View, previous_clip_from_world) == 128);
@@ -49,6 +52,9 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(View, frame) == 300);
     static_assert(offsetof(View, resolution) == 304);
     static_assert(offsetof(View, pixel_size) == 312);
+    static_assert(offsetof(View, jitter) == 320);
+    static_assert(offsetof(View, mip_bias) == 328);
+    static_assert(offsetof(View, previous_exposure) == 332);
 
     struct Instance {
         ::wmoge::Affine3 world_from_local;

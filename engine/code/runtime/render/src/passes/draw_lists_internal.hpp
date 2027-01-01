@@ -149,8 +149,11 @@ namespace wmoge::render::detail {
         );
     }
 
-    /** @brief Blend transparent objects over the light. Adds no pass if there are none. */
-    void add_transparent_pass(
+    /**
+     * @brief Blend transparent objects over the light. Adds no pass if there are none.
+     * @return Opacity of the objects for each pixel.
+     */
+    rdg::TextureRef add_transparent_pass(
         const FrameBuild& frame,
         const ViewDraws&  draws,
         rdg::TextureRef   depth,

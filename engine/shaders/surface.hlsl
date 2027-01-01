@@ -65,7 +65,7 @@ float4 get_material_parameter4(SurfaceInput input, uint index) {
 
 float4 sample_material_texture(SurfaceInput input, uint slot, float2 uv) {
     const uint texture = materials[input.material].textures[slot];
-    return sample_texture(texture & 0xFFFF, texture >> 16, uv);
+    return sample_texture(texture & 0xFFFF, texture >> 16, uv, get_view().mip_bias);
 }
 
 // Turn the two channels of a normal map into a world space normal.

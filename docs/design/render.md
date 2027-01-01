@@ -143,7 +143,7 @@ WG_TRY(preview_renderer.render(preview_context));
 | `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
 | `render_prepare` | Single | Choose [streaming levels](render-lod.md#streaming). Culling and sorting [transparent objects](render-geometry.md#transparent-objects), lights, decals and [shadow tiles](render-lighting.md#shadows) move here once `render_build` takes too long |
 | `render_build` | Single | Call the renderers, add the [debug UI](#debug-ui), compile the graph |
-| `render_record` | Parallel | [Record batches](rdg.md#recording) |
+| `render_record` | Parallel | [Record batches](rdg.md#recording), at most `FrameRendererDesc::max_batch_count` |
 | `render_submit` | Single | Submit and present |
 
 The [frame file](runtime.md#files) orders these jobs. They draw the packet of the previous frame **while the next simulation runs**. A packet contains everything rendering needs from the simulation. Systems in the `frame` list [fill it](simulation.md#collecting-for-rendering).
@@ -269,7 +269,7 @@ struct RendererSettings [settings("render")] {
     packet_memory_mb:       u32 = 16;                     // For each of the two packets of a scene
     render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
     shadow_quality:         Quality = High [user];
-    ambient_occlusion:      Quality = High [user];
+    ambient_occlusion:      Quality = High [user, live];
     reflection_quality:     Quality = High [user];
     fog_quality:            Quality = High [user];
     cloud_quality:          Quality = High [user];
@@ -279,6 +279,8 @@ struct RendererSettings [settings("render")] {
     vsync:                  bool = true [user];
 }
 ```
+
+`RenderSystemDesc::live_settings` points to the source of the live fields.
 
 All limits come from [configuration](config.md) and never grow while running. World streaming keeps the working set within them. The editor uses larger values, except for `max_instances`.
 

@@ -1,0 +1,30 @@
+# Darkness of corners and gaps, which little light from the surroundings reaches.
+shader: ambient_occlusion_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    size: uint2                   # Of the output
+    slice_count: uint
+    step_count: uint              # On each side of a slice
+    radius: float                 # Meters
+    strength: float
+    pixels_per_meter: float       # At a distance of one meter
+    noise_frame: uint             # Zero without TAA
+
+constants: Params
+
+bindings:
+  set2:
+    depth: Texture2D<float>
+    gbuffer_normal: Texture2D<float4>
+    source: Texture2D<float>      # Result of the previous pass
+    output: { type: RWTexture2D<float>, format: r8 }
+
+passes:
+  trace:                          # Half resolution
+    compute: trace_cs
+  smooth:                         # Half resolution
+    compute: smooth_cs
+  enlarge:
+    compute: enlarge_cs

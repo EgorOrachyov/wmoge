@@ -119,18 +119,4 @@ namespace wmoge::render {
         constexpr bool operator==(const RenderTarget&) const noexcept = default;
     };
 
-    enum class ExposureMode : u8 {
-        Fixed,
-    };
-
-    struct Exposure {
-        ExposureMode mode = ExposureMode::Fixed;
-        f32          ev   = 14.0f; ///< EV100. About 15 in sunlight, 7 in a lit room and 0 at night.
-    };
-
-    /** @brief Look of the image, given anew for every frame. */
-    struct PostProcessSettings {
-        Exposure exposure;
-    };
-
 } // namespace wmoge::render

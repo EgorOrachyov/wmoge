@@ -1,0 +1,7 @@
+# State of the automatic exposure.
+shader: exposure
+
+structs:
+  ExposureState:
+    exposure: float               # Factor from nits to the value in the next image
+    previous_exposure: float      # The same for the current image

@@ -41,10 +41,16 @@ wmoge_add_module(
         src/frame_renderer.cpp
         src/log.cpp
         src/log_internal.hpp
+        src/passes/ambient_occlusion_pass.cpp
+        src/passes/ambient_occlusion_pass_internal.hpp
+        src/passes/bloom_pass.cpp
+        src/passes/bloom_pass_internal.hpp
         src/passes/depth_pyramid_pass.cpp
         src/passes/depth_pyramid_pass_internal.hpp
         src/passes/draw_lists.cpp
         src/passes/draw_lists_internal.hpp
+        src/passes/exposure_pass.cpp
+        src/passes/exposure_pass_internal.hpp
         src/passes/frame_build.cpp
         src/passes/frame_build_internal.hpp
         src/passes/gbuffer_pass.cpp
@@ -53,13 +59,19 @@ wmoge_add_module(
         src/passes/lighting_pass_internal.hpp
         src/passes/output_passes.cpp
         src/passes/output_passes_internal.hpp
+        src/passes/taa_pass.cpp
+        src/passes/taa_pass_internal.hpp
+        src/passes/view_history.cpp
+        src/passes/view_history_internal.hpp
+        src/passes/visibility_pass.cpp
+        src/passes/visibility_pass_internal.hpp
         src/pipelines.cpp
         src/pipelines_internal.hpp
+        src/quality.cpp
+        src/quality_internal.hpp
         src/render_services.cpp
         src/render_system.cpp
         src/renderers/renderer.cpp
-        src/passes/visibility_pass.cpp
-        src/passes/visibility_pass_internal.hpp
         src/renderers/renderer_deferred.cpp
         src/renderers/renderer_deferred_internal.hpp
         src/renderers/renderer_preview.cpp
@@ -77,8 +89,8 @@ wmoge_add_module(
         src/system_state_internal.hpp
     PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
     PRIVATE_DEPS jobs shader
-    SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/renderer_settings.wgschema
-        schemas/shader_graph.wgschema schemas/texture.wgschema
+    SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
+        schemas/renderer_settings.wgschema schemas/shader_graph.wgschema schemas/texture.wgschema
 )
 
 # Layouts of the engine shaders.

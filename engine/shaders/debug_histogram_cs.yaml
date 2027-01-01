@@ -1,0 +1,23 @@
+# Draws the brightness of the image and the exposure over it. Development only.
+shader: debug_histogram_cs
+include: [exposure.yaml]
+
+structs:
+  Params:
+    size: uint2
+    min_ev: float
+    max_ev: float
+    compensation: float
+
+constants: Params
+
+bindings:
+  set1:
+    color: Texture2D<float4>
+    histogram: StructuredBuffer<uint>
+    exposure: StructuredBuffer<ExposureState>
+    output: { type: RWTexture2D<float4>, format: rgb10a2 }
+
+passes:
+  view:
+    compute: debug_histogram_cs

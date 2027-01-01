@@ -14,7 +14,8 @@ namespace wmoge::render::detail {
     class LightingPass {
     public:
         Status initialize(PipelineCache& pipelines) noexcept;
-        [[nodiscard]] rdg::TextureRef add(const FrameBuild& frame, const GBuffer& gbuffer) const noexcept;
+        [[nodiscard]] rdg::TextureRef
+        add(const FrameBuild& frame, const GBuffer& gbuffer, rdg::TextureRef occlusion) const noexcept;
 
     private:
         rhi::ComputePipelineHandle m_pipeline;

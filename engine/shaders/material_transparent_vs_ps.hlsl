@@ -7,7 +7,12 @@
 #include "engine_material.hlsl"
 
 // The color is multiplied by the opacity. Additive states ignore the alpha channel.
-float4 transparent_ps(MaterialVaryings varyings, bool is_front : SV_IsFrontFace) : SV_Target {
+struct TransparentOutput {
+    float4 light : SV_Target0;
+    float4 reactive : SV_Target1; // How much TAA should trust the new image. Blended like the light.
+};
+
+TransparentOutput transparent_ps(MaterialVaryings varyings, bool is_front : SV_IsFrontFace) {
     const Surface surface = get_surface(make_surface_input(varyings, is_front));
 
 #if SHADING == SHADING_UNLIT
@@ -16,5 +21,8 @@ float4 transparent_ps(MaterialVaryings varyings, bool is_front : SV_IsFrontFace)
     const float3 luminance = light_surface(surface, varyings.world_position) + surface.emission;
 #endif
 
-    return float4(luminance * get_view().exposure * surface.opacity, surface.opacity);
+    TransparentOutput output;
+    output.light    = float4(luminance * get_view().exposure * surface.opacity, surface.opacity);
+    output.reactive = surface.opacity;
+    return output;
 }

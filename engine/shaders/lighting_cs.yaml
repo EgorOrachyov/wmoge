@@ -10,6 +10,8 @@ bindings:
     gbuffer_light: Texture2D<float4>
     gbuffer_object: Texture2D<uint>
     depth: Texture2D<float>
+    ambient_occlusion: Texture2D<float>
+    linear_clamp: SamplerState
     output: { type: RWTexture2D<float4>, format: rgba16f }
 
 passes:

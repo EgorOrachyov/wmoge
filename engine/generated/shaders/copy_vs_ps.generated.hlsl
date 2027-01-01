@@ -2,6 +2,7 @@
 #pragma once
 
 struct Params {
+    float2 target_size;
     uint is_srgb_target;
 };
 

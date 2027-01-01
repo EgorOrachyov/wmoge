@@ -40,11 +40,23 @@ namespace wmoge::schema_tools {
             .size = sizeof(::wmoge::u32),
         };
 
+        inline constexpr ValueDescription value_f32{
+            .kind = ValueKind::Float,
+            .name = "f32",
+            .size = sizeof(::wmoge::f32),
+        };
+
         inline constexpr ValueDescription value_wmoge_render_Quality{
             .kind   = ValueKind::Enum,
             .name   = "wmoge.render.Quality",
             .size   = sizeof(::wmoge::render::Quality),
             .target = &description_of<::wmoge::render::Quality>,
+        };
+
+        inline constexpr ValueDescription value_bool{
+            .kind = ValueKind::Bool,
+            .name = "bool",
+            .size = sizeof(bool),
         };
 
         inline constexpr MemberDescription members_RendererSettings[] = {
@@ -143,13 +155,38 @@ namespace wmoge::schema_tools {
                 .cooked_field  = 10,
             },
             {
+                .name          = "render_scale",
+                .type          = &value_f32,
+                .initial       = "1.0",
+                .attributes    = "live, range(0.5, 2), user",
+                .documentation = " Pixels of the scene for each pixel of the target in both directions.\n",
+                .offset        = offsetof(::wmoge::render::RendererSettings, render_scale),
+                .cooked_field  = 11,
+            },
+            {
+                .name         = "ambient_occlusion",
+                .type         = &value_wmoge_render_Quality,
+                .initial      = "High",
+                .attributes   = "live, user",
+                .offset       = offsetof(::wmoge::render::RendererSettings, ambient_occlusion),
+                .cooked_field = 12,
+            },
+            {
+                .name         = "film_grain",
+                .type         = &value_bool,
+                .initial      = "true",
+                .attributes   = "live, user",
+                .offset       = offsetof(::wmoge::render::RendererSettings, film_grain),
+                .cooked_field = 13,
+            },
+            {
                 .name          = "texture_quality",
                 .type          = &value_wmoge_render_Quality,
                 .initial       = "High",
                 .attributes    = "user",
                 .documentation = " Each step below High halves the size of the textures.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, texture_quality),
-                .cooked_field  = 11,
+                .cooked_field  = 14,
             },
         };
 

@@ -1,0 +1,16 @@
+# Marks the pixels for which TAA ignores the previous image. Development only.
+shader: debug_history_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    light: Texture2D<float4>
+    depth: Texture2D<float>
+    motion: Texture2D<float4>
+    history: Texture2D<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgb10a2 }
+
+passes:
+  view:
+    compute: debug_history_cs

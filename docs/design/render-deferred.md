@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Geometry](render-geometry.md) · [Lighting](render-lighting.md) · [Atmosphere](render-atmosphere.md) · [Post-processing](render-post.md) · [RDG](rdg.md) · [Shaders](shaders.md) · [Debug UI](debug-ui.md)
 
-**Status** — Approved design. Visibility, the G-buffer, lighting, transparent objects, tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
+**Status** — Approved design. Visibility, the G-buffer, lighting, transparent objects, [image effects](render-post.md) up to tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
 
 This document covers the inside of `render`: folders, the pattern of an effect, all passes and shaders of `RendererDeferred`, and its debug tools.
 
@@ -89,7 +89,7 @@ File names end in the [stages they contain](shaders.md#shader-files).
 | Air | `sky_tables_cs`, `sky_cs`, `cloud_noise_cs`, `clouds_cs`, `cloud_shadow_cs`, `fog_cs`, `fog_apply_cs` |
 | Image | `taa_cs`, `depth_of_field_cs`, `motion_blur_cs`, `flares_cs`, `flares_vs_ps`, `exposure_cs`, `bloom_cs`, `color_lut_cs`, `tonemap_cs`, `screen_effect_cs`, `copy_vs_ps` |
 | Particles | `vfx_spawn_cs`, `vfx_update_cs`, `vfx_arguments_cs`, `vfx_sort_cs` |
-| Development | `debug_view_cs`, `debug_texture_cs`, `debug_geometry_vs_ps`, `debug_draw_vs_ps`, `debug_ui_vs_ps` |
+| Development | `debug_view_cs`, `debug_texture_cs`, `debug_history_cs`, `debug_histogram_cs`, `debug_geometry_vs_ps`, `debug_draw_vs_ps`, `debug_ui_vs_ps` |
 
 Shared includes hold the logic, so every renderer treats a surface in the same way:
 
@@ -100,7 +100,8 @@ Shared includes hold the logic, so every renderer treats a surface in the same w
 | [`deformation`](render-geometry.md#deformation) | **The only place that calculates vertex positions** |
 | `surface`, `gbuffer` | `Surface`, packing and unpacking |
 | `brdf`, `lights`, `shadows`, `probes` | Light calculation |
-| `atmosphere`, `fog_sample`, `particles`, `color`, `noise` | Helpers |
+| `motion`, `taa` | Motion of pixels and use of the previous image |
+| `atmosphere`, `fog_sample`, `particles`, `color`, `color_lut`, `exposure`, `filter`, `noise` | Helpers |
 
 **Shaders contain no numbers that need tuning.** They receive them as parameters of the pass from [tweakables](#tuning).
 
@@ -112,7 +113,7 @@ Shared includes hold the logic, so every renderer treats a surface in the same w
 | --- | --- |
 | Image for TAA, two copies | 33 MB |
 | Reflections, two copies | 8 MB |
-| Depth of the previous frame, for TAA and particle collision | 8 MB |
+| Depth of the previous frame for particle collision. TAA keeps its own in the image | 8 MB |
 | Fog light, two copies | 15 MB |
 | Clouds | About 8 MB |
 | Exposure, visible instances | Below 0.1 MB |

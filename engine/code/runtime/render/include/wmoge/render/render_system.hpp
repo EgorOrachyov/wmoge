@@ -36,8 +36,10 @@ namespace wmoge::render {
 
     struct RenderSystemDesc {
         RendererSettings settings;
-        Span<const byte> shaders; ///< Library `engine.wgshaders`. Borrowed until shutdown. Aligned to 8 bytes.
-        MaterialPasses   passes =
+        /** @brief Source of the fields marked `live`, read in every frame. They come from `settings` without it. */
+        const RendererSettings* live_settings = nullptr;
+        Span<const byte>        shaders; ///< Library `engine.wgshaders`. Borrowed until shutdown. Aligned to 8 bytes.
+        MaterialPasses          passes =
             MaterialPass::Depth | MaterialPass::GBuffer | MaterialPass::Forward | MaterialPass::Transparent;
     };
 

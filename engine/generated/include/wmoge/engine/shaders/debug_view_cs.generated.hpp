@@ -67,7 +67,7 @@ namespace wmoge::shaders::debug_view_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x2d806afa463f7cb0;
+    inline constexpr u64 INTERFACE_HASH = 0x288ba4462313d989;
 
     inline constexpr shader::PassId VIEW_PASS{
         .shader         = "debug_view_cs",

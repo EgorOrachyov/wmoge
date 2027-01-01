@@ -47,7 +47,7 @@ namespace wmoge::render {
     }
 
     Status FrameRenderer::initialize(const FrameRendererDesc& desc) noexcept {
-        if (desc.max_recording_threads == 0) {
+        if (desc.max_recording_threads == 0 || desc.max_batch_count == 0) {
             return StatusCode::InvalidArgument;
         }
 
@@ -180,7 +180,7 @@ namespace wmoge::render {
 
     void FrameRenderer::build() noexcept {
         WG_PROFILE_SCOPE("render build");
-        const rdg::CompileDesc desc{.max_batch_count = m_desc.max_recording_threads};
+        const rdg::CompileDesc desc{.max_batch_count = m_desc.max_batch_count};
         if (!m_image) {
             const Status status = m_graph.compile(desc);
             m_is_compiled       = status.is_ok();

@@ -73,7 +73,7 @@ namespace wmoge::shaders::occluders_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xe3b21ce60029e1a2;
+    inline constexpr u64 INTERFACE_HASH = 0x8c08bb72f8e724ba;
 
     inline constexpr shader::PassId SELECT_PASS{
         .shader         = "occluders_cs",

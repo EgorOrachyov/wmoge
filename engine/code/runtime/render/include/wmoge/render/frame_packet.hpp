@@ -17,6 +17,7 @@
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/debug_draw/shapes.hpp>
+#include <wmoge/render/post_process.generated.hpp>
 #include <wmoge/render/render_types.hpp>
 
 #include <algorithm>

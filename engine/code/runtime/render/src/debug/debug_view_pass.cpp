@@ -10,6 +10,8 @@
 
     #include <wmoge/core/try.hpp>
     #include <wmoge/engine/shaders/debug_geometry_vs_ps.generated.hpp>
+    #include <wmoge/engine/shaders/debug_histogram_cs.generated.hpp>
+    #include <wmoge/engine/shaders/debug_history_cs.generated.hpp>
     #include <wmoge/engine/shaders/debug_texture_cs.generated.hpp>
     #include <wmoge/engine/shaders/debug_view_cs.generated.hpp>
 
@@ -19,9 +21,11 @@ namespace wmoge::render::detail {
 
     namespace {
 
-        namespace geometry_shader = shaders::debug_geometry_vs_ps;
-        namespace texture_shader  = shaders::debug_texture_cs;
-        namespace surface_shader  = shaders::debug_view_cs;
+        namespace geometry_shader  = shaders::debug_geometry_vs_ps;
+        namespace histogram_shader = shaders::debug_histogram_cs;
+        namespace history_shader   = shaders::debug_history_cs;
+        namespace texture_shader   = shaders::debug_texture_cs;
+        namespace surface_shader   = shaders::debug_view_cs;
 
         constexpr rhi::Format OUTPUT_FORMAT = rhi::Format::Rgb10A2Unorm;
 
@@ -30,6 +34,8 @@ namespace wmoge::render::detail {
     Status DebugViewPass::initialize(PipelineCache& pipelines) noexcept {
         WG_TRY(pipelines.get(surface_shader::VIEW_PASS, m_surface));
         WG_TRY(pipelines.get(texture_shader::VIEW_PASS, m_texture));
+        WG_TRY(pipelines.get(history_shader::VIEW_PASS, m_history));
+        WG_TRY(pipelines.get(histogram_shader::VIEW_PASS, m_histogram));
         WG_TRY(pipelines.get(
             geometry_shader::OVERDRAW_PASS,
             {.state = {}, .color_formats = {&OUTPUT_FORMAT, 1}},
@@ -42,26 +48,95 @@ namespace wmoge::render::detail {
         );
     }
 
-    rdg::TextureRef DebugViewPass::add(
-        const FrameBuild& frame,
-        const GBuffer&    gbuffer,
-        const ViewDraws&  draws,
-        rdg::TextureRef   color
-    ) const noexcept {
+    rdg::TextureRef DebugViewPass::add(const FrameBuild& frame, const Inputs& inputs) const noexcept {
         const DebugView view = frame.system.debug.view.view;
         if (view == DebugView::None) {
-            return color;
+            return inputs.color;
+        }
+
+        if (view == DebugView::Histogram) {
+            return inputs.exposure.histogram ? add_histogram_view(frame, inputs) : inputs.color;
         }
 
         const rdg::TextureRef output = frame.create_image("debug view", OUTPUT_FORMAT);
         if (view == DebugView::Overdraw || view == DebugView::Wireframe) {
-            add_geometry_view(frame, draws, output);
+            add_geometry_view(frame, inputs.draws, output);
         } else if (view == DebugView::Texture) {
             add_texture_view(frame, output);
+        } else if (view == DebugView::RejectedHistory) {
+            add_history_view(frame, inputs, output);
         } else {
-            add_surface_view(frame, gbuffer, output);
+            add_surface_view(frame, inputs.gbuffer, output);
         }
 
+        return output;
+    }
+
+    void DebugViewPass::add_history_view(
+        const FrameBuild& frame,
+        const Inputs&     inputs,
+        rdg::TextureRef   output
+    ) const noexcept {
+        const rdg::TextureRef old = inputs.old_image ? inputs.old_image : frame.system.textures.get_black();
+        frame.graph.add_pass(
+            "debug view",
+            [&](rdg::PassBuilder& pass) {
+                for (const rdg::TextureRef texture : {inputs.light, inputs.gbuffer.depth, inputs.gbuffer.motion, old}) {
+                    pass.read(texture, rhi::ShaderStage::Compute);
+                }
+
+                pass.write(output, rhi::ShaderStage::Compute);
+                frame.read_common_set(pass, rhi::ShaderStage::Compute);
+            },
+            [=,
+             pipeline = m_history,
+             light    = inputs.light,
+             depth    = inputs.gbuffer.depth,
+             motion   = inputs.gbuffer.motion,
+             sampler  = frame.system.textures.get_linear_clamp(),
+             extent   = frame.extent,
+             common   = frame.get_common_set()](rdg::PassContext& context) {
+                const history_shader::Set2 resources{
+                    .light        = context.get_view(light),
+                    .depth        = context.get_view(depth),
+                    .motion       = context.get_view(motion),
+                    .history      = context.get_view(old),
+                    .linear_clamp = sampler,
+                    .output       = context.get_view(output),
+                };
+                run_image_shader(context, pipeline, extent, &common, resources);
+            }
+        );
+    }
+
+    rdg::TextureRef DebugViewPass::add_histogram_view(const FrameBuild& frame, const Inputs& inputs) const noexcept {
+        const rhi::Extent3D   extent = frame.output_extent;
+        const rdg::TextureRef output =
+            frame.graph.create_texture("debug view", {.format = OUTPUT_FORMAT, .extent = extent});
+        const histogram_shader::Params params{
+            .size         = {extent.width, extent.height},
+            .min_ev       = inputs.settings.min_ev,
+            .max_ev       = inputs.settings.max_ev,
+            .compensation = inputs.settings.compensation,
+        };
+        frame.graph.add_pass(
+            "debug view",
+            [&](rdg::PassBuilder& pass) {
+                pass.read(inputs.color, rhi::ShaderStage::Compute);
+                pass.read(inputs.exposure.histogram, rhi::ShaderStage::Compute);
+                pass.read(inputs.exposure.state, rhi::ShaderStage::Compute);
+                pass.write(output, rhi::ShaderStage::Compute);
+            },
+            [=, pipeline = m_histogram, color = inputs.color, exposure = inputs.exposure](rdg::PassContext& context) {
+                const histogram_shader::Set1 resources{
+                    .color     = context.get_view(color),
+                    .histogram = {.buffer = context.get_buffer(exposure.histogram)},
+                    .exposure  = {.buffer = exposure.state_buffer},
+                    .output    = context.get_view(output),
+                };
+                run_image_shader(context, pipeline, extent, nullptr, resources, params);
+            }
+        );
         return output;
     }
 
@@ -96,14 +171,7 @@ namespace wmoge::render::detail {
                     .depth           = context.get_view(gbuffer.depth),
                     .output          = context.get_view(output),
                 };
-                if (pipeline) {
-                    rhi::CommandBuffer& commands = context.get_command_buffer();
-                    commands.bind_pipeline(pipeline);
-                    commands.bind_resources(1, common.get_bindings());
-                    commands.bind_resources(2, resources.get_bindings());
-                    commands.set_root_constants(params);
-                    dispatch_image(commands, extent);
-                }
+                run_image_shader(context, pipeline, extent, &common, resources, params);
             }
         );
     }
@@ -142,13 +210,7 @@ namespace wmoge::render::detail {
                     .image  = context.get_view(image, range),
                     .output = context.get_view(output),
                 };
-                if (pipeline) {
-                    rhi::CommandBuffer& commands = context.get_command_buffer();
-                    commands.bind_pipeline(pipeline);
-                    commands.bind_resources(1, resources.get_bindings());
-                    commands.set_root_constants(params);
-                    dispatch_image(commands, extent);
-                }
+                run_image_shader(context, pipeline, extent, nullptr, resources, params);
             }
         );
     }

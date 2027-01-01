@@ -623,7 +623,7 @@ namespace {
         io::FileSystem                      files;
         std::unique_ptr<asset::AssetSource> source;
         WG_TRY(open_content(options, files, source));
-        const schema::Type*  type_storage[64] = {};
+        const schema::Type*  type_storage[128] = {};
         schema::TypeRegistry types(type_storage);
         WG_TRY(schema::register_render(types));
         io::AsyncIo async_io(files);

@@ -42,12 +42,16 @@ namespace wmoge::render {
         ::wmoge::u32 upload_mb_per_frame = 8;
         /// Changes of one scene collected for one frame.
         ::wmoge::u32 packet_memory_mb = 16;
+        /// Pixels of the scene for each pixel of the target in both directions.
+        ::wmoge::f32             render_scale      = 1.0f;
+        ::wmoge::render::Quality ambient_occlusion = ::wmoge::render::Quality::High;
+        bool                     film_grain        = true;
         /// Each step below High halves the size of the textures.
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
-        ::wmoge::byte            _padding[3]{};
+        ::wmoge::byte            _padding[1]{};
     };
 
-    static_assert(sizeof(RendererSettings) == 48);
+    static_assert(sizeof(RendererSettings) == 52);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -61,7 +65,10 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, geometry_memory_mb) == 32);
     static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 36);
     static_assert(offsetof(RendererSettings, packet_memory_mb) == 40);
-    static_assert(offsetof(RendererSettings, texture_quality) == 44);
+    static_assert(offsetof(RendererSettings, render_scale) == 44);
+    static_assert(offsetof(RendererSettings, ambient_occlusion) == 48);
+    static_assert(offsetof(RendererSettings, film_grain) == 49);
+    static_assert(offsetof(RendererSettings, texture_quality) == 50);
 
 } // namespace wmoge::render
 
@@ -69,7 +76,7 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[12];
+        extern const Field fields_RendererSettings[15];
         extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings

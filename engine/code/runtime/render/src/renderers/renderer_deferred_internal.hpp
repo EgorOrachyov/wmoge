@@ -8,9 +8,13 @@
 
 #include "../debug/debug_draw_pass_internal.hpp"
 #include "../debug/debug_view_pass_internal.hpp"
+#include "../passes/ambient_occlusion_pass_internal.hpp"
+#include "../passes/bloom_pass_internal.hpp"
+#include "../passes/exposure_pass_internal.hpp"
 #include "../passes/gbuffer_pass_internal.hpp"
 #include "../passes/lighting_pass_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
+#include "../passes/taa_pass_internal.hpp"
 #include "../passes/visibility_pass_internal.hpp"
 
 #include <wmoge/render/render_system.hpp>
@@ -37,19 +41,18 @@ namespace wmoge::render {
         [[nodiscard]] MaterialPasses get_material_passes() const noexcept override { return PASSES; }
 
     private:
-#if WG_ENABLE_NON_RETAIL
-        void update_debug_state(const detail::GBuffer& gbuffer, rdg::TextureRef light, rdg::TextureRef color) noexcept;
-#endif
-
-    private:
-        detail::RenderSystemState& m_system;
-        RenderTarget               m_target;
-        detail::ViewHistory        m_history;
-        detail::VisibilityPass     m_visibility;
-        detail::GBufferPass        m_gbuffer;
-        detail::LightingPass       m_lighting;
-        detail::TonemapPass        m_tonemap;
-        detail::CopyPass           m_copy;
+        detail::RenderSystemState&   m_system;
+        RenderTarget                 m_target;
+        detail::ViewHistory          m_history;
+        detail::VisibilityPass       m_visibility;
+        detail::GBufferPass          m_gbuffer;
+        detail::AmbientOcclusionPass m_occlusion;
+        detail::LightingPass         m_lighting;
+        detail::TaaPass              m_taa;
+        detail::ExposurePass         m_exposure;
+        detail::BloomPass            m_bloom;
+        detail::TonemapPass          m_tonemap;
+        detail::CopyPass             m_copy;
 #if WG_ENABLE_NON_RETAIL
         detail::DebugViewPass m_debug_view;
         detail::DebugDrawPass m_debug_draw;

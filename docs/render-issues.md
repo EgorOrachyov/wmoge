@@ -74,6 +74,24 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 | 100,000 | GPU culling | 0.01 ms | 2.1 ms | 4.4 million |
 | 100,000 | CPU, without occluders | 3.0 ms | 27.6 ms | 115 million |
 
+### Image effects (#140)
+
+- **AgX looks pale.** This is its neutral style. Games usually raise `contrast` to about 1.2 to 1.4. The default stays 1, and a better one should be chosen with real scenes.
+- **`AgX` replaces the old curve in all renderers.** Very bright colors turn white now, as on film.
+- **The history stores depth as alpha**, so TAA needs no second texture. Moving objects are compared as if they stood still, which is close enough at normal speeds.
+- **The exposure is written into the view on the GPU**, because all shaders read it there. The alternative is another binding in every material shader. `RendererPreview` supports only the fixed exposure.
+- **The reactive mask is a second target of transparent materials.** Cooked materials are made again once. `RendererPreview` fills it too and ignores it.
+- **A cut takes the new exposure at once** and does not adapt slowly.
+- **Dithering is always on** and changes colors by at most half a step of 8 bits.
+- **The color table of an artist is a 2D strip**, because the texture importer makes no 3D textures.
+- **A frame is recorded in at most 16 batches** (`FrameRendererDesc::max_batch_count`). Before, every pass had its own command buffer, and a frame with 32 or more passes stopped the program when one thread recorded all of them.
+- **The panel `Render/Image` is not checked by eye.** The screen of the test computer was locked. Its values and the drawing of the menu are covered by tests.
+- **Samples reserve 128 schema types.** 64 were too few after the post-process schema, and the program ended without a message. Consider logging an error in `TypeRegistry::add_module`.
+- **Defaults**: TAA on, ambient occlusion 1, bloom 0.04, fixed exposure at EV 14. Chromatic aberration, vignette and grain are off.
+- **Automatic exposure ignores the darkest 40% and the brightest 5%** of the pixels. Both are tweakables. Please check dark rooms by eye, because tests only cover the limits.
+- **Ambient occlusion does not change `RendererPreview`** and is weak at very low resolutions, where a corner has only a few pixels.
+- Measured on an RTX 3060 at 1024 × 1024 in Development: TAA 0.21 ms, ambient occlusion 0.35 ms, bloom 0.13 ms, exposure 0.04 ms, tone mapping 0.06 ms.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

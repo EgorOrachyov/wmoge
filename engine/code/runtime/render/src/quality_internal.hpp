@@ -1,0 +1,22 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/types.hpp>
+#include <wmoge/render/renderer_settings.generated.hpp>
+
+namespace wmoge::render::detail {
+
+    /** @brief Cost of ambient occlusion. */
+    struct AmbientOcclusionQuality {
+        u32 slice_count = 0; ///< Directions per pixel.
+        u32 step_count  = 0; ///< Samples on each side of a slice.
+    };
+
+    [[nodiscard]] AmbientOcclusionQuality get_ambient_occlusion_quality(Quality quality) noexcept;
+
+} // namespace wmoge::render::detail

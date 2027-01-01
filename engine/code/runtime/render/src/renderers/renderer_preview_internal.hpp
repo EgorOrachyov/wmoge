@@ -40,6 +40,7 @@ namespace wmoge::render {
         detail::RenderSystemState& m_system;
         detail::DrawLists          m_draws;
         RenderTarget               m_target;
+        detail::ExposurePass       m_exposure;
         detail::TonemapPass        m_tonemap;
         detail::CopyPass           m_copy;
 #if WG_ENABLE_NON_RETAIL

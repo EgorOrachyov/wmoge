@@ -10,10 +10,38 @@
 
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_ui/tweakable.hpp>
+
+#include <algorithm>
+#include <cmath>
 
 namespace wmoge::render {
 
     using namespace detail;
+
+    namespace {
+
+        WG_TWEAKABLE(f32, TAA_MIP_BIAS, -0.5f, -2.0f, 0.0f);
+
+        [[nodiscard]] rhi::Extent3D get_render_extent(const rhi::Extent3D& output, f32 scale) noexcept {
+            const auto get_size = [&](u32 size) {
+                return std::max(static_cast<u32>(std::lround(static_cast<f32>(size) * scale)), 1u);
+            };
+            return {.width = get_size(output.width), .height = get_size(output.height)};
+        }
+
+#if WG_ENABLE_NON_RETAIL
+        void set_debug_textures(DebugState& debug, Span<const DebugTexture> textures) noexcept {
+            debug.textures.clear();
+            for (const DebugTexture& texture : textures) {
+                if (texture.texture) {
+                    debug.textures.push_back(texture);
+                }
+            }
+        }
+#endif
+
+    } // namespace
 
     Result<Renderer*> create_renderer_deferred(RenderSystem& system, Allocator& allocator, const RendererDesc& desc) {
         return make_renderer<RendererDeferred>(system, allocator, desc);
@@ -21,7 +49,9 @@ namespace wmoge::render {
 
     RendererDeferred::RendererDeferred([[maybe_unused]] Allocator& allocator, RenderSystemState& system) noexcept
         : m_system(system),
-          m_visibility(system)
+          m_history(system.device),
+          m_visibility(system),
+          m_tonemap(system.device)
 #if WG_ENABLE_NON_RETAIL
           ,
           m_debug_draw(system)
@@ -32,11 +62,17 @@ namespace wmoge::render {
     RendererDeferred::~RendererDeferred() = default;
 
     Status RendererDeferred::initialize(const RenderTarget& target) noexcept {
+        PipelineCache& pipelines = m_system.pipeline_cache;
+        WG_TRY(m_history.initialize());
         WG_TRY(m_visibility.initialize());
-        WG_TRY(m_lighting.initialize(m_system.pipeline_cache));
-        WG_TRY(m_tonemap.initialize(m_system.pipeline_cache));
+        WG_TRY(m_occlusion.initialize(pipelines));
+        WG_TRY(m_lighting.initialize(pipelines));
+        WG_TRY(m_taa.initialize(pipelines));
+        WG_TRY(m_exposure.initialize(pipelines));
+        WG_TRY(m_bloom.initialize(pipelines));
+        WG_TRY(m_tonemap.initialize(pipelines));
 #if WG_ENABLE_NON_RETAIL
-        WG_TRY(m_debug_view.initialize(m_system.pipeline_cache));
+        WG_TRY(m_debug_view.initialize(pipelines));
 #endif
         return set_target(target);
     }
@@ -69,15 +105,32 @@ namespace wmoge::render {
         post_process = m_system.debug.overrides_image ? &m_system.debug.image : post_process;
 #endif
 
+        const rhi::Extent3D output_extent{.width = m_target.width, .height = m_target.height};
+        const rhi::Extent3D extent   = get_render_extent(output_extent, m_system.live_settings.render_scale);
+        const bool          uses_taa = post_process->anti_aliasing == AntiAliasing::Taa;
+        m_history.set_extent(extent);
         const bool is_cut = !m_history.is_valid;
         ViewState  view;
-        WG_TRY(make_view(m_system, context, *post_process, m_target, m_history, view));
+        WG_TRY(make_view(
+            m_system,
+            context,
+            post_process->exposure,
+            {
+                .extent                    = extent,
+                .jitter                    = uses_taa ? get_taa_jitter(m_system.frame) : Vec2(),
+                .mip_bias                  = uses_taa ? TAA_MIP_BIAS : 0.0f,
+                .allows_automatic_exposure = true,
+            },
+            m_history,
+            view
+        ));
         const FrameBuild frame{
-            .graph  = context.graph,
-            .system = m_system,
-            .scene  = context.scene.get_state(),
-            .view   = view,
-            .extent = {.width = m_target.width, .height = m_target.height},
+            .graph         = context.graph,
+            .system        = m_system,
+            .scene         = context.scene.get_state(),
+            .view          = view,
+            .extent        = extent,
+            .output_extent = output_extent,
         };
 
         // Visibility
@@ -88,19 +141,58 @@ namespace wmoge::render {
         const GBuffer gbuffer = m_gbuffer.add(frame, visible.opaque, visible.depth);
 
         // Light
-        const rdg::TextureRef light = m_lighting.add(frame, gbuffer);
+        const rdg::TextureRef occlusion = m_occlusion.add(frame, gbuffer, post_process->ambient_occlusion, uses_taa);
+        const rdg::TextureRef light     = m_lighting.add(frame, gbuffer, occlusion);
 
         // Air
-        const ViewDraws transparent = m_visibility.hide_transparent(frame, visible.transparent, gbuffer.depth);
-        add_transparent_pass(frame, transparent, gbuffer.depth, light);
+        const ViewDraws       transparent = m_visibility.hide_transparent(frame, visible.transparent, gbuffer.depth);
+        const rdg::TextureRef reactive    = add_transparent_pass(frame, transparent, gbuffer.depth, light);
 
         // Image
-        rdg::TextureRef color = m_tonemap.add(frame, light);
+        rdg::TextureRef image = light;
+        if (uses_taa) {
+            WG_TRY(m_history.import_images(frame.graph));
+            const TaaPass::Inputs inputs{
+                .light    = light,
+                .depth    = gbuffer.depth,
+                .motion   = gbuffer.motion,
+                .reactive = reactive,
+            };
+            image = m_taa.add(frame, inputs, m_history);
+        }
+
+        ExposureResult exposure;
+        WG_TRY(m_exposure
+                   .add(frame, image, extent, post_process->exposure, m_history, context.time.delta, is_cut, exposure));
+        const rdg::TextureRef bloom = m_bloom.add(frame, image, extent, post_process->bloom);
+        rdg::TextureRef       color = m_tonemap.add(frame, image, bloom, exposure, *post_process);
 #if WG_ENABLE_NON_RETAIL
-        update_debug_state(gbuffer, light, color);
-        color = m_debug_view.add(frame, gbuffer, visible.opaque, color);
+        const DebugTexture textures[] = {
+            {.name = "light", .texture = light},
+            {.name = "color", .texture = color},
+            {.name = "gbuffer light", .texture = gbuffer.light},
+            {.name = "gbuffer motion", .texture = gbuffer.motion},
+            {.name = "depth", .texture = gbuffer.depth},
+            {.name = "occluders", .texture = m_visibility.get_occluders(), .mip_count = DepthPyramidPass::MIP_COUNT},
+            {.name = "ambient occlusion", .texture = occlusion},
+            {.name = "reactive mask", .texture = reactive},
+            {.name = "antialiased light", .texture = image},
+            {.name = "bloom", .texture = bloom},
+        };
+        set_debug_textures(m_system.debug, textures);
+        const DebugViewPass::Inputs inputs{
+            .gbuffer   = gbuffer,
+            .draws     = visible.opaque,
+            .light     = light,
+            .old_image = m_history.get_old_image(),
+            .color     = color,
+            .exposure  = exposure,
+            .settings  = post_process->exposure,
+        };
+        color = m_debug_view.add(frame, inputs);
 #endif
-        m_copy.add(frame.graph, color, context.target);
+        m_copy.add(frame, color, context.target);
+        m_history.end_frame();
 
         // Overlay
 #if WG_ENABLE_NON_RETAIL
@@ -116,29 +208,5 @@ namespace wmoge::render {
 #endif
         return StatusCode::Ok;
     }
-
-#if WG_ENABLE_NON_RETAIL
-    void RendererDeferred::update_debug_state(
-        const GBuffer&  gbuffer,
-        rdg::TextureRef light,
-        rdg::TextureRef color
-    ) noexcept {
-        DebugState&        debug      = m_system.debug;
-        const DebugTexture textures[] = {
-            {.name = "light", .texture = light},
-            {.name = "color", .texture = color},
-            {.name = "gbuffer light", .texture = gbuffer.light},
-            {.name = "gbuffer motion", .texture = gbuffer.motion},
-            {.name = "depth", .texture = gbuffer.depth},
-            {.name = "occluders", .texture = m_visibility.get_occluders(), .mip_count = DepthPyramidPass::MIP_COUNT},
-        };
-        debug.textures.clear();
-        for (const DebugTexture& texture : textures) {
-            if (texture.texture) {
-                debug.textures.push_back(texture);
-            }
-        }
-    }
-#endif
 
 } // namespace wmoge::render

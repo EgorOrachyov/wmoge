@@ -30,14 +30,32 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 36, .size = 4, .alignment = 4},
             // packet_memory_mb: u32
             {.kind = Kind::Value, .offset = 40, .size = 4, .alignment = 4},
-            // texture_quality: wmoge.render.Quality
+            // render_scale: f32
+            {.kind = Kind::Value, .offset = 44, .size = 4, .alignment = 4},
+            // ambient_occlusion: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 44,
+                .offset    = 48,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
+            // film_grain: bool
+            {.kind = Kind::Value, .offset = 49, .size = 1, .alignment = 1},
+            // texture_quality: wmoge.render.Quality
+            {
+                .kind      = Kind::Value,
+                .offset    = 50,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.Quality"),
+            },
+        };
+
+        constexpr EnumValue values_RendererSettings_ambient_occlusion[] = {
+            {.name = "Low", .value = "0"},
+            {.name = "Medium", .value = "1"},
+            {.name = "High", .value = "2"},
         };
 
         constexpr EnumValue values_RendererSettings_texture_quality[] = {
@@ -125,9 +143,33 @@ namespace wmoge::schema {
                 .maximum = "1024",
             },
             {
+                .name    = "render_scale",
+                .type    = "f32",
+                .offset  = 44,
+                .minimum = "0.5",
+                .maximum = "2",
+                .user    = true,
+                .live    = true,
+            },
+            {
+                .name   = "ambient_occlusion",
+                .type   = "u8",
+                .offset = 48,
+                .user   = true,
+                .live   = true,
+                .values = values_RendererSettings_ambient_occlusion,
+            },
+            {
+                .name   = "film_grain",
+                .type   = "bool",
+                .offset = 49,
+                .user   = true,
+                .live   = true,
+            },
+            {
                 .name   = "texture_quality",
                 .type   = "u8",
-                .offset = 44,
+                .offset = 50,
                 .user   = true,
                 .values = values_RendererSettings_texture_quality,
             },
@@ -150,8 +192,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0x8c3f79270abba610,
-                .size      = 48,
+                .layout    = 0x5a6cd29475d50f83,
+                .size      = 52,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,
                 .settings  = &settings_RendererSettings,

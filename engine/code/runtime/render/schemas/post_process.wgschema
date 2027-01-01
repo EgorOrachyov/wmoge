@@ -1,0 +1,73 @@
+namespace wmoge.render;
+
+import "texture.wgschema";
+
+enum AntiAliasing : u8 {
+    None,
+    /// Combines several frames. Also removes the noise of other effects.
+    Taa,
+}
+
+enum ExposureMode : u8 {
+    Fixed,
+    /// Follows the brightness of the image.
+    Automatic,
+}
+
+enum ToneCurve : u8 { AgX }
+
+/// Darkness of corners and gaps. Changes only bounced light.
+struct AmbientOcclusion {
+    /// Zero switches it off.
+    strength: f32 = 1.0 [range(0, 4)];
+    radius:   f32 = 0.6 [range(0.05, 5), unit("m")];
+}
+
+struct Exposure {
+    mode:         ExposureMode = Fixed;
+    /// EV100 in the mode Fixed. About 15 in sunlight, 7 in a lit room and 0 at night.
+    ev:           f32 = 14.0 [range(-10, 20)];
+    /// Limits of the mode Automatic. Dark places need them to stay dark.
+    min_ev:       f32 = -2.0 [range(-10, 20)];
+    max_ev:       f32 = 16.0 [range(-10, 20)];
+    /// EV that make the image brighter.
+    compensation: f32 = 0.0 [range(-8, 8)];
+    /// EV per second when the image gets brighter.
+    speed_up:     f32 = 3.0 [range(0.01, 100)];
+    /// EV per second when the image gets darker.
+    speed_down:   f32 = 1.5 [range(0.01, 100)];
+}
+
+/// Light that spreads inside the lens.
+struct Bloom {
+    /// Part of the light. Zero switches it off.
+    strength:      f32 = 0.04 [range(0, 1)];
+    /// Zero stays close to the source, one reaches over the whole image.
+    radius:        f32 = 0.7 [range(0, 1)];
+    /// Dirt on the lens, visible where light spreads.
+    dirt_texture:  ref<Texture>;
+    dirt_strength: f32 = 0.0 [range(0, 10)];
+}
+
+struct ToneMapping {
+    curve:       ToneCurve = AgX;
+    contrast:    f32 = 1.0 [range(0.1, 4)];
+    saturation:  f32 = 1.0 [range(0, 4)];
+    /// Maps finished sRGB colors to others. N slices of N x N texels from left to right, red to the right, green
+    /// downward and blue to the next slice. Needs no mips.
+    color_table: ref<Texture>;
+}
+
+/// Look of the image, given anew for every frame.
+struct PostProcessSettings {
+    anti_aliasing:        AntiAliasing = Taa;
+    ambient_occlusion:    AmbientOcclusion;
+    exposure:             Exposure;
+    bloom:                Bloom;
+    tone_mapping:         ToneMapping;
+    /// Shift of red and blue in the corners as a part of the image.
+    chromatic_aberration: f32 = 0.0 [range(0, 0.1)];
+    /// Darkness of the corners.
+    vignette:             f32 = 0.0 [range(0, 1)];
+    film_grain:           f32 = 0.0 [range(0, 1)];
+}

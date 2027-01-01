@@ -1,9 +1,28 @@
 # Turn light into the colors of a display. The result is encoded as sRGB.
 shader: tonemap_cs
+include: [exposure.yaml]
+
+structs:
+  Params:
+    size: uint2                   # Of the output
+    chromatic_aberration: float   # Shift of red and blue in the corners as a part of the image
+    vignette: float               # Darkness of the corners
+    film_grain: float
+    grain_seed: uint              # Changes with every image
+    bloom_strength: float
+    dirt_strength: float
+    dirt_texture: uint
+    dirt_sampler: uint
+
+constants: Params
 
 bindings:
-  set2:
+  set1:
     light: Texture2D<float4>
+    bloom: Texture2D<float4>
+    color_lut: Texture3D<float4>
+    exposure: StructuredBuffer<ExposureState>
+    linear_clamp: SamplerState
     output: { type: RWTexture2D<float4>, format: rgb10a2 }
 
 passes:

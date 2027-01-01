@@ -7,6 +7,7 @@
 #pragma once
 
 #include "../passes/draw_lists_internal.hpp"
+#include "../passes/exposure_pass_internal.hpp"
 #include "../passes/gbuffer_pass_internal.hpp"
 
 #include <wmoge/core/config.hpp>
@@ -18,23 +19,33 @@ namespace wmoge::render::detail {
     /** @brief Replaces the final image by the selected debug view. */
     class DebugViewPass {
     public:
+        struct Inputs {
+            const GBuffer&        gbuffer;
+            const ViewDraws&      draws;
+            rdg::TextureRef       light;
+            rdg::TextureRef       old_image; ///< Null without history.
+            rdg::TextureRef       color;     ///< Finished image.
+            const ExposureResult& exposure;
+            const Exposure&       settings;
+        };
+
         Status initialize(PipelineCache& pipelines) noexcept;
 
-        /** @brief Return the color to show, which is the given one without a debug view. */
-        [[nodiscard]] rdg::TextureRef
-        add(const FrameBuild& frame,
-            const GBuffer&    gbuffer,
-            const ViewDraws&  draws,
-            rdg::TextureRef   color) const noexcept;
+        /** @brief Return the image to show, which is the finished one without a debug view. The size can differ. */
+        [[nodiscard]] rdg::TextureRef add(const FrameBuild& frame, const Inputs& inputs) const noexcept;
 
     private:
         void add_surface_view(const FrameBuild& frame, const GBuffer& gbuffer, rdg::TextureRef output) const noexcept;
         void add_texture_view(const FrameBuild& frame, rdg::TextureRef output) const noexcept;
         void add_geometry_view(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef output) const noexcept;
+        void add_history_view(const FrameBuild& frame, const Inputs& inputs, rdg::TextureRef output) const noexcept;
+        [[nodiscard]] rdg::TextureRef add_histogram_view(const FrameBuild& frame, const Inputs& inputs) const noexcept;
 
     private:
         rhi::ComputePipelineHandle  m_surface;
         rhi::ComputePipelineHandle  m_texture;
+        rhi::ComputePipelineHandle  m_history;
+        rhi::ComputePipelineHandle  m_histogram;
         rhi::GraphicsPipelineHandle m_overdraw;
         rhi::GraphicsPipelineHandle m_wireframe;
     };

@@ -101,10 +101,12 @@ namespace wmoge::render::detail {
         WG_TRY(m_completions.initialize({.allocator = m_allocator, .capacity = MAX_CHANGES}));
         m_is_available = true;
 
-        rhi::TextureHandle* const replacements[] = {&m_white, &m_flat};
+        rhi::TextureHandle* const replacements[] = {&m_white, &m_black, &m_flat};
         for (rhi::TextureHandle* const replacement : replacements) {
             const auto texture = m_device.create_texture({
-                .name   = replacement == &m_white ? "white" : "flat normal",
+                .name   = replacement == &m_white   ? "white"
+                          : replacement == &m_black ? "black"
+                                                    : "flat normal",
                 .format = rhi::Format::Rgba8Unorm,
                 .extent = {.width = 1, .height = 1},
                 .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::RenderTarget,
@@ -158,7 +160,7 @@ namespace wmoge::render::detail {
             m_device.destroy(retired.texture);
         }
 
-        for (const rhi::TextureHandle texture : {m_white, m_flat}) {
+        for (const rhi::TextureHandle texture : {m_white, m_black, m_flat}) {
             if (texture) {
                 m_device.destroy(texture);
             }
@@ -397,10 +399,7 @@ namespace wmoge::render::detail {
     void Textures::update(rdg::RenderGraph& graph, u32 frame) noexcept {
         WG_PROFILE_FUNCTION();
         m_frame = frame;
-        if (m_needs_clear) {
-            add_clear_passes(graph);
-            m_needs_clear = false;
-        }
+        import_replacements(graph);
 
         collect_uploads();
         m_changes.for_each([&](Handle<TextureChange> handle, TextureChange& change) {
@@ -449,20 +448,28 @@ namespace wmoge::render::detail {
         }
     }
 
-    /** @brief Give the replacements their contents without waiting for an upload. */
-    void Textures::add_clear_passes(rdg::RenderGraph& graph) noexcept {
+    void Textures::import_replacements(rdg::RenderGraph& graph) noexcept {
         const rdg::ImportDesc desc{
-            .before       = rhi::ResourceState::Undefined,
-            .after        = rhi::ResourceState::ShaderRead,
-            .after_stages = SHADER_STAGES,
+            .before        = m_needs_clear ? rhi::ResourceState::Undefined : rhi::ResourceState::ShaderRead,
+            .after         = rhi::ResourceState::ShaderRead,
+            .before_stages = m_needs_clear ? Flags<rhi::ShaderStage>() : SHADER_STAGES,
+            .after_stages  = SHADER_STAGES,
         };
-        const rdg::TextureRef white = graph.import_texture("white", m_white, desc);
-        const rdg::TextureRef flat  = graph.import_texture("flat normal", m_flat, desc);
+        m_white_ref = graph.import_texture("white", m_white, desc);
+        m_black_ref = graph.import_texture("black", m_black, desc);
+        if (!m_needs_clear) {
+            return;
+        }
+
+        // Give the replacements their contents without waiting for an upload.
+        m_needs_clear              = false;
+        const rdg::TextureRef flat = graph.import_texture("flat normal", m_flat, desc);
         graph.add_pass(
             "clear replacements",
             [&](rdg::PassBuilder& pass) {
-                pass.render_target(0, white, rhi::LoadOp::Clear, {1.0f, 1.0f, 1.0f, 1.0f});
+                pass.render_target(0, m_white_ref, rhi::LoadOp::Clear, {1.0f, 1.0f, 1.0f, 1.0f});
                 pass.render_target(1, flat, rhi::LoadOp::Clear, {0.5f, 0.5f, 1.0f, 1.0f});
+                pass.render_target(2, m_black_ref, rhi::LoadOp::Clear);
             },
             [](rdg::PassContext&) {}
         );
@@ -471,7 +478,8 @@ namespace wmoge::render::detail {
         graph.add_pass(
             "show replacements",
             [&](rdg::PassBuilder& pass) {
-                pass.read(white, SHADER_STAGES);
+                pass.read(m_white_ref, SHADER_STAGES);
+                pass.read(m_black_ref, SHADER_STAGES);
                 pass.read(flat, SHADER_STAGES);
                 pass.keep();
             },

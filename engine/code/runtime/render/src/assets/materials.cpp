@@ -79,6 +79,7 @@ namespace wmoge::render::detail {
             const shader::ShaderLibrary& library,
             const MaterialTraits&        traits
         ) noexcept {
+            constexpr rhi::Format FORMATS[] = {LIGHT_FORMAT, REACTIVE_FORMAT};
             return create_graphics_pipeline(
                 device,
                 library,
@@ -88,7 +89,7 @@ namespace wmoge::render::detail {
                         {.shading = static_cast<transparent_shader::Shading>(traits.shading)}
                     ),
                     .state         = get_transparent_state(traits),
-                    .color_formats = {&LIGHT_FORMAT, 1},
+                    .color_formats = FORMATS,
                     .depth_format  = DEPTH_FORMAT,
                 }
             );
