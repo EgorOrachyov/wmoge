@@ -1,0 +1,377 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include "../log_internal.hpp"
+#include "../system_state_internal.hpp"
+#include "scene_state_internal.hpp"
+
+#include <wmoge/core/try.hpp>
+
+#include <algorithm>
+#include <cstddef>
+
+namespace wmoge::render::detail {
+
+    namespace {
+
+        using GpuInstance = shaders::scene::Instance;
+
+        constexpr u32 DEFORMATION_SHIFT   = 8;
+        constexpr u32 VERTEX_FORMAT_SHIFT = 12;
+        constexpr u32 FLAGS_MASK          = 0xFF;
+
+        // Simulation fills one packet while rendering reads the other.
+        constexpr usize PACKET_COUNT = 2;
+
+        // The update shader writes the frame of the last move behind both transforms and the custom value.
+        static_assert(sizeof(GpuInstance) == 144 && offsetof(GpuInstance, moved_frame) == 128);
+
+    } // namespace
+
+    SceneState::SceneState(Allocator& allocator, RenderSystemState& system) noexcept
+        : m_allocator(allocator),
+          m_system(system),
+          m_handles(allocator),
+          m_groups(allocator, system.geometry, system.materials),
+          m_instances(allocator),
+          m_records(allocator),
+          m_spheres(allocator),
+          m_slots(allocator),
+          m_waiting(allocator),
+          m_removed(allocator),
+          m_moved(allocator) {}
+
+    SceneState::~SceneState() {
+        for (u32 i = 0; i < m_index_count; ++i) {
+            if (m_records[i].draw_set != DrawGroups::NO_SET) {
+                clear_instance(i);
+            }
+        }
+
+        m_instance_buffer.destroy(m_system.device);
+        m_slot_buffer.destroy(m_system.device);
+        m_allocator.deallocate(m_packet_memory.data);
+    }
+
+    Status SceneState::initialize() noexcept {
+        const RendererSettings& settings = m_system.settings;
+        const u32               count    = settings.max_instances;
+        WG_TRY(m_handles.initialize(count));
+        WG_TRY(m_groups.initialize(settings));
+        WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render instances")));
+        WG_TRY(m_records.try_reserve(count, WG_ALLOC_META("render instances")));
+        WG_TRY(m_spheres.try_reserve(count, WG_ALLOC_META("render instances")));
+        WG_TRY(m_waiting.try_reserve(count, WG_ALLOC_META("render instances")));
+        WG_TRY(m_removed.try_reserve(count, WG_ALLOC_META("render instances")));
+        WG_TRY(m_moved.try_reserve(count, WG_ALLOC_META("render instances")));
+        m_instances.resize(count);
+        m_records.resize(count);
+        m_spheres.resize(count);
+
+        // Most instances have one or two slots.
+        const u32 slot_count = count * 2 + (1u << (SlotAllocator::CLASS_COUNT - 1));
+        WG_TRY(m_slots.initialize(slot_count));
+
+        const usize size    = usize{settings.packet_memory_mb} * 1024 * 1024;
+        void* const storage = m_allocator.try_allocate(size * PACKET_COUNT, WG_ALLOC_META("render packets"));
+        if (storage == nullptr) {
+            return StatusCode::OutOfMemory;
+        }
+
+        m_packet_memory = {static_cast<byte*>(storage), size * PACKET_COUNT};
+        WG_TRY(m_instance_buffer.create(m_system.device, "instances", u64{count} * sizeof(GpuInstance)));
+        return m_slot_buffer.create(m_system.device, "material slots", u64{slot_count} * sizeof(u32));
+    }
+
+    MemoryBlock SceneState::get_packet_memory(u32 index) const noexcept {
+        const usize size = m_packet_memory.size / PACKET_COUNT;
+        return m_packet_memory.subblock(index * size, size);
+    }
+
+    bool SceneState::is_alive(InstanceHandle handle) const noexcept {
+        return m_records[get_index(handle)].draw_set != DrawGroups::NO_SET;
+    }
+
+    void SceneState::remove_instance(InstanceHandle handle) noexcept {
+        if (is_alive(handle)) {
+            clear_instance(get_index(handle));
+            m_removed.push_back(get_index(handle));
+            m_handles.release(handle);
+        }
+    }
+
+    void SceneState::remove_new_instance(InstanceHandle handle) noexcept {
+        if (m_handles.is_valid(handle)) {
+            remove_instance(handle);
+        }
+
+        if (m_handles.is_valid(handle)) {
+            m_handles.release(handle);
+        }
+    }
+
+    void SceneState::clear_instance(u32 index) noexcept {
+        InstanceRecord& record   = m_records[index];
+        GpuInstance&    instance = m_instances[index];
+        for (u32 i = 0; i < record.slot_count; ++i) {
+            m_system.materials.remove_user(m_slots[instance.first_slot + i]);
+        }
+
+        m_slots.free(instance.first_slot, record.slot_count);
+        m_groups.release(record.draw_set);
+        --m_system.geometry.get(record.mesh).instance_count;
+        --m_instance_count;
+
+        // The entry stays in the list of waiting ones if it is there.
+        const bool is_waiting = record.is_waiting;
+        instance              = {};
+        record                = {};
+        record.is_waiting     = is_waiting;
+    }
+
+    void SceneState::add_instance(const InstanceAdd& add) noexcept {
+        const u32 index = get_index(add.handle);
+        m_index_count   = std::max(m_index_count, index + 1);
+
+        MeshRecord& mesh = m_system.geometry.get(add.mesh);
+        WG_VERIFY(add.material_count == mesh.slot_count, "An instance needs one material per slot of its mesh");
+
+        // The handle stays valid without an object if a limit is reached, so later changes are harmless.
+        const u32 first_slot = m_slots.allocate(add.material_count);
+        if (first_slot == SlotAllocator::NO_BLOCK) {
+            WG_LOG_ERROR(LOG_RENDER, "Too many material slots. Raise render.max_instances");
+            return;
+        }
+
+        const Span<const Handle<MaterialInstance>> materials(add.materials, add.material_count);
+        const auto                                 set = m_groups.acquire(add.mesh, add.deformation, materials);
+        if (!set) {
+            m_slots.free(first_slot, add.material_count);
+            return;
+        }
+
+        for (u32 i = 0; i < add.material_count; ++i) {
+            m_slots[first_slot + i] = get_index(materials[i]);
+            m_system.materials.add_user(materials[i]);
+        }
+
+        ++mesh.instance_count;
+        ++m_instance_count;
+        InstanceRecord& record = m_records[index];
+        record.mesh            = add.mesh;
+        record.draw_set        = set.value();
+        record.slot_count      = add.material_count;
+        record.is_uploaded     = false;
+        m_instances[index]     = {
+            .world_from_local          = add.transform,
+            .previous_world_from_local = add.transform,
+            .custom                    = add.custom,
+            .mesh                      = get_index(add.mesh),
+            .draw_set                  = set.value(),
+            .first_slot                = first_slot,
+            .flags         = u32{add.flags.bits()} | (static_cast<u32>(add.deformation) << DEFORMATION_SHIFT)
+                             | (static_cast<u32>(mesh.format) << VERTEX_FORMAT_SHIFT),
+            .sort_priority = add.sort_priority,
+        };
+        update_sphere(index);
+        mark_waiting(index);
+    }
+
+    void SceneState::set_custom(const CustomChange& change) noexcept {
+        if (is_alive(change.handle)) {
+            const u32 index           = get_index(change.handle);
+            m_instances[index].custom = change.custom;
+            mark_waiting(index);
+        }
+    }
+
+    void SceneState::set_flags(const FlagsChange& change) noexcept {
+        if (is_alive(change.handle)) {
+            const u32 index = get_index(change.handle);
+            u32&      flags = m_instances[index].flags;
+            flags           = (flags & ~FLAGS_MASK) | change.flags.bits();
+            mark_waiting(index);
+        }
+    }
+
+    void SceneState::set_transform(const TransformChange& change) noexcept {
+        if (!is_alive(change.handle)) {
+            return;
+        }
+
+        const u32    index    = get_index(change.handle);
+        GpuInstance& instance = m_instances[index];
+        const bool   is_first = instance.moved_frame != m_system.frame;
+        WG_ASSERT(is_first, "An instance moved twice in one packet");
+
+        // A new object has no earlier position.
+        const bool is_uploaded = m_records[index].is_uploaded;
+        if (!is_uploaded) {
+            instance.previous_world_from_local = change.transform;
+        } else if (is_first) {
+            instance.previous_world_from_local = instance.world_from_local;
+            m_moved.push_back(index);
+        }
+
+        instance.world_from_local = change.transform;
+        instance.moved_frame      = m_system.frame;
+        update_sphere(index);
+    }
+
+    void SceneState::update_sphere(u32 index) noexcept {
+        const MeshRecord& mesh = m_system.geometry.get(m_records[index].mesh);
+        m_spheres[index]       = math::transform_sphere(m_instances[index].world_from_local, mesh.sphere);
+    }
+
+    void SceneState::mark_waiting(u32 index) noexcept {
+        if (!m_records[index].is_waiting) {
+            m_records[index].is_waiting = true;
+            m_waiting.push_back(index);
+        }
+    }
+
+    void SceneState::upload(rdg::RenderGraph& graph) noexcept {
+        m_instance_buffer.import(graph, "instances");
+        m_slot_buffer.import(graph, "material slots");
+        m_uploaded_bytes = 0;
+
+        // Whole instances follow the transforms, because they contain the same new values.
+        upload_removals(graph);
+        upload_transforms(graph);
+        upload_instances(graph);
+    }
+
+    void SceneState::upload_removals(rdg::RenderGraph& graph) noexcept {
+        if (m_removed.empty()) {
+            return;
+        }
+
+        // Without flags, an entry is invisible. This never waits for the budget.
+        RecordUpload records;
+        if (!records.initialize(m_system.device, static_cast<u32>(m_removed.size()), sizeof(u32))) {
+            for (const u32 index : m_removed) {
+                mark_waiting(index);
+            }
+        } else {
+            for (const u32 index : m_removed) {
+                records.add(index, u32{0});
+            }
+
+            records.add_copy_pass(
+                graph,
+                "remove instances",
+                m_system.pipelines.upload,
+                {.buffer = m_instance_buffer, .stride = sizeof(GpuInstance), .offset = offsetof(GpuInstance, flags)}
+            );
+            m_uploaded_bytes += records.get_size();
+        }
+
+        m_removed.clear();
+    }
+
+    void SceneState::upload_transforms(rdg::RenderGraph& graph) noexcept {
+        if (m_moved.empty()) {
+            return;
+        }
+
+        RecordUpload records;
+        if (!records.initialize(m_system.device, static_cast<u32>(m_moved.size()), sizeof(Affine3))) {
+            for (const u32 index : m_moved) {
+                mark_waiting(index);
+            }
+        } else {
+            for (const u32 index : m_moved) {
+                records.add(index, m_instances[index].world_from_local);
+            }
+
+            records.add_transform_pass(
+                graph,
+                m_system.pipelines.upload,
+                {.buffer = m_instance_buffer, .stride = sizeof(GpuInstance)},
+                m_system.frame
+            );
+            m_uploaded_bytes += records.get_size();
+        }
+
+        m_moved.clear();
+    }
+
+    void SceneState::upload_instances(rdg::RenderGraph& graph) noexcept {
+        constexpr u64 INSTANCE_BYTES = sizeof(GpuInstance) + sizeof(u32);
+        constexpr u64 SLOT_BYTES     = 2 * sizeof(u32);
+
+        u32 count      = 0;
+        u32 slot_count = 0;
+        u64 bytes      = 0;
+        while (count < m_waiting.size()) {
+            const u32 slots = m_records[m_waiting[count]].slot_count;
+            const u64 size  = INSTANCE_BYTES + slots * SLOT_BYTES;
+            if (bytes + size > m_system.upload_budget) {
+                break;
+            }
+
+            bytes += size;
+            slot_count += slots;
+            ++count;
+        }
+
+        if (count == 0) {
+            return;
+        }
+
+        RecordUpload instances;
+        RecordUpload slots;
+        if (!instances.initialize(m_system.device, count, sizeof(GpuInstance))
+            || (slot_count > 0 && !slots.initialize(m_system.device, slot_count, sizeof(u32)))) {
+            return; // The frame memory is full. Try again in the next frame.
+        }
+
+        for (const u32 index : m_waiting.as_span().first(count)) {
+            InstanceRecord&    record   = m_records[index];
+            const GpuInstance& instance = m_instances[index];
+            instances.add(index, instance);
+            for (u32 i = 0; i < record.slot_count; ++i) {
+                slots.add(instance.first_slot + i, m_slots[instance.first_slot + i]);
+            }
+
+            record.is_waiting  = false;
+            record.is_uploaded = true;
+        }
+
+        std::move(m_waiting.begin() + count, m_waiting.end(), m_waiting.begin());
+        m_waiting.resize(m_waiting.size() - count);
+
+        const UploadPipelines& pipelines = m_system.pipelines.upload;
+        instances.add_copy_pass(
+            graph,
+            "upload instances",
+            pipelines,
+            {.buffer = m_instance_buffer, .stride = sizeof(GpuInstance)}
+        );
+        if (slot_count > 0) {
+            slots.add_copy_pass(
+                graph,
+                "upload material slots",
+                pipelines,
+                {.buffer = m_slot_buffer, .stride = sizeof(u32)}
+            );
+        }
+
+        m_system.upload_budget -= bytes;
+        m_uploaded_bytes += bytes;
+    }
+
+    SceneStats SceneState::get_stats() const noexcept {
+        return {
+            .instance_count   = m_instance_count,
+            .waiting_count    = static_cast<u32>(m_waiting.size()),
+            .draw_set_count   = m_groups.get_set_count(),
+            .draw_group_count = m_groups.get_group_count(),
+            .uploaded_bytes   = m_uploaded_bytes,
+        };
+    }
+
+} // namespace wmoge::render::detail

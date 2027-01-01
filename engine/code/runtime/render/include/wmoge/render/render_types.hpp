@@ -1,0 +1,135 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/flags.hpp>
+#include <wmoge/core/handle.hpp>
+#include <wmoge/core/span.hpp>
+#include <wmoge/core/types.hpp>
+#include <wmoge/math/affine.hpp>
+#include <wmoge/math/color.hpp>
+#include <wmoge/math/vec.hpp>
+#include <wmoge/rhi/format.hpp>
+
+namespace wmoge::render {
+
+    class Material;
+    class MaterialInstance;
+    class Mesh;
+    class Renderer;
+    class RenderScene;
+
+    struct Instance;
+
+    using InstanceHandle = Handle<Instance>; ///< Mesh instance of one scene.
+    using RendererHandle = Handle<Renderer>;
+    using SceneHandle    = Handle<RenderScene>;
+
+    /** @brief How the vertices of an instance move. Materials never move vertices. */
+    enum class Deformation : u8 {
+        Static,
+        Skinned, ///< Not implemented yet.
+        Cloth,   ///< Not implemented yet.
+        Foliage, ///< Not implemented yet.
+    };
+
+    enum class InstanceFlag : u8 {
+        Visible       = 1 << 0,
+        CastShadow    = 1 << 1,
+        Static        = 1 << 2, ///< Never moves, so light can be baked and shadows can be kept.
+        ReceiveDecals = 1 << 3,
+        NoWind        = 1 << 4,
+    };
+
+    using InstanceFlags = Flags<InstanceFlag>;
+
+    [[nodiscard]] constexpr InstanceFlags operator|(InstanceFlag lhs, InstanceFlag rhs) noexcept {
+        return InstanceFlags(lhs) | rhs;
+    }
+
+    /** @brief Uses of a material. Each renderer needs some of them. */
+    enum class MaterialPass : u8 {
+        Depth       = 1 << 0,
+        Shadow      = 1 << 1,
+        Picking     = 1 << 2,
+        GBuffer     = 1 << 3,
+        Forward     = 1 << 4,
+        Transparent = 1 << 5,
+    };
+
+    using MaterialPasses = Flags<MaterialPass>;
+
+    [[nodiscard]] constexpr MaterialPasses operator|(MaterialPass lhs, MaterialPass rhs) noexcept {
+        return MaterialPasses(lhs) | rhs;
+    }
+
+    enum class ViewType : u8 {
+        Main,
+        Thumbnail,
+        MaterialPreview,
+    };
+
+    /** @brief Placement and lens of a view. It looks along its negative Z axis. */
+    struct Camera {
+        Affine3 world_from_camera;
+        f32     vertical_fov  = 1.0f;  ///< Radians.
+        f32     near_distance = 0.05f; ///< Meters. There is no far plane.
+    };
+
+    struct FrameTime {
+        f64 seconds = 0.0;  ///< Since the start of the world.
+        f32 delta   = 0.0f; ///< Seconds since the last frame.
+    };
+
+    /** @brief The sun or moon. */
+    struct DirectionalLight {
+        Vec3  direction = {0.0f, -1.0f, 0.0f}; ///< Unit vector in which the light travels.
+        Color color     = {1.0f, 1.0f, 1.0f};
+        f32   intensity = 0.0f; ///< Lux on a surface that faces the light.
+    };
+
+    /** @brief Light and air of the whole world. */
+    struct Environment {
+        Color ambient_color     = {1.0f, 1.0f, 1.0f};
+        f32   ambient_intensity = 0.0f; ///< Nits from every direction.
+    };
+
+    /** @brief Object made of a mesh and one material instance for each of its slots. */
+    struct MeshInstanceDesc {
+        Handle<Mesh>                         mesh;
+        Span<const Handle<MaterialInstance>> materials; ///< One per material slot. Copied.
+        Affine3                              transform;
+        Deformation                          deformation   = Deformation::Static;
+        Vec4                                 custom        = {}; ///< Free value for materials.
+        i8                                   sort_priority = 0;  ///< Transparent objects only. Higher is in front.
+        InstanceFlags flags = InstanceFlag::Visible | InstanceFlag::CastShadow | InstanceFlag::ReceiveDecals;
+    };
+
+    /** @brief Size and format of the image that a renderer fills. */
+    struct RenderTarget {
+        u32         width  = 0; ///< Pixels.
+        u32         height = 0;
+        rhi::Format format = rhi::Format::Undefined;
+
+        constexpr bool operator==(const RenderTarget&) const noexcept = default;
+    };
+
+    enum class ExposureMode : u8 {
+        Fixed,
+    };
+
+    struct Exposure {
+        ExposureMode mode = ExposureMode::Fixed;
+        f32          ev   = 14.0f; ///< EV100. About 15 in sunlight, 7 in a lit room and 0 at night.
+    };
+
+    /** @brief Look of the image, given anew for every frame. */
+    struct PostProcessSettings {
+        Exposure exposure;
+    };
+
+} // namespace wmoge::render

@@ -1,0 +1,223 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/assert.hpp>
+#include <wmoge/core/export.hpp>
+#include <wmoge/core/memory/allocator.hpp>
+#include <wmoge/core/memory/memory_block.hpp>
+#include <wmoge/core/optional.hpp>
+#include <wmoge/core/result.hpp>
+#include <wmoge/core/span.hpp>
+#include <wmoge/core/status.hpp>
+#include <wmoge/core/types.hpp>
+#include <wmoge/render/render_types.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <memory>
+#include <type_traits>
+
+namespace wmoge::render {
+
+    namespace detail {
+
+        class HandleTable;
+
+        /** @brief Bump allocator that several threads share. */
+        class PacketMemory {
+        public:
+            PacketMemory() noexcept = default;
+
+            [[nodiscard]] WG_ENGINE_API void* try_allocate(usize size, usize alignment) noexcept;
+
+            void reset(MemoryBlock storage) noexcept {
+                m_storage = storage;
+                m_used.store(0, std::memory_order_relaxed);
+            }
+
+            [[nodiscard]] MemoryBlock get_storage() const noexcept { return m_storage; }
+            [[nodiscard]] usize get_used() const noexcept { return m_used.load(std::memory_order_relaxed); }
+
+        private:
+            MemoryBlock        m_storage;
+            std::atomic<usize> m_used{0};
+        };
+
+        /** @brief Linked blocks of changes written by one thread. */
+        template<typename T>
+        class PacketList {
+            static_assert(std::is_trivially_destructible_v<T>);
+
+            struct Block {
+                Block* next     = nullptr;
+                u32    size     = 0;
+                u32    capacity = 0;
+
+                [[nodiscard]] T* get_items() noexcept { return reinterpret_cast<T*>(this + 1); }
+            };
+
+            static_assert(alignof(T) <= alignof(Block));
+
+            static constexpr u32 FIRST_CAPACITY = 16;
+            static constexpr u32 MAX_CAPACITY   = 1024;
+
+        public:
+            [[nodiscard]] T* try_push(PacketMemory& memory, const T& value) noexcept {
+                if (m_last == nullptr || m_last->size == m_last->capacity) {
+                    const u32 capacity =
+                        m_last != nullptr ? std::min(m_last->capacity * 2, MAX_CAPACITY) : FIRST_CAPACITY;
+                    void* const storage = memory.try_allocate(sizeof(Block) + sizeof(T) * capacity, alignof(Block));
+                    if (storage == nullptr) {
+                        return nullptr;
+                    }
+
+                    auto* const block                            = std::construct_at(static_cast<Block*>(storage));
+                    block->capacity                              = capacity;
+                    (m_last != nullptr ? m_last->next : m_first) = block;
+                    m_last                                       = block;
+                }
+
+                ++m_size;
+                return std::construct_at(m_last->get_items() + m_last->size++, value);
+            }
+
+            template<typename F>
+            void for_each(F&& visit) const {
+                for (Block* block = m_first; block != nullptr; block = block->next) {
+                    for (u32 i = 0; i < block->size; ++i) {
+                        visit(block->get_items()[i]);
+                    }
+                }
+            }
+
+            void clear() noexcept { *this = {}; }
+            [[nodiscard]] u32 get_size() const noexcept { return m_size; }
+
+        private:
+            Block* m_first = nullptr;
+            Block* m_last  = nullptr;
+            u32    m_size  = 0;
+        };
+
+        struct InstanceAdd {
+            InstanceHandle                  handle;
+            Handle<Mesh>                    mesh;
+            const Handle<MaterialInstance>* materials      = nullptr;
+            u32                             material_count = 0;
+            Affine3                         transform;
+            Vec4                            custom;
+            Deformation                     deformation   = Deformation::Static;
+            i8                              sort_priority = 0;
+            InstanceFlags                   flags;
+        };
+
+        struct TransformChange {
+            InstanceHandle handle;
+            Affine3        transform;
+        };
+
+        struct CustomChange {
+            InstanceHandle handle;
+            Vec4           custom;
+        };
+
+        struct FlagsChange {
+            InstanceHandle handle;
+            InstanceFlags  flags;
+        };
+
+    } // namespace detail
+
+    /**
+     * @brief Changes that one thread adds to a packet. Get it from FramePacket::get_writer.
+     *
+     * Failures return OutOfCapacity and log the setting that is too small. The change is lost then.
+     */
+    class PacketWriter {
+    public:
+        PacketWriter() noexcept = default;
+
+        PacketWriter(const PacketWriter&)            = delete;
+        PacketWriter& operator=(const PacketWriter&) = delete;
+
+        /** @brief Reserve an object at once. It appears when the packet is applied. The mesh must be loaded. */
+        [[nodiscard]] WG_ENGINE_API Result<InstanceHandle> add_instance(const MeshInstanceDesc& desc) noexcept;
+
+        /** @brief Remove an object and end its handle. Never use the handle in later calls. */
+        WG_ENGINE_API Status remove_instance(InstanceHandle instance) noexcept;
+
+        /** @brief Move an object, at most once per packet. */
+        WG_ENGINE_API Status set_transform(InstanceHandle instance, const Affine3& transform) noexcept;
+        WG_ENGINE_API Status set_custom(InstanceHandle instance, const Vec4& custom) noexcept;
+        WG_ENGINE_API Status set_flags(InstanceHandle instance, InstanceFlags flags) noexcept;
+
+    private:
+        friend class FramePacket;
+        friend class RenderScene;
+
+        void clear() noexcept;
+
+        template<typename T>
+        Status push(detail::PacketList<T>& list, const T& value) noexcept;
+
+    private:
+        detail::PacketMemory*                       m_memory    = nullptr;
+        detail::HandleTable*                        m_instances = nullptr;
+        detail::PacketList<detail::InstanceAdd>     m_added;
+        detail::PacketList<InstanceHandle>          m_removed;
+        detail::PacketList<detail::TransformChange> m_transforms;
+        detail::PacketList<detail::CustomChange>    m_customs;
+        detail::PacketList<detail::FlagsChange>     m_flags;
+        [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.
+    };
+
+    /**
+     * @brief Changes to one scene, collected during one frame.
+     *
+     * Each scene has two. Simulation fills one while rendering reads the other.
+     *
+     * @par Thread safety
+     * Different threads use different writers at the same time. Everything else belongs to one thread.
+     */
+    class FramePacket {
+    public:
+        static constexpr u32 MAX_WRITERS = 64;
+
+        FramePacket() noexcept = default;
+
+        FramePacket(const FramePacket&)            = delete;
+        FramePacket& operator=(const FramePacket&) = delete;
+
+        /** @brief Return the writer of one thread, usually selected by JobContext::get_worker_index. */
+        [[nodiscard]] PacketWriter& get_writer(u32 worker = 0) noexcept {
+            WG_VERIFY(worker < MAX_WRITERS);
+            return m_writers[worker];
+        }
+
+        /** @brief Keep the last value until the next call in any packet of the scene. */
+        void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
+        void set_environment(const Environment& environment) noexcept { m_environment = environment; }
+
+        /** @brief Bytes used by the changes. */
+        [[nodiscard]] usize get_memory_size() const noexcept { return m_memory.get_used(); }
+
+    private:
+        friend class RenderScene;
+
+        void initialize(MemoryBlock storage, detail::HandleTable& instances) noexcept;
+        void clear() noexcept;
+
+    private:
+        detail::PacketMemory       m_memory;
+        PacketWriter               m_writers[MAX_WRITERS];
+        Optional<DirectionalLight> m_sun;
+        Optional<Environment>      m_environment;
+        bool                       m_is_applied = true; ///< An applied or empty packet can be filled again.
+    };
+
+} // namespace wmoge::render

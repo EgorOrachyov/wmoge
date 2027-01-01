@@ -36,6 +36,10 @@ Run `bin/wmoge_sample_windows` to open three windows and print their events. Clo
 
 Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Build the target `wmoge_shaders` first. In Debug and Development, F1 opens the [debug UI](design/debug-ui.md#input). Move the camera with WASD, Q, E and the mouse, or with the sticks and triggers of a gamepad. Shift or pressing the left stick is faster. Escape, Start or closing the window exits.
 
+Run `bin/wmoge_sample_render` to draw a field of spheres with the [renderer](design/render.md). Some of them move, disappear and return in every frame. It also needs `wmoge_shaders`. A number as the argument ends it after as many frames.
+
+`wmoge_render_image_tests` renders small images on the real GPU, checks their pixels and fails on any validation message. Without a suitable GPU or compiled engine shaders, it skips itself. It saves its images if the working directory contains a folder `test_images`.
+
 `wmoge_rhi_vulkan_tests` runs on the real GPU without a window and fails on any validation message. It skips itself on machines without a suitable GPU. Its shaders are compiled by hand with the command in the `.hlsl` file and committed as `.generated.hpp`.
 
 ### Schema generation

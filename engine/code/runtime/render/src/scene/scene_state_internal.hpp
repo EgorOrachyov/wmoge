@@ -1,0 +1,112 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include "draw_groups_internal.hpp"
+#include "handle_table_internal.hpp"
+#include "slot_allocator_internal.hpp"
+
+#include <wmoge/render/render_scene.hpp>
+
+namespace wmoge::render::detail {
+
+    class RenderSystemState;
+
+    /** @brief Data of an instance that only the CPU needs. */
+    struct InstanceRecord {
+        Handle<Mesh> mesh;
+        u32          draw_set    = DrawGroups::NO_SET; ///< NO_SET for a free entry.
+        u32          slot_count  = 0;
+        bool         is_waiting  = false; ///< Changed since its last upload.
+        bool         is_uploaded = false; ///< Can be drawn.
+    };
+
+    /** @brief Contents of one RenderScene. */
+    class SceneState {
+    public:
+        SceneState(Allocator& allocator, RenderSystemState& system) noexcept;
+        ~SceneState();
+
+        SceneState(const SceneState&)            = delete;
+        SceneState& operator=(const SceneState&) = delete;
+
+        Status initialize() noexcept;
+
+        [[nodiscard]] HandleTable& get_handles() noexcept { return m_handles; }
+        [[nodiscard]] MemoryBlock get_packet_memory(u32 index) const noexcept;
+
+        void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
+        void set_environment(const Environment& environment) noexcept { m_environment = environment; }
+
+        /** @brief Remove an object of an earlier packet. Others stay unchanged. */
+        void remove_instance(InstanceHandle handle) noexcept;
+
+        /** @brief Remove an object added by the current packet, or end a handle without an object. */
+        void remove_new_instance(InstanceHandle handle) noexcept;
+        void add_instance(const InstanceAdd& instance) noexcept;
+        void set_custom(const CustomChange& change) noexcept;
+        void set_flags(const FlagsChange& change) noexcept;
+
+        /** @brief Move an instance. New ones have no earlier position. */
+        void set_transform(const TransformChange& change) noexcept;
+
+        /** @brief Add the passes that bring the GPU up to date. */
+        void upload(rdg::RenderGraph& graph) noexcept;
+
+        [[nodiscard]] Span<const Sphere> get_spheres() const noexcept {
+            return m_spheres.as_span().first(m_index_count);
+        }
+
+        [[nodiscard]] const InstanceRecord& get_record(u32 index) const noexcept { return m_records[index]; }
+        [[nodiscard]] const shaders::scene::Instance& get_instance(u32 index) const noexcept {
+            return m_instances[index];
+        }
+
+        [[nodiscard]] u32 get_slot(u32 entry) noexcept { return m_slots[entry]; }
+        [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
+        [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
+        [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
+        [[nodiscard]] const PersistentBuffer& get_instance_buffer() const noexcept { return m_instance_buffer; }
+        [[nodiscard]] const PersistentBuffer& get_slot_buffer() const noexcept { return m_slot_buffer; }
+        [[nodiscard]] SceneStats get_stats() const noexcept;
+
+    private:
+        void clear_instance(u32 index) noexcept;
+        void mark_waiting(u32 index) noexcept;
+        void update_sphere(u32 index) noexcept;
+        [[nodiscard]] bool is_alive(InstanceHandle handle) const noexcept;
+
+        void upload_removals(rdg::RenderGraph& graph) noexcept;
+        void upload_transforms(rdg::RenderGraph& graph) noexcept;
+        void upload_instances(rdg::RenderGraph& graph) noexcept;
+
+    private:
+        Allocator&         m_allocator;
+        RenderSystemState& m_system;
+        HandleTable        m_handles;
+        MemoryBlock        m_packet_memory;
+        DrawGroups         m_groups;
+
+        // Entries are selected by the index of the handle.
+        Array<shaders::scene::Instance> m_instances; ///< Copy of the table on the GPU.
+        Array<InstanceRecord>           m_records;
+        Array<Sphere>                   m_spheres; ///< World bounds, kept together for fast tests.
+        SlotAllocator                   m_slots;
+        u32                             m_index_count    = 0; ///< One more than the highest index used so far.
+        u32                             m_instance_count = 0;
+
+        Array<u32>       m_waiting; ///< Instances to upload as a whole, in the order of their change.
+        Array<u32>       m_removed; ///< Entries freed by this packet.
+        Array<u32>       m_moved;   ///< Instances whose transform changed in this packet.
+        PersistentBuffer m_instance_buffer;
+        PersistentBuffer m_slot_buffer;
+        DirectionalLight m_sun;
+        Environment      m_environment;
+        u64              m_uploaded_bytes = 0;
+    };
+
+} // namespace wmoge::render::detail

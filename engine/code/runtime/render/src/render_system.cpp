@@ -1,0 +1,312 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include "log_internal.hpp"
+#include "pipelines_internal.hpp"
+#include "renderers/renderer_preview_internal.hpp"
+#include "system_state_internal.hpp"
+
+#include <wmoge/core/profile.hpp>
+#include <wmoge/core/try.hpp>
+#include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/scene_update_cs.generated.hpp>
+#include <wmoge/engine/shaders/tonemap_cs.generated.hpp>
+#include <wmoge/render/render_system.hpp>
+
+#include <algorithm>
+
+namespace wmoge::render {
+
+    namespace {
+
+        // Scenes and renderers reserve much memory, so there are only a few of them.
+        constexpr u32 MAX_SCENES    = 16;
+        constexpr u32 MAX_RENDERERS = 64;
+
+        [[nodiscard]] shaders::scene::Material to_gpu_values(const EngineMaterialValues& values) noexcept {
+            shaders::scene::Material result;
+            const f32                parameters[] = {
+                values.base_color.r,
+                values.base_color.g,
+                values.base_color.b,
+                values.base_color.a,
+                values.emission.r,
+                values.emission.g,
+                values.emission.b,
+                values.roughness,
+                values.metallic,
+                values.specular,
+            };
+            std::ranges::copy(parameters, result.parameters);
+            result.parameters[63] = values.cutout_value;
+            return result;
+        }
+
+    } // namespace
+
+    namespace detail {
+
+        RenderSystemState::RenderSystemState(Allocator& memory, rhi::Device& gpu, const RenderSystemDesc& desc) noexcept
+            : allocator(memory),
+              device(gpu),
+              settings(desc.settings),
+              passes(desc.passes),
+              geometry(memory, gpu),
+              materials(memory, gpu),
+              scenes(memory),
+              renderers(memory) {}
+
+        RenderSystemState::~RenderSystemState() {
+            renderers.for_each([&](RendererHandle, RendererEntry& entry) {
+                std::destroy_at(entry.renderer);
+                allocator.deallocate(entry.renderer);
+            });
+            scenes.for_each([&](SceneHandle, SceneEntry*& entry) {
+                std::destroy_at(entry);
+                allocator.deallocate(entry);
+            });
+            materials.shutdown();
+            geometry.shutdown();
+
+            destroy_pipeline(device, pipelines.upload.copy);
+            destroy_pipeline(device, pipelines.upload.transforms);
+            destroy_pipeline(device, pipelines.tonemap);
+            for (usize i = 0; i < 2; ++i) {
+                destroy_pipeline(device, pipelines.depth_opaque[i]);
+                destroy_pipeline(device, pipelines.depth_cutout[i]);
+            }
+        }
+
+        Status RenderSystemState::initialize(Span<const byte> shaders) noexcept {
+            WG_TRY(scenes.try_reserve(MAX_SCENES, WG_ALLOC_META("render scenes")));
+            WG_TRY(renderers.try_reserve(MAX_RENDERERS, WG_ALLOC_META("renderers")));
+            WG_TRY(geometry.initialize(settings));
+            WG_TRY(materials.initialize(settings));
+            if (shaders.empty() && device.get_caps().adapter_type == rhi::AdapterType::Null) {
+                return StatusCode::Ok;
+            }
+
+            const auto library = shader::ShaderLibrary::open(shaders);
+            if (!library) {
+                WG_LOG_ERROR(LOG_RENDER, "Cannot open the engine shaders: {}", to_string(library.status().get_code()));
+                return library.status();
+            }
+
+            m_library = library.value();
+            return create_pipelines();
+        }
+
+        Status RenderSystemState::create_pipelines() noexcept {
+            namespace update_shader = shaders::scene_update_cs;
+            namespace depth_shader  = shaders::depth_vs_ps;
+
+            const auto create = [&](const shader::PassId& pass, rhi::ComputePipelineHandle& out_pipeline) -> Status {
+                const auto pipeline = create_compute_pipeline(device, *m_library, pass);
+                WG_TRY(pipeline.status());
+                out_pipeline = pipeline.value();
+                return StatusCode::Ok;
+            };
+            WG_TRY(create(update_shader::COPY_PASS, pipelines.upload.copy));
+            WG_TRY(create(update_shader::TRANSFORMS_PASS, pipelines.upload.transforms));
+            WG_TRY(create(shaders::tonemap_cs::TONEMAP_PASS, pipelines.tonemap));
+
+            const auto create_depth = [&](const shader::PassId& pass, rhi::GraphicsPipelineHandle* out) -> Status {
+                for (usize i = 0; i < 2; ++i) {
+                    const auto pipeline = create_graphics_pipeline(
+                        device,
+                        *m_library,
+                        pass,
+                        {.state = i == 0 ? "one_sided" : "two_sided", .depth_format = DEPTH_FORMAT}
+                    );
+                    WG_TRY(pipeline.status());
+                    out[i] = pipeline.value();
+                }
+
+                return StatusCode::Ok;
+            };
+            WG_TRY(create_depth(depth_shader::OPAQUE_PASS, pipelines.depth_opaque));
+            return create_depth(depth_shader::CUTOUT_PASS, pipelines.depth_cutout);
+        }
+
+    } // namespace detail
+
+    RenderSystem::RenderSystem(Allocator& allocator, rhi::Device& device) noexcept
+        : m_allocator(allocator),
+          m_device(device) {}
+
+    RenderSystem::~RenderSystem() {
+        shutdown();
+    }
+
+    Status RenderSystem::initialize(const RenderSystemDesc& desc) noexcept {
+        WG_VERIFY(m_state == nullptr, "Shut down the render system first");
+        void* const storage = m_allocator.try_allocate(
+            sizeof(detail::RenderSystemState),
+            alignof(detail::RenderSystemState),
+            WG_ALLOC_META("render system")
+        );
+        if (storage == nullptr) {
+            return StatusCode::OutOfMemory;
+        }
+
+        m_state = std::construct_at(static_cast<detail::RenderSystemState*>(storage), m_allocator, m_device, desc);
+        Status status = m_state->initialize(desc.shaders);
+        if (status) {
+            status = add_renderer_type("preview"_sid, &create_renderer_preview);
+        }
+
+        if (!status) {
+            shutdown();
+        }
+
+        return status;
+    }
+
+    void RenderSystem::shutdown() noexcept {
+        if (m_state != nullptr) {
+            std::destroy_at(m_state);
+            m_allocator.deallocate(m_state);
+            m_state = nullptr;
+        }
+    }
+
+    Status RenderSystem::begin_frame(rdg::RenderGraph& graph) noexcept {
+        WG_PROFILE_FUNCTION();
+        detail::RenderSystemState&     state  = *m_state;
+        const u64                      budget = u64{state.settings.upload_mb_per_frame} * 1024 * 1024;
+        const detail::UploadPipelines& upload = state.pipelines.upload;
+        ++state.frame;
+        state.upload_budget  = state.geometry.update(graph, upload, budget, state.frame);
+        state.uploaded_bytes = budget - state.upload_budget + state.materials.update(graph, upload);
+        return StatusCode::Ok;
+    }
+
+    Result<SceneHandle> RenderSystem::create_scene() noexcept {
+        using Entry = detail::RenderSystemState::SceneEntry;
+        if (m_state->scenes.full()) {
+            WG_LOG_ERROR(LOG_RENDER, "Too many scenes, the limit is {}", MAX_SCENES);
+            return StatusCode::OutOfCapacity;
+        }
+
+        void* const storage = m_allocator.try_allocate(sizeof(Entry), alignof(Entry), WG_ALLOC_META("render scene"));
+        if (storage == nullptr) {
+            return StatusCode::OutOfMemory;
+        }
+
+        auto* const  entry  = std::construct_at(static_cast<Entry*>(storage), m_allocator, *m_state);
+        const Status status = entry->state.initialize();
+        if (!status) {
+            std::destroy_at(entry);
+            m_allocator.deallocate(entry);
+            return status;
+        }
+
+        entry->scene.initialize();
+        return m_state->scenes.emplace(entry);
+    }
+
+    void RenderSystem::destroy_scene(SceneHandle scene) noexcept {
+        auto* const entry = m_state->scenes.get(scene);
+        m_state->scenes.destroy(scene);
+        std::destroy_at(entry);
+        m_allocator.deallocate(entry);
+    }
+
+    RenderScene& RenderSystem::get_scene(SceneHandle scene) noexcept {
+        return m_state->scenes.get(scene)->scene;
+    }
+
+    Status RenderSystem::add_renderer_type(StringId name, RendererFactory factory) noexcept {
+        for (const auto& type : m_state->renderer_types) {
+            if (type.name == name) {
+                return StatusCode::InvalidArgument;
+            }
+        }
+
+        return m_state->renderer_types.try_push_back({.name = name, .factory = factory}) != nullptr
+                   ? StatusCode::Ok
+                   : StatusCode::OutOfCapacity;
+    }
+
+    Result<RendererHandle> RenderSystem::create_renderer(const RendererDesc& desc) noexcept {
+        const auto& types = m_state->renderer_types;
+        const auto* type  = std::ranges::find(types, desc.implementation, [](const auto& entry) { return entry.name; });
+        if (type == types.end()) {
+            WG_LOG_ERROR(LOG_RENDER, "Unknown renderer");
+            return StatusCode::NotFound;
+        }
+
+        if (m_state->renderers.full()) {
+            WG_LOG_ERROR(LOG_RENDER, "Too many renderers, the limit is {}", MAX_RENDERERS);
+            return StatusCode::OutOfCapacity;
+        }
+
+        const auto renderer = type->factory(*this, m_allocator, desc);
+        WG_TRY(renderer.status());
+        WG_ASSERT(
+            m_state->passes.has_all(renderer.value()->get_material_passes()),
+            "Add the passes of all renderers to RenderSystemDesc"
+        );
+        return m_state->renderers.emplace(detail::RenderSystemState::RendererEntry{.renderer = renderer.value()});
+    }
+
+    void RenderSystem::destroy_renderer(RendererHandle handle) noexcept {
+        Renderer* const renderer = m_state->renderers.get(handle).renderer;
+        m_state->renderers.destroy(handle);
+        std::destroy_at(renderer);
+        m_allocator.deallocate(renderer);
+    }
+
+    Renderer& RenderSystem::get_renderer(RendererHandle renderer) noexcept {
+        return *m_state->renderers.get(renderer).renderer;
+    }
+
+    Result<Handle<Mesh>> RenderSystem::create_mesh(const MeshData& data) noexcept {
+        return m_state->geometry.create_mesh(data);
+    }
+
+    void RenderSystem::destroy_mesh(Handle<Mesh> mesh) noexcept {
+        m_state->geometry.destroy_mesh(mesh);
+    }
+
+    Result<Handle<Material>> RenderSystem::create_engine_material(const EngineMaterialDesc& desc) noexcept {
+        return m_state->materials.create_material(
+            {.blend = desc.blend, .shading = desc.shading, .two_sided = desc.two_sided},
+            m_state->get_library(),
+            m_state->passes
+        );
+    }
+
+    void RenderSystem::destroy_material(Handle<Material> material) noexcept {
+        m_state->materials.destroy_material(material);
+    }
+
+    Result<Handle<MaterialInstance>>
+    RenderSystem::create_engine_instance(Handle<Material> material, const EngineMaterialValues& values) noexcept {
+        return m_state->materials.create_instance(material, to_gpu_values(values));
+    }
+
+    void
+    RenderSystem::set_engine_values(Handle<MaterialInstance> instance, const EngineMaterialValues& values) noexcept {
+        m_state->materials.set_values(instance, to_gpu_values(values));
+    }
+
+    void RenderSystem::destroy_material_instance(Handle<MaterialInstance> instance) noexcept {
+        m_state->materials.destroy_instance(instance);
+    }
+
+    RenderSystemStats RenderSystem::get_stats() const noexcept {
+        return {
+            .mesh_count              = m_state->geometry.get_mesh_count(),
+            .material_count          = m_state->materials.get_material_count(),
+            .material_instance_count = m_state->materials.get_instance_count(),
+            .geometry_memory         = m_state->geometry.get_used_memory(),
+            .waiting_bytes           = m_state->geometry.get_waiting_bytes(),
+            .uploaded_bytes          = m_state->uploaded_bytes,
+        };
+    }
+
+} // namespace wmoge::render

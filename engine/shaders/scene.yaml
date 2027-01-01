@@ -1,0 +1,52 @@
+# Structs and the common binding set of all material passes.
+shader: scene
+
+structs:
+  View:
+    clip_from_world: float4x4
+    world_from_clip: float4x4
+    previous_clip_from_world: float4x4
+    view_from_world: float3x4
+    camera_position: float3       # Meters
+    time: float                   # Seconds
+    sun_direction: float3         # Toward the light
+    exposure: float               # Factor from nits to the value in the image
+    sun_illuminance: float3       # Lux
+    near_distance: float          # Meters
+    ambient_luminance: float3     # Nits
+    frame: uint                   # Number of the frame, compared with Instance.moved_frame
+    resolution: float2            # Pixels
+    pixel_size: float2            # One divided by the resolution
+
+  Instance:
+    world_from_local: float3x4
+    previous_world_from_local: float3x4
+    custom: float4
+    mesh: uint
+    draw_set: uint
+    first_slot: uint              # In material_slots
+    flags: uint                   # InstanceFlag, then Deformation from bit 8 and VertexFormat from bit 12
+    moved_frame: uint             # Frame of the last move. The previous transform is valid only in this frame
+    sort_priority: int
+    lod_group: uint
+    padding: uint
+
+  # One instance in the list of a draw command.
+  DrawItem:
+    instance: uint
+    material: uint                # In materials
+    first_vertex: uint            # In positions
+    first_attribute: uint         # Bytes in attributes
+
+  Material:
+    parameters: float[64]
+    textures: uint[16]            # Texture in the low 16 bits, sampler in the high 16 bits
+
+bindings:
+  set1:
+    views: StructuredBuffer<View>
+    positions: ByteAddressBuffer
+    attributes: ByteAddressBuffer
+    instances: StructuredBuffer<Instance>
+    material_slots: StructuredBuffer<uint>
+    materials: StructuredBuffer<Material>

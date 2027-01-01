@@ -44,6 +44,7 @@ add_subdirectory(engine/code/runtime/asset)
 add_subdirectory(engine/code/runtime/rhi)
 add_subdirectory(engine/code/runtime/shader)
 add_subdirectory(engine/code/runtime/rdg)
+add_subdirectory(engine/code/runtime/render)
 add_subdirectory(engine/code/runtime/world)
 add_subdirectory(engine/code/runtime/runtime)
 add_subdirectory(engine/code/runtime/app)
@@ -104,10 +105,19 @@ file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
     INPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/config.hpp.in")
 
 add_subdirectory(engine/runtime)
-wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS shaders/debug_ui.yaml)
+wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
+    shaders/copy_vs_ps.yaml
+    shaders/debug_ui.yaml
+    shaders/depth_vs_ps.yaml
+    shaders/material_forward_vs_ps.yaml
+    shaders/material_transparent_vs_ps.yaml
+    shaders/scene.yaml
+    shaders/scene_update_cs.yaml
+    shaders/tonemap_cs.yaml)
 add_subdirectory(plugins/graphics/rhi_vulkan)
 if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)
+    add_subdirectory(engine/code/runtime/render/tests)
     if(TARGET wmoge_module_cooking)
         add_subdirectory(engine/code/runtime/asset/tests)
         add_subdirectory(engine/code/dev/scene_tools/tests)
@@ -141,6 +151,11 @@ if(WG_BUILD_SAMPLES)
     target_link_libraries(wmoge_exe_sample_triangle PRIVATE wmoge_compiler)
     wmoge_link_plugins(wmoge_exe_sample_triangle rhi_vulkan)
     wmoge_add_shaders(triangle DIRECTORY samples/triangle DECLARATIONS shaders/triangle.yaml)
+
+    add_executable(wmoge_exe_sample_render samples/render/main.cpp)
+    set_target_properties(wmoge_exe_sample_render PROPERTIES OUTPUT_NAME wmoge_sample_render)
+    target_link_libraries(wmoge_exe_sample_render PRIVATE wmoge_compiler)
+    wmoge_link_plugins(wmoge_exe_sample_render rhi_vulkan)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

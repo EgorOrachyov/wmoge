@@ -1,0 +1,82 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include "assets/geometry_internal.hpp"
+#include "assets/materials_internal.hpp"
+#include "scene/scene_state_internal.hpp"
+
+#include <wmoge/core/containers/fixed_array.hpp>
+#include <wmoge/render/render_system.hpp>
+
+namespace wmoge::render::detail {
+
+    /** @brief Pipelines that do not depend on a material. */
+    struct EnginePipelines {
+        UploadPipelines             upload;
+        rhi::GraphicsPipelineHandle depth_opaque[2]; ///< One-sided, then two-sided.
+        rhi::GraphicsPipelineHandle depth_cutout[2];
+        rhi::ComputePipelineHandle  tonemap;
+    };
+
+    /** @brief Everything behind RenderSystem. Scenes, renderers and effects share it. */
+    class RenderSystemState {
+    public:
+        RenderSystemState(Allocator& allocator, rhi::Device& device, const RenderSystemDesc& desc) noexcept;
+        ~RenderSystemState();
+
+        RenderSystemState(const RenderSystemState&)            = delete;
+        RenderSystemState& operator=(const RenderSystemState&) = delete;
+
+        Status initialize(Span<const byte> shaders) noexcept;
+
+        [[nodiscard]] const shader::ShaderLibrary* get_library() const noexcept {
+            return m_library ? &*m_library : nullptr;
+        }
+
+        struct SceneEntry {
+            SceneEntry(Allocator& allocator, RenderSystemState& system) noexcept
+                : state(allocator, system),
+                  scene(state) {}
+
+            SceneState  state;
+            RenderScene scene;
+        };
+
+        struct RendererEntry {
+            Renderer* renderer = nullptr;
+        };
+
+        struct RendererType {
+            StringId        name;
+            RendererFactory factory = nullptr;
+        };
+
+        Allocator&       allocator;
+        rhi::Device&     device;
+        RendererSettings settings;
+        MaterialPasses   passes;
+        Geometry         geometry;
+        Materials        materials;
+        EnginePipelines  pipelines;
+
+        BoundedPool<SceneEntry*, RenderScene> scenes;
+        BoundedPool<RendererEntry, Renderer>  renderers;
+        FixedArray<RendererType, 16>          renderer_types;
+
+        u32 frame          = 0; ///< Counts from one.
+        u64 upload_budget  = 0; ///< Bytes that the current frame can still copy.
+        u64 uploaded_bytes = 0;
+
+    private:
+        Status create_pipelines() noexcept;
+
+    private:
+        Optional<shader::ShaderLibrary> m_library;
+    };
+
+} // namespace wmoge::render::detail

@@ -1,0 +1,8 @@
+namespace wmoge.render;
+
+/// Data stored for each vertex in addition to position, normal, tangent and UV.
+enum VertexFormat : u8 {
+    Static,
+    /// Color and a second UV set.
+    StaticColorUv2,
+}

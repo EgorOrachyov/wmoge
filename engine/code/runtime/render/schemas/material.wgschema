@@ -1,0 +1,5 @@
+namespace wmoge.render;
+
+enum BlendMode : u8 { Opaque, Cutout, Transparent, Additive }
+
+enum ShadingModel : u8 { Lit, Unlit }

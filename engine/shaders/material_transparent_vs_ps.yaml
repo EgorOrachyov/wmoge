@@ -1,0 +1,21 @@
+# Transparent and additive materials, drawn from back to front.
+shader: material_transparent_vs_ps
+include: [scene.yaml]
+
+bindings:
+  set2:
+    draws: StructuredBuffer<DrawItem>
+
+options:
+  SHADING: [LIT, UNLIT]
+
+passes:
+  transparent:
+    vertex: material_vs
+    pixel: transparent_ps
+    options: [SHADING]
+    states:
+      alpha_one_sided: { depth: read, blend: premultiplied }
+      alpha_two_sided: { cull: none, depth: read, blend: premultiplied }
+      additive_one_sided: { depth: read, blend: additive }
+      additive_two_sided: { cull: none, depth: read, blend: additive }

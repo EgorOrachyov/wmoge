@@ -20,7 +20,7 @@ This document defines the contract of `render` and how a frame works. The other 
 
 ## Scope and dependencies
 
-`render` is one L3 runtime module under `engine/code/runtime/render/` and depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
+`render` is one L3 runtime module under `engine/code/runtime/render/` and depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `schema`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
 
 | Concern | Owner |
 | --- | --- |
@@ -54,13 +54,15 @@ GPU indices of instances, materials and textures stay private to `render`.
 
 ```cpp
 struct RendererDesc {
+    StringId     implementation;               // "preview" or the name of a registered renderer
     ViewType     type;                         // Main, Thumbnail, MaterialPreview
-    RenderTarget target;                       // Window or texture
+    RenderTarget target;                       // Size and format of the image
 };
 
 struct RenderContext {
     rdg::RenderGraph&          graph;
     RenderScene&               scene;
+    rdg::TextureRef            target;         // Window or texture of this frame
     Camera                     camera;
     FrameTime                  time;
     const PostProcessSettings& post_process;
@@ -72,9 +74,9 @@ class Renderer {
 public:
     virtual ~Renderer() = default;
 
-    virtual Status                   render(const RenderContext& context)   = 0;
-    virtual void                     set_target(const RenderTarget& target) = 0;
-    virtual Span<const MaterialPass> get_material_passes() const            = 0;
+    virtual Status         render(const RenderContext& context)   = 0;
+    virtual Status         set_target(const RenderTarget& target) = 0;
+    virtual MaterialPasses get_material_passes() const            = 0;
 };
 ```
 
@@ -87,7 +89,7 @@ public:
 - **One renderer has one primary view**, set at construction. Shadow maps and other sub-views stay internal. Split screen or a security camera use another renderer.
 - `render` adds passes to the shared graph of the frame. It submits nothing itself.
 - Scene, meshes, textures and materials on the GPU are shared by all renderers. A renderer only decides which passes run.
-- Plugins can register another implementation. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX and screen effects.
+- Plugins can register another implementation with `RenderSystem::add_renderer_type`. `RendererDesc` selects it by name. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX and screen effects.
 
 ## Scene and frame packet
 
@@ -110,14 +112,16 @@ struct MeshInstanceDesc {
 
 **One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
 
-A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data). Two arenas take turns, and each is reset when it is filled again.
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so its contents live [until the end of the next frame](runtime.md#shared-data). Each packet owns an arena of `packet_memory_mb`, which is reset when the packet is filled again.
 
 1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
-2. **Apply.** `RenderScene::apply(packet, graph)` runs once in the next frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
-3. **Render.** Each renderer of the frame draws the scene.
+2. **Begin.** `RenderSystem::begin_frame(graph)` uploads geometry and materials, which all scenes share.
+3. **Apply.** `RenderScene::apply(packet, graph)` runs once in the next frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
+4. **Render.** Each renderer of the frame draws the scene.
 
 ```cpp
-scene.apply(packet, graph);
+WG_TRY(render_system.begin_frame(graph));
+WG_TRY(scene.apply(packet, graph));
 WG_TRY(main_renderer.render(main_context));
 WG_TRY(preview_renderer.render(preview_context));
 ```
@@ -244,6 +248,9 @@ struct RendererSettings [settings("render")] {
     max_instances:          u32 = 131072 [max(131072)];   // 17 bits in the G-buffer
     max_visible_draws:      u32 = 262144;                 // Camera and shadow tiles together
     max_transparent_draws:  u32 = 4096;
+    max_draw_groups:        u32 = 16384;
+    max_meshes:             u32 = 8192;
+    max_materials:          u32 = 1024;                   // Material graphs with their pipelines
     max_material_instances: u32 = 16384;
     max_lights:             u32 = 4096;
     max_fake_lights:        u32 = 1024;
@@ -255,6 +262,7 @@ struct RendererSettings [settings("render")] {
     geometry_memory_mb:     u32 = 512;
     deformed_memory_mb:     u32 = 64;
     upload_mb_per_frame:    u32 = 8;
+    packet_memory_mb:       u32 = 16;                     // For each of the two packets of a scene
     render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
     shadow_quality:         Quality = High [user];
     ambient_occlusion:      Quality = High [user];

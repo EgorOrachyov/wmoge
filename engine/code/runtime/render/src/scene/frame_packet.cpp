@@ -1,0 +1,128 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include "../log_internal.hpp"
+#include "handle_table_internal.hpp"
+
+#include <wmoge/core/try.hpp>
+#include <wmoge/render/frame_packet.hpp>
+
+#include <cstring>
+
+namespace wmoge::render {
+
+    void* detail::PacketMemory::try_allocate(usize size, usize alignment) noexcept {
+        // Reserving the worst case keeps the allocation a single atomic operation.
+        const usize reserved = size + alignment - 1;
+        const usize start    = m_used.fetch_add(reserved, std::memory_order_relaxed);
+        if (start > m_storage.size || reserved > m_storage.size - start) {
+            m_used.fetch_sub(reserved, std::memory_order_relaxed);
+            return nullptr;
+        }
+
+        const auto address = reinterpret_cast<uptr>(m_storage.data + start);
+        return m_storage.data + start + (alignment - address % alignment) % alignment;
+    }
+
+    template<typename T>
+    Status PacketWriter::push(detail::PacketList<T>& list, const T& value) noexcept {
+        WG_VERIFY(m_memory != nullptr, "Get writers only from packets of a scene");
+        if (list.try_push(*m_memory, value) != nullptr) {
+            return StatusCode::Ok;
+        }
+
+        WG_LOG_ERROR(LOG_RENDER, "A frame changes too many objects. Raise render.packet_memory_mb");
+        return StatusCode::OutOfCapacity;
+    }
+
+    Result<InstanceHandle> PacketWriter::add_instance(const MeshInstanceDesc& desc) noexcept {
+        WG_VERIFY(desc.mesh && !desc.materials.empty(), "An instance needs a mesh and materials");
+        WG_VERIFY(desc.deformation == Deformation::Static, "Only static instances are implemented");
+
+        const usize bytes     = desc.materials.size_bytes();
+        void* const materials = m_memory->try_allocate(bytes, alignof(Handle<MaterialInstance>));
+        if (materials == nullptr) {
+            WG_LOG_ERROR(LOG_RENDER, "A frame changes too many objects. Raise render.packet_memory_mb");
+            return StatusCode::OutOfCapacity;
+        }
+
+        std::memcpy(materials, desc.materials.data(), bytes);
+        const InstanceHandle handle = m_instances->reserve();
+        if (!handle) {
+            WG_LOG_ERROR(LOG_RENDER, "The scene is full. Raise render.max_instances");
+            return StatusCode::OutOfCapacity;
+        }
+
+        const Status status = push(
+            m_added,
+            {
+                .handle         = handle,
+                .mesh           = desc.mesh,
+                .materials      = static_cast<const Handle<MaterialInstance>*>(materials),
+                .material_count = static_cast<u32>(desc.materials.size()),
+                .transform      = desc.transform,
+                .custom         = desc.custom,
+                .deformation    = desc.deformation,
+                .sort_priority  = desc.sort_priority,
+                .flags          = desc.flags,
+            }
+        );
+        if (!status) {
+            m_instances->release(handle);
+            return status;
+        }
+
+        return handle;
+    }
+
+    Status PacketWriter::remove_instance(InstanceHandle instance) noexcept {
+        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        return push(m_removed, instance);
+    }
+
+    Status PacketWriter::set_transform(InstanceHandle instance, const Affine3& transform) noexcept {
+        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        return push(m_transforms, {.handle = instance, .transform = transform});
+    }
+
+    Status PacketWriter::set_custom(InstanceHandle instance, const Vec4& custom) noexcept {
+        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        return push(m_customs, {.handle = instance, .custom = custom});
+    }
+
+    Status PacketWriter::set_flags(InstanceHandle instance, InstanceFlags flags) noexcept {
+        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        return push(m_flags, {.handle = instance, .flags = flags});
+    }
+
+    void PacketWriter::clear() noexcept {
+        m_added.clear();
+        m_removed.clear();
+        m_transforms.clear();
+        m_customs.clear();
+        m_flags.clear();
+    }
+
+    void FramePacket::initialize(MemoryBlock storage, detail::HandleTable& instances) noexcept {
+        m_memory.reset(storage);
+        for (PacketWriter& writer : m_writers) {
+            writer.m_memory    = &m_memory;
+            writer.m_instances = &instances;
+        }
+    }
+
+    void FramePacket::clear() noexcept {
+        for (PacketWriter& writer : m_writers) {
+            writer.clear();
+        }
+
+        m_memory.reset(m_memory.get_storage());
+        m_sun.reset();
+        m_environment.reset();
+        m_is_applied = false;
+    }
+
+} // namespace wmoge::render

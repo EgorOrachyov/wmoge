@@ -1,0 +1,24 @@
+shader: scene_update_cs
+
+structs:
+  Params:
+    first_source: uint        # Bytes of the first record in source
+    first_target: uint        # Bytes of the first record number in source
+    count: uint               # Records
+    stride: uint              # Bytes between records in destination
+    offset: uint              # Bytes from the start of a record in destination
+    size: uint                # Bytes copied for each record
+    frame: uint
+
+constants: Params
+
+bindings:
+  set2:
+    source: ByteAddressBuffer
+    destination: RWByteAddressBuffer
+
+passes:
+  copy:
+    compute: copy_cs
+  transforms:
+    compute: transforms_cs

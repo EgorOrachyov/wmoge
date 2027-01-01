@@ -1,0 +1,19 @@
+# Opaque and cutout materials of RendererPreview. The depth is already complete.
+shader: material_forward_vs_ps
+include: [scene.yaml]
+
+bindings:
+  set2:
+    draws: StructuredBuffer<DrawItem>
+
+options:
+  SHADING: [LIT, UNLIT]
+
+passes:
+  forward:
+    vertex: material_vs
+    pixel: forward_ps
+    options: [SHADING]
+    states:
+      one_sided: { depth: { write: false, compare: equal } }
+      two_sided: { cull: none, depth: { write: false, compare: equal } }

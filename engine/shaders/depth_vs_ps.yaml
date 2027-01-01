@@ -1,0 +1,20 @@
+# Depth of opaque and cutout geometry without running materials.
+shader: depth_vs_ps
+include: [scene.yaml]
+
+bindings:
+  set2:
+    draws: StructuredBuffer<DrawItem>
+
+passes:
+  opaque:
+    vertex: depth_vs
+    states:
+      one_sided: { depth: write }
+      two_sided: { cull: none, depth: write }
+  cutout:
+    vertex: depth_cutout_vs
+    pixel: depth_cutout_ps
+    states:
+      one_sided: { depth: write }
+      two_sided: { cull: none, depth: write }

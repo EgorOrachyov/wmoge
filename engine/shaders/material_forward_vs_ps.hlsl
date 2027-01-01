@@ -1,0 +1,20 @@
+#include "material_forward_vs_ps.generated.hlsl"
+
+#include "lights.hlsl"
+#include "material_vertex.hlsl"
+
+#ifndef WG_MATERIAL_GRAPH
+    #include "engine_material.hlsl"
+#endif
+
+float4 forward_ps(MaterialVaryings varyings, bool is_front : SV_IsFrontFace) : SV_Target {
+    const Surface surface = get_surface(make_surface_input(varyings, is_front));
+
+#if SHADING == SHADING_UNLIT
+    const float3 luminance = surface.base_color + surface.emission;
+#else
+    const float3 luminance = light_surface(surface, varyings.world_position) + surface.emission;
+#endif
+
+    return float4(luminance * get_view().exposure, 1.0);
+}

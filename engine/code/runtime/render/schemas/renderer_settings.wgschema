@@ -1,0 +1,21 @@
+namespace wmoge.render;
+
+/// Limits of the renderer. They never grow while the program runs.
+struct RendererSettings [settings("render")] {
+    /// Mesh instances of one scene. The G-buffer stores 17 bits.
+    max_instances: u32 = 131072 [range(1, 131072)];
+    /// Instances times submeshes of one view.
+    max_visible_draws: u32 = 262144 [range(1, 4194304)];
+    /// Different combinations of mesh LOD, submesh and material in one scene.
+    max_draw_groups: u32 = 16384 [range(1, 1048576)];
+    /// Visible transparent submeshes of one view.
+    max_transparent_draws: u32 = 4096 [range(1, 1048576)];
+    max_meshes: u32 = 8192 [range(1, 65535)];
+    max_materials: u32 = 1024 [range(1, 65535)];
+    max_material_instances: u32 = 16384 [range(1, 1048576)];
+    geometry_memory_mb: u32 = 512 [range(1, 4096)];
+    /// Geometry and instances copied in one frame. Transforms are not limited.
+    upload_mb_per_frame: u32 = 8 [range(1, 256)];
+    /// Changes of one scene collected for one frame.
+    packet_memory_mb: u32 = 16 [range(1, 1024)];
+}

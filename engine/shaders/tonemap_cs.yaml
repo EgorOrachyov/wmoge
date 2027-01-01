@@ -1,0 +1,11 @@
+# Turn light into the colors of a display. The result is encoded as sRGB.
+shader: tonemap_cs
+
+bindings:
+  set2:
+    light: Texture2D<float4>
+    output: { type: RWTexture2D<float4>, format: rgb10a2 }
+
+passes:
+  tonemap:
+    compute: tonemap_cs

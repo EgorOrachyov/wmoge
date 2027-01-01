@@ -1,0 +1,18 @@
+# Draw the finished image into the target.
+shader: copy_vs_ps
+
+structs:
+  Params:
+    is_srgb_target: uint      # The target encodes sRGB itself
+
+constants: Params
+
+bindings:
+  set2:
+    image: Texture2D<float4>
+
+passes:
+  copy:
+    vertex: fullscreen_vs
+    pixel: copy_ps
+    state: { cull: none }

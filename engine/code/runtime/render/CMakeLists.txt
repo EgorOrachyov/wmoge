@@ -1,0 +1,54 @@
+wmoge_add_module(
+    NAME render DOMAIN runtime LAYER 3
+    PUBLIC_HEADERS
+        include/wmoge/render/frame_packet.hpp
+        include/wmoge/render/mesh_data.hpp
+        include/wmoge/render/render_scene.hpp
+        include/wmoge/render/render_services.hpp
+        include/wmoge/render/render_system.hpp
+        include/wmoge/render/render_types.hpp
+        include/wmoge/render/renderer.hpp
+    PRIVATE_SOURCES
+        src/assets/geometry.cpp
+        src/assets/geometry_internal.hpp
+        src/assets/materials.cpp
+        src/assets/materials_internal.hpp
+        src/assets/range_allocator.cpp
+        src/assets/range_allocator_internal.hpp
+        src/log.cpp
+        src/log_internal.hpp
+        src/passes/draw_lists.cpp
+        src/passes/draw_lists_internal.hpp
+        src/passes/frame_build.cpp
+        src/passes/frame_build_internal.hpp
+        src/pipelines.cpp
+        src/pipelines_internal.hpp
+        src/render_services.cpp
+        src/render_system.cpp
+        src/renderers/renderer.cpp
+        src/renderers/renderer_preview.cpp
+        src/renderers/renderer_preview_internal.hpp
+        src/scene/draw_groups.cpp
+        src/scene/draw_groups_internal.hpp
+        src/scene/frame_packet.cpp
+        src/scene/handle_table_internal.hpp
+        src/scene/record_upload.cpp
+        src/scene/record_upload_internal.hpp
+        src/scene/render_scene.cpp
+        src/scene/scene_state.cpp
+        src/scene/scene_state_internal.hpp
+        src/scene/slot_allocator_internal.hpp
+        src/system_state_internal.hpp
+    PUBLIC_DEPS core di math rdg rhi schema
+    PRIVATE_DEPS shader
+    SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/renderer_settings.wgschema
+)
+
+# Layouts of the engine shaders.
+target_include_directories(wmoge_module_render PRIVATE "${wmoge_SOURCE_DIR}/engine/generated/include")
+
+if(WG_BUILD_TESTS)
+    add_executable(wmoge_render_tests tests/render_system_test.cpp)
+    target_link_libraries(wmoge_render_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
+    add_test(NAME wmoge_render_tests COMMAND wmoge_render_tests)
+endif()

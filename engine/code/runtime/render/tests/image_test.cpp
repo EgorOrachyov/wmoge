@@ -1,0 +1,212 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include "image_test.hpp"
+
+#include <wmoge/rhi/command_buffer.hpp>
+#include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace wmoge::render::test {
+
+    namespace {
+
+        constexpr rhi::Format FORMAT = rhi::Format::Rgba8Unorm;
+
+        [[nodiscard]] MemoryDomainId get_domain() {
+            static const MemoryDomainId domain = memory::register_domain({.name = "render tests"}).value();
+            return domain;
+        }
+
+    } // namespace
+
+    void CountingSink::write(const LogMessage& message) noexcept {
+        if (message.level != LogLevel::Info) {
+            ++count;
+            std::printf("[log] %.*s\n", static_cast<int>(message.text.size()), message.text.data());
+        }
+    }
+
+    void Image::save(const char* name) const {
+        if (!std::filesystem::is_directory("test_images")) {
+            return;
+        }
+
+        std::ofstream file(std::filesystem::path("test_images") / (std::string(name) + ".ppm"), std::ios::binary);
+        file << "P6\n" << width << " " << height << "\n255\n";
+        for (const Pixel& pixel : pixels) {
+            const char bytes[] = {static_cast<char>(pixel.r), static_cast<char>(pixel.g), static_cast<char>(pixel.b)};
+            file.write(bytes, sizeof(bytes));
+        }
+    }
+
+    void ImageTest::SetUp() {
+        ASSERT_TRUE(log::initialize({m_allocator, m_sink}));
+        std::ifstream file(std::filesystem::path(WG_TEST_SHADERS), std::ios::binary);
+        if (!file) {
+            GTEST_SKIP() << "Build the target wmoge_shaders first";
+        }
+
+        const std::string bytes{std::istreambuf_iterator<char>(file), {}};
+        m_library.resize(bytes.size() / sizeof(u64) + 1);
+        std::memcpy(m_library.data(), bytes.data(), bytes.size());
+
+        ASSERT_TRUE(m_registry.initialize({}));
+        rhi_vulkan::register_services(
+            m_registry,
+            {.memory_domain = get_domain(), .needs_presentation = false, .enables_validation = true}
+        );
+        m_registry.require<rhi::Device>();
+        ASSERT_TRUE(m_container.construct(m_registry));
+        const Status status = m_lifecycle.initialize(m_registry, m_container);
+        log::flush();
+        if (status == StatusCode::Unsupported) {
+            m_sink.count = 0;
+            GTEST_SKIP() << "No GPU with Vulkan 1.3 and the required features";
+        }
+
+        ASSERT_TRUE(status);
+        m_device = &m_container.get<rhi::Device>();
+        m_system = std::make_unique<RenderSystem>(m_allocator, *m_device);
+        m_graph  = std::make_unique<rdg::RenderGraph>(m_allocator, *m_device);
+        ASSERT_TRUE(m_graph->initialize());
+
+        RenderSystemDesc desc = get_system_desc();
+        desc.shaders          = std::as_bytes(Span<const u64>(m_library)).first(bytes.size());
+        ASSERT_TRUE(m_system->initialize(desc));
+        m_scene_handle = m_system->create_scene().value();
+        m_scene        = &m_system->get_scene(m_scene_handle);
+
+        m_target   = m_device
+                         ->create_texture({
+                             .name   = "test target",
+                             .format = FORMAT,
+                             .extent = {SIZE, SIZE},
+                             .usage  = rhi::TextureUsage::RenderTarget | rhi::TextureUsage::CopySource,
+                         })
+                         .value();
+        m_readback = m_device
+                         ->create_buffer({
+                             .name   = "test readback",
+                             .size   = SIZE * SIZE * sizeof(Image::Pixel),
+                             .usage  = rhi::BufferUsage::CopyDestination,
+                             .memory = rhi::MemoryKind::Readback,
+                         })
+                         .value();
+    }
+
+    void ImageTest::TearDown() {
+        if (m_device != nullptr) {
+            EXPECT_TRUE(m_device->wait_idle());
+            m_graph.reset();
+            m_system.reset();
+            m_device->destroy(m_target);
+            m_device->destroy(m_readback);
+        }
+
+        m_lifecycle.shutdown();
+        log::flush();
+        EXPECT_EQ(m_sink.count, 0u) << "The engine logged warnings or errors";
+        log::shutdown();
+    }
+
+    RenderSystemDesc ImageTest::get_system_desc() const {
+        RenderSystemDesc desc;
+        desc.settings.max_instances      = 4096;
+        desc.settings.max_visible_draws  = 4096;
+        desc.settings.geometry_memory_mb = 16;
+        desc.settings.packet_memory_mb   = 4;
+        return desc;
+    }
+
+    Handle<Mesh> ImageTest::create_mesh(const Shape& shape) {
+        const MeshLodData lod = shape.get_data();
+        return m_system
+            ->create_mesh({
+                .bounds     = shape.get_bounds(),
+                .slot_count = static_cast<u32>(shape.submeshes.size()),
+                .lods       = {&lod, 1},
+            })
+            .value();
+    }
+
+    Handle<MaterialInstance>
+    ImageTest::create_material(const EngineMaterialDesc& desc, const EngineMaterialValues& values) {
+        return m_system->create_engine_instance(m_system->create_engine_material(desc).value(), values).value();
+    }
+
+    InstanceHandle ImageTest::add(Handle<Mesh> mesh, Handle<MaterialInstance> material, const Affine3& transform) {
+        return m_scene->get_write_packet()
+            .get_writer()
+            .add_instance({.mesh = mesh, .materials = {&material, 1}, .transform = transform})
+            .value();
+    }
+
+    Image ImageTest::render(RendererHandle renderer) {
+        m_scene->swap_packets();
+        EXPECT_TRUE(m_device->begin_frame());
+        m_graph->begin();
+        EXPECT_TRUE(m_system->begin_frame(*m_graph));
+        EXPECT_TRUE(m_scene->apply(m_scene->get_read_packet(), *m_graph));
+        const rdg::TextureRef target = m_graph->import_texture(
+            "target",
+            m_target,
+            {
+                .before = m_is_new_target ? rhi::ResourceState::Undefined : rhi::ResourceState::CopySource,
+                .after  = rhi::ResourceState::CopySource,
+            }
+        );
+        const rdg::BufferRef readback = m_graph->import_buffer(
+            "readback",
+            m_readback,
+            {
+                .before = m_is_new_target ? rhi::ResourceState::Undefined : rhi::ResourceState::CopyDestination,
+                .after  = rhi::ResourceState::CopyDestination,
+            }
+        );
+        m_is_new_target = false;
+        EXPECT_TRUE(m_system->get_renderer(renderer).render({
+            .graph        = *m_graph,
+            .scene        = *m_scene,
+            .target       = target,
+            .camera       = m_camera,
+            .time         = m_time,
+            .post_process = m_post_process,
+        }));
+        m_graph->add_pass(
+            "read back",
+            [&](rdg::PassBuilder& pass) {
+                pass.copy_source(target);
+                pass.copy_destination(readback);
+            },
+            [=](rdg::PassContext& context) {
+                context.get_command_buffer().copy_texture_to_buffer(
+                    {.buffer = context.get_buffer(readback), .region = {.texture = context.get_texture(target)}}
+                );
+            }
+        );
+        EXPECT_TRUE(m_graph->compile());
+        m_graph->record_all(0);
+        EXPECT_TRUE(m_graph->submit());
+        m_device->end_frame();
+        EXPECT_TRUE(m_device->wait_idle());
+        m_time.seconds += m_time.delta;
+
+        Image image{.width = SIZE, .height = SIZE, .pixels = std::vector<Image::Pixel>(SIZE * SIZE)};
+        std::memcpy(
+            image.pixels.data(),
+            m_device->get_mapped_data(m_readback).data(),
+            SIZE * SIZE * sizeof(Image::Pixel)
+        );
+        return image;
+    }
+
+} // namespace wmoge::render::test

@@ -64,8 +64,10 @@ The compute passes write into a shared buffer of deformed vertices with current 
 **All deformation code lives in `deformation.hlsl`.** No other shader calculates vertex positions:
 
 ```hlsl
-Vertex get_vertex(uint instance, uint vertex_id);   // Current and previous position, normal, tangent, UVs
+Vertex get_vertex(DrawItem item, uint vertex_id);   // Current and previous position, normal, tangent, UVs
 ```
+
+`DrawItem` is one entry of a [draw list](#draw-lists): instance, material instance and where the vertices of the LOD start. It has 16 bytes, so a shader finds its vertices without reading the mesh table.
 
 It contains skinning, cloth, [wind](render-atmosphere.md#wind) and reading the vertex formats, which it selects with a branch. Skinning, depth, shadow, G-buffer, transparent and picking shaders include it, so their positions always match.
 
@@ -76,7 +78,7 @@ All data stays on the GPU and only changes are uploaded.
 | Shared by all scenes | Contents |
 | --- | --- |
 | Geometry | One large buffer each for positions, attributes, skin weights and 32-bit indices |
-| Mesh table | Bounds, LODs, submeshes and `first_loaded_lod` |
+| Mesh table | On the CPU, and on the GPU once it [culls](#culling). Bounds, LODs, submeshes and `first_loaded_lod` |
 | Material table | One fixed-size entry per [material instance](render-materials.md#instances) |
 
 | Per scene | Contents |
@@ -106,7 +108,7 @@ All data stays on the GPU and only changes are uploaded.
 - Passes before the shadows receive placeholder textures for the atlas and cascades, because a texture cannot be written and bound for reading at the same time. The set is therefore bound about twice per view.
 - A pass still declares to [RDG](rdg.md) what it reads from this set.
 
-The CPU keeps a compact copy of position and radius per instance for sorting and streaming. Freed ranges and entries are reused only after the GPU has finished with them.
+The CPU keeps a compact copy of position and radius per instance for sorting and streaming, and a copy of each instance to upload it as a whole. Freed ranges and entries are reused only after the GPU has finished with them.
 
 ## Uploads
 
