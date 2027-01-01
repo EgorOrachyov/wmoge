@@ -14,6 +14,7 @@
 
 #include <wmoge/core/checksum.hpp>
 #include <wmoge/core/span.hpp>
+#include <wmoge/shader_tools/template_compiler.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -157,6 +158,10 @@ namespace wmoge::shader_tools {
 
         [[nodiscard]] u64 compute_text_hash(const std::string& text) {
             return compute_checksum(std::as_bytes(Span<const char>(text)));
+        }
+
+        [[nodiscard]] std::string get_file_name(const std::string& path) {
+            return path.substr(path.rfind('/') + 1);
         }
 
         /** @brief 128 bits over everything that affects the result. */
@@ -306,6 +311,54 @@ namespace wmoge::shader_tools {
             return {};
         }
 
+        /** @brief List all stages of all variants. */
+        [[nodiscard]] std::vector<Job>
+        make_jobs(const ShaderSet& shaders, const std::map<std::string, SourceFile>& sources) {
+            std::vector<Job> jobs;
+            for (const auto& [name, shader] : shaders) {
+                for (usize pass = 0; pass < shader.passes.size(); ++pass) {
+                    const PassDecl& decl = shader.passes[pass];
+                    for (u32 variant = 0; variant < decl.variants.size(); ++variant) {
+                        for (usize stage = 0; decl.variants[variant] && stage < decl.stages.size(); ++stage) {
+                            Job& job     = jobs.emplace_back();
+                            job.shader   = &shader;
+                            job.source   = &sources.at(name).text;
+                            job.includes = &sources.at(name).includes;
+                            job.pass     = pass;
+                            job.variant  = variant;
+                            job.stage    = stage;
+                        }
+                    }
+                }
+            }
+
+            return jobs;
+        }
+
+        /** @brief Join the diagnostics or create the library from the results. */
+        [[nodiscard]] std::string
+        finish_jobs(const ShaderSet& shaders, std::vector<Job>& jobs, std::string& out_bytes) {
+            // Variants usually fail with the same message.
+            std::set<std::string> known_errors;
+            std::string           errors;
+            for (const Job& job : jobs) {
+                if (!job.error.empty() && known_errors.insert(job.error).second) {
+                    errors += job.error + (job.error.ends_with('\n') ? "" : "\n");
+                }
+            }
+
+            if (!errors.empty()) {
+                return errors;
+            }
+
+            CompiledStages stages;
+            for (Job& job : jobs) {
+                stages.emplace(StageKey{job.shader->name, job.pass, job.variant, job.stage}, std::move(job.result));
+            }
+
+            return write_library(shaders, stages, out_bytes);
+        }
+
         void report_passes(const std::vector<Job>& jobs, BuildReport& out_report) {
             for (const Job& job : jobs) {
                 const PassDecl&   pass = job.shader->passes[job.pass];
@@ -393,52 +446,131 @@ namespace wmoge::shader_tools {
             return error;
         }
 
-        std::vector<Job> jobs;
-        for (const auto& [name, shader] : shaders) {
-            for (usize pass = 0; pass < shader.passes.size(); ++pass) {
-                const PassDecl& decl = shader.passes[pass];
-                for (u32 variant = 0; variant < decl.variants.size(); ++variant) {
-                    for (usize stage = 0; decl.variants[variant] && stage < decl.stages.size(); ++stage) {
-                        Job& job     = jobs.emplace_back();
-                        job.shader   = &shader;
-                        job.source   = &sources.at(name).text;
-                        job.includes = &sources.at(name).includes;
-                        job.pass     = pass;
-                        job.variant  = variant;
-                        job.stage    = stage;
-                    }
-                }
-            }
-        }
-
+        std::vector<Job> jobs = make_jobs(shaders, sources);
         run_jobs(jobs, compiler, options);
         out_report.compiler = compiler.get_version();
         report_passes(jobs, out_report);
 
-        // Variants usually fail with the same message.
-        std::set<std::string> known_errors;
-        std::string           errors;
-        for (const Job& job : jobs) {
-            if (!job.error.empty() && known_errors.insert(job.error).second) {
-                errors += job.error + (job.error.ends_with('\n') ? "" : "\n");
-            }
-        }
-
-        if (!errors.empty()) {
-            return errors;
-        }
-
-        CompiledStages stages;
-        for (Job& job : jobs) {
-            stages.emplace(StageKey{job.shader->name, job.pass, job.variant, job.stage}, std::move(job.result));
-        }
-
         std::string bytes;
-        if (std::string error = write_library(shaders, stages, bytes); !error.empty()) {
+        if (std::string error = finish_jobs(shaders, jobs, bytes); !error.empty()) {
             return error;
         }
 
         return write_file(options.output, bytes);
+    }
+
+    struct TemplateCompiler::Impl {
+        BuildOptions                      options;
+        ShaderSet                         shaders;
+        std::map<std::string, SourceFile> sources;
+        DxcCompiler                       compiler;
+        std::string                       compiler_error;
+        u64                               hash = 0;
+    };
+
+    TemplateCompiler::TemplateCompiler()
+        : m_impl(std::make_unique<Impl>()) {}
+
+    TemplateCompiler::~TemplateCompiler() = default;
+
+    std::string TemplateCompiler::open(const TemplateOptions& in_options) {
+        *m_impl               = {};
+        BuildOptions& options = m_impl->options;
+        options.name          = in_options.name;
+        options.generated     = in_options.generated;
+        options.inputs        = in_options.inputs;
+        options.strip         = true;
+        options.include_directories.push_back(options.generated / "shaders");
+        options.include_directories.insert(
+            options.include_directories.end(),
+            in_options.include_directories.begin(),
+            in_options.include_directories.end()
+        );
+        if (std::string error = load_declarations(options.inputs, m_impl->shaders); !error.empty()) {
+            return error;
+        }
+
+        if (std::string error = check_generated(m_impl->shaders, options); !error.empty()) {
+            return error;
+        }
+
+        if (std::string error = read_sources(m_impl->shaders, options, m_impl->sources); !error.empty()) {
+            return error;
+        }
+
+        // Only names are part of the hash, because the same files can be in different folders.
+        m_impl->compiler_error = m_impl->compiler.load(in_options.dxc);
+        std::string text       = std::string(CACHE_VERSION) + "\n" + m_impl->compiler.get_version();
+        const auto  add        = [&](const std::string& name, const std::string& contents) {
+            text += "\n" + name + " " + std::to_string(contents.size()) + "\n" + contents;
+        };
+        for (const auto& [name, source] : m_impl->sources) {
+            add(name, source.text);
+            add(name, to_hex(m_impl->shaders.find(name)->second.interface_hash));
+            for (const IncludeFile& include : source.includes) {
+                add(get_file_name(include.path), include.text);
+            }
+        }
+
+        m_impl->hash = compute_text_hash(text);
+        return {};
+    }
+
+    u64 TemplateCompiler::get_hash() const noexcept {
+        return m_impl->hash;
+    }
+
+    std::string TemplateCompiler::compile(
+        const std::string&               replaced_file,
+        const std::string&               code,
+        const std::vector<TemplatePass>& passes,
+        std::string&                     out_library
+    ) const {
+        if (!m_impl->compiler_error.empty()) {
+            return m_impl->compiler_error;
+        }
+
+        // Keep only the wanted variants.
+        ShaderSet                         shaders;
+        std::map<std::string, SourceFile> sources;
+        for (const TemplatePass& wanted : passes) {
+            const auto known = m_impl->shaders.find(wanted.shader);
+            if (known == m_impl->shaders.end()) {
+                return "unknown shader " + wanted.shader;
+            }
+
+            const auto [shader, is_new] = shaders.emplace(wanted.shader, known->second);
+            if (is_new) {
+                for (PassDecl& pass : shader->second.passes) {
+                    pass.variants.assign(pass.variants.size(), false);
+                }
+
+                SourceFile& source = sources.emplace(wanted.shader, m_impl->sources.at(wanted.shader)).first->second;
+                const auto  file =
+                    std::find_if(source.includes.begin(), source.includes.end(), [&](const IncludeFile& include) {
+                        return get_file_name(include.path) == replaced_file;
+                    });
+                if (file == source.includes.end()) {
+                    return "the shader " + wanted.shader + " does not include " + replaced_file;
+                }
+
+                file->text = code;
+            }
+
+            auto&      all  = shader->second.passes;
+            const auto pass = std::find_if(all.begin(), all.end(), [&](const PassDecl& candidate) {
+                return candidate.name == wanted.pass;
+            });
+            if (pass == all.end() || wanted.option_index >= pass->variants.size()) {
+                return "the shader " + wanted.shader + " has no such variant of the pass " + wanted.pass;
+            }
+
+            pass->variants[wanted.option_index] = true;
+        }
+
+        std::vector<Job> jobs = make_jobs(shaders, sources);
+        run_jobs(jobs, m_impl->compiler, m_impl->options);
+        return finish_jobs(shaders, jobs, out_library);
     }
 
 } // namespace wmoge::shader_tools

@@ -9,6 +9,7 @@
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/shader/shader_library.hpp>
 #include <wmoge/shader_tools/compiler.hpp>
+#include <wmoge/shader_tools/template_compiler.hpp>
 #include <wmoge/shader_tools_test/shaders/sample.generated.hpp>
 
 #include <gtest/gtest.h>
@@ -325,6 +326,47 @@ namespace wmoge::shader_tools::test {
             ASSERT_EQ(run_build({"a.yaml"}, true), "");
             const std::string library = read(m_folder / "out.wgshaders");
             EXPECT_EQ(library.find("VALUE"), std::string::npos);
+        }
+
+        TEST_F(ShaderToolsTest, ReplacesOneFileOfTemplate) {
+            if (!has_compiler()) {
+                GTEST_SKIP() << "No DXC from the Vulkan SDK";
+            }
+
+            write("a.yaml", "shader: a\noptions:\n  A: bool\npasses:\n  p: { compute: main_cs, options: [A] }\n");
+            write("a.hlsl", "#include \"code.hlsl\"\n[numthreads(1, 1, 1)] void main_cs() { uint x = get() + A; }\n");
+            write("code.hlsl", "#error This file is always replaced\n");
+            ASSERT_EQ(run_generate({"a.yaml"}), "");
+
+            const TemplateOptions options{
+                .name                = "test",
+                .generated           = m_folder / "generated",
+                .inputs              = get_inputs({"a.yaml"}),
+                .include_directories = {},
+                .dxc                 = {},
+            };
+            TemplateCompiler compiler;
+            ASSERT_EQ(compiler.open(options), "");
+            const u64   hash = compiler.get_hash();
+            std::string file;
+            ASSERT_EQ(compiler.compile("code.hlsl", "uint get() { return 1; }\n", {{"a", "p", 1}}, file), "");
+
+            std::vector<u64> words(file.size() / 8 + 1);
+            std::memcpy(words.data(), file.data(), file.size());
+            const auto library = shader::ShaderLibrary::open(std::as_bytes(Span<const u64>(words)).first(file.size()));
+            ASSERT_TRUE(library.is_ok());
+
+            expect_contains(compiler.compile("code.hlsl", "uint get() { return y; }\n", {{"a", "p", 0}}, file), "'y'");
+            expect_contains(compiler.compile("other.hlsl", "", {{"a", "p", 0}}, file), "does not include other.hlsl");
+            expect_contains(compiler.compile("code.hlsl", "", {{"b", "p", 0}}, file), "unknown shader b");
+            expect_contains(compiler.compile("code.hlsl", "", {{"a", "q", 0}}, file), "no such variant");
+            expect_contains(compiler.compile("code.hlsl", "", {{"a", "p", 2}}, file), "no such variant");
+
+            ASSERT_EQ(compiler.open(options), "");
+            EXPECT_EQ(compiler.get_hash(), hash);
+            write("a.hlsl", "#include \"code.hlsl\"\n[numthreads(2, 1, 1)] void main_cs() { uint x = get() + A; }\n");
+            ASSERT_EQ(compiler.open(options), "");
+            EXPECT_NE(compiler.get_hash(), hash);
         }
 
         TEST_F(ShaderToolsTest, IncludesSharedFilesOnce) {

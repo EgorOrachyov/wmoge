@@ -1,6 +1,8 @@
 wmoge_add_module(
     NAME shader_tools DOMAIN dev
-    PUBLIC_HEADERS include/wmoge/shader_tools/compiler.hpp
+    PUBLIC_HEADERS
+        include/wmoge/shader_tools/compiler.hpp
+        include/wmoge/shader_tools/template_compiler.hpp
     PRIVATE_SOURCES
         src/casing_internal.hpp
         src/compiler.cpp
