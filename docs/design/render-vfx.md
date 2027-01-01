@@ -40,6 +40,7 @@ struct VfxEmitter {
     mesh:          ref<Mesh>;
     material:      ref<MaterialInstance> [required];
     sorted:        bool = false;
+    soft_distance: f32 = 0.2 [unit("m")];        // Fades near surfaces
 }
 ```
 
@@ -69,7 +70,7 @@ An instance is a running effect in a scene, like a mesh instance. The packet sta
 
 ## Simulation
 
-The first renderer of a frame that draws the scene simulates, [once per frame](render.md#scene-and-frame-packet). It runs after the depth pass, so particles can collide with the depth buffer later.
+The first renderer of a frame that draws the scene simulates, [once per frame](render.md#scene-and-frame-packet). It runs before culling. Collisions, which follow later, read the depth of the previous frame.
 
 1. **Count.** The CPU calculates new particles from time, rate and bursts.
 2. **Spawn.** Take free slots and run the spawn graph.
@@ -80,6 +81,10 @@ The first renderer of a frame that draws the scene simulates, [once per frame](r
 **Child particles.** An emitter can spawn from the death or an event of particles in a parent emitter of the same effect. An event contains position, velocity, color and a random number. Children start in the same frame. Allow at most four levels and reject cycles while cooking. All emitters of a level run in parallel.
 
 **Drawing.** Skip emitters outside the view. Opaque particles are drawn with the G-buffer, transparent ones are [sorted](render-geometry.md#culling) with other transparent objects. Within an emitter, sort on the GPU if `sorted` is set.
+
+- **Lit particles calculate light per vertex**, not per pixel, because smoke covers large areas with many layers.
+- Their material must be marked with [`particles`](render-materials.md#material).
+- Transparent particles write the [reactive mask](render-post.md#antialiasing-and-upscaling), so TAA does not smear them.
 
 ## Memory and lifetime
 
@@ -117,7 +122,7 @@ struct VfxGameEvent {
 
 ## Later
 
-Collision with depth, ribbons, particles that emit light, and batching all instances of one graph into a single dispatch.
+Collision with depth, ribbons, particles that emit light or write fog, large smoke at half resolution, and batching all instances of one graph into a single dispatch.
 
 ## Decisions
 

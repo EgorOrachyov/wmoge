@@ -115,6 +115,8 @@ The list is fixed. An unknown attribute, or one that does not fit the field type
 | Settings | `settings("section")` on a struct, `user` and `live` on a field |
 | Saves | `save` on a field of a component or struct, kept in [save games](save.md#marking-fields) |
 
+Editors show `name` as the caption of a field and `unit` behind its value, such as `[name("Brightness"), unit("lm")]`. `unit` fits numbers, vectors and colors. **Fields with a physical meaning always state their unit.**
+
 Validation runs when files are read, edited and cooked. `editor_only` removes a field from cooked data and runtime types. `save` does not fit `entity` fields. `on_demand` marks a reference whose asset is packaged but [not loaded automatically](asset.md#dependency-graph).
 
 ### Settings

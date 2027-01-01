@@ -1,19 +1,21 @@
 # Render
 
-[Architecture](../architecture.md#rendering-pipeline) · [Runtime](runtime.md#frame) · [Geometry](render-geometry.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [Post-processing](render-post.md) · [VFX](render-vfx.md) · [RDG](rdg.md) · [RHI](rhi.md) · [Shaders](shaders.md)
+[Architecture](../architecture.md#rendering-pipeline) · [Runtime](runtime.md#frame) · [Geometry](render-geometry.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [Atmosphere](render-atmosphere.md) · [GI](render-gi.md) · [Post-processing](render-post.md) · [VFX](render-vfx.md) · [RDG](rdg.md) · [RHI](rhi.md) · [Shaders](shaders.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
-This document defines the contract of `render` and how a frame works. The other render documents contain the details.
+This document defines the contract of `render` and how a frame works. The other render documents contain the details. **Rendering is physically based** and uses [real units](render-lighting.md#units) for lights, camera and air.
 
 | Document | Contents |
 | --- | --- |
 | [render-geometry](render-geometry.md) | Meshes, GPU scene, uploads, culling, instancing, meshlets |
 | [render-materials](render-materials.md) | Materials, instances, passes, pipelines, textures |
 | [render-lod](render-lod.md) | Streaming of mips and LODs, HLOD, impostors |
-| [render-lighting](render-lighting.md) | G-buffer, lights, shadows, reflections, sky, fog, flares |
+| [render-deferred](render-deferred.md) | Structure of the module, all passes and shaders, debug tools |
+| [render-lighting](render-lighting.md) | Units, G-buffer, decals, lights, shadows, reflections |
+| [render-atmosphere](render-atmosphere.md) | Sky, clouds, fog, wind |
 | [render-gi](render-gi.md) | Light probes, light groups, baking |
-| [render-post](render-post.md) | Antialiasing, upscaling, ambient occlusion, exposure, screen effects |
+| [render-post](render-post.md) | Antialiasing, upscaling, ambient occlusion, lens and camera effects, flares, tone mapping, screen effects |
 | [render-vfx](render-vfx.md) | Particle effects simulated on the GPU |
 
 ## Scope and dependencies
@@ -36,7 +38,7 @@ This document defines the contract of `render` and how a frame works. The other 
 | Object | Role |
 | --- | --- |
 | `RenderSystem` | Service. Shared geometry, textures, materials and pipelines. Creates scenes and renderers |
-| `RenderScene` | Storage for everything placed in a world: instances, skins, lights, fog, flares, effects |
+| `RenderScene` | Storage for everything placed in a world: instances, skins, lights, decals, fog, reflection probes, flares, effects |
 | `Renderer` | Polymorphic. Owns one primary view, its history and all passes |
 | `FramePacket` | Changes to one scene, filled by simulation |
 
@@ -44,7 +46,7 @@ This document defines the contract of `render` and how a frame works. The other 
 | --- | --- |
 | `Handle<Texture>`, `Handle<Mesh>`, `Handle<MaterialInstance>`, `Handle<VfxEffect>` | Assets, owned by `asset` |
 | `SceneHandle`, `RendererHandle` | Objects of `RenderSystem` |
-| `InstanceHandle`, `SkinHandle`, `LightHandle`, `FogHandle`, `FlareHandle`, `VfxHandle`, `LodGroupHandle` | Objects in a scene |
+| `InstanceHandle`, `SkinHandle`, `LodGroupHandle`, `LightHandle`, `FakeLightHandle`, `DecalHandle`, `FogHandle`, `ReflectionProbeHandle`, `FlareHandle`, `VfxHandle` | Objects in a scene |
 
 GPU indices of instances, materials and textures stay private to `render`.
 
@@ -78,9 +80,9 @@ public:
 
 | Implementation | Use |
 | --- | --- |
-| `Preview` | Simple forward rendering for thumbnails, material previews and samples |
-| `HighDef` | The game and the editor's scene view |
-| `Baking` | Used by development plugins for light probes, HLOD and impostors |
+| `RendererPreview` | Simple forward rendering for thumbnails, material previews and samples |
+| [`RendererDeferred`](render-deferred.md) | The game and the editor's scene view |
+| `RendererBaking` | Used by development plugins for light probes, HLOD and impostors |
 
 - **One renderer has one primary view**, set at construction. Shadow maps and other sub-views stay internal. Split screen or a security camera use another renderer.
 - `render` adds passes to the shared graph of the frame. It submits nothing itself.
@@ -98,7 +100,8 @@ struct MeshInstanceDesc {
     SkinHandle                           skin;         // Required for Skinned
     LodGroupHandle                       lod_group;    // Optional
     Vec4                                 custom;       // Free value for materials
-    InstanceFlags                        flags;        // Visible, CastShadow, Static, ...
+    i8                                   sort_priority = 0;   // Transparent objects only
+    InstanceFlags                        flags;        // Visible, CastShadow, Static, ReceiveDecals, NoWind, ...
 #if WG_ENABLE_NON_RETAIL
     u64                                  editor_id = 0;
 #endif
@@ -107,7 +110,7 @@ struct MeshInstanceDesc {
 
 **One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
 
-A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones, lights, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, post-process settings and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data).
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so packets live in frame scratch memory [until the end of the next frame](runtime.md#shared-data).
 
 1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
 2. **Apply.** `RenderScene::apply(packet, graph)` runs once in the next frame. It processes removals, additions, then changes, and [uploads](render-geometry.md#uploads) them.
@@ -124,7 +127,7 @@ WG_TRY(preview_renderer.render(preview_context));
 - **Apply every packet**, even if nothing is drawn, for example while the window is minimized. Changes would be lost otherwise.
 - At most one transform per instance and packet. Debug and Development check this.
 - Assets must be [ready](asset.md#records-and-handles) before an instance uses them and stay loaded until its removal was applied, which [delayed release](asset.md#lifetime-and-memory) ensures. The scene does not retain them.
-- `editor_id` exists only for scenes created for the editor and never reaches the GPU. Picking reads the instance index from the GPU and looks up the ID on the CPU.
+- `editor_id` exists only for scenes created for the editor and never reaches the GPU. Picking reads the instance index from the GPU, for opaque objects from the [G-buffer](render-lighting.md#g-buffer), and looks up the ID on the CPU.
 
 **Work of the scene runs once per frame.** Skinning, cloth and particle simulation run inside the first renderer that draws the scene, which should be the main view. Later renderers of the frame reuse the results.
 
@@ -133,22 +136,21 @@ WG_TRY(preview_renderer.render(preview_context));
 | Job | Type | Work |
 | --- | --- | --- |
 | `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
-| `render_prepare` | Parallel | Sort transparent objects, choose shadow tiles and [streaming levels](render-lod.md#streaming) |
+| `render_prepare` | Parallel | Cull and sort [transparent objects](render-geometry.md#transparent-objects), choose visible lights and decals, [shadow tiles](render-lighting.md#shadows) and [streaming levels](render-lod.md#streaming) |
 | `render_build` | Single | Call the renderers, add the [debug UI](#debug-ui), compile the graph |
 | `render_record` | Parallel | [Record batches](rdg.md#recording) |
 | `render_submit` | Single | Submit and present |
 
 The [frame file](runtime.md#files) orders these jobs. They draw the packet of the previous frame **while the next simulation runs**. A packet contains everything rendering needs from the simulation. Systems in the `frame` list [fill it](simulation.md#collecting-for-rendering).
 
-**Passes of `HighDef`**
+`RendererDeferred` runs [these passes](render-deferred.md#passes), in short:
 
 ```text
-Skinning and cloth → Culling → Depth → VFX simulation → G-buffer
-→ Shadows → Ambient occlusion → Probes → Lighting → Reflections → Fog
-→ Transparent → TAA or FSR → Bloom, exposure, tone mapping → Screen effects → Debug draw → UI
+Scene → Visibility → G-buffer, decals → Lighting → Sky, fog → Transparent
+→ TAA or FSR → Lens, tone mapping, screen effects → Debug draw → UI
 ```
 
-`Preview` uses depth, forward opaque, transparent, tone mapping and debug draw.
+`RendererPreview` uses depth, forward opaque, transparent, tone mapping and debug draw.
 
 ## Debug draw
 
@@ -239,20 +241,34 @@ passes:
 
 ```text
 struct RendererSettings [settings("render")] {
-    max_instances:          u32 = 131072;
+    max_instances:          u32 = 131072 [max(131072)];   // 17 bits in the G-buffer
+    max_visible_draws:      u32 = 262144;                 // Camera and shadow tiles together
+    max_transparent_draws:  u32 = 4096;
     max_material_instances: u32 = 16384;
     max_lights:             u32 = 4096;
+    max_fake_lights:        u32 = 1024;
+    max_decals:             u32 = 4096;
+    max_visible_decals:     u32 = 1024;
+    max_probes:             u32 = 262144;
+    shadow_atlas_size:      u32 = 4096;
+    max_shadow_tiles_per_frame: u32 = 16;
     geometry_memory_mb:     u32 = 512;
     deformed_memory_mb:     u32 = 64;
     upload_mb_per_frame:    u32 = 8;
     render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
     shadow_quality:         Quality = High [user];
+    ambient_occlusion:      Quality = High [user];
+    reflection_quality:     Quality = High [user];
+    fog_quality:            Quality = High [user];
+    cloud_quality:          Quality = High [user];
     texture_quality:        Quality = High [user];
+    motion_blur:            bool = true [user, live];
+    film_grain:             bool = true [user, live];
     vsync:                  bool = true [user];
 }
 ```
 
-All limits come from [configuration](config.md) and never grow while running. World streaming keeps the working set within them. The editor uses larger values.
+All limits come from [configuration](config.md) and never grow while running. World streaming keeps the working set within them. The editor uses larger values, except for `max_instances`.
 
 ## Failures
 
@@ -269,9 +285,25 @@ All limits come from [configuration](config.md) and never grow while running. Wo
 
 | Step | Contents |
 | --- | --- |
-| M06 | `RenderSystem`, `RenderScene`, packets, `Preview`, textures, meshes, materials, one directional light, basic streaming. The sample submits objects from C++ |
-| M08 | Extraction from ECS, `HighDef` with direct draws first, [debug draw](#debug-draw) and [debug UI](#debug-ui), then GPU culling, shadows, lighting, TAA |
-| After M08 | Fog, probes, reflections, VFX, sky, HLOD, impostors, FSR, in the order the game needs them |
+| M06 | `RenderSystem`, `RenderScene`, packets, `RendererPreview`, textures, meshes, materials, one directional light, basic streaming. The sample submits objects from C++ |
+| M08 | Extraction from ECS, [debug draw](#debug-draw), [debug UI](#debug-ui) and `RendererDeferred` in the order below |
+| With their consumers | Skinning, cloth, foliage, VFX, HLOD and impostors |
+
+`RendererDeferred` grows in these steps:
+
+| # | Step | Needs |
+| --- | --- | --- |
+| 1 | G-buffer, lighting, tone mapping, debug panels and views, with direct draws | M06 |
+| 2 | GPU culling, draw lists, occluders | 1 |
+| 3 | View cells, shadows, light types | 2 |
+| 4 | TAA, exposure, bloom, ambient occlusion | 1 |
+| 5 | Decals, fake lights, flares and sparkles | 3, 4 |
+| 6 | Depth of field, motion blur, screen effects, post-process volumes | 4 |
+| 7 | Baking of probes and cubemaps | 3 |
+| 8 | Light probes, screen-space reflections, reflection probes | 4, 7 |
+| 9 | Fog | 8 |
+| 10 | Sky and clouds | 9 |
+| 11 | FSR | 4 |
 
 Only the contracts of later parts are fixed now. Implement nothing before its step.
 

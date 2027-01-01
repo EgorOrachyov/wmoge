@@ -96,6 +96,7 @@ Debug asserts when a background task draws, through the same [execution context]
 3. The next frame [draws them](render.md#debug-draw) from the packet, together with the objects of the same simulation, while simulation fills the other packet.
 
 - **The packet is complete on its own.** It holds positions, colors, styles and finished text, without pointers into the world. Rendering never touches `DebugDraw`.
+- The renderer adds [shapes of its own](render-deferred.md#shapes), such as the lights it really uses, from a second `DebugDraw`.
 - Shapes that stay visible are copied into every packet.
 - The memory of the packet lives until the end of the next frame. If the world is destroyed, its waiting packet is [discarded](runtime.md#shared-data).
 - Unlike changes of the scene, shapes can be skipped without loss, for example while the window is minimized.

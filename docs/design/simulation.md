@@ -54,12 +54,14 @@ frame:
 | `Lifetime` | Remaining seconds. The entity is destroyed at zero | M07 |
 | `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
 | `Camera` | Field of view, near and far distance | M08 |
-| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows | M08 |
-| `Light` | Type, color, brightness, range, cone angles, casts shadows | M08 |
+| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals | M08 |
+| `Light` | Fields of [`LightDesc`](render-lighting.md#lights) | M08 |
+| `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
+| `Decal`, `FakeLight`, `Flare`, `FogVolume`, `ReflectionProbe` | Fields of the matching [render](render-lighting.md) descriptor | M08, with the effect |
 
 - **An object has at most 8 materials.** Cooking reports a mesh that needs more. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.
-- Fog, effects, physics, animation and sound follow with their designs.
+- VFX effects, physics, animation and sound follow with their designs.
 
 ### Cameras
 
@@ -71,6 +73,28 @@ A scene can contain any number of cameras. **Exactly one is active per world**, 
 - Without a valid active camera, the world is not drawn, and the log contains one warning.
 
 Several views of one world, such as split screen or a security monitor, need an extension later.
+
+### Post-process volumes
+
+A scene can contain areas with their own [image settings](render-post.md), such as a dark cellar with a fixed exposure.
+
+```text
+component PostProcessVolume {
+    size:           Vec3 [unit("m")];          // Box around the entity
+    is_global:      bool = false;              // Applies everywhere, without a box
+    priority:       i32;
+    blend_distance: f32 = 1.0 [unit("m"), min(0)];
+    overrides:      PostProcessFlags;          // Exposure, Bloom, DepthOfField, ...
+    settings:       wmoge.render.PostProcessSettings;
+}
+```
+
+- The system `blend_post_process` in `wmoge.render_collect` starts with the defaults and applies all volumes that contain the active camera, in order of `priority`. Within `blend_distance` of the border, it mixes numbers by distance.
+- **A volume overrides only the marked groups.** The others keep the value of the volumes below.
+- Switches and other values that cannot be mixed change in the middle of the border. Two color tables are mixed by the renderer.
+- Game code can change the result afterwards, for example to focus on a monster.
+
+The [environment](render-atmosphere.md#environment) is world data. Game code changes it, for example for the weather.
 
 ## Input
 
@@ -192,7 +216,7 @@ A server would still need networking, sending of marked fields, correction of cl
 | Milestone | Contents |
 | --- | --- |
 | M07 | `Lifetime`, positions of children, `DrawTransform` with interpolation, their groups |
-| M08 | Cameras, meshes, lights, collecting for rendering, `WorldInput` |
+| M08 | Cameras, meshes, lights, collecting for rendering, `WorldInput`. Post-process volumes, decals and other render components follow with [their effect](render.md#delivery) |
 | M10 | Physics, animation, hit shapes, audio, scripts, each after its design |
 
 ## Decisions
@@ -206,4 +230,5 @@ A server would still need networking, sending of marked fields, correction of cl
 | Collecting as systems | Parallel, checked and visible in the list | A separate frame job needs its own access to every world |
 | Fixed number of materials | Plain data without allocation | A list in shared storage has no limit but needs lifetime rules |
 | One active camera | Simple and enough for the game | A list of views needs a renderer, target and budget for each |
+| Post-process volumes | Rooms set their look in the scene, without code. Overlaps need a priority | Changing settings from scripts is flexible but hides them from the level designer |
 | Input as data | Easy to test and independent of its source | Reading devices in systems ties logic to one local player |

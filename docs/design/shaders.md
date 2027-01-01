@@ -35,10 +35,12 @@ flowchart LR
 
 ## Shader files
 
-A shader consists of two files in `shaders/`. `tonemap.yaml` declares its interface and `tonemap.hlsl` contains its code.
+A shader consists of two files in `shaders/`. `tonemap_vs_ps.yaml` declares its interface and `tonemap_vs_ps.hlsl` contains its code.
+
+**File names end in the stages they contain:** `_cs` for compute shaders, `_vs_ps` for vertex and pixel shaders. Includes have no ending. `debug_ui` and `debug_draw` are older and will be renamed.
 
 ```yaml
-shader: tonemap
+shader: tonemap_vs_ps
 
 structs:
   Params:
@@ -64,7 +66,7 @@ passes:
 ```
 
 ```hlsl
-#include "tonemap.generated.hlsl"
+#include "tonemap_vs_ps.generated.hlsl"
 #include "fullscreen.hlsl"
 
 float4 tonemap_ps(float4 position : SV_Position) : SV_Target {
@@ -98,9 +100,9 @@ Shared code uses plain `.hlsl` includes. The engine provides `bindless.hlsl` wit
 The tool generates the HLSL declarations and a C++ header from the same YAML, so both always match. Generation needs no DXC. Commit the results under the owning module's [`generated/`](build-system.md#07-generated-code-and-retail-isolation) directory, so the engine builds from a checkout alone.
 
 ```cpp
-const shaders::tonemap::Set1 set{.hdr = hdr_view};
+const shaders::tonemap_vs_ps::Set1 set{.hdr = hdr_view};
 cmd.bind_resources(1, set.get_bindings());
-cmd.set_root_constants(shaders::tonemap::Params{.exposure = 1.0f, .white_point = 4.0f});
+cmd.set_root_constants(shaders::tonemap_vs_ps::Params{.exposure = 1.0f, .white_point = 4.0f});
 ```
 
 | Generated C++ | Use |
@@ -163,7 +165,7 @@ A **domain** defines what a graph may do.
 3. **Emit.** Generate the HLSL functions of the domain and the parameter struct.
 4. **Compose.** Compile the template shader with the generated file as an include. The template owns all entry points, bindings and passes.
 
-Generated code consists only of these functions, so it cannot declare resources, add passes or change the pipeline. Graphs contain no loops and no HLSL, so they cannot hang the GPU. They cannot define options either. Parameters are ordinary values, and branches on them happen at runtime.
+Generated code consists only of these functions, so it cannot declare resources, add passes or change the pipeline. Graphs contain no loops and no HLSL, so they cannot hang the GPU. The [blur nodes](render-post.md#screen-effects) of screen effects have a fixed number of samples. They cannot define options either. Parameters are ordinary values, and branches on them happen at runtime.
 
 A text language can be added later. It would produce the same list of operations.
 
@@ -174,7 +176,7 @@ The [material design](render-materials.md) defines the domain. These rules apply
 - A graph computes surface properties, mainly for the G-buffer pass. The engine supplies standard graphs such as character, skin, cloth, foliage and props. Most content consists of **instances that only override parameters**.
 - Every graph needs its own pipeline and indirect draw. All instances of a graph share them. Use few graphs and many instances.
 - Skinned, cloth and blendshape vertices are written to a buffer by a compute pass, the GPU skin cache. Later passes see ordinary static geometry, so these choices are options of the compute shader and never of materials.
-- **Depth and shadow passes do not depend on graphs.** Their pipelines follow from [engine enums](render-geometry.md#draw-groups): opaque or cutout, one- or two-sided, deformation and vertex format. The cutout texture and threshold are fixed material inputs outside the graph.
+- **Depth and shadow passes do not depend on graphs.** Their pipelines follow from [engine enums](render-geometry.md#draw-groups): opaque or cutout, one- or two-sided, foliage or not. The cutout texture and threshold are fixed material inputs outside the graph.
 - Wind is an engine function in the vertex shader for the [foliage deformation](render-geometry.md#deformation).
 
 ## Compilation

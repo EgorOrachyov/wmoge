@@ -131,7 +131,7 @@ A pinned panel stays on screen when the menu is closed, for example for frame ti
 | --- | --- |
 | Settings, frame times, jobs, memory, worlds and entities | `runtime` |
 | Assets and file loading | `asset` |
-| GPU memory, passes, debug views | `render` |
+| GPU memory, passes, [debug views, tuning](render-deferred.md#debug-tools) | `render` |
 
 ## Frame
 

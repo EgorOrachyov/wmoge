@@ -276,6 +276,7 @@ The device offers no callback, because a loss can surface on any thread in the m
 | --- | --- |
 | CPU scopes | Beginning and ending a frame, waiting for the GPU, submission, presentation, pipeline creation and uploads |
 | GPU time | One Tracy zone per region, measured with timestamps. The null device has none |
+| `Device::get_region_times()` | GPU time of each region in the last completed frame, for the [debug UI](render-deferred.md#debug-tools). Only in Debug and Development |
 | `Device::get_stats()` | Last completed frame: memory per kind, used bindless slots, frame data, submissions, command buffers, draws, dispatches, copies, barriers and set bindings |
 | `Uploader::get_stats()` | Staging memory in use, reserved blocks and bytes uploaded so far |
 

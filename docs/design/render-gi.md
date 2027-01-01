@@ -10,7 +10,9 @@
 
 ```text
 struct ProbeVolume {                           // Part of the scene
-    bounds:         Aabb;
+    center:         Vec3;
+    size:           Vec3;
+    rotation:       f32;                       // Radians, around the vertical axis
     spacing:        f32 = 1.0;                 // Meters
     priority:       i32;
     blend_distance: f32 = 0.5;
@@ -25,7 +27,9 @@ Place about one volume per room. Each contains a regular grid of probes that sto
 | Probe inside a wall | Detected while baking and filled from valid neighbors |
 | Point close to a wall | Read slightly away from the surface |
 
-A pixel uses at most two volumes, those with the highest priority. An L-shaped room gets two overlapping volumes.
+A pixel finds its volumes through the [view cells](render-lighting.md#view-cells) and uses at most two, those with the highest priority. An L-shaped room gets two overlapping volumes. Outside all volumes, the ambient light of the [environment](render-atmosphere.md#environment) applies.
+
+**One 3D atlas** holds the current light of all loaded volumes, limited by `max_probes`. The default of 262,144 takes about 6 MB.
 
 ## Light groups
 
@@ -36,7 +40,7 @@ current light = sum of group color × baked values of the group
 ```
 
 - A scene has up to 8 groups. The frame packet changes their color and brightness. This is exact, because light adds up.
-- A compute pass writes the sum into three 3D textures, only when a group has changed. Materials, fog and particles read these textures.
+- `light_groups_cs` writes the sum into the three 3D textures of the atlas, only for volumes whose groups have changed. Materials, fog and particles read these textures.
 - The sky and glowing materials belong to groups too.
 - 10,000 probes with 5 groups take about 1.2 MB.
 
@@ -50,13 +54,13 @@ Baked lights must not move.
 
 ## Baking
 
-A development plugin traces paths in compute shaders. It needs a GPU but no ray tracing hardware.
+A development plugin with `RendererBaking` traces paths in compute shaders. It needs a GPU but no ray tracing hardware.
 
 1. Collect static objects, lights and volumes of the scene.
 2. Render each material instance into small color and emission textures. The tracer then needs no graphs, and meshes need no second UV set.
 3. Trace paths with several bounces from every probe. Keep the light of each group apart in the same run, so more groups mainly cost memory.
 4. Mark and fill invalid probes, then store the result.
-5. Capture the [reflection cubemap](render-lighting.md#reflections) of each room.
+5. Capture the cubemap of each [reflection probe](render-lighting.md#reflections), stored relative to its own light.
 
 Baking starts by hand or while packaging. The results are [derived assets](asset.md#derived-assets) of the scene and stream with its [regions](world.md#loading-regions). The editor marks them as outdated when static objects or lights change.
 

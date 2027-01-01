@@ -34,6 +34,10 @@ These talks, articles, guides and books informed WMOGE’s [technical direction]
 
 - [The Indirect Lighting Pipeline of 'God of War'](https://www.gdcvault.com/play/1026323/The-Indirect-Lighting-Pipeline-of)
 - [Deferred Lighting in Uncharted 4](https://advances.realtimerendering.com/s2016/)
+- [A Scalable and Production Ready Sky and Atmosphere Rendering Technique](https://sebh.github.io/publications/egsr2020.pdf)
+- [Creating the Atmospheric World of Red Dead Redemption 2 — SIGGRAPH 2019](https://advances.realtimerendering.com/s2019/index.htm)
+- [The Real-time Volumetric Cloudscapes of Horizon Zero Dawn — SIGGRAPH 2015](https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf)
+- [Physically Based Tone Mapping in Gran Turismo 7 — SIGGRAPH 2025](https://blog.selfshadow.com/publications/s2025-shading-course/)
 - [GPU Driven Effects of The Last of Us Part II by Artem Kovalovs — SIGGRAPH 2020](https://www.youtube.com/watch?v=_bbPeCwNxAU)
 - [Volumetric Fog of The Last of Us Part II by Artem Kovalovs — SIGGRAPH 2020](https://www.youtube.com/watch?v=lo5VN2nOL98)
 - [Master Class: In-Depth Guide to Working with Particle Effects in CRYENGINE](https://www.youtube.com/watch?v=npPlJ0npfVQ)

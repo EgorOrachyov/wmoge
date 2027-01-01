@@ -20,7 +20,7 @@ Users author all three as [graphs](shaders.md#graph-shaders). The engine owns th
 
 ```text
 enum BlendMode    : u8 { Opaque, Cutout, Transparent, Additive }
-enum ShadingModel : u8 { Lit, Unlit, Skin, Cloth, Foliage }
+enum ShadingModel : u8 { Lit, Unlit, Skin, Cloth, Foliage, ClearCoat, Hair }
 
 asset Material {
     blend:          BlendMode = Opaque;
@@ -28,12 +28,17 @@ asset Material {
     two_sided:      bool = false;
     cutout_texture: ref<Texture>;
     cutout_value:   f32 = 0.5 [range(0, 1)];
+    particles:      bool = false;                // Can be used by VFX effects
+    sparkles:       bool = false;                // Always a source of sparkles
     parameters:     array<MaterialParameter>;    // Name, default value, tint mark
     textures:       array<TextureSlot>;
 }
 ```
 
 The graph is part of the asset file. Cooking turns it into shader code, stored as a [library](shaders.md#shader-library) beside the description. The first version implements `Lit` and `Unlit`.
+
+- `particles` lets cooking create the extra pipeline for particles. An effect that uses a material without it is an error.
+- `sparkles` marks bright parts such as bulbs for [automatic sparkles](render-post.md#flares-and-sparkles).
 
 Every graph fills the same structure, regardless of the renderer:
 
@@ -43,15 +48,15 @@ struct Surface {
     float3 normal;      float metallic;
     float3 emission;    float specular;
     float  occlusion;   float opacity;
-    float  custom;      // Meaning depends on the shading model
+    float2 custom;      // Meaning depends on the shading model
 };
 ```
 
-`HighDef` writes it into the [G-buffer](render-lighting.md#g-buffer). `Preview` lights it directly with the same lighting functions.
+`RendererDeferred` writes it into the [G-buffer](render-lighting.md#g-buffer), which also defines the custom values. `RendererPreview` lights it directly with the same lighting functions. Emission is in nits.
 
 Graphs can read UVs, vertex color, world position, normal, time and the custom value of the instance. Particle color and age are also available. They are white and zero for ordinary meshes.
 
-**Cutout.** Depth and shadow passes run no graphs. They read only the cutout texture and value, which therefore stay outside the graph.
+**Cutout.** Shadow and picking passes run no graphs. They read only the cutout texture and value, which therefore stay outside the graph.
 
 ## Instances
 
@@ -71,18 +76,18 @@ asset MaterialInstance {
 
 ## Passes
 
-| `MaterialPass` | Shader | `HighDef` | `Preview` |
+| `MaterialPass` | Shader | `RendererDeferred` | `RendererPreview` |
 | --- | --- | --- | --- |
 | `Depth` | Shared by all materials | Yes | Yes |
 | `Shadow` | Shared by all materials | Yes | No |
-| `Picking` | Shared, editor only | Yes | Yes |
+| `Picking` | Shared, editor only | Transparent objects | Yes |
 | `GBuffer` | Per material | Yes | No |
 | `Forward` | Per material | No | Yes |
 | `Transparent` | Per material | Yes | Yes |
 
 Each renderer lists its passes. Cooking compiles only those needed by the renderers of the game. Development builds add those of the editor.
 
-**Pipelines are created while loading.** A material is ready only when all its pipelines exist, so no frame waits for one. A pipeline depends on the material, pass, vertex format and deformation. Use few graphs with many instances.
+**Pipelines are created while loading.** A material is ready only when all its pipelines exist, so no frame waits for one. A graph has [two pipelines per pass](render-geometry.md#draw-groups), plus one for particles. Use few graphs with many instances.
 
 ## Textures
 

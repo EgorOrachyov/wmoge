@@ -9,17 +9,19 @@ This document covers meshes, the scene on the GPU, uploads, culling and drawing.
 ## Mesh
 
 ```text
-flags MeshFlags    : u32 { SkinWeights, ClothData, WindWeights }
-enum  VertexFormat : u8  { Standard, StandardColor, StandardUv2 }
+enum VertexFormat : u8 {
+    Static, StaticColorUv2,
+    Foliage,
+    Skinned4, Skinned4Uv2, Skinned8, Skinned8Uv2,
+    Cloth,
+}
 
 asset Mesh {
-    flags:            MeshFlags;
-    format:           VertexFormat = Standard;
-    bones_per_vertex: u8 = 4;                    // 4 or 8
-    vertex_count:     u32;
-    bounds:           Aabb;
-    slots:            array<string_id>;          // Material slot names
-    lods:             array<MeshLod>;            // Fine to coarse
+    format:       VertexFormat = Static;
+    vertex_count: u32;
+    bounds:       Aabb;
+    slots:        array<string_id>;              // Material slot names
+    lods:         array<MeshLod>;                // Fine to coarse
 }
 
 struct MeshLod {
@@ -37,6 +39,7 @@ struct SubMesh {
 ```
 
 - A **submesh** is the part of a LOD that uses one material slot.
+- **The vertex formats are a fixed list.** Skinned meshes have 4 or 8 bones per vertex and one or two UV sets. Foliage contains wind weights, and cloth has one format.
 - **The mesh does not store how it is deformed**, only which data it contains. A mesh with skin weights can be drawn as static without any bones.
 - Vertices and indices are [parts](asset.md#cooked-data) outside the schema. The coarsest LOD is the base part, and finer LODs are levels.
 - Positions, other attributes and skin weights are separate streams, so depth passes read only positions.
@@ -54,7 +57,17 @@ The engine provides a fixed list. Materials never move vertices.
 
 **Skins.** `create_skin(bone_count)` reserves bone matrices in the scene. Several instances, such as body, clothes and head, can share one skin. Animation supplies final matrices, already combined with the bind pose, so `render` knows no skeletons.
 
-The compute passes write into a shared buffer of deformed vertices with current and previous positions. Later passes do not distinguish these from other vertices.
+Bones, transforms and **bounds of skins** all arrive in the [frame packet](render.md#scene-and-frame-packet), because animation can move vertices out of the bounds of the mesh.
+
+The compute passes write into a shared buffer of deformed vertices with current and previous positions in one common layout. Later passes do not distinguish these from other vertices.
+
+**All deformation code lives in `deformation.hlsl`.** No other shader calculates vertex positions:
+
+```hlsl
+Vertex get_vertex(uint instance, uint vertex_id);   // Current and previous position, normal, tangent, UVs
+```
+
+It contains skinning, cloth, [wind](render-atmosphere.md#wind) and reading the vertex formats, which it selects with a branch. Skinning, depth, shadow, G-buffer, transparent and picking shaders include it, so their positions always match.
 
 ## GPU scene
 
@@ -68,11 +81,12 @@ All data stays on the GPU and only changes are uploaded.
 
 | Per scene | Contents |
 | --- | --- |
-| Instances | Transform, previous transform, custom value, mesh, slots and flags. 144 bytes |
+| Instances | Transform, previous transform, custom value, mesh, draw set, slots and flags. 144 bytes |
 | Material slots | Material instance for each instance and slot |
 | Deformed vertices, bones | Data of skinned and cloth instances |
-| Lights, probe volumes, fog volumes, flares, LOD groups | Compact arrays |
-| Draw groups | Prepared commands and list ranges |
+| Lights, decals, probe volumes, fog volumes, flares, LOD groups | Compact arrays |
+| Draw groups, draw sets | [Which draws an instance needs](#draw-groups) |
+| Visibility | One bit per instance and view, from the last frame |
 
 Bind these buffers as [set 1](rhi.md#binding). The CPU keeps a compact copy of position and radius per instance for sorting and streaming. Freed ranges and entries are reused only after the GPU has finished with them.
 
@@ -103,33 +117,65 @@ flowchart LR
 5,000 rocks, 1 submesh, 3 LODs, 40 material instances → 3 commands
 ```
 
-- When an instance is added, the CPU reserves room for it in the list of each group it can use. Groups change only when new combinations appear.
+- **A draw set** lists all groups of one mesh with its material graphs. Instances with the same combination share it and store only its number. Sets and groups change only when new combinations appear.
 - Groups are sorted by pipeline. **The CPU issues one indirect draw per pipeline** and pass.
 - Skinned instances join groups like others, because each one stores where its vertices are.
-- Vertices are fetched by the shader. The instance number leads to the instance, its mesh and its material.
+- Vertices are fetched by the shader. Each entry of the draw list names the instance and its material instance.
 
-| Pass | Pipeline selected by |
+| Pass | Pipelines |
 | --- | --- |
-| Depth, shadow, picking | Engine enums only: opaque or cutout, one- or two-sided, deformation and vertex format |
-| G-buffer, forward, transparent | Shader of the material, vertex format and deformation |
+| Occluder depth | 2: one- and two-sided |
+| Shadow, picking, depth of `RendererPreview` | 8 each: opaque or cutout, one- or two-sided, foliage or not |
+| G-buffer, forward, transparent | 2 per material graph: foliage or not. One more for [particles](render-materials.md#material) |
+
+### Draw lists
+
+| Reserved at startup | Written by the GPU in each frame |
+| --- | --- |
+| One command per group, view and pass | Only groups with visible instances, packed together |
+| One counter per pipeline | The number of commands that the indirect draw executes |
+| One shared list of instances, `max_visible_draws` | Where each group starts |
+
+`draw_lists_cs` builds them in three steps: **count** visible instances per group, **sum** the counts to find where each group starts, then **write** list and commands. One run handles the camera and all shadow tiles that change.
+
+If the list is full, the remaining objects are skipped and a warning names the setting.
 
 ## Culling
 
-A compute shader processes all instances for each view:
+```text
+Choose occluders → draw their depth → depth pyramid
+→ test all instances → G-buffer, which completes the depth
+```
+
+**An occluder** was visible in the last frame, is large on screen, opaque and `Static` in its deformation. Moving doors qualify. Foliage, cutouts, characters and objects in a LOD transition do not.
+
+- Occluders use their current position, so nothing disappears by mistake. A bad choice only costs time. After a camera cut, all large objects in view are candidates.
+- The G-buffer tests for greater or equal, because depth is [reversed](math.md#conventions). It uses the same LOD and the same [position code](#deformation) as the occluder pass.
+- The pyramid stores the farthest and the nearest depth. Culling needs the farthest, [reflections](render-lighting.md#reflections) the nearest. It is built again after the G-buffer for transparent objects and reflections.
+
+`cull_cs` processes all instances for each view:
 
 1. Skip hidden instances and those replaced by an [HLOD proxy](render-lod.md#hlod).
 2. Test the bounds against the view.
 3. Choose the LOD from the size on screen, but no finer than `first_loaded_lod`. Shadow views use the choice of the main view.
-4. Test against the depth pyramid.
-5. Append the instance to the lists of its groups and increase their instance counts.
+4. Test against the depth pyramid. Shadow views skip this.
+5. Count the instance in its groups and remember that it is visible.
 
-All opaque passes of a view share the resulting lists. Lists and commands are temporary RDG buffers, so each view and shadow map has its own.
+All opaque passes of a view share the resulting lists. Lists and commands are temporary RDG buffers.
 
-**Occlusion uses two phases.** Draw what was visible in the last frame, build the depth pyramid, then test everything else against it. Objects that become visible appear in the same frame.
+### Transparent objects
 
-**Transparent objects** need drawing from back to front. The CPU sorts them, together with particle emitters, and draws them one by one.
+They need drawing from back to front, which the CPU prepares in `render_prepare`:
 
-`Preview` fills the same groups on the CPU and tests only against the view. It is also the reference when GPU culling fails.
+1. Test position and radius against the view and choose the LOD. Transparent instances have their own list.
+2. Sort by `sort_priority`, then by distance from far to near. Each particle emitter counts as one object.
+3. Write one command per submesh in this order, at most `max_transparent_draws`.
+
+`transparent_cull_cs` then tests each command against the depth pyramid and sets the instance count of hidden ones to zero. The order stays intact. Large or intersecting objects can still sort wrongly, which `sort_priority` can correct.
+
+### Direct path
+
+`RendererPreview` fills the same lists on the CPU and tests only against the view. `RendererDeferred` starts in the same way. This path remains the reference when GPU culling fails.
 
 ## Meshlets
 
@@ -145,7 +191,11 @@ Decide with measurements on real scenes.
 
 | Choice | Rationale and consequences | Alternatives |
 | --- | --- | --- |
-| Instanced indirect draws per group | Few commands even for many equal objects. Needs reserved lists, and groups without visible instances leave empty commands | One command per visible submesh is simpler but creates thousands of commands |
+| Instanced indirect draws per group | Few commands even for many equal objects | One command per visible submesh is simpler but creates thousands of commands |
+| Lists built by count, sum and write | Memory follows what is visible, and one run serves the camera and all shadow tiles. Three steps instead of one | Reserved ranges per group and view need one step but memory for the worst case |
+| Occluders and one test | Every object is tested and drawn once. Some hidden pixels are shaded in the G-buffer | Drawing everything in two rounds hides more but doubles the depth and G-buffer passes |
+| Vertex format as a branch | 2 pipelines per material graph and pass instead of one for each format | Pipelines per format avoid the branch but multiply loading time |
+| Transparent objects sorted on the CPU | Exact order with simple code. Cost grows with their number | Sorting on the GPU scales better but makes order across pipelines hard |
 | Persistent GPU scene | Cost follows changes, not scene size | Rebuilding instance data every frame is simple but wastes bandwidth |
 | One upload path with a compute shader | Scattered updates need one dispatch, and geometry avoids sharing its buffer between queues. Uses graphics time | Many small copies are slow. Uploading geometry on the transfer queue needs ownership changes for a buffer in use |
 | Fixed deformation list | Few shaders, shared depth pipelines and one skin cache. New kinds need engine work | Vertex graphs multiply shaders and break shared depth passes |
