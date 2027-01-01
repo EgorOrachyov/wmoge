@@ -197,13 +197,15 @@ namespace wmoge::render::test {
         );
         m_is_new_target = false;
         EXPECT_TRUE(m_system->get_renderer(renderer).render({
-            .graph        = *m_graph,
-            .scene        = *m_scene,
-            .target       = target,
-            .camera       = m_camera,
-            .time         = m_time,
-            .post_process = m_post_process,
-            .camera_cut   = std::exchange(m_is_cut, false),
+            .graph             = *m_graph,
+            .scene             = *m_scene,
+            .target            = target,
+            .camera            = m_camera,
+            .time              = m_time,
+            .post_process      = m_post_process,
+            .color_table_blend = m_color_table_blend,
+            .screen_effects    = m_screen_effects,
+            .camera_cut        = std::exchange(m_is_cut, false),
         }));
 #if WG_ENABLE_NON_RETAIL
         EXPECT_TRUE(m_system->render_debug_ui({

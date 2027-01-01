@@ -233,6 +233,11 @@ namespace wmoge::render {
             panel.heading("Lens");
             panel.slider("Bloom", image.bloom.strength, 0.0f, 1.0f);
             panel.slider("Bloom radius", image.bloom.radius, 0.0f, 1.0f);
+            panel.checkbox("Depth of field", image.depth_of_field.enabled);
+            panel.slider("Focus, m", image.depth_of_field.focus_distance, 0.05f, 100.0f);
+            panel.slider("F-stop", image.depth_of_field.f_stop, 0.5f, 22.0f);
+            panel.slider("Blades", image.depth_of_field.blade_count, 0u, 16u);
+            panel.slider("Shutter, s", image.motion_blur.shutter_time, 0.0f, 0.1f);
             panel.slider("Sparkles", image.sparkles.strength, 0.0f, 10.0f);
             panel.slider("Sparkle size", image.sparkles.size, 0.0f, 1.0f);
             panel.slider("Sparkle threshold, nt", image.sparkles.threshold, 0.0f, 100'000.0f);
@@ -273,6 +278,7 @@ namespace wmoge::render {
             draw_fake_light_tuning(panel);
             draw_flare_tuning(panel);
             draw_taa_tuning(panel);
+            draw_focus_tuning(panel);
             draw_exposure_tuning(panel);
         }
 

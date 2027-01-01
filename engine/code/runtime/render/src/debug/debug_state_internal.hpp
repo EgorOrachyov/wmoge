@@ -50,6 +50,7 @@ namespace wmoge::render::detail {
     void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_decal_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_fake_light_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_focus_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_flare_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_shadow_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_visibility_tuning(debug_ui::DebugPanel& panel) noexcept;

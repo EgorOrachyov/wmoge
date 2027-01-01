@@ -6,6 +6,8 @@
 struct Params {
     uint view;
     float depth_range;
+    float focus_strength;
+    float focus_depth;
 };
 
 [[vk::push_constant]] Params constants;

@@ -5,6 +5,7 @@
 #include <wmoge/math/affine.hpp>
 #include <wmoge/math/color.hpp>
 #include <wmoge/math/transform.hpp>
+#include <wmoge/render/post_process.generated.hpp>
 #include <wmoge/schema/schema.hpp>
 
 #include <array>
@@ -226,6 +227,51 @@ namespace wmoge::simulation {
     static_assert(offsetof(MeshRenderer, cast_shadows) == 73);
     static_assert(offsetof(MeshRenderer, receive_decals) == 74);
 
+    /// Groups of image settings.
+    enum class PostProcessFlags : ::wmoge::u32 {
+        AmbientOcclusion = 1,
+        DepthOfField     = 2,
+        MotionBlur       = 4,
+        Exposure         = 8,
+        Bloom            = 16,
+        Sparkles         = 32,
+        ToneMapping      = 64,
+        /// Chromatic aberration, vignette and film grain.
+        Lens = 128,
+    };
+
+    static_assert(sizeof(PostProcessFlags) == 4);
+    static_assert(alignof(PostProcessFlags) == 4);
+    static_assert(std::is_trivially_copyable_v<PostProcessFlags>);
+
+    /// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
+    struct PostProcessVolume {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.PostProcessVolume";
+
+        ::wmoge::Vec3 size{};
+        /// Higher ones cover others.
+        ::wmoge::i32 priority{};
+        /// Distance from the border at which the volume has its full effect.
+        ::wmoge::f32 blend_distance = 1.0f;
+        /// Everything else keeps the value of the volumes below.
+        ::wmoge::simulation::PostProcessFlags overrides{};
+        ::wmoge::render::PostProcessSettings  settings{};
+        /// Applies everywhere, without a box.
+        bool          is_global{};
+        ::wmoge::byte _padding[3]{};
+    };
+
+    static_assert(sizeof(PostProcessVolume) == 164);
+    static_assert(alignof(PostProcessVolume) == 4);
+    static_assert(std::is_trivially_copyable_v<PostProcessVolume>);
+    static_assert(offsetof(PostProcessVolume, size) == 0);
+    static_assert(offsetof(PostProcessVolume, priority) == 12);
+    static_assert(offsetof(PostProcessVolume, blend_distance) == 16);
+    static_assert(offsetof(PostProcessVolume, overrides) == 20);
+    static_assert(offsetof(PostProcessVolume, settings) == 24);
+    static_assert(offsetof(PostProcessVolume, is_global) == 160);
+
 } // namespace wmoge::simulation
 
 namespace wmoge::schema {
@@ -240,7 +286,8 @@ namespace wmoge::schema {
         extern const Field fields_Lifetime[1];
         extern const Field fields_Light[9];
         extern const Field fields_MeshRenderer[5];
-        extern const Type  types[10];
+        extern const Field fields_PostProcessVolume[6];
+        extern const Type  types[12];
 
     } // namespace generated::simulation::components
 
@@ -273,6 +320,12 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::PostProcessFlags>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept;
 
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_simulation(TypeRegistry& registry) noexcept;
 

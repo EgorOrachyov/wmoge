@@ -98,6 +98,12 @@ namespace wmoge::material_tools {
             std::vector<Operand> inputs;
         };
 
+        /** @brief Return how often a node reads textures. */
+        [[nodiscard]] u32 count_samples(const GraphNodeType& type) {
+            const bool has_texture = type.slot == GraphSlotKind::Texture || type.slot == GraphSlotKind::NormalMap;
+            return type.sample_count + (has_texture ? 1 : 0);
+        }
+
         /** @brief Checks a graph and orders its operations. */
         class Lowering {
         public:
@@ -460,11 +466,12 @@ namespace wmoge::material_tools {
             }
 
             void check_samples() {
-                const auto count = std::ranges::count_if(m_operations, [](const Operation& operation) {
-                    return operation.type->slot == GraphSlotKind::Texture
-                           || operation.type->slot == GraphSlotKind::NormalMap;
-                });
-                if (static_cast<usize>(count) > m_domain.max_texture_samples) {
+                u32 count = 0;
+                for (const Operation& operation : m_operations) {
+                    count += count_samples(*operation.type);
+                }
+
+                if (count > m_domain.max_texture_samples) {
                     m_diagnostics.add(
                         0,
                         "graph.nodes",
@@ -519,6 +526,22 @@ namespace wmoge::material_tools {
         }
 
     } // namespace
+
+    GraphSlots get_slots(
+        Span<const render::MaterialParameterSource>   parameters,
+        Span<const render::MaterialTextureSlotSource> textures
+    ) {
+        GraphSlots slots;
+        for (const render::MaterialParameterSource& parameter : parameters) {
+            slots.parameters.push_back({.name = parameter.name, .size = static_cast<u32>(parameter.value.size())});
+        }
+
+        for (const render::MaterialTextureSlotSource& texture : textures) {
+            slots.textures.push_back({.name = texture.name, .use = texture.use});
+        }
+
+        return slots;
+    }
 
     bool check_slots(const GraphSlots& slots, const GraphDomain& domain, Diagnostics& diagnostics) {
         const usize          problem_count = diagnostics.items.size();
@@ -583,9 +606,7 @@ namespace wmoge::material_tools {
             const Operation& operation = operations[i];
             out_code.statements += "const " + get_type(operation.size) + " v" + std::to_string(i) + " = "
                                    + emit(operation) + "; // " + std::string(operation.node) + "\n";
-            out_code.sample_count +=
-                operation.type->slot == GraphSlotKind::Texture || operation.type->slot == GraphSlotKind::NormalMap ? 1
-                                                                                                                   : 0;
+            out_code.sample_count += count_samples(*operation.type);
         }
 
         for (usize i = 0; i < outputs.size(); ++i) {

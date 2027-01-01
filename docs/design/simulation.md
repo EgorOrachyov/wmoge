@@ -91,10 +91,10 @@ component PostProcessVolume {
 }
 ```
 
-- The system `blend_post_process` in `wmoge.render_collect` starts with the defaults and applies all volumes that contain the active camera, in order of `priority`. Within `blend_distance` of the border, it mixes numbers by distance.
+- The system `blend_post_process` in `wmoge.render_collect` starts with `WorldLook` and applies all volumes that contain the active camera, in order of `priority`. Within `blend_distance` of the border, it mixes numbers by distance.
 - **A volume overrides only the marked groups.** The others keep the value of the volumes below.
-- Switches and other values that cannot be mixed change in the middle of the border. Two color tables are mixed by the renderer.
-- Game code can change the result afterwards, for example to focus on a monster.
+- Switches and other values that cannot be mixed change in the middle of the border. Two color tables are mixed by the renderer. Depth of field appears by opening the aperture.
+- The result is the world data `CameraLook`. Systems between `blend_post_process` and `collect_camera` can change it, for example to focus on a monster.
 
 The [environment](render-atmosphere.md#environment) is world data. Game code changes it, for example for the weather.
 
@@ -185,7 +185,9 @@ The systems of `wmoge.render_collect` run at the end of `frame`. They are ordina
 | --- | --- | --- |
 | `WorldScene` | Application, before the first frame | The render scene that the systems fill. Without one, they do nothing |
 | `ActiveCamera` | Game code | [Camera entity](#cameras) and a mark for cuts |
-| `WorldLook` | Game code | Sky and post-process settings until volumes exist |
+| `WorldLook` | Game code | Sky and the post-process settings outside of all [volumes](#post-process-volumes) |
+| `CameraLook` | `blend_post_process` | Post-process settings at the position of the camera |
+| `ScreenEffects` | Game code | Active [screen effects](render-post.md#screen-effects) with their strength and parameters |
 
 - Each world with rendering has its own render scene. A headless world leaves out the group.
 - **Destroy a world before its render scene.** An inactive world collects nothing, so its removed objects stay in the scene until it is active again.

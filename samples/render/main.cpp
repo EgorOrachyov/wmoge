@@ -39,6 +39,7 @@
 #include <wmoge/schema/schema.hpp>
 #include <wmoge/schema/schema_services.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -263,7 +264,23 @@ namespace {
                 WG_TRY(m_group.add(name));
             }
 
+            WG_TRY(m_group.add("damage"_sid));
+            WG_TRY(m_group.add("distortion"_sid));
             return m_group.request();
+        }
+
+        /** @brief Show the screen effects one after another. */
+        Status add_screen_effects(FramePacket& packet, f64 seconds) const noexcept {
+            if (!m_is_placed) {
+                return packet.set_screen_effects({});
+            }
+
+            const auto               wave      = static_cast<f32>(std::sin(seconds * 0.5));
+            const ActiveScreenEffect effects[] = {
+                {.effect = find<ScreenEffect>("distortion"_sid), .strength = wave > 0.0f ? 1.0f : 0.0f},
+                {.effect = find<ScreenEffect>("damage"_sid), .strength = std::max(-wave, 0.0f)},
+            };
+            return packet.set_screen_effects(effects);
         }
 
         /** @brief Place the pillars once everything is loaded. */
@@ -399,6 +416,7 @@ namespace {
                     m_system.apply_streaming(*m_assets);
                     m_system.update_streaming({m_scene_handle, get_camera(), get_target().height});
                     WG_TRY(m_pillars->update(writer));
+                    WG_TRY(m_pillars->add_screen_effects(m_scene->get_write_packet(), m_seconds));
                 }
 
                 m_scene->swap_packets();
@@ -529,12 +547,13 @@ namespace {
                 );
                 WG_TRY(m_system.get_renderer(m_renderer)
                            .render({
-                               .graph        = m_graph,
-                               .scene        = *m_scene,
-                               .target       = target,
-                               .camera       = get_camera(),
-                               .time         = {.seconds = m_seconds},
-                               .post_process = m_post_process,
+                               .graph          = m_graph,
+                               .scene          = *m_scene,
+                               .target         = target,
+                               .camera         = get_camera(),
+                               .time           = {.seconds = m_seconds},
+                               .post_process   = m_post_process,
+                               .screen_effects = m_scene->get_read_packet().get_screen_effects(),
                            }));
             }
 

@@ -11,6 +11,8 @@
 #include <wmoge/engine/shaders/copy_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/tonemap_cs.generated.hpp>
 
+#include <algorithm>
+
 namespace wmoge::render::detail {
 
     namespace {
@@ -42,14 +44,22 @@ namespace wmoge::render::detail {
         return pipelines.get(tonemap_shader::TONEMAP_PASS, m_tonemap);
     }
 
-    rdg::TextureRef TonemapPass::add_color_table(const FrameBuild& frame, const ToneMapping& settings) noexcept {
-        const Textures&       textures = frame.system.textures;
-        const Handle<Texture> texture  = settings.color_table.handle();
-        const TableKey        key{
-            .curve       = settings.curve,
-            .contrast    = settings.contrast,
-            .saturation  = settings.saturation,
-            .color_table = texture ? textures.get_shader_index(texture, TextureUse::Mask) : 0,
+    rdg::TextureRef TonemapPass::add_color_table(
+        const FrameBuild&      frame,
+        const ToneMapping&     settings,
+        const ColorTableBlend& blend
+    ) noexcept {
+        const Textures& textures  = frame.system.textures;
+        const auto      get_table = [&](Handle<Texture> texture) {
+            return texture ? textures.get_shader_index(texture, TextureUse::Mask) : 0;
+        };
+        const TableKey key{
+            .curve        = settings.curve,
+            .contrast     = settings.contrast,
+            .saturation   = settings.saturation,
+            .color_table  = get_table(settings.color_table.handle()),
+            .other_table  = blend.weight > 0.0f ? get_table(blend.table) : 0,
+            .other_weight = std::clamp(blend.weight, 0.0f, 1.0f),
         };
         const bool            is_new = !m_has_table || key != m_key;
         const rdg::TextureRef table  = frame.graph.import_texture(
@@ -69,6 +79,8 @@ namespace wmoge::render::detail {
                 .contrast            = key.contrast,
                 .saturation          = key.saturation,
                 .color_table         = key.color_table,
+                .other_table         = key.other_table,
+                .other_weight        = key.other_weight,
                 .color_table_sampler = textures.get_sampler_index(TextureFilter::Linear, TextureWrap::Clamp),
             };
             frame.graph.add_pass(
@@ -93,11 +105,12 @@ namespace wmoge::render::detail {
         rdg::TextureRef            bloom,
         rdg::TextureRef            flares,
         const ExposureResult&      exposure,
-        const PostProcessSettings& settings
+        const PostProcessSettings& settings,
+        const ColorTableBlend&     table_blend
     ) noexcept {
         const Textures&       textures = frame.system.textures;
         const Handle<Texture> dirt     = settings.bloom.dirt_texture.handle();
-        const rdg::TextureRef table    = add_color_table(frame, settings.tone_mapping);
+        const rdg::TextureRef table    = add_color_table(frame, settings.tone_mapping, table_blend);
         const rhi::Extent3D   extent   = frame.output_extent;
         const rdg::TextureRef color =
             frame.graph.create_texture("color", {.format = rhi::Format::Rgb10A2Unorm, .extent = extent});

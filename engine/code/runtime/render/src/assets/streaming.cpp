@@ -75,6 +75,11 @@ namespace wmoge::render::detail {
                 want(asset->desc.mask.handle(), size);
             }
         });
+        m_system.screen_effects.for_each([&](const ScreenEffectDesc& effect) {
+            for (const MaterialTextureSlot& texture : effect.textures) {
+                want(texture.texture.handle(), 1.0f);
+            }
+        });
         scene.get_flares().for_each([&](u32, const FlareDesc& flare) {
             const LensFlareRecord* const asset = m_system.effects.lens_flares.find(flare.flare);
             if (asset != nullptr) {

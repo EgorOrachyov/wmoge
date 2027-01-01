@@ -19,6 +19,7 @@ namespace wmoge::render {
 
     class Decal;
     class LensFlare;
+    class ScreenEffect;
     class Material;
     class MaterialInstance;
     class Mesh;
@@ -95,6 +96,26 @@ namespace wmoge::render {
     struct FrameTime {
         f64 seconds = 0.0;  ///< Since the start of the world.
         f32 delta   = 0.0f; ///< Seconds since the last frame.
+    };
+
+    /** @brief Another color table that is mixed with the one of the image settings. */
+    struct ColorTableBlend {
+        Handle<Texture> table;
+        f32             weight = 0.0f; ///< One shows only this table. Null and zero leave the other one unchanged.
+    };
+
+    /** @brief New value of a parameter of an effect. Unneeded numbers are ignored. */
+    struct EffectValue {
+        StringId name;
+        Vec4     value;
+    };
+
+    /** @brief Screen effect that changes the image of one frame. */
+    struct ActiveScreenEffect {
+        Handle<ScreenEffect>    effect;
+        Span<const EffectValue> parameters;      ///< Replace the values of the asset.
+        f32                     strength = 1.0f; ///< Mixes the effect with the image. Zero costs nothing.
+        i8                      priority = 0;    ///< Higher ones run later.
     };
 
     /** @brief The sun or moon. */

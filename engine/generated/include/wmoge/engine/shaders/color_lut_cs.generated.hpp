@@ -22,15 +22,19 @@ namespace wmoge::shaders::color_lut_cs {
         f32 contrast = 0;
         f32 saturation = 0;
         u32 color_table = 0;
+        u32 other_table = 0;
+        f32 other_weight = 0;
         u32 color_table_sampler = 0;
     };
 
-    static_assert(sizeof(Params) == 20);
+    static_assert(sizeof(Params) == 28);
     static_assert(offsetof(Params, curve) == 0);
     static_assert(offsetof(Params, contrast) == 4);
     static_assert(offsetof(Params, saturation) == 8);
     static_assert(offsetof(Params, color_table) == 12);
-    static_assert(offsetof(Params, color_table_sampler) == 16);
+    static_assert(offsetof(Params, other_table) == 16);
+    static_assert(offsetof(Params, other_weight) == 20);
+    static_assert(offsetof(Params, color_table_sampler) == 24);
 
     // Binding sets
 
@@ -49,7 +53,7 @@ namespace wmoge::shaders::color_lut_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x7d49ce8dabdeb5bd;
+    inline constexpr u64 INTERFACE_HASH = 0x99f052c531c0df97;
 
     inline constexpr shader::PassId TABLE_PASS{
         .shader         = "color_lut_cs",

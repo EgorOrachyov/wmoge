@@ -6,6 +6,8 @@ struct Params {
     float contrast;
     float saturation;
     uint color_table;
+    uint other_table;
+    float other_weight;
     uint color_table_sampler;
 };
 

@@ -29,21 +29,25 @@ namespace wmoge::render::detail {
             rdg::TextureRef            bloom,
             rdg::TextureRef            flares,
             const ExposureResult&      exposure,
-            const PostProcessSettings& settings) noexcept;
+            const PostProcessSettings& settings,
+            const ColorTableBlend&     table_blend) noexcept;
 
     private:
         /** @brief Everything that the color table depends on. */
         struct TableKey {
-            ToneCurve curve       = ToneCurve::AgX;
-            f32       contrast    = 0.0f;
-            f32       saturation  = 0.0f;
-            u32       color_table = 0; ///< Index for shaders, which changes when the texture is loaded.
+            ToneCurve curve        = ToneCurve::AgX;
+            f32       contrast     = 0.0f;
+            f32       saturation   = 0.0f;
+            u32       color_table  = 0; ///< Index for shaders, which changes when the texture is loaded.
+            u32       other_table  = 0;
+            f32       other_weight = 0.0f;
 
             bool operator==(const TableKey&) const noexcept = default;
         };
 
         /** @brief Return the table, and calculate it again after a change. */
-        [[nodiscard]] rdg::TextureRef add_color_table(const FrameBuild& frame, const ToneMapping& settings) noexcept;
+        [[nodiscard]] rdg::TextureRef
+        add_color_table(const FrameBuild& frame, const ToneMapping& settings, const ColorTableBlend& blend) noexcept;
 
     private:
         rhi::Device&               m_device;

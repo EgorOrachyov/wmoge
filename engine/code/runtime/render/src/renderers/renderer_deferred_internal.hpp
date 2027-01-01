@@ -11,12 +11,15 @@
 #include "../passes/ambient_occlusion_pass_internal.hpp"
 #include "../passes/bloom_pass_internal.hpp"
 #include "../passes/decal_pass_internal.hpp"
+#include "../passes/depth_of_field_pass_internal.hpp"
 #include "../passes/exposure_pass_internal.hpp"
 #include "../passes/fake_light_pass_internal.hpp"
 #include "../passes/flare_pass_internal.hpp"
 #include "../passes/gbuffer_pass_internal.hpp"
 #include "../passes/lighting_pass_internal.hpp"
+#include "../passes/motion_blur_pass_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
+#include "../passes/screen_effect_pass_internal.hpp"
 #include "../passes/shadow_pass_internal.hpp"
 #include "../passes/taa_pass_internal.hpp"
 #include "../passes/view_cells_pass_internal.hpp"
@@ -58,10 +61,13 @@ namespace wmoge::render {
         detail::AmbientOcclusionPass m_occlusion;
         detail::LightingPass         m_lighting;
         detail::TaaPass              m_taa;
+        detail::DepthOfFieldPass     m_depth_of_field;
+        detail::MotionBlurPass       m_motion_blur;
         detail::ExposurePass         m_exposure;
         detail::BloomPass            m_bloom;
         detail::FlarePass            m_flares;
         detail::TonemapPass          m_tonemap;
+        detail::ScreenEffectPass     m_screen_effects;
         detail::CopyPass             m_copy;
 #if WG_ENABLE_NON_RETAIL
         detail::DebugViewPass m_debug_view;

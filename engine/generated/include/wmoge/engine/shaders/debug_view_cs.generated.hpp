@@ -23,11 +23,15 @@ namespace wmoge::shaders::debug_view_cs {
     struct Params {
         u32 view = 0;
         f32 depth_range = 0;
+        f32 focus_strength = 0;
+        f32 focus_depth = 0;
     };
 
-    static_assert(sizeof(Params) == 8);
+    static_assert(sizeof(Params) == 16);
     static_assert(offsetof(Params, view) == 0);
     static_assert(offsetof(Params, depth_range) == 4);
+    static_assert(offsetof(Params, focus_strength) == 8);
+    static_assert(offsetof(Params, focus_depth) == 12);
 
     // Binding sets
 
@@ -67,7 +71,7 @@ namespace wmoge::shaders::debug_view_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xea4e0bcb9f492949;
+    inline constexpr u64 INTERFACE_HASH = 0x742d82c3e399f1b3;
 
     inline constexpr shader::PassId VIEW_PASS{
         .shader         = "debug_view_cs",

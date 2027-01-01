@@ -83,12 +83,14 @@ namespace wmoge::render {
               textures(memory, gpu, uploader),
               materials(memory, gpu),
               effects(memory),
+              screen_effects(memory, gpu),
               mesh_loader(geometry),
               texture_loader(textures),
               material_loader(materials, desc.passes),
               instance_loader(materials),
               decal_loader(effects),
               lens_flare_loader(effects),
+              screen_effect_loader(screen_effects),
               streaming(*this),
 #if WG_ENABLE_NON_RETAIL
               debug_ui_pass(*this),
@@ -106,6 +108,7 @@ namespace wmoge::render {
                 std::destroy_at(entry);
                 allocator.deallocate(entry);
             });
+            screen_effects.shutdown();
             materials.shutdown();
             textures.shutdown();
             geometry.shutdown();
@@ -118,6 +121,7 @@ namespace wmoge::render {
             WG_TRY(textures.initialize(settings));
             WG_TRY(materials.initialize(settings));
             WG_TRY(effects.initialize());
+            WG_TRY(screen_effects.initialize());
             if (shaders.empty() && device.get_caps().adapter_type == rhi::AdapterType::Null) {
                 return StatusCode::Ok;
             }
@@ -219,6 +223,7 @@ namespace wmoge::render {
         WG_TRY(loaders.add<Material>(m_state->material_loader));
         WG_TRY(loaders.add<Decal>(m_state->decal_loader));
         WG_TRY(loaders.add<LensFlare>(m_state->lens_flare_loader));
+        WG_TRY(loaders.add<ScreenEffect>(m_state->screen_effect_loader));
         return loaders.add<MaterialInstance>(m_state->instance_loader);
     }
 
@@ -438,6 +443,27 @@ namespace wmoge::render {
         }
 
         return flare;
+    }
+
+    Result<Handle<ScreenEffect>>
+    RenderSystem::create_screen_effect(const ScreenEffectDesc& desc, Span<const byte> library) noexcept {
+        detail::ScreenEffects&     effects = m_state->screen_effects;
+        const Handle<ScreenEffect> effect  = effects.reserve();
+        if (!effect) {
+            return StatusCode::OutOfCapacity;
+        }
+
+        if (const Status status = effects.prepare(effect, desc, library); !status) {
+            effects.destroy(effect);
+            return status;
+        }
+
+        effects.open(effect, desc);
+        return effect;
+    }
+
+    void RenderSystem::destroy_screen_effect(Handle<ScreenEffect> effect) noexcept {
+        m_state->screen_effects.destroy(effect);
     }
 
     void RenderSystem::destroy_lens_flare(Handle<LensFlare> flare) noexcept {

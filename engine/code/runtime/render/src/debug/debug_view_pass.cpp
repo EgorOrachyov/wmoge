@@ -66,7 +66,7 @@ namespace wmoge::render::detail {
         } else if (view == DebugView::RejectedHistory) {
             add_history_view(frame, inputs, output);
         } else {
-            add_surface_view(frame, inputs.gbuffer, output);
+            add_surface_view(frame, inputs, output);
         }
 
         return output;
@@ -142,13 +142,16 @@ namespace wmoge::render::detail {
 
     void DebugViewPass::add_surface_view(
         const FrameBuild& frame,
-        const GBuffer&    gbuffer,
+        const Inputs&     inputs,
         rdg::TextureRef   output
     ) const noexcept {
-        const DebugViewDesc&         desc = frame.system.debug.view;
+        const GBuffer&               gbuffer = inputs.gbuffer;
+        const DebugViewDesc&         desc    = frame.system.debug.view;
         const surface_shader::Params params{
-            .view        = static_cast<u32>(desc.view),
-            .depth_range = std::max(desc.depth_range, 0.001f),
+            .view           = static_cast<u32>(desc.view),
+            .depth_range    = std::max(desc.depth_range, 0.001f),
+            .focus_strength = inputs.focus.strength,
+            .focus_depth    = inputs.focus.focus_depth,
         };
         frame.graph.add_pass(
             "debug view",

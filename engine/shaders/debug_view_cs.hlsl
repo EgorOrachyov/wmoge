@@ -1,6 +1,7 @@
 #include "debug_view_cs.generated.hlsl"
 
 #include "color.hlsl"
+#include "focus.hlsl"
 #include "gbuffer.hlsl"
 #include "lights.hlsl"
 
@@ -21,6 +22,7 @@ static const uint VIEW_DIRECT        = 13;
 static const uint VIEW_INDIRECT      = 14;
 static const uint VIEW_CASCADES      = 15;
 static const uint VIEW_LIGHT_COUNT   = 16;
+static const uint VIEW_FOCUS         = 17;
 
 // Different colors for neighboring numbers.
 float3 get_number_color(uint number) {
@@ -102,6 +104,12 @@ float3 get_view_color(uint2 pixel, float pixel_depth) {
         }
         case VIEW_LIGHT_COUNT:
             return get_heat_color(count_lights(float2(pixel) + 0.5, position)) * get_shape(surface.normal, to_viewer);
+        case VIEW_FOCUS: {
+            // The strongest color means two percent of the image height.
+            const float  radius = get_blur_radius(pixel_depth, constants.focus_strength, constants.focus_depth);
+            const float3 color  = radius > 0.0 ? float3(0.1, 0.3, 1.0) : float3(1.0, 0.2, 0.1);
+            return lerp(1.0, color, saturate(abs(radius) / 0.02)) * get_shape(surface.normal, to_viewer);
+        }
         default:
             return 0.0;
     }

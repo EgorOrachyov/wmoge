@@ -14,9 +14,6 @@ namespace wmoge::material_tools {
     /** @brief Return what the graph of a material can do. */
     [[nodiscard]] const GraphDomain& get_material_domain();
 
-    /** @brief Return the parameters and texture slots of a material. They borrow its names. */
-    [[nodiscard]] GraphSlots get_slots(const render::MaterialSource& material);
-
     /**
      * @brief Check a material and create the HLSL file with its `get_surface` function.
      * @return False after reporting all problems.

@@ -1,0 +1,19 @@
+namespace wmoge.render;
+
+import "material.wgschema";
+import "shader_graph.wgschema";
+
+enum ScreenEffectPoint : u8 {
+    /// The image contains exposed light, which can be brighter than one.
+    BeforeToneMapping,
+    /// The image contains finished sRGB colors between zero and one.
+    AfterToneMapping,
+}
+
+/// Change of the whole image. The shader is stored as a library in the base part.
+asset ScreenEffect {
+    point:      ScreenEffectPoint = AfterToneMapping;
+    parameters: array<MaterialParameter>;
+    textures:   array<MaterialTextureSlot>;
+    graph:      ShaderGraph [editor_only];
+}

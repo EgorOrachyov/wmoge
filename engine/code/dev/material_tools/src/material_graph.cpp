@@ -63,25 +63,12 @@ namespace wmoge::material_tools {
         return s_domain;
     }
 
-    GraphSlots get_slots(const render::MaterialSource& material) {
-        GraphSlots slots;
-        for (const render::MaterialParameterSource& parameter : material.parameters) {
-            slots.parameters.push_back({.name = parameter.name, .size = static_cast<u32>(parameter.value.size())});
-        }
-
-        for (const render::MaterialTextureSlotSource& texture : material.textures) {
-            slots.textures.push_back({.name = texture.name, .use = texture.use});
-        }
-
-        return slots;
-    }
-
     bool generate_material(
         const render::MaterialSource&     material,
         serialization_tools::Diagnostics& diagnostics,
         std::string&                      out_code
     ) {
-        const GraphSlots   slots    = get_slots(material);
+        const GraphSlots   slots    = get_slots(material.parameters, material.textures);
         const GraphDomain& domain   = get_material_domain();
         bool               is_valid = check_slots(slots, domain, diagnostics);
         if (material.blend == render::BlendMode::Cutout && !material.cutout_texture) {

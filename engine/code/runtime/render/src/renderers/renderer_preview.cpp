@@ -79,15 +79,21 @@ namespace wmoge::render {
         });
         static_cast<void>(add_transparent_pass(frame, m_draws.get_transparent(), depth, light));
 
-        // Only the color grading of all image effects.
+        // Only the color grading of all built-in image effects.
         PostProcessSettings post_process;
         post_process.exposure     = {.ev = context.post_process.exposure.ev};
         post_process.tone_mapping = context.post_process.tone_mapping;
         post_process.bloom        = {.strength = 0.0f};
         ExposureResult exposure;
         WG_TRY(m_exposure.add(frame, light, extent, post_process.exposure, history, 0.0f, true, exposure));
-        const rdg::TextureRef black = m_system.textures.get_black();
-        m_copy.add(frame, m_tonemap.add(frame, light, black, black, exposure, post_process), context.target);
+        const rdg::TextureRef          black = m_system.textures.get_black();
+        rdg::TextureRef                image = light;
+        const ScreenEffectPass::Inputs inputs{.extent = extent, .depth = depth, .normal = {}};
+        m_screen_effects.select(m_system, context.screen_effects);
+        WG_TRY(m_screen_effects.add(frame, ScreenEffectPoint::BeforeToneMapping, inputs, image));
+        image = m_tonemap.add(frame, image, black, black, exposure, post_process, context.color_table_blend);
+        WG_TRY(m_screen_effects.add(frame, ScreenEffectPoint::AfterToneMapping, inputs, image));
+        m_copy.add(frame, image, context.target);
 #if WG_ENABLE_NON_RETAIL
         m_debug_draw.add(
             frame,

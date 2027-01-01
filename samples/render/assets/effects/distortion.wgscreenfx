@@ -1,0 +1,43 @@
+type: wmoge.render.ScreenEffect
+id: 89a4a36b-cd97-4b87-8908-e17fedce1ed7
+version: 1
+data:
+  point: BeforeToneMapping
+  parameters:
+    - { name: size, value: [0.006] }
+    - { name: waves, value: [30] }
+    - { name: speed, value: [3] }
+  graph:
+    nodes:
+      - { name: uv, type: uv }
+      - { name: time, type: time }
+      - { name: size, type: parameter, slot: size }
+      - { name: waves, type: parameter, slot: waves }
+      - { name: speed, type: parameter, slot: speed }
+      - name: shift
+        type: multiply
+        inputs: [{ name: a, source: time }, { name: b, source: speed }]
+      - name: position
+        type: multiply
+        inputs: [{ name: a, source: uv }, { name: b, source: waves }]
+      - name: angle
+        type: add
+        inputs: [{ name: a, source: position }, { name: b, source: shift }]
+      - name: wave
+        type: sine
+        inputs: [{ name: a, source: angle }]
+      # Each row moves sideways and each column up and down.
+      - name: direction
+        type: combine
+        inputs: [{ name: x, source: wave.y }, { name: y, source: wave.x }]
+      - name: offset
+        type: multiply
+        inputs: [{ name: a, source: direction }, { name: b, source: size }]
+      - name: moved
+        type: add
+        inputs: [{ name: a, source: uv }, { name: b, source: offset }]
+      - name: image
+        type: image
+        inputs: [{ name: uv, source: moved }]
+    outputs:
+      - { name: color, source: image }

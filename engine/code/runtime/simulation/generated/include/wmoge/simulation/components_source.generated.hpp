@@ -4,6 +4,7 @@
 #include <wmoge/core/config.hpp>
 
 #if WG_ENABLE_NON_RETAIL
+    #include <wmoge/render/post_process_source.generated.hpp>
     #include <wmoge/schema_tools/description.hpp>
     #include <wmoge/simulation/components.generated.hpp>
 
@@ -80,6 +81,20 @@ namespace wmoge::simulation {
         bool                                                                              receive_decals = true;
     };
 
+    /// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
+    struct PostProcessVolumeSource {
+        ::wmoge::Vec3 size{};
+        /// Applies everywhere, without a box.
+        bool is_global{};
+        /// Higher ones cover others.
+        ::wmoge::i32 priority{};
+        /// Distance from the border at which the volume has its full effect.
+        ::wmoge::f32 blend_distance = 1.0f;
+        /// Everything else keeps the value of the volumes below.
+        ::wmoge::simulation::PostProcessFlags      overrides{};
+        ::wmoge::render::PostProcessSettingsSource settings{};
+    };
+
 } // namespace wmoge::simulation
 
 namespace wmoge::schema_tools {
@@ -113,6 +128,12 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::PostProcessFlags>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept;
 
     namespace generated::simulation::components {
 
@@ -525,6 +546,131 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_u32{
+            .kind = ValueKind::Unsigned,
+            .name = "u32",
+            .size = sizeof(::wmoge::u32),
+        };
+
+        inline constexpr MemberDescription members_PostProcessFlags[] = {
+            {
+                .name    = "AmbientOcclusion",
+                .type    = &value_u32,
+                .initial = "1",
+            },
+            {
+                .name    = "DepthOfField",
+                .type    = &value_u32,
+                .initial = "2",
+            },
+            {
+                .name    = "MotionBlur",
+                .type    = &value_u32,
+                .initial = "4",
+            },
+            {
+                .name    = "Exposure",
+                .type    = &value_u32,
+                .initial = "8",
+            },
+            {
+                .name    = "Bloom",
+                .type    = &value_u32,
+                .initial = "16",
+            },
+            {
+                .name    = "Sparkles",
+                .type    = &value_u32,
+                .initial = "32",
+            },
+            {
+                .name    = "ToneMapping",
+                .type    = &value_u32,
+                .initial = "64",
+            },
+            {
+                .name          = "Lens",
+                .type          = &value_u32,
+                .initial       = "128",
+                .documentation = " Chromatic aberration, vignette and film grain.\n",
+            },
+        };
+
+        inline constexpr ValueDescription value_Vec3{
+            .kind    = ValueKind::Math,
+            .name    = "Vec3",
+            .size    = sizeof(::wmoge::Vec3),
+            .count   = 3,
+            .element = &value_f32,
+        };
+
+        inline constexpr ValueDescription value_i32{
+            .kind = ValueKind::Signed,
+            .name = "i32",
+            .size = sizeof(::wmoge::i32),
+        };
+
+        inline constexpr ValueDescription value_wmoge_simulation_PostProcessFlags{
+            .kind   = ValueKind::Flags,
+            .name   = "wmoge.simulation.PostProcessFlags",
+            .size   = sizeof(::wmoge::simulation::PostProcessFlags),
+            .target = &description_of<::wmoge::simulation::PostProcessFlags>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_PostProcessSettings{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.PostProcessSettings",
+            .size   = sizeof(::wmoge::render::PostProcessSettingsSource),
+            .target = &description_of<::wmoge::render::PostProcessSettingsSource>,
+        };
+
+        inline constexpr MemberDescription members_PostProcessVolume[] = {
+            {
+                .name         = "size",
+                .type         = &value_Vec3,
+                .attributes   = "unit(\"m\")",
+                .offset       = offsetof(::wmoge::simulation::PostProcessVolumeSource, size),
+                .cooked_field = 0,
+            },
+            {
+                .name          = "is_global",
+                .type          = &value_bool,
+                .documentation = " Applies everywhere, without a box.\n",
+                .offset        = offsetof(::wmoge::simulation::PostProcessVolumeSource, is_global),
+                .cooked_field  = 5,
+            },
+            {
+                .name          = "priority",
+                .type          = &value_i32,
+                .documentation = " Higher ones cover others.\n",
+                .offset        = offsetof(::wmoge::simulation::PostProcessVolumeSource, priority),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "blend_distance",
+                .type          = &value_f32,
+                .initial       = "1.0",
+                .attributes    = "min(0), unit(\"m\")",
+                .documentation = " Distance from the border at which the volume has its full effect.\n",
+                .offset        = offsetof(::wmoge::simulation::PostProcessVolumeSource, blend_distance),
+                .cooked_field  = 2,
+            },
+            {
+                .name          = "overrides",
+                .type          = &value_wmoge_simulation_PostProcessFlags,
+                .documentation = " Everything else keeps the value of the volumes below.\n",
+                .offset        = offsetof(::wmoge::simulation::PostProcessVolumeSource, overrides),
+                .cooked_field  = 3,
+            },
+            {
+                .name                = "settings",
+                .type                = &value_wmoge_render_PostProcessSettings,
+                .offset              = offsetof(::wmoge::simulation::PostProcessVolumeSource, settings),
+                .cooked_field        = 4,
+                .contains_asset_refs = true,
+            },
+        };
+
         inline constexpr Description descriptions[] = {
             {
                 .name          = "wmoge.simulation.Camera",
@@ -607,6 +753,22 @@ namespace wmoge::schema_tools {
                 .object              = &object_ops<::wmoge::simulation::MeshRendererSource>,
                 .cooked              = &schema::type_of<::wmoge::simulation::MeshRenderer>,
             },
+            {
+                .name          = "wmoge.simulation.PostProcessFlags",
+                .kind          = "flags",
+                .documentation = " Groups of image settings.\n",
+                .members       = members_PostProcessFlags,
+                .cooked        = &schema::type_of<::wmoge::simulation::PostProcessFlags>,
+            },
+            {
+                .name                = "wmoge.simulation.PostProcessVolume",
+                .kind                = "component",
+                .documentation       = " Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.\n",
+                .members             = members_PostProcessVolume,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::PostProcessVolumeSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::PostProcessVolume>,
+            },
         };
 
     } // namespace generated::simulation::components
@@ -659,6 +821,16 @@ namespace wmoge::schema_tools {
     template<>
     inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
         return generated::simulation::components::descriptions[9];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::PostProcessFlags>() noexcept {
+        return generated::simulation::components::descriptions[10];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept {
+        return generated::simulation::components::descriptions[11];
     }
 
 } // namespace wmoge::schema_tools

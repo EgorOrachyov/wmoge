@@ -15,5 +15,7 @@ systems:
   - collect_fake_lights
   - collect_removed_flares
   - collect_flares
+  # Game code can change the result in between, for example to focus on a monster.
+  - blend_post_process
   - collect_camera
   - collect_debug_draw

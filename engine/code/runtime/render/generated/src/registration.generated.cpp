@@ -4,6 +4,7 @@
 #include <wmoge/render/mesh.generated.hpp>
 #include <wmoge/render/post_process.generated.hpp>
 #include <wmoge/render/renderer_settings.generated.hpp>
+#include <wmoge/render/screen_effect.generated.hpp>
 #include <wmoge/render/shader_graph.generated.hpp>
 #include <wmoge/render/texture.generated.hpp>
 
@@ -16,6 +17,7 @@ namespace wmoge::schema {
             generated::render::mesh::types,
             generated::render::post_process::types,
             generated::render::renderer_settings::types,
+            generated::render::screen_effect::types,
             generated::render::shader_graph::types,
             generated::render::texture::types,
         };

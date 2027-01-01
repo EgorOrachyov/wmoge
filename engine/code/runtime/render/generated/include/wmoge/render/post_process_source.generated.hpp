@@ -51,6 +51,8 @@ namespace wmoge::render {
     struct PostProcessSettingsSource {
         ::wmoge::render::AntiAliasing      anti_aliasing = ::wmoge::render::AntiAliasing::Taa;
         ::wmoge::render::AmbientOcclusion  ambient_occlusion{};
+        ::wmoge::render::DepthOfField      depth_of_field{};
+        ::wmoge::render::MotionBlur        motion_blur{};
         ::wmoge::render::Exposure          exposure{};
         ::wmoge::render::BloomSource       bloom{};
         ::wmoge::render::SparklesSource    sparkles{};
@@ -76,10 +78,16 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::render::BloomSource>() noexcept;
 
     template<>
+    inline const Description& description_of<::wmoge::render::DepthOfField>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::render::ExposureMode>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::render::Exposure>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MotionBlur>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept;
@@ -185,6 +193,54 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_bool{
+            .kind = ValueKind::Bool,
+            .name = "bool",
+            .size = sizeof(bool),
+        };
+
+        inline constexpr ValueDescription value_u32{
+            .kind = ValueKind::Unsigned,
+            .name = "u32",
+            .size = sizeof(::wmoge::u32),
+        };
+
+        inline constexpr MemberDescription members_DepthOfField[] = {
+            {
+                .name         = "enabled",
+                .type         = &value_bool,
+                .initial      = "false",
+                .offset       = offsetof(::wmoge::render::DepthOfField, enabled),
+                .cooked_field = 3,
+            },
+            {
+                .name         = "focus_distance",
+                .type         = &value_f32,
+                .initial      = "5.0",
+                .attributes   = "range(0.05, 10000), unit(\"m\")",
+                .offset       = offsetof(::wmoge::render::DepthOfField, focus_distance),
+                .cooked_field = 0,
+            },
+            {
+                .name          = "f_stop",
+                .type          = &value_f32,
+                .initial       = "2.8",
+                .attributes    = "range(0.5, 64)",
+                .documentation = " Smaller numbers blur more.\n",
+                .offset        = offsetof(::wmoge::render::DepthOfField, f_stop),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "blade_count",
+                .type          = &value_u32,
+                .initial       = "6",
+                .attributes    = "range(0, 16)",
+                .documentation = " Shape of bright points. Less than three make a circle.\n",
+                .offset        = offsetof(::wmoge::render::DepthOfField, blade_count),
+                .cooked_field  = 2,
+            },
+        };
+
         inline constexpr MemberDescription members_ExposureMode[] = {
             {
                 .name    = "Fixed",
@@ -266,6 +322,27 @@ namespace wmoge::schema_tools {
                 .documentation = " EV per second when the image gets darker.\n",
                 .offset        = offsetof(::wmoge::render::Exposure, speed_down),
                 .cooked_field  = 5,
+            },
+        };
+
+        inline constexpr MemberDescription members_MotionBlur[] = {
+            {
+                .name          = "shutter_time",
+                .type          = &value_f32,
+                .initial       = "0.0",
+                .attributes    = "range(0, 1), unit(\"s\")",
+                .documentation = " Time in which the shutter is open. Zero switches it off.\n",
+                .offset        = offsetof(::wmoge::render::MotionBlur, shutter_time),
+                .cooked_field  = 0,
+            },
+            {
+                .name          = "max_radius",
+                .type          = &value_f32,
+                .initial       = "0.03",
+                .attributes    = "range(0, 0.1)",
+                .documentation = " Longest blur to each side as a part of the image height.\n",
+                .offset        = offsetof(::wmoge::render::MotionBlur, max_radius),
+                .cooked_field  = 1,
             },
         };
 
@@ -366,6 +443,20 @@ namespace wmoge::schema_tools {
             .target = &description_of<::wmoge::render::AmbientOcclusion>,
         };
 
+        inline constexpr ValueDescription value_wmoge_render_DepthOfField{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.DepthOfField",
+            .size   = sizeof(::wmoge::render::DepthOfField),
+            .target = &description_of<::wmoge::render::DepthOfField>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_MotionBlur{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.MotionBlur",
+            .size   = sizeof(::wmoge::render::MotionBlur),
+            .target = &description_of<::wmoge::render::MotionBlur>,
+        };
+
         inline constexpr ValueDescription value_wmoge_render_Exposure{
             .kind   = ValueKind::Struct,
             .name   = "wmoge.render.Exposure",
@@ -400,7 +491,7 @@ namespace wmoge::schema_tools {
                 .type         = &value_wmoge_render_AntiAliasing,
                 .initial      = "Taa",
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, anti_aliasing),
-                .cooked_field = 8,
+                .cooked_field = 10,
             },
             {
                 .name         = "ambient_occlusion",
@@ -409,30 +500,42 @@ namespace wmoge::schema_tools {
                 .cooked_field = 0,
             },
             {
+                .name         = "depth_of_field",
+                .type         = &value_wmoge_render_DepthOfField,
+                .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, depth_of_field),
+                .cooked_field = 1,
+            },
+            {
+                .name         = "motion_blur",
+                .type         = &value_wmoge_render_MotionBlur,
+                .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, motion_blur),
+                .cooked_field = 2,
+            },
+            {
                 .name         = "exposure",
                 .type         = &value_wmoge_render_Exposure,
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, exposure),
-                .cooked_field = 1,
+                .cooked_field = 3,
             },
             {
                 .name                = "bloom",
                 .type                = &value_wmoge_render_Bloom,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, bloom),
-                .cooked_field        = 2,
+                .cooked_field        = 4,
                 .contains_asset_refs = true,
             },
             {
                 .name                = "sparkles",
                 .type                = &value_wmoge_render_Sparkles,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, sparkles),
-                .cooked_field        = 3,
+                .cooked_field        = 5,
                 .contains_asset_refs = true,
             },
             {
                 .name                = "tone_mapping",
                 .type                = &value_wmoge_render_ToneMapping,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, tone_mapping),
-                .cooked_field        = 4,
+                .cooked_field        = 6,
                 .contains_asset_refs = true,
             },
             {
@@ -442,7 +545,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 0.1)",
                 .documentation = " Shift of red and blue in the corners as a part of the image.\n",
                 .offset        = offsetof(::wmoge::render::PostProcessSettingsSource, chromatic_aberration),
-                .cooked_field  = 5,
+                .cooked_field  = 7,
             },
             {
                 .name          = "vignette",
@@ -451,7 +554,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 1)",
                 .documentation = " Darkness of the corners.\n",
                 .offset        = offsetof(::wmoge::render::PostProcessSettingsSource, vignette),
-                .cooked_field  = 6,
+                .cooked_field  = 8,
             },
             {
                 .name         = "film_grain",
@@ -459,7 +562,7 @@ namespace wmoge::schema_tools {
                 .initial      = "0.0",
                 .attributes   = "range(0, 1)",
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, film_grain),
-                .cooked_field = 7,
+                .cooked_field = 9,
             },
         };
 
@@ -488,6 +591,14 @@ namespace wmoge::schema_tools {
                 .cooked              = &schema::type_of<::wmoge::render::Bloom>,
             },
             {
+                .name          = "wmoge.render.DepthOfField",
+                .kind          = "struct",
+                .documentation = " Blur of everything that is not in focus, calculated for a sensor with a height of 24 mm.\n",
+                .members       = members_DepthOfField,
+                .object        = &object_ops<::wmoge::render::DepthOfField>,
+                .cooked        = &schema::type_of<::wmoge::render::DepthOfField>,
+            },
+            {
                 .name    = "wmoge.render.ExposureMode",
                 .kind    = "enum",
                 .members = members_ExposureMode,
@@ -499,6 +610,14 @@ namespace wmoge::schema_tools {
                 .members = members_Exposure,
                 .object  = &object_ops<::wmoge::render::Exposure>,
                 .cooked  = &schema::type_of<::wmoge::render::Exposure>,
+            },
+            {
+                .name          = "wmoge.render.MotionBlur",
+                .kind          = "struct",
+                .documentation = " Blur of moving objects. Independent of the frame rate.\n",
+                .members       = members_MotionBlur,
+                .object        = &object_ops<::wmoge::render::MotionBlur>,
+                .cooked        = &schema::type_of<::wmoge::render::MotionBlur>,
             },
             {
                 .name                = "wmoge.render.Sparkles",
@@ -552,33 +671,43 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ExposureMode>() noexcept {
+    inline const Description& description_of<::wmoge::render::DepthOfField>() noexcept {
         return generated::render::post_process::descriptions[3];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::Exposure>() noexcept {
+    inline const Description& description_of<::wmoge::render::ExposureMode>() noexcept {
         return generated::render::post_process::descriptions[4];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::Exposure>() noexcept {
         return generated::render::post_process::descriptions[5];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
+    inline const Description& description_of<::wmoge::render::MotionBlur>() noexcept {
         return generated::render::post_process::descriptions[6];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
         return generated::render::post_process::descriptions[7];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
         return generated::render::post_process::descriptions[8];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
+        return generated::render::post_process::descriptions[9];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
+        return generated::render::post_process::descriptions[10];
     }
 
 } // namespace wmoge::schema_tools

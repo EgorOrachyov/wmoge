@@ -216,6 +216,52 @@ namespace wmoge::material_tools::test {
             }
         }
 
+        TEST_F(MaterialCookTest, CompilesEveryNodeOfScreenEffects) {
+            write("assets/game.wgroots", "assets:\n  - { name: effect, path: effect.wgscreenfx }\n");
+            constexpr const char* NODES[] = {
+                "{ name: n0, type: parameter, slot: color }",
+                "{ name: n1, type: texture, slot: dirt }",
+                "{ name: n2, type: normal_map, slot: bumps }",
+                "{ name: n3, type: image }",
+                "{ name: n4, type: depth }",
+                "{ name: n5, type: normal }",
+                "{ name: n6, type: position }",
+                "{ name: n7, type: uv }",
+                "{ name: n8, type: aspect }",
+                "{ name: n9, type: time }",
+                "{ name: n10, type: blur_disk_8, inputs: [{ name: radius, value: [0.01] }] }",
+                "{ name: n11, type: blur_disk_16, inputs: [{ name: radius, source: n4 }] }",
+                "{ name: n12, type: blur_disk_32, inputs: [{ name: radius, value: [0.01] }] }",
+                "{ name: n13, type: blur_line_8, inputs: [{ name: offset, value: [0.01, 0] }] }",
+                "{ name: n14, type: blur_line_16, inputs: [{ name: offset, source: n7 }] }",
+                "{ name: n15, type: blur_line_32, inputs: [{ name: offset, value: [0, 0.01] }] }",
+            };
+            std::string nodes = "      - { name: s0, type: constant, inputs: [{ name: value, value: [0, 0, 0] }] }\n";
+            for (usize i = 0; i < std::size(NODES); ++i) {
+                const std::string n = std::to_string(i);
+                nodes += "      - " + std::string(NODES[i]) + "\n      - { name: s" + std::to_string(i + 1)
+                         + ", type: add, inputs: [{ name: a, source: s" + n + " }, { name: b, source: n" + n
+                         + ".x }] }\n";
+            }
+
+            write(
+                "assets/effect.wgscreenfx",
+                make_header("ScreenEffect", 4)
+                    + "  point: BeforeToneMapping\n  parameters:\n    - { name: color, value: [1, 1, 1] }\n"
+                      "  textures:\n    - { name: dirt }\n    - { name: bumps, use: Normal }\n"
+                      "  graph:\n    nodes:\n"
+                    + nodes + "    outputs:\n      - { name: color, source: s" + std::to_string(std::size(NODES))
+                    + " }\n"
+            );
+            const std::string problems = cook();
+            if (is_missing_compiler(problems)) {
+                GTEST_SKIP() << "No DXC from the Vulkan SDK";
+            }
+
+            ASSERT_EQ(problems, "");
+            expect_contains(m_output, "1 assets cooked");
+        }
+
         TEST_F(MaterialCookTest, NamesFileAndNodeOfProblems) {
             write_material("Opaque", "color");
             const std::string problems = cook();

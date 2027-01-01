@@ -241,6 +241,7 @@ namespace wmoge::render {
         m_sun.reset();
         m_environment.reset();
         m_view.reset();
+        m_screen_effects = {};
 #if WG_ENABLE_NON_RETAIL
         m_debug_lines  = {};
         m_debug_shapes = {};
@@ -249,16 +250,14 @@ namespace wmoge::render {
         m_is_applied = false;
     }
 
-#if WG_ENABLE_NON_RETAIL
     template<typename T>
-    Span<const T> FramePacket::copy(Span<const T> items) noexcept {
+    Span<T> FramePacket::copy(Span<const T> items) noexcept {
         if (items.empty()) {
             return {};
         }
 
         void* const memory = m_memory.try_allocate(items.size_bytes(), alignof(T));
         if (memory == nullptr) {
-            WG_LOG_ERROR(LOG_RENDER, "No space for debug shapes. Raise render.packet_memory_mb");
             return {};
         }
 
@@ -267,6 +266,25 @@ namespace wmoge::render {
         return {copies, items.size()};
     }
 
+    Status FramePacket::set_screen_effects(Span<const ActiveScreenEffect> effects) noexcept {
+        const Span<ActiveScreenEffect> copies      = copy(effects);
+        bool                           is_complete = copies.size() == effects.size();
+        for (ActiveScreenEffect& effect : copies) {
+            const usize count = effect.parameters.size();
+            effect.parameters = copy(effect.parameters);
+            is_complete       = is_complete && effect.parameters.size() == count;
+        }
+
+        m_screen_effects = copies;
+        if (!is_complete) {
+            WG_LOG_ERROR(LOG_RENDER, "No space for screen effects. Raise render.packet_memory_mb");
+            return StatusCode::OutOfCapacity;
+        }
+
+        return StatusCode::Ok;
+    }
+
+#if WG_ENABLE_NON_RETAIL
     void FramePacket::set_debug_shapes(
         Span<const debug_draw::DebugLine>  lines,
         Span<const debug_draw::DebugShape> shapes,
@@ -275,6 +293,10 @@ namespace wmoge::render {
         m_debug_lines  = copy(lines);
         m_debug_shapes = copy(shapes);
         m_debug_texts  = copy(texts);
+        if (m_debug_lines.size() != lines.size() || m_debug_shapes.size() != shapes.size()
+            || m_debug_texts.size() != texts.size()) {
+            WG_LOG_ERROR(LOG_RENDER, "No space for debug shapes. Raise render.packet_memory_mb");
+        }
     }
 #endif
 

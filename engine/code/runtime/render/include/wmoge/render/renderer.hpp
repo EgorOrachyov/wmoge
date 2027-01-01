@@ -28,13 +28,15 @@ namespace wmoge::render {
 
     /** @brief Everything that changes between two images of a renderer. */
     struct RenderContext {
-        rdg::RenderGraph&          graph;
-        RenderScene&               scene; ///< Its packet was applied in this frame.
-        rdg::TextureRef            target;
-        Camera                     camera;
-        FrameTime                  time;
-        const PostProcessSettings& post_process;
-        bool                       camera_cut = false; ///< Drop the history.
+        rdg::RenderGraph&              graph;
+        RenderScene&                   scene; ///< Its packet was applied in this frame.
+        rdg::TextureRef                target;
+        Camera                         camera;
+        FrameTime                      time;
+        const PostProcessSettings&     post_process;
+        ColorTableBlend                color_table_blend{};
+        Span<const ActiveScreenEffect> screen_effects{};
+        bool                           camera_cut = false; ///< Drop the history.
     };
 
     /** @brief Draws scenes from one primary view. Shadow maps and other views stay inside. */

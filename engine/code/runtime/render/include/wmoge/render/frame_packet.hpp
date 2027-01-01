@@ -254,6 +254,7 @@ namespace wmoge::render {
         Camera              camera;
         FrameTime           time;
         PostProcessSettings post_process;
+        ColorTableBlend     color_table_blend;
         bool                camera_cut = false; ///< The camera jumped, so earlier images do not match.
     };
 
@@ -288,6 +289,10 @@ namespace wmoge::render {
         void set_view(const SceneView& view) noexcept { m_view = view; }
         [[nodiscard]] const Optional<SceneView>& get_view() const noexcept { return m_view; }
 
+        /** @brief Copy the effects that change the image in this frame. */
+        WG_ENGINE_API Status set_screen_effects(Span<const ActiveScreenEffect> effects) noexcept;
+        [[nodiscard]] Span<const ActiveScreenEffect> get_screen_effects() const noexcept { return m_screen_effects; }
+
 #if WG_ENABLE_NON_RETAIL
         /** @brief Copy the shapes of this frame. Drop those without space and log the setting that is too small. */
         WG_ENGINE_API void set_debug_shapes(
@@ -310,18 +315,18 @@ namespace wmoge::render {
         void initialize(MemoryBlock storage, detail::SceneHandles& handles) noexcept;
         void clear() noexcept;
 
-#if WG_ENABLE_NON_RETAIL
+        /** @brief Return nothing if the memory is full. */
         template<typename T>
-        [[nodiscard]] Span<const T> copy(Span<const T> items) noexcept;
-#endif
+        [[nodiscard]] Span<T> copy(Span<const T> items) noexcept;
 
     private:
-        detail::PacketMemory       m_memory;
-        PacketWriter               m_writers[MAX_WRITERS];
-        Optional<DirectionalLight> m_sun;
-        Optional<Environment>      m_environment;
-        Optional<SceneView>        m_view;
-        bool                       m_is_applied = true; ///< An applied or empty packet can be filled again.
+        detail::PacketMemory           m_memory;
+        PacketWriter                   m_writers[MAX_WRITERS];
+        Optional<DirectionalLight>     m_sun;
+        Optional<Environment>          m_environment;
+        Optional<SceneView>            m_view;
+        Span<const ActiveScreenEffect> m_screen_effects;
+        bool                           m_is_applied = true; ///< An applied or empty packet can be filled again.
 #if WG_ENABLE_NON_RETAIL
         Span<const debug_draw::DebugLine>  m_debug_lines;
         Span<const debug_draw::DebugShape> m_debug_shapes;

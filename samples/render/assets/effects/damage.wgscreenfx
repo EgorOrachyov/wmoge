@@ -1,0 +1,48 @@
+type: wmoge.render.ScreenEffect
+id: 3c25b743-2f48-4aa8-a4e2-70bd8de92438
+version: 1
+data:
+  point: AfterToneMapping
+  parameters:
+    - { name: color, value: [0.45, 0.0, 0.0] }
+    - { name: beats_per_second, value: [1.2] }
+  graph:
+    nodes:
+      # Zero in the middle, one in the corners.
+      - { name: uv, type: uv }
+      - name: from_center
+        type: distance
+        inputs: [{ name: a, source: uv }, { name: b, value: [0.5, 0.5] }]
+      - name: border
+        type: smooth_step
+        inputs: [{ name: min, value: [0.2] }, { name: max, value: [0.75] }, { name: a, source: from_center }]
+      # The border moves with the heart.
+      - { name: time, type: time }
+      - { name: beats_per_second, type: parameter, slot: beats_per_second }
+      - name: turns
+        type: multiply
+        inputs: [{ name: a, source: time }, { name: b, source: beats_per_second }]
+      - name: angle
+        type: multiply
+        inputs: [{ name: a, source: turns }, { name: b, value: [6.2831853] }]
+      - name: wave
+        type: sine
+        inputs: [{ name: a, source: angle }]
+      - name: beat
+        type: smooth_step
+        inputs: [{ name: min, value: [-3] }, { name: max, value: [1] }, { name: a, source: wave }]
+      - name: amount
+        type: multiply
+        inputs: [{ name: a, source: border }, { name: b, source: beat }]
+      - name: radius
+        type: multiply
+        inputs: [{ name: a, source: amount }, { name: b, value: [0.02] }]
+      - name: blurred
+        type: blur_disk_16
+        inputs: [{ name: radius, source: radius }]
+      - { name: color, type: parameter, slot: color }
+      - name: result
+        type: lerp
+        inputs: [{ name: a, source: blurred }, { name: b, source: color }, { name: t, source: amount }]
+    outputs:
+      - { name: color, source: result }

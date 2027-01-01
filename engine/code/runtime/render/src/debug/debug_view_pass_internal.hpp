@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "../passes/depth_of_field_pass_internal.hpp"
 #include "../passes/draw_lists_internal.hpp"
 #include "../passes/exposure_pass_internal.hpp"
 #include "../passes/gbuffer_pass_internal.hpp"
@@ -27,6 +28,7 @@ namespace wmoge::render::detail {
             rdg::TextureRef       color;     ///< Finished image.
             const ExposureResult& exposure;
             const Exposure&       settings;
+            FocusValues           focus;
         };
 
         Status initialize(PipelineCache& pipelines) noexcept;
@@ -35,7 +37,7 @@ namespace wmoge::render::detail {
         [[nodiscard]] rdg::TextureRef add(const FrameBuild& frame, const Inputs& inputs) const noexcept;
 
     private:
-        void add_surface_view(const FrameBuild& frame, const GBuffer& gbuffer, rdg::TextureRef output) const noexcept;
+        void add_surface_view(const FrameBuild& frame, const Inputs& inputs, rdg::TextureRef output) const noexcept;
         void add_texture_view(const FrameBuild& frame, rdg::TextureRef output) const noexcept;
         void add_geometry_view(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef output) const noexcept;
         void add_history_view(const FrameBuild& frame, const Inputs& inputs, rdg::TextureRef output) const noexcept;

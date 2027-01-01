@@ -6,6 +6,8 @@ structs:
   Params:
     view: uint                 # DebugView
     depth_range: float         # Meters. White in the depth view
+    focus_strength: float      # Blur of the sky as a part of the image height
+    focus_depth: float         # Value of the depth texture in the focus
 
 constants: Params
 

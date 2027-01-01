@@ -62,12 +62,14 @@ namespace wmoge::schema {
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
-            // film_grain: bool
+            // motion_blur: bool
             {.kind = Kind::Value, .offset = 78, .size = 1, .alignment = 1},
+            // film_grain: bool
+            {.kind = Kind::Value, .offset = 79, .size = 1, .alignment = 1},
             // texture_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 79,
+                .offset    = 80,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
@@ -245,16 +247,23 @@ namespace wmoge::schema {
                 .values = values_RendererSettings_shadow_quality,
             },
             {
-                .name   = "film_grain",
+                .name   = "motion_blur",
                 .type   = "bool",
                 .offset = 78,
                 .user   = true,
                 .live   = true,
             },
             {
+                .name   = "film_grain",
+                .type   = "bool",
+                .offset = 79,
+                .user   = true,
+                .live   = true,
+            },
+            {
                 .name   = "texture_quality",
                 .type   = "u8",
-                .offset = 79,
+                .offset = 80,
                 .user   = true,
                 .values = values_RendererSettings_texture_quality,
             },
@@ -277,8 +286,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0x81fb7ce7353eba92,
-                .size      = 80,
+                .layout    = 0x4a8341acc5ea31ef,
+                .size      = 84,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,
                 .settings  = &settings_RendererSettings,

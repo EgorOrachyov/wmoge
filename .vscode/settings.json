@@ -18,6 +18,7 @@
         "*.wgmatinst": "yaml",
         "*.wgdecal": "yaml",
         "*.wgflare": "yaml",
+        "*.wgscreenfx": "yaml",
         "*.wgscene": "yaml",
         "*.wgprefab": "yaml"
     }

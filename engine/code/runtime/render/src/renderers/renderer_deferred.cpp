@@ -77,6 +77,8 @@ namespace wmoge::render {
         WG_TRY(m_occlusion.initialize(pipelines));
         WG_TRY(m_lighting.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
+        WG_TRY(m_depth_of_field.initialize(pipelines));
+        WG_TRY(m_motion_blur.initialize(pipelines));
         WG_TRY(m_exposure.initialize(pipelines));
         WG_TRY(m_bloom.initialize(pipelines));
         WG_TRY(m_flares.initialize());
@@ -111,8 +113,12 @@ namespace wmoge::render {
         }
 
         const PostProcessSettings* post_process = &context.post_process;
+        ColorTableBlend            table_blend  = context.color_table_blend;
 #if WG_ENABLE_NON_RETAIL
-        post_process = m_system.debug.overrides_image ? &m_system.debug.image : post_process;
+        if (m_system.debug.overrides_image) {
+            post_process = &m_system.debug.image;
+            table_blend  = {};
+        }
 #endif
 
         const rhi::Extent3D output_extent{.width = m_target.width, .height = m_target.height};
@@ -181,6 +187,22 @@ namespace wmoge::render {
             image = m_taa.add(frame, inputs, m_history);
         }
 
+        const rdg::TextureRef          smooth = image;
+        const DepthOfFieldPass::Result focus =
+            m_depth_of_field.add(frame, image, extent, gbuffer.depth, post_process->depth_of_field);
+        const MotionBlurPass::Result motion = m_motion_blur.add(
+            frame,
+            {
+                .image      = focus.image,
+                .extent     = extent,
+                .depth      = gbuffer.depth,
+                .motion     = gbuffer.motion,
+                .delta_time = is_cut ? 0.0f : context.time.delta,
+            },
+            post_process->motion_blur
+        );
+        image = motion.image;
+
         ExposureResult exposure;
         WG_TRY(m_exposure
                    .add(frame, image, extent, post_process->exposure, m_history, context.time.delta, is_cut, exposure));
@@ -188,11 +210,25 @@ namespace wmoge::render {
         const auto            flares = m_flares.add(
             frame,
             gbuffer,
-            {.light = image, .delta_time = context.time.delta, .is_cut = is_cut},
+            {.light = smooth, .delta_time = context.time.delta, .is_cut = is_cut},
             post_process->sparkles
         );
         WG_TRY(flares.status());
-        rdg::TextureRef color = m_tonemap.add(frame, image, bloom, flares.value(), exposure, *post_process);
+        m_screen_effects.select(m_system, context.screen_effects);
+        WG_TRY(m_screen_effects.add(
+            frame,
+            ScreenEffectPoint::BeforeToneMapping,
+            {.extent = extent, .depth = gbuffer.depth, .normal = gbuffer.normal},
+            image
+        ));
+        rdg::TextureRef color =
+            m_tonemap.add(frame, image, bloom, flares.value(), exposure, *post_process, table_blend);
+        WG_TRY(m_screen_effects.add(
+            frame,
+            ScreenEffectPoint::AfterToneMapping,
+            {.extent = output_extent, .depth = gbuffer.depth, .normal = gbuffer.normal},
+            color
+        ));
 #if WG_ENABLE_NON_RETAIL
         const DebugTexture textures[] = {
             {.name = "light", .texture = light},
@@ -205,7 +241,11 @@ namespace wmoge::render {
             {.name = "occluders", .texture = m_visibility.get_occluders(), .mip_count = DepthPyramidPass::MIP_COUNT},
             {.name = "ambient occlusion", .texture = occlusion},
             {.name = "reactive mask", .texture = reactive},
-            {.name = "antialiased light", .texture = image},
+            {.name = "antialiased light", .texture = smooth},
+            {.name = "near blur", .texture = focus.near_part},
+            {.name = "far blur", .texture = focus.far_part},
+            {.name = "motion around tiles", .texture = motion.tiles},
+            {.name = "blurred light", .texture = image},
             {.name = "bloom", .texture = bloom},
             {.name = "flares", .texture = flares.value()},
         };
@@ -218,6 +258,7 @@ namespace wmoge::render {
             .color     = color,
             .exposure  = exposure,
             .settings  = post_process->exposure,
+            .focus     = get_focus_values(view, post_process->depth_of_field),
         };
         color = m_debug_view.add(frame, inputs);
 #endif

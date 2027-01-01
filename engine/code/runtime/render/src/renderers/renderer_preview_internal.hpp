@@ -9,6 +9,7 @@
 #include "../debug/debug_draw_pass_internal.hpp"
 #include "../passes/draw_lists_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
+#include "../passes/screen_effect_pass_internal.hpp"
 
 #include <wmoge/render/render_system.hpp>
 #include <wmoge/render/renderer.hpp>
@@ -41,6 +42,7 @@ namespace wmoge::render {
         detail::DrawLists          m_draws;
         RenderTarget               m_target;
         detail::ExposurePass       m_exposure;
+        detail::ScreenEffectPass   m_screen_effects;
         detail::TonemapPass        m_tonemap;
         detail::CopyPass           m_copy;
 #if WG_ENABLE_NON_RETAIL

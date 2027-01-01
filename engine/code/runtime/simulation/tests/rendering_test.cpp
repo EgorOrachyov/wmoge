@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/asset/asset_system.hpp>
+#include <wmoge/asset/asset_types.hpp>
 #include <wmoge/asset/loader_registry.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/allocation_tracker.hpp>
@@ -187,6 +188,7 @@ namespace wmoge::simulation {
                     {.name = "collect_fake_lights"},
                     {.name = "collect_removed_flares"},
                     {.name = "collect_flares"},
+                    {.name = "blend_post_process"},
                     {.name = "collect_camera"},
                     {.name = "collect_debug_draw"},
                 };
@@ -559,6 +561,27 @@ namespace wmoge::simulation {
             run_frame();
             EXPECT_FALSE(get_view());
             EXPECT_EQ(count_messages("no active camera"), 2u);
+        }
+
+        TEST_F(RenderingTest, ActiveScreenEffectsAreSent) {
+            m_world->get_data<ActiveCamera>().entity = add_camera();
+            const auto handle  = asset::to_handle<render::ScreenEffect>({.bits = (u64{1} << 32) | 3});
+            auto&      effects = m_world->get_data<ScreenEffects>().effects;
+            effects.push_back({.effect = handle, .strength = 0.0f, .priority = 0, .parameters = {}});
+            effects.push_back({.effect = handle, .strength = 0.5f, .priority = 2, .parameters = {}});
+            effects[1].parameters.push_back({.name = "amount"_sid, .value = {1.0f, 2.0f, 3.0f, 4.0f}});
+            run_frame();
+            const auto sent = m_scene->get_write_packet().get_screen_effects();
+            ASSERT_EQ(sent.size(), 1u) << "Without strength, an effect does nothing";
+            EXPECT_EQ(sent[0].effect, handle);
+            EXPECT_EQ(sent[0].strength, 0.5f);
+            EXPECT_EQ(sent[0].priority, 2);
+            ASSERT_EQ(sent[0].parameters.size(), 1u);
+            EXPECT_EQ(sent[0].parameters[0].name, "amount"_sid);
+            EXPECT_EQ(sent[0].parameters[0].value, Vec4(1.0f, 2.0f, 3.0f, 4.0f));
+            effects.clear();
+            run_frame();
+            EXPECT_TRUE(m_scene->get_write_packet().get_screen_effects().empty());
         }
 
         TEST_F(RenderingTest, PausedWorldsAreStillDrawn) {

@@ -11,6 +11,7 @@
 #include "assets/material_loader_internal.hpp"
 #include "assets/materials_internal.hpp"
 #include "assets/mesh_loader_internal.hpp"
+#include "assets/screen_effects_internal.hpp"
 #include "assets/streaming_internal.hpp"
 #include "assets/texture_loader_internal.hpp"
 #include "assets/textures_internal.hpp"
@@ -81,6 +82,7 @@ namespace wmoge::render::detail {
         Textures                textures;
         Materials               materials;
         EffectAssets            effects;
+        ScreenEffects           screen_effects;
         EnginePipelines         pipelines;
         MeshLoader              mesh_loader;
         TextureLoader           texture_loader;
@@ -88,6 +90,7 @@ namespace wmoge::render::detail {
         MaterialInstanceLoader  instance_loader;
         EffectLoader<Decal>     decal_loader;
         EffectLoader<LensFlare> lens_flare_loader;
+        ScreenEffectLoader      screen_effect_loader;
         Streaming               streaming;
 #if WG_ENABLE_NON_RETAIL
         DebugUiPass debug_ui_pass;

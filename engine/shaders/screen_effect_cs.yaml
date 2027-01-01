@@ -1,0 +1,28 @@
+# Changes the image with the code of a graph. Cooking replaces engine_screen_effect.hlsl.
+shader: screen_effect_cs
+include: [scene.yaml]
+
+structs:
+  ScreenEffectValues:
+    parameters: float[64]
+    textures: uint[16]            # Texture in the low 16 bits, sampler in the high 16 bits
+
+  Params:
+    size: uint2                   # Pixels
+    strength: float
+    has_normal: uint              # Only RendererDeferred knows the normal
+
+constants: Params
+
+bindings:
+  set2:
+    image: Texture2D<float4>
+    depth: Texture2D<float>
+    normal: Texture2D<float4>
+    values: StructuredBuffer<ScreenEffectValues>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  effect:
+    compute: screen_effect_cs

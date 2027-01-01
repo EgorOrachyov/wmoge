@@ -419,6 +419,23 @@ namespace wmoge::simulation {
             });
         }
 
+        void send_screen_effects(render::FramePacket& packet, const ScreenEffects& effects) noexcept {
+            FixedArray<render::ActiveScreenEffect, ScreenEffects::MAX_EFFECTS> active;
+            for (const ScreenEffects::Effect& effect : effects.effects) {
+                if (effect.effect && effect.strength > 0.0f) {
+                    active.push_back({
+                        .effect     = effect.effect,
+                        .parameters = effect.parameters,
+                        .strength   = effect.strength,
+                        .priority   = effect.priority,
+                    });
+                }
+            }
+
+            // The packet logs its failures.
+            static_cast<void>(packet.set_screen_effects(active));
+        }
+
         void collect_camera(
             ecs::Context& context,
             ecs::Query<
@@ -427,6 +444,8 @@ namespace wmoge::simulation {
                 ecs::ReadAny<DrawTransform>,
                 ecs::ReadWorld<WorldScene>,
                 ecs::ReadWorld<WorldLook>,
+                ecs::ReadWorld<CameraLook>,
+                ecs::ReadWorld<ScreenEffects>,
                 ecs::ReadWorld<world::WorldTime>,
                 ecs::WriteWorld<ActiveCamera>,
                 ecs::WriteWorld<CameraHistory>> query
@@ -437,8 +456,7 @@ namespace wmoge::simulation {
             }
 
             render::FramePacket& packet = scene->get_write_packet();
-            const auto&          look   = query.read_data<WorldLook>();
-            packet.set_environment(look.environment);
+            packet.set_environment(query.read_data<WorldLook>().environment);
 
             auto&             active    = query.write_data<ActiveCamera>();
             auto&             history   = query.write_data<CameraHistory>();
@@ -458,6 +476,7 @@ namespace wmoge::simulation {
 
             const auto* const       drawn     = query.find<DrawTransform>(active.entity);
             const wmoge::Transform& placement = drawn ? drawn->value : transform->value;
+            const auto&             look      = query.read_data<CameraLook>();
             packet.set_view({
                 .camera =
                     {
@@ -466,12 +485,14 @@ namespace wmoge::simulation {
                         .vertical_fov  = camera->vertical_fov,
                         .near_distance = camera->near_distance,
                     },
-                .time         = {.seconds = time, .delta = context.delta_time},
-                .post_process = look.post_process,
-                .camera_cut   = active.is_cut || history.entity != active.entity,
+                .time              = {.seconds = time, .delta = context.delta_time},
+                .post_process      = look.post_process,
+                .color_table_blend = look.color_table_blend,
+                .camera_cut        = active.is_cut || history.entity != active.entity,
             });
             active.is_cut = false;
             history       = {.entity = active.entity};
+            send_screen_effects(packet, query.read_data<ScreenEffects>());
         }
 
         void collect_debug_draw(
@@ -506,6 +527,7 @@ namespace wmoge::simulation {
         registry.add_world_data<ActiveCamera>();
         registry.add_world_data<CameraHistory>();
         registry.add_world_data<WorldLook>();
+        registry.add_world_data<ScreenEffects>();
         registry.add("collect_removed_meshes"_sid, &collect_removed_meshes, {.parallel = ecs::Parallel::Single});
         registry.add("collect_transforms"_sid, &collect_transforms<world::Transform, ecs::Without<DrawTransform>>);
         registry.add("collect_draw_transforms"_sid, &collect_transforms<DrawTransform>);

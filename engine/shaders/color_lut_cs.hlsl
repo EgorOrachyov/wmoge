@@ -30,9 +30,13 @@ float3 apply_agx(float3 color) {
 }
 
 // The texture contains the slices of a cube from left to right, blue grows with each slice and green downward.
-float3 apply_color_table(float3 color) {
+float3 apply_color_table(float3 color, uint table) {
+    if (table == 0) {
+        return color;
+    }
+
     uint2 size;
-    g_textures[constants.color_table].GetDimensions(size.x, size.y);
+    g_textures[table].GetDimensions(size.x, size.y);
     if (size.x != size.y * size.y) {
         return color; // Not loaded yet.
     }
@@ -43,21 +47,22 @@ float3 apply_color_table(float3 color) {
     const float2 uv    = (texel.rg + 0.5) / float2(size);
     const float  step  = 1.0 / count;
     const float3 low =
-        sample_texture_level(constants.color_table, constants.color_table_sampler, uv + float2(slice * step, 0.0), 0)
+        sample_texture_level(table, constants.color_table_sampler, uv + float2(slice * step, 0.0), 0)
             .rgb;
     const float3 high =
         sample_texture_level(
-            constants.color_table, constants.color_table_sampler, uv + float2((slice + 1.0) * step, 0.0), 0)
+            table, constants.color_table_sampler, uv + float2((slice + 1.0) * step, 0.0), 0)
             .rgb;
     return lerp(low, high, texel.b - slice);
 }
 
 [numthreads(4, 4, 4)]
 void color_lut_cs(uint3 texel : SV_DispatchThreadID) {
-    float3 color = apply_agx(get_lut_color(texel));
-    if (constants.color_table != 0) {
-        color = apply_color_table(color);
+    const float3 color = apply_agx(get_lut_color(texel));
+    float3       result = apply_color_table(color, constants.color_table);
+    if (constants.other_weight > 0.0) {
+        result = lerp(result, apply_color_table(color, constants.other_table), constants.other_weight);
     }
 
-    output[texel] = float4(color, 1.0);
+    output[texel] = float4(result, 1.0);
 }

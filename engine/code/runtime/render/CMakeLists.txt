@@ -24,6 +24,8 @@ wmoge_add_module(
         src/assets/mesh_loader.cpp
         src/assets/mesh_loader_internal.hpp
         src/assets/range_allocator_internal.hpp
+        src/assets/screen_effects.cpp
+        src/assets/screen_effects_internal.hpp
         src/assets/streaming.cpp
         src/assets/streaming_internal.hpp
         src/assets/texture_loader.cpp
@@ -49,6 +51,8 @@ wmoge_add_module(
         src/passes/bloom_pass_internal.hpp
         src/passes/decal_pass.cpp
         src/passes/decal_pass_internal.hpp
+        src/passes/depth_of_field_pass.cpp
+        src/passes/depth_of_field_pass_internal.hpp
         src/passes/depth_pyramid_pass.cpp
         src/passes/depth_pyramid_pass_internal.hpp
         src/passes/draw_lists.cpp
@@ -65,8 +69,12 @@ wmoge_add_module(
         src/passes/gbuffer_pass_internal.hpp
         src/passes/lighting_pass.cpp
         src/passes/lighting_pass_internal.hpp
+        src/passes/motion_blur_pass.cpp
+        src/passes/motion_blur_pass_internal.hpp
         src/passes/output_passes.cpp
         src/passes/output_passes_internal.hpp
+        src/passes/screen_effect_pass.cpp
+        src/passes/screen_effect_pass_internal.hpp
         src/passes/shadow_pass.cpp
         src/passes/shadow_pass_internal.hpp
         src/passes/shadow_views.cpp
@@ -109,7 +117,8 @@ wmoge_add_module(
     PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
     PRIVATE_DEPS jobs shader
     SCHEMAS schemas/effects.wgschema schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
-        schemas/renderer_settings.wgschema schemas/shader_graph.wgschema schemas/texture.wgschema
+        schemas/renderer_settings.wgschema schemas/screen_effect.wgschema schemas/shader_graph.wgschema
+        schemas/texture.wgschema
 )
 
 # Layouts of the engine shaders.

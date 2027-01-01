@@ -25,7 +25,7 @@ namespace wmoge::material_tools {
         std::filesystem::path dxc{};    ///< Library or folder of the compiler. Empty searches the Vulkan SDK.
     };
 
-    /** @brief Teaches the asset pipeline to cook materials, decals and lens flares. Must outlive the registries that use it. */
+    /** @brief Teaches the asset pipeline to cook materials, screen effects, decals and lens flares. Must outlive the registries that use it. */
     class MaterialTypes {
     public:
         explicit MaterialTypes(MaterialToolsDesc desc = {});
@@ -34,7 +34,7 @@ namespace wmoge::material_tools {
         MaterialTypes(const MaterialTypes&)            = delete;
         MaterialTypes& operator=(const MaterialTypes&) = delete;
 
-        /** @brief Register `.wgmaterial`, `.wgmatinst`, `.wgdecal` and `.wgflare`. Return false after reporting a conflict. */
+        /** @brief Register `.wgmaterial`, `.wgmatinst`, `.wgscreenfx`, `.wgdecal` and `.wgflare`. Return false after reporting a conflict. */
         [[nodiscard]] bool add_to(
             asset_tools::AssetTypeRegistry&   types,
             cooking::ProcessorRegistry&       processors,

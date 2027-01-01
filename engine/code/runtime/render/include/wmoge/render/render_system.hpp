@@ -24,6 +24,7 @@
 #include <wmoge/render/render_types.hpp>
 #include <wmoge/render/renderer.hpp>
 #include <wmoge/render/renderer_settings.generated.hpp>
+#include <wmoge/render/screen_effect.generated.hpp>
 #include <wmoge/render/texture_data.hpp>
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/uploader.hpp>
@@ -215,6 +216,14 @@ namespace wmoge::render {
         [[nodiscard]] WG_ENGINE_API Result<Handle<LensFlare>>
         create_lens_flare(Span<const FlareElement> elements) noexcept;
         WG_ENGINE_API void destroy_lens_flare(Handle<LensFlare> flare) noexcept;
+
+        /**
+         * @brief Create a screen effect from a cooked library.
+         * @param desc Must stay valid until the effect is destroyed.
+         */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<ScreenEffect>>
+        create_screen_effect(const ScreenEffectDesc& desc, Span<const byte> library) noexcept;
+        WG_ENGINE_API void destroy_screen_effect(Handle<ScreenEffect> effect) noexcept;
 
         [[nodiscard]] WG_ENGINE_API RenderSystemStats get_stats() const noexcept;
         [[nodiscard]] detail::RenderSystemState& get_state() const noexcept { return *m_state; }

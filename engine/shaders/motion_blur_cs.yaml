@@ -1,0 +1,30 @@
+# Blurs moving parts of the image like the shutter of a camera.
+shader: motion_blur_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    size: uint2                   # Of the output
+    image_size: uint2             # Of the image
+    open_part: float              # Open time of the shutter divided by the time since the last image
+    max_radius: float             # Pixels
+    tile_size: uint               # Pixels
+
+constants: Params
+
+bindings:
+  set2:
+    source: Texture2D<float4>     # Image or previous result
+    depth: Texture2D<float>
+    motion: Texture2D<float4>
+    tiles: Texture2D<float4>      # Largest motion around each tile
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  measure:
+    compute: measure_cs
+  spread:
+    compute: spread_cs
+  blur:
+    compute: blur_cs

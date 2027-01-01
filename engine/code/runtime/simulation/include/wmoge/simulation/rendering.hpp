@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/containers/fixed_array.hpp>
 #include <wmoge/core/string_view.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/ecs/entity.hpp>
@@ -37,7 +38,35 @@ namespace wmoge::simulation {
         static constexpr StringView NAME = "wmoge.simulation.WorldLook";
 
         render::Environment         environment;
+        render::PostProcessSettings post_process; ///< Volumes change it.
+    };
+
+    /**
+     * @brief World data with the image settings at the position of the active camera.
+     *
+     * `blend_post_process` calculates it in every frame. Systems between it and `collect_camera` can change the result.
+     */
+    struct CameraLook {
+        static constexpr StringView NAME = "wmoge.simulation.CameraLook";
+
         render::PostProcessSettings post_process;
+        render::ColorTableBlend     color_table_blend;
+    };
+
+    /** @brief World data with the active screen effects. Game code changes it, for example while the player is hurt. */
+    struct ScreenEffects {
+        static constexpr StringView NAME          = "wmoge.simulation.ScreenEffects";
+        static constexpr usize      MAX_EFFECTS   = 16;
+        static constexpr usize      MAX_OVERRIDES = 8;
+
+        struct Effect {
+            Handle<render::ScreenEffect>                   effect;
+            f32                                            strength = 0.0f; ///< Zero costs nothing.
+            i8                                             priority = 0;    ///< Higher ones run later.
+            FixedArray<render::EffectValue, MAX_OVERRIDES> parameters;
+        };
+
+        FixedArray<Effect, MAX_EFFECTS> effects;
     };
 
     /** @brief Object in the render scene, a companion of MeshRenderer. */

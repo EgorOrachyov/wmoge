@@ -58,12 +58,14 @@ namespace wmoge::render {
         ::wmoge::f32             render_scale      = 1.0f;
         ::wmoge::render::Quality ambient_occlusion = ::wmoge::render::Quality::High;
         ::wmoge::render::Quality shadow_quality    = ::wmoge::render::Quality::High;
+        bool                     motion_blur       = true;
         bool                     film_grain        = true;
         /// Each step below High halves the size of the textures.
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
+        ::wmoge::byte            _padding[3]{};
     };
 
-    static_assert(sizeof(RendererSettings) == 80);
+    static_assert(sizeof(RendererSettings) == 84);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -87,8 +89,9 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, render_scale) == 72);
     static_assert(offsetof(RendererSettings, ambient_occlusion) == 76);
     static_assert(offsetof(RendererSettings, shadow_quality) == 77);
-    static_assert(offsetof(RendererSettings, film_grain) == 78);
-    static_assert(offsetof(RendererSettings, texture_quality) == 79);
+    static_assert(offsetof(RendererSettings, motion_blur) == 78);
+    static_assert(offsetof(RendererSettings, film_grain) == 79);
+    static_assert(offsetof(RendererSettings, texture_quality) == 80);
 
 } // namespace wmoge::render
 
@@ -96,7 +99,7 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[23];
+        extern const Field fields_RendererSettings[24];
         extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings

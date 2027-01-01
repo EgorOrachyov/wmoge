@@ -158,6 +158,281 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 74, .size = 1, .alignment = 1},
         };
 
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::AmbientOcclusion) == 8);
+        static_assert(offsetof(::wmoge::render::AmbientOcclusion, strength) == 0);
+        static_assert(offsetof(::wmoge::render::AmbientOcclusion, radius) == 4);
+
+        constexpr Field fields_wmoge_render_AmbientOcclusion[] = {
+            // strength: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // radius: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::DepthOfField) == 16);
+        static_assert(offsetof(::wmoge::render::DepthOfField, focus_distance) == 0);
+        static_assert(offsetof(::wmoge::render::DepthOfField, f_stop) == 4);
+        static_assert(offsetof(::wmoge::render::DepthOfField, blade_count) == 8);
+        static_assert(offsetof(::wmoge::render::DepthOfField, enabled) == 12);
+
+        constexpr Field fields_wmoge_render_DepthOfField[] = {
+            // focus_distance: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // f_stop: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+            // blade_count: u32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // enabled: bool
+            {.kind = Kind::Value, .offset = 12, .size = 1, .alignment = 1},
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::MotionBlur) == 8);
+        static_assert(offsetof(::wmoge::render::MotionBlur, shutter_time) == 0);
+        static_assert(offsetof(::wmoge::render::MotionBlur, max_radius) == 4);
+
+        constexpr Field fields_wmoge_render_MotionBlur[] = {
+            // shutter_time: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // max_radius: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::Exposure) == 28);
+        static_assert(offsetof(::wmoge::render::Exposure, ev) == 0);
+        static_assert(offsetof(::wmoge::render::Exposure, min_ev) == 4);
+        static_assert(offsetof(::wmoge::render::Exposure, max_ev) == 8);
+        static_assert(offsetof(::wmoge::render::Exposure, compensation) == 12);
+        static_assert(offsetof(::wmoge::render::Exposure, speed_up) == 16);
+        static_assert(offsetof(::wmoge::render::Exposure, speed_down) == 20);
+        static_assert(offsetof(::wmoge::render::Exposure, mode) == 24);
+
+        constexpr Field fields_wmoge_render_Exposure[] = {
+            // ev: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // min_ev: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+            // max_ev: f32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // compensation: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // speed_up: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+            // speed_down: f32
+            {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
+            // mode: wmoge.render.ExposureMode
+            {
+                .kind      = Kind::Value,
+                .offset    = 24,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.ExposureMode"),
+            },
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::Bloom) == 20);
+        static_assert(offsetof(::wmoge::render::Bloom, strength) == 0);
+        static_assert(offsetof(::wmoge::render::Bloom, radius) == 4);
+        static_assert(offsetof(::wmoge::render::Bloom, dirt_texture) == 8);
+        static_assert(offsetof(::wmoge::render::Bloom, dirt_strength) == 16);
+
+        constexpr Field fields_wmoge_render_Bloom[] = {
+            // strength: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // radius: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+            // dirt_texture: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // dirt_strength: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::Sparkles) == 20);
+        static_assert(offsetof(::wmoge::render::Sparkles, shape) == 0);
+        static_assert(offsetof(::wmoge::render::Sparkles, strength) == 8);
+        static_assert(offsetof(::wmoge::render::Sparkles, size) == 12);
+        static_assert(offsetof(::wmoge::render::Sparkles, threshold) == 16);
+
+        constexpr Field fields_wmoge_render_Sparkles[] = {
+            // shape: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // strength: f32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // size: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // threshold: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::ToneMapping) == 20);
+        static_assert(offsetof(::wmoge::render::ToneMapping, contrast) == 0);
+        static_assert(offsetof(::wmoge::render::ToneMapping, saturation) == 4);
+        static_assert(offsetof(::wmoge::render::ToneMapping, color_table) == 8);
+        static_assert(offsetof(::wmoge::render::ToneMapping, curve) == 16);
+
+        constexpr Field fields_wmoge_render_ToneMapping[] = {
+            // contrast: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // saturation: f32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+            // color_table: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // curve: wmoge.render.ToneCurve
+            {
+                .kind      = Kind::Value,
+                .offset    = 16,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.ToneCurve"),
+            },
+        };
+
+        // Copy of a table of another module, which must match its type.
+        static_assert(sizeof(::wmoge::render::PostProcessSettings) == 136);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, ambient_occlusion) == 0);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, depth_of_field) == 8);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, motion_blur) == 24);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, exposure) == 32);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, bloom) == 60);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, sparkles) == 80);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, tone_mapping) == 100);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, chromatic_aberration) == 120);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, vignette) == 124);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, film_grain) == 128);
+        static_assert(offsetof(::wmoge::render::PostProcessSettings, anti_aliasing) == 132);
+
+        constexpr Field fields_wmoge_render_PostProcessSettings[] = {
+            // ambient_occlusion: wmoge.render.AmbientOcclusion
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.AmbientOcclusion"),
+                .children  = fields_wmoge_render_AmbientOcclusion,
+            },
+            // depth_of_field: wmoge.render.DepthOfField
+            {
+                .kind      = Kind::Record,
+                .offset    = 8,
+                .size      = 16,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.DepthOfField"),
+                .children  = fields_wmoge_render_DepthOfField,
+            },
+            // motion_blur: wmoge.render.MotionBlur
+            {
+                .kind      = Kind::Record,
+                .offset    = 24,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.MotionBlur"),
+                .children  = fields_wmoge_render_MotionBlur,
+            },
+            // exposure: wmoge.render.Exposure
+            {
+                .kind      = Kind::Record,
+                .offset    = 32,
+                .size      = 28,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Exposure"),
+                .children  = fields_wmoge_render_Exposure,
+            },
+            // bloom: wmoge.render.Bloom
+            {
+                .kind      = Kind::Record,
+                .offset    = 60,
+                .size      = 20,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Bloom"),
+                .children  = fields_wmoge_render_Bloom,
+            },
+            // sparkles: wmoge.render.Sparkles
+            {
+                .kind      = Kind::Record,
+                .offset    = 80,
+                .size      = 20,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Sparkles"),
+                .children  = fields_wmoge_render_Sparkles,
+            },
+            // tone_mapping: wmoge.render.ToneMapping
+            {
+                .kind      = Kind::Record,
+                .offset    = 100,
+                .size      = 20,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.ToneMapping"),
+                .children  = fields_wmoge_render_ToneMapping,
+            },
+            // chromatic_aberration: f32
+            {.kind = Kind::Value, .offset = 120, .size = 4, .alignment = 4},
+            // vignette: f32
+            {.kind = Kind::Value, .offset = 124, .size = 4, .alignment = 4},
+            // film_grain: f32
+            {.kind = Kind::Value, .offset = 128, .size = 4, .alignment = 4},
+            // anti_aliasing: wmoge.render.AntiAliasing
+            {
+                .kind      = Kind::Value,
+                .offset    = 132,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.AntiAliasing"),
+            },
+        };
+
+        extern constexpr Field fields_PostProcessVolume[] = {
+            // size: Vec3
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+            // priority: i32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // blend_distance: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+            // overrides: wmoge.simulation.PostProcessFlags
+            {
+                .kind      = Kind::Value,
+                .offset    = 20,
+                .size      = 4,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.simulation.PostProcessFlags"),
+            },
+            // settings: wmoge.render.PostProcessSettings
+            {
+                .kind      = Kind::Record,
+                .offset    = 24,
+                .size      = 136,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.PostProcessSettings"),
+                .children  = fields_wmoge_render_PostProcessSettings,
+            },
+            // is_global: bool
+            {.kind = Kind::Value, .offset = 160, .size = 1, .alignment = 1},
+        };
+
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.simulation.Camera"),
@@ -227,6 +502,19 @@ namespace wmoge::schema {
                 .alignment = 4,
                 .fields    = fields_MeshRenderer,
             },
+            {
+                .id        = StringId::from_string("wmoge.simulation.PostProcessFlags"),
+                .layout    = 0xedb1acbc2141542d,
+                .size      = 4,
+                .alignment = 4,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.PostProcessVolume"),
+                .layout    = 0x8bb48be985d48a1b,
+                .size      = 164,
+                .alignment = 4,
+                .fields    = fields_PostProcessVolume,
+            },
         };
 
     } // namespace generated::simulation::components
@@ -279,6 +567,16 @@ namespace wmoge::schema {
     template<>
     const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
         return generated::simulation::components::types[9];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::PostProcessFlags>() noexcept {
+        return generated::simulation::components::types[10];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept {
+        return generated::simulation::components::types[11];
     }
 
 } // namespace wmoge::schema

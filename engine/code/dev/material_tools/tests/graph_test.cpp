@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/material_tools/material_graph.hpp>
+#include <wmoge/material_tools/screen_effect_graph.hpp>
 
 #include <gtest/gtest.h>
 
@@ -15,6 +16,7 @@ namespace wmoge::material_tools::test {
     namespace {
 
         using render::MaterialSource;
+        using render::ScreenEffectSource;
         using render::ShaderGraphInputSource;
         using render::ShaderGraphNodeSource;
         using render::TextureUse;
@@ -237,6 +239,36 @@ namespace wmoge::material_tools::test {
             MaterialSource material = make_material();
             material.blend          = render::BlendMode::Cutout;
             expect_contains(generate(material).problems, "needs a cutout texture");
+        }
+
+        TEST(ScreenEffectGraphTest, LimitsSamples) {
+            ScreenEffectSource effect;
+            effect.graph.outputs.push_back({.name = "color", .source = "blur3", .value = {}});
+            const auto add_blur = [&](const std::string& name, const std::string& source) {
+                effect.graph.nodes.push_back({
+                    .name   = name,
+                    .type   = "blur_disk_32",
+                    .slot   = "",
+                    .inputs = {
+                        {.name = "uv", .source = source, .value = {}},
+                        {.name = "radius", .source = "", .value = {0.5f}}
+                    },
+                });
+            };
+            effect.graph.nodes.push_back({.name = "uv", .type = "uv", .slot = "", .inputs = {}});
+            for (u32 i = 0; i < 4; ++i) {
+                add_blur("blur" + std::to_string(i), i == 0 ? "uv" : "blur" + std::to_string(i - 1) + ".xy");
+            }
+
+            std::string                      code;
+            serialization_tools::Diagnostics diagnostics;
+            ASSERT_TRUE(generate_screen_effect(effect, diagnostics, code)) << diagnostics.to_string();
+            EXPECT_NE(code.find(", (0.5), 32)"), std::string::npos) << code;
+            EXPECT_NE(code.find("float3 evaluate_screen_effect(ScreenInput input) {"), std::string::npos);
+            add_blur("blur4", "blur3.xy");
+            effect.graph.outputs[0].source = "blur4";
+            EXPECT_FALSE(generate_screen_effect(effect, diagnostics, code));
+            EXPECT_NE(diagnostics.to_string().find("128"), std::string::npos) << diagnostics.to_string();
         }
 
         TEST(MaterialInstanceTest, ChecksOverrides) {

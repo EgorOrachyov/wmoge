@@ -9,6 +9,7 @@
 #include <wmoge/engine/shaders/material_transparent_vs_ps.generated.hpp>
 #include <wmoge/material_tools/material_graph.hpp>
 #include <wmoge/material_tools/material_types.hpp>
+#include <wmoge/material_tools/screen_effect_graph.hpp>
 #include <wmoge/render/effects_source.generated.hpp>
 #include <wmoge/shader_tools/template_compiler.hpp>
 
@@ -23,10 +24,12 @@ namespace wmoge::material_tools {
         using render::MaterialInstanceSource;
         using render::MaterialPass;
         using render::MaterialSource;
+        using render::ScreenEffectSource;
         using shader_tools::TemplatePass;
 
-        /** @brief File of the engine that holds the code of a graph. */
-        constexpr const char* REPLACED_FILE = "engine_material.hlsl";
+        // Files of the engine that hold the code of a graph.
+        constexpr const char* MATERIAL_FILE = "engine_material.hlsl";
+        constexpr const char* EFFECT_FILE   = "engine_screen_effect.hlsl";
 
         /** @brief Compiler with the engine shaders, which is opened by the first user. */
         class EngineShaders {
@@ -39,6 +42,39 @@ namespace wmoge::material_tools {
                 std::call_once(m_once, [&] { open(); });
                 out_error = m_error;
                 return m_compiler;
+            }
+
+            /** @brief Return the version of a processor that uses the shaders. They are an input of every asset. */
+            [[nodiscard]] u32 get_version(u64 salt) const {
+                std::string error;
+                const u64   hash = get(error).get_hash() + salt;
+                return static_cast<u32>(hash ^ (hash >> 32));
+            }
+
+            /** @brief Compile generated code and add the library to an asset. Return false after reporting a problem. */
+            [[nodiscard]] bool cook(
+                const char*                      replaced_file,
+                const std::string&               code,
+                const std::vector<TemplatePass>& passes,
+                cooking::CookContext&            context
+            ) const {
+                std::string                           library;
+                std::string                           error;
+                const shader_tools::TemplateCompiler& compiler = get(error);
+                if (error.empty()) {
+                    error = compiler.compile(replaced_file, code, passes, library);
+                }
+
+                if (!error.empty()) {
+                    // A mistake in the generated code is one of the generator, so show what it wrote.
+                    const bool is_generated = error.find(replaced_file) != std::string::npos;
+                    context.report("cannot compile the shaders: " + error + (is_generated ? "\n" + code : ""));
+                    return false;
+                }
+
+                const auto bytes = std::as_bytes(Span<const char>(library));
+                context.add_part({bytes.begin(), bytes.end()});
+                return true;
             }
 
         private:
@@ -72,42 +108,21 @@ namespace wmoge::material_tools {
 
         class MaterialProcessor final : public cooking::AssetProcessor {
         public:
-            explicit MaterialProcessor(const MaterialToolsDesc& desc)
-                : m_passes(desc.passes),
-                  m_shaders(desc) {}
+            MaterialProcessor(render::MaterialPasses passes, const EngineShaders& shaders)
+                : m_passes(passes),
+                  m_shaders(shaders) {}
 
-            /** @brief The engine shaders are an input of every material. */
             [[nodiscard]] u32 get_version() const override {
                 constexpr u64 VERSION = 1;
-                std::string   error;
-                const u64     hash = m_shaders.get(error).get_hash() + (u64{m_passes.bits()} << 32) + VERSION;
-                return static_cast<u32>(hash ^ (hash >> 32));
+                return m_shaders.get_version((u64{m_passes.bits()} << 32) + VERSION);
             }
 
             [[nodiscard]] bool cook(const cooking::AssetView& asset, cooking::CookContext& context) const override {
                 const auto& material = *static_cast<const MaterialSource*>(asset.data.data());
                 std::string code;
-                if (!generate_material(material, context.get_diagnostics(), code)) {
-                    return false;
-                }
-
-                std::string                           library;
-                std::string                           error;
-                const shader_tools::TemplateCompiler& compiler = m_shaders.get(error);
-                if (error.empty()) {
-                    error = compiler.compile(REPLACED_FILE, code, get_passes(material), library);
-                }
-
-                if (!error.empty()) {
-                    // A mistake in the generated code is one of the generator, so show what it wrote.
-                    const bool is_generated = error.find(REPLACED_FILE) != std::string::npos;
-                    context.report("cannot compile the shaders: " + error + (is_generated ? "\n" + code : ""));
-                    return false;
-                }
-
-                const auto bytes = std::as_bytes(Span<const char>(library));
-                context.add_part({bytes.begin(), bytes.end()});
-                return context.set_description(asset.data);
+                return generate_material(material, context.get_diagnostics(), code)
+                       && m_shaders.cook(MATERIAL_FILE, code, get_passes(material), context)
+                       && context.set_description(asset.data);
             }
 
         private:
@@ -154,7 +169,29 @@ namespace wmoge::material_tools {
 
         private:
             render::MaterialPasses m_passes;
-            EngineShaders          m_shaders;
+            const EngineShaders&   m_shaders;
+        };
+
+        class ScreenEffectProcessor final : public cooking::AssetProcessor {
+        public:
+            explicit ScreenEffectProcessor(const EngineShaders& shaders)
+                : m_shaders(shaders) {}
+
+            [[nodiscard]] u32 get_version() const override {
+                constexpr u64 VERSION = 1;
+                return m_shaders.get_version(VERSION);
+            }
+
+            [[nodiscard]] bool cook(const cooking::AssetView& asset, cooking::CookContext& context) const override {
+                const auto& effect = *static_cast<const ScreenEffectSource*>(asset.data.data());
+                std::string code;
+                return generate_screen_effect(effect, context.get_diagnostics(), code)
+                       && m_shaders.cook(EFFECT_FILE, code, {{"screen_effect_cs", "effect"}}, context)
+                       && context.set_description(asset.data);
+            }
+
+        private:
+            const EngineShaders& m_shaders;
         };
 
         class MaterialInstanceProcessor final : public cooking::AssetProcessor {
@@ -209,9 +246,13 @@ namespace wmoge::material_tools {
 
     struct MaterialTypes::Impl {
         explicit Impl(const MaterialToolsDesc& desc)
-            : material(desc) {}
+            : shaders(desc),
+              material(desc.passes, shaders),
+              screen_effect(shaders) {}
 
+        EngineShaders             shaders;
         MaterialProcessor         material;
+        ScreenEffectProcessor     screen_effect;
         MaterialInstanceProcessor instance;
     };
 
@@ -229,7 +270,9 @@ namespace wmoge::material_tools {
                && types.add<MaterialInstanceSource>("wgmatinst", diagnostics)
                && types.add<render::DecalSource>("wgdecal", diagnostics)
                && types.add<render::LensFlareSource>("wgflare", diagnostics)
+               && types.add<ScreenEffectSource>("wgscreenfx", diagnostics)
                && processors.add(schema_tools::description_of<MaterialSource>(), m_impl->material, diagnostics)
+               && processors.add(schema_tools::description_of<ScreenEffectSource>(), m_impl->screen_effect, diagnostics)
                && processors.add(schema_tools::description_of<MaterialInstanceSource>(), m_impl->instance, diagnostics);
     }
 

@@ -29,6 +29,7 @@
 #include <wmoge/render/material_source.generated.hpp>
 #include <wmoge/render/render_services.hpp>
 #include <wmoge/render/render_system.hpp>
+#include <wmoge/render/screen_effect_source.generated.hpp>
 #include <wmoge/render/texture_source.generated.hpp>
 #include <wmoge/rhi/null_device.hpp>
 #include <wmoge/rhi/rhi_services.hpp>
@@ -334,6 +335,35 @@ namespace wmoge::render::test {
             asset::AssetGroup broken(*m_assets);
             EXPECT_FALSE(load(broken, {OTHER}));
             EXPECT_TRUE(has_message("more than 16 elements"));
+        }
+
+        TEST_F(AssetLoadingTest, LoadsScreenEffects) {
+            std::ifstream     file(WG_TEST_SHADERS, std::ios::binary);
+            const std::string library(std::istreambuf_iterator<char>(file), {});
+            if (library.empty()) {
+                GTEST_SKIP() << "No engine shaders";
+            }
+
+            const texture_tools::CompiledTexture texture = make_texture();
+            add(TEXTURE, TextureSource(texture.desc), texture.parts);
+            ScreenEffectSource effect;
+            effect.parameters = {{"amount", {0.5f}}};
+            effect.textures   = {{.name = "dirt", .texture = schema::AssetRefSource<Texture>(make_id(TEXTURE).uuid())}};
+            const auto  bytes = std::as_bytes(Span<const char>(library));
+            const Bytes part(bytes.begin(), bytes.end());
+            add(MATERIAL, effect, {part});
+            effect.parameters.assign(17, {"many", {1.0f, 2.0f, 3.0f, 4.0f}});
+            add(OTHER, effect, {part});
+            open();
+            asset::AssetGroup group(*m_assets);
+            ASSERT_TRUE(load(group, {MATERIAL}));
+            EXPECT_TRUE(m_assets->get_handle<ScreenEffect>(find(MATERIAL)));
+
+            // Its texture covers the whole image.
+            m_is_streaming = true;
+            ASSERT_TRUE(run_until([&] { return get_level(TEXTURE) > 0; }));
+            asset::AssetGroup broken(*m_assets);
+            EXPECT_FALSE(load(broken, {OTHER})) << "Too many numbers";
         }
 
         TEST_F(AssetLoadingTest, ChangesLevelsOfTextures) {

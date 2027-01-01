@@ -351,6 +351,16 @@ namespace wmoge::render::test {
             EXPECT_NEAR(swapped.b, neutral.r, 2);
             EXPECT_NEAR(swapped.g, neutral.g, 2);
             EXPECT_NEAR(swapped.r, neutral.b, 2);
+
+            // Two rooms with different tables.
+            m_post_process.tone_mapping = {};
+            m_color_table_blend         = {.table = table, .weight = 0.5f};
+            const Image::Pixel between  = render_several(1).get(CENTER, CENTER);
+            EXPECT_GT(between.r, neutral.b + 10);
+            EXPECT_LT(between.r, neutral.r - 10);
+            EXPECT_NEAR(between.r, between.b, 3);
+            m_color_table_blend.weight = 1.0f;
+            EXPECT_NEAR(render_several(1).get(CENTER, CENTER).b, neutral.r, 2);
         }
 
         TEST_F(ImageEffectsTest, LensEffectsChangeTheCorners) {
@@ -373,6 +383,87 @@ namespace wmoge::render::test {
             EXPECT_NEAR(get_average(plain), get_average(grain), 1.0) << "Grain must not change the brightness";
             m_live_settings.film_grain = false;
             EXPECT_EQ(get_largest_difference(plain, render_several(1)), 0) << "The player switched it off";
+        }
+
+        /** @brief Return the number of pixels between dark and bright in a row. */
+        [[nodiscard]] u32 get_edge_width(const Image& image, u32 first, u32 last) {
+            u32 count = 0;
+            for (u32 x = first; x < last; ++x) {
+                const i32 value = get_brightness(image.get(x, CENTER));
+                count += value > 60 && value < 560 ? 1 : 0;
+            }
+
+            return count;
+        }
+
+        TEST_F(ImageEffectsTest, FocusMovesBetweenNearAndFar) {
+            const auto white = create_color({2.0f, 2.0f, 2.0f}, ShadingModel::Unlit);
+            add(m_cube, white, math::to_affine({.translation = {-0.35f, 0.0f, 4.0f}, .scale = {0.3f, 0.3f, 0.01f}}));
+            add(m_cube, white, math::to_affine({.translation = {7.0f, 0.0f, -15.0f}, .scale = {6.0f, 6.0f, 0.1f}}));
+            const Image sharp                            = render_several(1);
+            m_post_process.depth_of_field.enabled        = true;
+            m_post_process.depth_of_field.f_stop         = 0.5f;
+            m_post_process.depth_of_field.focus_distance = 1.0f;
+            const Image near_focus                       = render_several(1);
+            m_post_process.depth_of_field.focus_distance = 20.0f;
+            const Image far_focus                        = render_several(1);
+            sharp.save("focus_off");
+            near_focus.save("focus_near");
+            far_focus.save("focus_far");
+            EXPECT_LE(get_edge_width(sharp, 0, SIZE), 1u);
+            EXPECT_LE(get_edge_width(near_focus, 0, CENTER), 2u) << "The near object is sharp";
+            EXPECT_GE(get_edge_width(near_focus, CENTER, SIZE), 3u) << "The far object is blurred";
+            EXPECT_GE(get_edge_width(far_focus, 0, CENTER), 3u) << "The blur reaches over the background";
+            EXPECT_LE(get_edge_width(far_focus, CENTER, SIZE), 2u);
+
+            // Every step on the way between them changes the image only a little.
+            Image previous = near_focus;
+            for (f32 distance = 1.0f; distance < 20.0f; distance *= 1.1f) {
+                m_post_process.depth_of_field.focus_distance = distance;
+                const Image next                             = render_several(1);
+                EXPECT_LT(get_difference(previous, next), 3.0) << distance;
+                previous = next;
+            }
+        }
+
+        TEST_F(ImageEffectsTest, MotionBlurDoesNotDependOnTheFrameRate) {
+            const auto           white  = create_color({2.0f, 2.0f, 2.0f}, ShadingModel::Unlit);
+            const InstanceHandle object = add(m_cube, white, {});
+            const auto           move   = [&](f32 delta) {
+                constexpr f32 SPEED = 48.0f; // Meters per second.
+                for (u32 i = 0; i < 3; ++i) {
+                    const f32 x = (static_cast<f32>(i) - 2.0f) * SPEED * delta;
+                    static_cast<void>(m_scene->get_write_packet().get_writer().set_transform(
+                        object,
+                        make_translation({x, 0.0f, 0.0f})
+                    ));
+                    m_time.delta = delta;
+                    if (i < 2) {
+                        static_cast<void>(render(m_renderer));
+                    }
+                }
+
+                return render(m_renderer);
+            };
+            const Image sharp                       = move(1.0f / 60.0f);
+            m_post_process.motion_blur.shutter_time = 1.0f / 120.0f;
+            m_post_process.motion_blur.max_radius   = 0.1f;
+            const Image fast                        = move(1.0f / 60.0f);
+            const Image slow                        = move(1.0f / 30.0f);
+            fast.save("motion_blur_60");
+            slow.save("motion_blur_30");
+            EXPECT_LE(get_edge_width(sharp, 0, SIZE), 2u);
+            EXPECT_GE(get_edge_width(fast, 0, CENTER), 4u);
+            EXPECT_GE(get_edge_width(fast, CENTER, SIZE), 4u);
+            EXPECT_LT(get_difference(fast, slow), 0.5);
+
+            m_live_settings.motion_blur = false;
+            EXPECT_EQ(get_largest_difference(move(1.0f / 60.0f), sharp), 0) << "The player switched it off";
+            m_live_settings.motion_blur = true;
+            m_is_cut                    = true;
+            EXPECT_EQ(get_largest_difference(render(m_renderer), sharp), 0) << "A cut is not a motion";
+            m_time.delta = 0.0f;
+            EXPECT_EQ(get_largest_difference(render_several(1), sharp), 0) << "Paused";
         }
 
     } // namespace

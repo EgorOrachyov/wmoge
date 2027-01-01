@@ -118,6 +118,20 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - The switch-off size, the speed of fading and the rays of the default star are constants. Please check their look with real scenes.
 - Measured on an RTX 3060 at 1024 × 1024 in Development: 1,000 overlapping decals 0.15 ms, 800 visible fake lights 0.65 ms, sparkles 0.13 ms, 40 flares 0.03 ms. The CPU needs 0.06 ms for the decals and 0.06 ms for the fake lights.
 
+### Lens and screen effects (#142)
+
+- **The examples `damage` and `distortion` are content of `samples/render`**, because the engine has no content folder yet. Please decide where assets of the engine should live.
+- **The lens imitates a 24 mm high sensor.** Focus distance and f-stop therefore behave as on a full-frame camera. Games often want more blur than is realistic, which needs f-stops below 1.
+- **The blur is limited to 2.5% of the image height** in both directions (tweakable). More looks grainy, because each pixel takes a fixed number of samples.
+- **Transparent objects have the blur and motion of the surface behind them.** They are not in the depth texture. Smoke in front of a far wall is blurred with the wall.
+- **Motion blur sees only the last frame.** Fast rotation becomes a straight line, which is usual.
+- **Effects after tone mapping work on finished sRGB colors**, like a color table. A mixture of two colors is therefore slightly darker than with light.
+- **Between three color tables, only the two strongest are mixed.** This happens only where the borders of several volumes meet.
+- **At most 32 volumes can contain the camera at once**, with one warning in the log.
+- **An effect has no access to the history** or to results of other passes. Effects with several passes remain out of scope.
+- The settings and the debug view `Focus` are in the menu, but not checked by eye.
+- Measured on an RTX 3060 at 1024 × 1024 in Development: depth of field 0.8 ms, motion blur 0.47 ms, a changing color table 0.013 ms, a screen effect 0.03 ms, or 0.1 ms with a blur of 16 samples. Without strength, a screen effect adds no pass. Steady frames allocate no memory.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

@@ -37,6 +37,7 @@ struct RendererSettings [settings("render")] {
     render_scale: f32 = 1.0 [range(0.5, 2), user, live];
     ambient_occlusion: Quality = High [user, live];
     shadow_quality: Quality = High [user, live];
+    motion_blur: bool = true [user, live];
     film_grain: bool = true [user, live];
     /// Each step below High halves the size of the textures.
     texture_quality: Quality = High [user];

@@ -238,13 +238,15 @@ namespace wmoge::render {
 
         const Status status = m_system.get_renderer(m_renderer)
                                   .render({
-                                      .graph        = m_graph,
-                                      .scene        = scene,
-                                      .target       = target,
-                                      .camera       = view->camera,
-                                      .time         = view->time,
-                                      .post_process = view->post_process,
-                                      .camera_cut   = view->camera_cut,
+                                      .graph             = m_graph,
+                                      .scene             = scene,
+                                      .target            = target,
+                                      .camera            = view->camera,
+                                      .time              = view->time,
+                                      .post_process      = view->post_process,
+                                      .color_table_blend = view->color_table_blend,
+                                      .screen_effects    = scene.get_read_packet().get_screen_effects(),
+                                      .camera_cut        = view->camera_cut,
                                   });
         if (!status) {
             WG_LOG_ERROR(LOG_RENDER, "Cannot draw the scene: {}", status);

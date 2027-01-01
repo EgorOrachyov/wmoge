@@ -5,3 +5,5 @@ assets:
   - { name: bricks_blue, path: pillar/bricks_blue.wgmatinst }
   - { name: bricks_glowing, path: pillar/bricks_glowing.wgmatinst }
   - { name: bricks_flat, path: pillar/bricks_flat.wgmatinst }
+  - { name: damage, path: effects/damage.wgscreenfx }
+  - { name: distortion, path: effects/distortion.wgscreenfx }

@@ -3,6 +3,7 @@ namespace wmoge.simulation;
 import <render/effects.wgschema>;
 import <render/material.wgschema>;
 import <render/mesh.wgschema>;
+import <render/post_process.wgschema>;
 import <render/texture.wgschema>;
 
 /// Destroys the entity after some time.
@@ -95,4 +96,31 @@ component Flare {
     intensity:  f32 = 1 [min(0)];
     /// Viewers farther from the axis see no flare. The default shines in all directions.
     cone_angle: f32 = 3.15 [unit("rad"), range(0.01, 3.2)];
+}
+
+/// Groups of image settings.
+flags PostProcessFlags : u32 {
+    AmbientOcclusion,
+    DepthOfField,
+    MotionBlur,
+    Exposure,
+    Bloom,
+    Sparkles,
+    ToneMapping,
+    /// Chromatic aberration, vignette and film grain.
+    Lens,
+}
+
+/// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
+component PostProcessVolume {
+    size:           Vec3 [unit("m")];
+    /// Applies everywhere, without a box.
+    is_global:      bool;
+    /// Higher ones cover others.
+    priority:       i32;
+    /// Distance from the border at which the volume has its full effect.
+    blend_distance: f32 = 1.0 [unit("m"), min(0)];
+    /// Everything else keeps the value of the volumes below.
+    overrides:      PostProcessFlags;
+    settings:       wmoge.render.PostProcessSettings;
 }

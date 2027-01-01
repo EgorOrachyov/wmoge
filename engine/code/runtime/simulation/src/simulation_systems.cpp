@@ -16,6 +16,7 @@ namespace wmoge::simulation {
         detail::register_lifetimes(registry);
         detail::register_transforms(registry);
         detail::register_rendering(registry);
+        detail::register_post_process(registry);
     }
 
 } // namespace wmoge::simulation

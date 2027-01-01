@@ -9,6 +9,7 @@
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/string_view.hpp>
 #include <wmoge/core/types.hpp>
+#include <wmoge/render/material_source.generated.hpp>
 #include <wmoge/render/shader_graph_source.generated.hpp>
 #include <wmoge/render/texture.generated.hpp>
 #include <wmoge/serialization_tools/diagnostics.hpp>
@@ -43,7 +44,8 @@ namespace wmoge::material_tools {
         StringView                  code;
         u32                         size = 0; ///< Channels of the result. Zero takes the size of the inputs.
         std::vector<GraphNodeInput> inputs{};
-        GraphSlotKind               slot = GraphSlotKind::None;
+        GraphSlotKind               slot         = GraphSlotKind::None;
+        u32                         sample_count = 0; ///< Reads of textures in addition to that of a slot.
     };
 
     /** @brief Value that a graph can set. Its code contains `$0` for the value. */
@@ -78,6 +80,12 @@ namespace wmoge::material_tools {
         std::vector<GraphParameter> parameters;
         std::vector<GraphTexture>   textures;
     };
+
+    /** @brief Return the parameters and texture slots of an asset. They borrow its names. */
+    [[nodiscard]] GraphSlots get_slots(
+        Span<const render::MaterialParameterSource>   parameters,
+        Span<const render::MaterialTextureSlotSource> textures
+    );
 
     /** @brief Generated code of a graph. */
     struct GraphCode {

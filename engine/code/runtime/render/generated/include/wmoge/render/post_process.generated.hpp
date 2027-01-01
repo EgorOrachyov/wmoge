@@ -56,6 +56,25 @@ namespace wmoge::render {
     static_assert(offsetof(Bloom, dirt_texture) == 8);
     static_assert(offsetof(Bloom, dirt_strength) == 16);
 
+    /// Blur of everything that is not in focus, calculated for a sensor with a height of 24 mm.
+    struct DepthOfField {
+        ::wmoge::f32 focus_distance = 5.0f;
+        /// Smaller numbers blur more.
+        ::wmoge::f32 f_stop = 2.8f;
+        /// Shape of bright points. Less than three make a circle.
+        ::wmoge::u32  blade_count = 6;
+        bool          enabled     = false;
+        ::wmoge::byte _padding[3]{};
+    };
+
+    static_assert(sizeof(DepthOfField) == 16);
+    static_assert(alignof(DepthOfField) == 4);
+    static_assert(std::is_trivially_copyable_v<DepthOfField>);
+    static_assert(offsetof(DepthOfField, focus_distance) == 0);
+    static_assert(offsetof(DepthOfField, f_stop) == 4);
+    static_assert(offsetof(DepthOfField, blade_count) == 8);
+    static_assert(offsetof(DepthOfField, enabled) == 12);
+
     enum class ExposureMode : ::wmoge::u8 {
         Fixed = 0,
         /// Follows the brightness of the image.
@@ -92,6 +111,20 @@ namespace wmoge::render {
     static_assert(offsetof(Exposure, speed_up) == 16);
     static_assert(offsetof(Exposure, speed_down) == 20);
     static_assert(offsetof(Exposure, mode) == 24);
+
+    /// Blur of moving objects. Independent of the frame rate.
+    struct MotionBlur {
+        /// Time in which the shutter is open. Zero switches it off.
+        ::wmoge::f32 shutter_time = 0.0f;
+        /// Longest blur to each side as a part of the image height.
+        ::wmoge::f32 max_radius = 0.03f;
+    };
+
+    static_assert(sizeof(MotionBlur) == 8);
+    static_assert(alignof(MotionBlur) == 4);
+    static_assert(std::is_trivially_copyable_v<MotionBlur>);
+    static_assert(offsetof(MotionBlur, shutter_time) == 0);
+    static_assert(offsetof(MotionBlur, max_radius) == 4);
 
     /// Stars around small bright parts of the image, such as lamps and candles.
     struct Sparkles {
@@ -142,6 +175,8 @@ namespace wmoge::render {
     /// Look of the image, given anew for every frame.
     struct PostProcessSettings {
         ::wmoge::render::AmbientOcclusion ambient_occlusion{};
+        ::wmoge::render::DepthOfField     depth_of_field{};
+        ::wmoge::render::MotionBlur       motion_blur{};
         ::wmoge::render::Exposure         exposure{};
         ::wmoge::render::Bloom            bloom{};
         ::wmoge::render::Sparkles         sparkles{};
@@ -155,18 +190,20 @@ namespace wmoge::render {
         ::wmoge::byte                 _padding[3]{};
     };
 
-    static_assert(sizeof(PostProcessSettings) == 112);
+    static_assert(sizeof(PostProcessSettings) == 136);
     static_assert(alignof(PostProcessSettings) == 4);
     static_assert(std::is_trivially_copyable_v<PostProcessSettings>);
     static_assert(offsetof(PostProcessSettings, ambient_occlusion) == 0);
-    static_assert(offsetof(PostProcessSettings, exposure) == 8);
-    static_assert(offsetof(PostProcessSettings, bloom) == 36);
-    static_assert(offsetof(PostProcessSettings, sparkles) == 56);
-    static_assert(offsetof(PostProcessSettings, tone_mapping) == 76);
-    static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 96);
-    static_assert(offsetof(PostProcessSettings, vignette) == 100);
-    static_assert(offsetof(PostProcessSettings, film_grain) == 104);
-    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 108);
+    static_assert(offsetof(PostProcessSettings, depth_of_field) == 8);
+    static_assert(offsetof(PostProcessSettings, motion_blur) == 24);
+    static_assert(offsetof(PostProcessSettings, exposure) == 32);
+    static_assert(offsetof(PostProcessSettings, bloom) == 60);
+    static_assert(offsetof(PostProcessSettings, sparkles) == 80);
+    static_assert(offsetof(PostProcessSettings, tone_mapping) == 100);
+    static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 120);
+    static_assert(offsetof(PostProcessSettings, vignette) == 124);
+    static_assert(offsetof(PostProcessSettings, film_grain) == 128);
+    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 132);
 
 } // namespace wmoge::render
 
@@ -176,11 +213,13 @@ namespace wmoge::schema {
 
         extern const Field fields_AmbientOcclusion[2];
         extern const Field fields_Bloom[4];
+        extern const Field fields_DepthOfField[4];
         extern const Field fields_Exposure[7];
+        extern const Field fields_MotionBlur[2];
         extern const Field fields_Sparkles[4];
         extern const Field fields_ToneMapping[4];
-        extern const Field fields_PostProcessSettings[9];
-        extern const Type  types[9];
+        extern const Field fields_PostProcessSettings[11];
+        extern const Type  types[11];
 
     } // namespace generated::render::post_process
 
@@ -194,10 +233,16 @@ namespace wmoge::schema {
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Bloom>() noexcept;
 
     template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::DepthOfField>() noexcept;
+
+    template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::ExposureMode>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Exposure>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MotionBlur>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Sparkles>() noexcept;

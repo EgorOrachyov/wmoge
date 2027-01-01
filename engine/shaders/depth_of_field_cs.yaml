@@ -1,0 +1,41 @@
+# Blurs what is out of focus. Near and far parts are blurred separately at half resolution.
+shader: depth_of_field_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    size: uint2                   # Of the output
+    image_size: uint2             # Of the sharp image
+    strength: float               # Blur of the sky as a part of the image height
+    focus_depth: float            # Value of the depth texture in the focus
+    max_radius: float             # Part of the image height
+    half_height: float            # Pixels of the half image
+    tile_size: uint               # Pixels of the half image
+    blade_count: uint             # Shape of bright points. Less than three make a circle
+    is_near: uint                 # Which part the pass blurs
+
+constants: Params
+
+bindings:
+  set2:
+    source: Texture2D<float4>     # Image or previous result
+    far_part: Texture2D<float4>
+    near_part: Texture2D<float4>
+    tiles: Texture2D<float4>      # Largest blur in front of the focus
+    depth: Texture2D<float>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  prepare:
+    compute: prepare_cs
+  measure:
+    compute: measure_cs
+  spread:
+    compute: spread_cs
+  blur:
+    compute: blur_cs
+  fill:
+    compute: fill_cs
+  combine:
+    compute: combine_cs

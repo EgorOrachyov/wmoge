@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [Materials](render-materials.md) · [Simulation](simulation.md#post-process-volumes) · [Shaders](shaders.md#graph-shaders)
 
-**Status** — Approved design. TAA, ambient occlusion, exposure, bloom, flares, tone mapping, chromatic aberration, vignette and grain are implemented. See [decisions](#decisions).
+**Status** — Approved design. Everything except reflections and FSR is implemented. See [decisions](#decisions).
 
 Common effects are **built-in parts of `RendererDeferred`**, controlled by one struct. Projects add their own as [screen effects](#screen-effects). Simulation blends the settings of [volumes in the scene](simulation.md#post-process-volumes), for example one per room.
 
@@ -103,8 +103,8 @@ Calculate GTAO at half resolution, filter it and enlarge it along depth edges. T
 
 | Effect | Method |
 | --- | --- |
-| Depth of field | The blur follows from focus distance, `f_stop` and field of view. Near and far parts are blurred separately at half resolution and then combined |
-| Motion blur | Find the strongest motion per tile and blur along it. The shutter time in seconds gives the same blur at 30 and 60 FPS. Players can switch it off |
+| Depth of field | The blur follows from focus distance, `f_stop` and field of view. Near and far parts are blurred separately at half resolution and then combined. Near blur reaches over sharp objects, while sharp objects never spread |
+| Motion blur | Find the strongest motion per tile and blur along it. The shutter time in seconds gives the same blur at 30 and 60 FPS. Players can switch it off. Nothing is blurred after a cut or while time stands still |
 | Exposure | A histogram on the GPU ignores the extremes and moves slowly to the target. The CPU never reads it. A short copy writes the value into the view of the next frame |
 | Bloom | Six smaller images down, then up again. **No threshold:** with physical units, bright things glow by themselves |
 
@@ -114,7 +114,7 @@ Set `min_ev` and `max_ev` in every dark place. Automatic exposure otherwise turn
 
 `color_lut_cs` combines tone curve, contrast, saturation and the color table into one 3D texture, only after a change. `tonemap_cs` applies it together with exposure, bloom, aberration, vignette and grain. Noise hides banding.
 
-**The color table is a 2D texture** with N slices of N × N texels from left to right, for example 256 × 16. It maps finished sRGB colors to others, so artists can make it with any image editor.
+**The color table is a 2D texture** with N slices of N × N texels from left to right, for example 256 × 16. It maps finished sRGB colors to others, so artists can make it with any image editor. `ColorTableBlend` mixes a second table while the camera moves between two [volumes](simulation.md#post-process-volumes). The 3D texture is calculated again in each of these frames.
 
 The curve is part of the texture, so several are possible without cost per pixel. The first version implements AgX. The curve of *Gran Turismo 7*, which is made for physical units, can follow. Compare both in a dark test room and check the license of its published code first.
 
@@ -167,12 +167,13 @@ enum ScreenEffectPoint : u8 { BeforeToneMapping, AfterToneMapping }
 asset ScreenEffect {
     point:      ScreenEffectPoint = AfterToneMapping;
     parameters: array<MaterialParameter>;
-    textures:   array<TextureSlot>;
+    textures:   array<MaterialTextureSlot>;
+    graph:      ShaderGraph [editor_only];
 }
 ```
 
 ```hlsl
-float4 evaluate_screen_effect(ScreenInput input);   // Generated from the graph
+float3 evaluate_screen_effect(ScreenInput input);   // Generated from the graph
 ```
 
 | The graph can | Allows |
@@ -180,20 +181,21 @@ float4 evaluate_screen_effect(ScreenInput input);   // Generated from the graph
 | Sample the image at any position | Distortion |
 | Read depth, and in `RendererDeferred` also the normal | Outlines, scan effects |
 | Read textures, time and parameters | Blood, dirt, noise |
-| Use `BlurDisk` and `BlurLine` with 8, 16 or 32 samples | Custom bokeh, radial blur |
+| Use `blur_disk_8`, `blur_line_8` and the same with 16 or 32 samples | Custom bokeh, radial blur |
 
 ```cpp
 struct ActiveScreenEffect {
     Handle<ScreenEffect>    effect;
     Span<const EffectValue> parameters;        // Overrides by name
-    f32                     strength;          // Zero skips the pass
+    f32                     strength;          // Mixed with the image. Zero skips the pass
     i8                      priority;
 };
 ```
 
 - Effects of the same point run in order of `priority`.
-- The number of samples is fixed, so a graph cannot hang the GPU.
-- The engine ships `damage` and `distortion` as examples. Chromatic aberration and bokeh are built in, because most games need them.
+- **The number of samples is fixed**, so a graph cannot hang the GPU. A graph can read at most 128 samples and have 64 numbers and 16 textures. At most 16 effects are active at once.
+- Simulation keeps the active effects in the [world data](simulation.md#collecting-for-rendering) `ScreenEffects`. Without simulation, `FramePacket::set_screen_effects` copies them.
+- `samples/render` contains `damage` and `distortion` as examples. Chromatic aberration and bokeh are built in, because most games need them.
 
 ## Decisions
 
