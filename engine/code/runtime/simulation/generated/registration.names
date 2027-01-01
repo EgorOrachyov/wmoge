@@ -1,0 +1,6 @@
+wmoge.simulation.DrawTransform
+wmoge.simulation.DrawTransform.is_continuous
+wmoge.simulation.DrawTransform.previous
+wmoge.simulation.DrawTransform.value
+wmoge.simulation.Lifetime
+wmoge.simulation.Lifetime.remaining

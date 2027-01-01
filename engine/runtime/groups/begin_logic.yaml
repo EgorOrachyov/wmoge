@@ -1,0 +1,3 @@
+group: wmoge.begin_logic
+systems:
+  - expire_lifetimes

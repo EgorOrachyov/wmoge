@@ -31,6 +31,7 @@ if(WG_BUILD_TESTS)
     target_link_libraries(wmoge_project_tests PRIVATE
         wmoge::engine wmoge::project wmoge::serialization_tools wmoge::reflection wmoge::schema_tools
         wmoge_compiler wmoge::deps::gtest_main)
+    add_dependencies(wmoge_project_tests wmoge_runtime_files)
     add_test(NAME wmoge_project_tests COMMAND wmoge_project_tests)
     if(_multi)
         set_tests_properties(wmoge_project_tests PROPERTIES DISABLED "$<CONFIG:Shipping>")

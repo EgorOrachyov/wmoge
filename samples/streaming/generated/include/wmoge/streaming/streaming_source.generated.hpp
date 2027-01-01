@@ -40,6 +40,9 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::streaming::DoorSource>() noexcept;
 
     template<>
+    inline const Description& description_of<::wmoge::streaming::Lamp>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::streaming::SpawnerSource>() noexcept;
 
     template<>
@@ -156,6 +159,13 @@ namespace wmoge::schema_tools {
                 .cooked        = &schema::type_of<::wmoge::streaming::Door>,
             },
             {
+                .name          = "wmoge.streaming.Lamp",
+                .kind          = "component",
+                .documentation = " Carried by the visitor.\n",
+                .object        = &object_ops<::wmoge::streaming::Lamp>,
+                .cooked        = &schema::type_of<::wmoge::streaming::Lamp>,
+            },
+            {
                 .name                = "wmoge.streaming.Spawner",
                 .kind                = "component",
                 .documentation       = " Drops objects as soon as its region is active.\n",
@@ -187,13 +197,18 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::streaming::SpawnerSource>() noexcept {
+    inline const Description& description_of<::wmoge::streaming::Lamp>() noexcept {
         return generated::streaming::streaming::descriptions[2];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::streaming::Walker>() noexcept {
+    inline const Description& description_of<::wmoge::streaming::SpawnerSource>() noexcept {
         return generated::streaming::streaming::descriptions[3];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::streaming::Walker>() noexcept {
+        return generated::streaming::streaming::descriptions[4];
     }
 
 } // namespace wmoge::schema_tools

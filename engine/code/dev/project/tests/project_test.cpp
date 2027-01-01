@@ -4,7 +4,11 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include <wmoge/core/log.hpp>
+#include <wmoge/core/memory/allocation_tracker.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
+#include <wmoge/ecs/registry.hpp>
+#include <wmoge/ecs/world_definition.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/project/input_loader.hpp>
@@ -12,6 +16,8 @@
 #include <wmoge/project/project_file.hpp>
 #include <wmoge/project/project_loader.hpp>
 #include <wmoge/project/runtime_loader.hpp>
+#include <wmoge/simulation/simulation_systems.hpp>
+#include <wmoge/world/world_systems.hpp>
 
 #include <gtest/gtest.h>
 
@@ -236,6 +242,50 @@ namespace wmoge::project {
 
             SystemAllocator m_allocator{0};
         };
+
+        class TextSink final : public LogSink {
+        public:
+            void write(const LogMessage& message) noexcept override { text.append(message.text); }
+
+            std::string text;
+        };
+
+        TEST(StandardRuntimeFiles, ListRegisteredSystems) {
+            const u64       sequence = memory::get_allocation_sequence();
+            SystemAllocator allocator(0);
+            TextSink        sink;
+            ASSERT_TRUE(log::initialize({allocator, sink}));
+            {
+                io::FileSystem files;
+                ASSERT_TRUE(files.initialize({}));
+                char       buffer[1'024];
+                const auto folder = platform::get_known_path(platform::KnownFolder::Executable, buffer);
+                ASSERT_TRUE(folder.is_ok());
+                ASSERT_TRUE(files.add_root({.name = "engine", .folder = folder.value()}));
+                ASSERT_TRUE(files.add_root({.name = "project", .folder = folder.value()}));
+
+                constexpr StringView NAMES[] = {"game", "headless", "edit", "preview"};
+                YamlRuntimeLoader    loader;
+                const auto           lists =
+                    loader.load(files, allocator, {.frame = "runtime/frame_headless.yaml", .worlds = NAMES});
+                ASSERT_TRUE(lists);
+                EXPECT_FALSE(lists.value().has_errors);
+                EXPECT_EQ(lists.value().worlds.size(), std::size(NAMES));
+                ecs::Registry systems(allocator);
+                world::register_types(systems);
+                simulation::register_types(systems);
+                for (const ecs::WorldDefinitionDesc& world : lists.value().worlds) {
+                    EXPECT_TRUE(ecs::create_definition(systems, world)) << world.name;
+                }
+
+                loader.release();
+                files.shutdown();
+            }
+
+            log::shutdown();
+            EXPECT_EQ(sink.text, "");
+            EXPECT_EQ(memory::report_leaks_since(sequence), 0u);
+        }
 
         constexpr StringView KINDS[] = {"game", "menu"};
 

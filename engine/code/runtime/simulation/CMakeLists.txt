@@ -1,0 +1,19 @@
+wmoge_add_module(
+    NAME simulation DOMAIN runtime LAYER 4
+    PUBLIC_HEADERS
+        include/wmoge/simulation/simulation_systems.hpp
+        include/wmoge/simulation/transforms.hpp
+    PRIVATE_SOURCES
+        src/lifetime.cpp
+        src/systems_internal.hpp
+        src/simulation_systems.cpp
+        src/transforms.cpp
+    PUBLIC_DEPS core ecs math schema world
+    SCHEMAS schemas/components.wgschema
+)
+
+if(WG_BUILD_TESTS)
+    add_executable(wmoge_simulation_tests tests/transforms_test.cpp)
+    target_link_libraries(wmoge_simulation_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
+    add_test(NAME wmoge_simulation_tests COMMAND wmoge_simulation_tests)
+endif()

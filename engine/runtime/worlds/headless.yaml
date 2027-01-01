@@ -1,0 +1,11 @@
+# Standard lists of a game without a window, such as a server or a test.
+world: headless
+logic:
+  - group: wmoge.begin_logic
+  - sync
+  - group: wmoge.transforms
+  - apply_region_requests
+tick:
+  - group: wmoge.begin_tick
+frame:
+  - group: wmoge.interpolation

@@ -134,6 +134,35 @@ namespace wmoge {
             );
         }
 
+        TEST(MathTransform, CombinesLikeMatrices) {
+            const Transform parent{
+                .translation = {1, 2, 3},
+                .rotation    = math::normalize(Quat(0.1f, 0.7f, -0.3f, 0.4f)),
+                .scale       = {2, 2, 2},
+            };
+            const Transform uneven{.translation = {1, 2, 3}, .rotation = parent.rotation, .scale = {2, 1, 3}};
+            const Transform moved{.translation = {4, 5, 6}, .scale = {1, -2, 3}};
+            const Transform turned{
+                .translation = {4, 5, 6},
+                .rotation    = math::from_axis_angle({0, 1, 0}, math::to_radians(90.0f)),
+                .scale       = {1, 2, 3},
+            };
+            const auto expect_match = [](const Transform& a, const Transform& b) {
+                const Affine3 expected = math::to_affine(a) * math::to_affine(b);
+                EXPECT_TRUE(math::is_near(math::to_affine(math::combine(a, b)), expected, 1e-4f));
+            };
+            expect_match(parent, moved);
+            expect_match(parent, turned);
+            expect_match(uneven, moved);
+            expect_match(uneven, turned);
+
+            // Shear is lost, but the position stays right.
+            const Transform sheared = math::combine(uneven, {.translation = {1, 1, 1}, .rotation = parent.rotation});
+            EXPECT_TRUE(
+                math::is_near(sheared.translation, math::transform_point(math::to_affine(uneven), {1, 1, 1}), 1e-4f)
+            );
+        }
+
         TEST(MathTransform, InterpolatesEndpoints) {
             const Transform a{.translation = {1, 0, 0}, .scale = {1, 1, 1}};
             const Transform b{

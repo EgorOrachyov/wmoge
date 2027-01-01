@@ -1,0 +1,4 @@
+# Comes before everything that moves objects in a tick.
+group: wmoge.begin_tick
+systems:
+  - store_transforms

@@ -32,6 +32,11 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Changing an engine shader or the DXC version cooks all materials again**, because both are part of the cache key. A change to any engine shader counts, even to an unrelated one.
 - **`material_tools` finds the engine shaders in the source folder of its build.** An installed SDK needs the folder from `MaterialToolsDesc::engine`, and the installation does not contain the declarations yet.
 
+### Simulation (#132)
+
+- **The systems for children run on one thread.** Each child searches its root, which reads the component that the system writes. 10,000 moving children take 0.5 ms for `Transform` and 0.5 ms for `DrawTransform` in Development. Running them in parallel would need a third component with the intermediate result.
+- **Children are compared instead of skipped.** Every child is calculated in every frame, but only written if it differs. Checking all parents for changes reads the same memory and saves little.
+
 ## Known problems
 
 - **Mirrored instances** (negative scale) show their back faces, because the winding flips. Draw groups would need to separate them, or cooking could forbid negative scale.

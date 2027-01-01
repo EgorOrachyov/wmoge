@@ -55,6 +55,12 @@ namespace wmoge::schema {
                 .fields    = fields_Door,
             },
             {
+                .id        = StringId::from_string("wmoge.streaming.Lamp"),
+                .layout    = 0x5c27ab4db4d1a881,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
                 .id        = StringId::from_string("wmoge.streaming.Spawner"),
                 .layout    = 0x871790aabcdafd27,
                 .size      = 12,
@@ -83,13 +89,18 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::streaming::Spawner>() noexcept {
+    const Type& type_of<::wmoge::streaming::Lamp>() noexcept {
         return generated::streaming::streaming::types[2];
     }
 
     template<>
-    const Type& type_of<::wmoge::streaming::Walker>() noexcept {
+    const Type& type_of<::wmoge::streaming::Spawner>() noexcept {
         return generated::streaming::streaming::types[3];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::streaming::Walker>() noexcept {
+        return generated::streaming::streaming::types[4];
     }
 
 } // namespace wmoge::schema

@@ -113,7 +113,7 @@ build/windows-msvc-x64-development/bin/wmoge_sample_options --project samples/op
 
 The second run starts with the stored volume. The sample keeps its data in the user folders of the OS under `WMOGE Options Sample`.
 
-The [streaming sample](../samples/streaming/main.cpp) cooks a small [scene](design/world.md) and walks through it without a window. The order of its systems is in [`runtime/worlds/streaming.yaml`](../samples/streaming/runtime/worlds/streaming.yaml). Regions load before their door opens and unload behind the visitor. It prints every change, the time to add and unload a large region, and memory leaks. `--entities` sets the size of that region.
+The [streaming sample](../samples/streaming/main.cpp) cooks a small [scene](design/world.md) and walks through it without a window. The order of its systems is in [`runtime/worlds/streaming.yaml`](../samples/streaming/runtime/worlds/streaming.yaml). Regions load before their door opens and unload behind the visitor, who carries a lamp as a child. It prints every change, the time to add and unload a large region, and memory leaks. `--entities` sets the size of that region.
 
 ```powershell
 build/windows-msvc-x64-development/bin/wmoge_sample_streaming --project samples/streaming --entities 20000

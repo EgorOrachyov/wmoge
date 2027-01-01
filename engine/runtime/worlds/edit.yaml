@@ -1,0 +1,6 @@
+# Scene in the editor. Nothing moves on its own, so objects are drawn at their exact position.
+world: edit
+frame:
+  - group: wmoge.transforms
+  - group: wmoge.begin_tick
+  - group: wmoge.interpolation

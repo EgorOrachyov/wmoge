@@ -1,0 +1,6 @@
+# Single object in the editor, without logic.
+world: preview
+frame:
+  - group: wmoge.transforms
+  - group: wmoge.begin_tick
+  - group: wmoge.interpolation

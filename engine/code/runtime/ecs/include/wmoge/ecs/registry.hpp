@@ -89,8 +89,8 @@ namespace wmoge::ecs {
         };
 
         struct CompanionRecord {
-            ComponentId component;
-            TypeKey     companion;
+            TypeKey component;
+            TypeKey companion;
         };
 
         template<typename... Words>
@@ -147,6 +147,12 @@ namespace wmoge::ecs {
                 },
                 {options.companions.begin(), options.companions.size()}
             );
+        }
+
+        /** @brief Let one component always accompany another, which may belong to a different module. */
+        template<Component T, Component Companion>
+        void add_companion() noexcept {
+            add_companion({TYPE_KEY<T>, TYPE_KEY<Companion>});
         }
 
         template<WorldData T>
@@ -230,6 +236,7 @@ namespace wmoge::ecs {
 
         WG_ENGINE_API void
         add_component(const detail::ComponentRecord& record, Span<const TypeKey> companions) noexcept;
+        WG_ENGINE_API void add_companion(const detail::CompanionRecord& record) noexcept;
         WG_ENGINE_API void add_world_data(const detail::WorldDataRecord& record) noexcept;
         WG_ENGINE_API void add_message(const detail::MessageRecord& record) noexcept;
         WG_ENGINE_API void add_system(const detail::SystemRecord& record) noexcept;

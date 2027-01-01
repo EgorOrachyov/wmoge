@@ -1,0 +1,16 @@
+namespace wmoge.simulation;
+
+/// Destroys the entity after some time.
+component Lifetime {
+    /// Seconds.
+    remaining: f32 [unit("s")];
+}
+
+/// Position for the camera, sound and rendering. It lies between the last two ticks.
+component DrawTransform {
+    /// Placement before the last tick.
+    previous: Transform;
+    value:    Transform;
+    /// Whether the previous placement is valid. New and teleported objects start without one.
+    is_continuous: bool;
+}

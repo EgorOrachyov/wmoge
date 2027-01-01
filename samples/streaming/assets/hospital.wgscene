@@ -8,6 +8,7 @@ data:
     - { name: warehouse, file: a993f237-3dcc-4db1-aebe-bd7f68a844fe }
   nodes:
     - { id: 1, name: visitor, components: { wmoge.streaming.Walker: { speed: 20 } } }
+    - { id: 4, parent: 1, name: lamp, transform: { translation: [1, 2, 0] }, components: { wmoge.streaming.Lamp: {} } }
     - id: 2
       name: storage_door
       transform: { translation: [50, 0, 0] }

@@ -225,6 +225,7 @@ void register_gameplay(ecs::Registry& registry) {
 
 - `Registry` is a [service](di.md). The engine and [plugins](plugin.md) fill it during initialization.
 - Names are the identity. Every registered type has a constant `NAME`. The [schema compiler](schema.md#components) writes the full schema name, and handwritten types state theirs. Duplicates are an error.
+- `add_companion` adds a companion to a component of another module, such as `DrawTransform` to `Parent`.
 - Component numbers are valid only while the program runs and are never saved.
 - Creating the first `WorldDefinition` freezes the registry. New components and systems need a restart.
 

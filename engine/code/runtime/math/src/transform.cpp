@@ -44,6 +44,22 @@ namespace wmoge::math {
         };
     }
 
+    Transform combine(const Transform& parent, const Transform& local) noexcept {
+        const Vec3& scale = parent.scale;
+        if ((scale.x != scale.y || scale.y != scale.z) && local.rotation != Quat{}) {
+            constexpr f32 ANY_SHEAR = 2.0f;
+            if (const auto result = try_decompose(to_affine(parent) * to_affine(local), ANY_SHEAR)) {
+                return *result;
+            }
+        }
+
+        return {
+            .translation = parent.translation + rotate(parent.rotation, scale * local.translation),
+            .rotation    = normalize(parent.rotation * local.rotation),
+            .scale       = scale * local.scale,
+        };
+    }
+
     Transform interpolate(const Transform& a, const Transform& b, f32 t) noexcept {
         return {
             .translation = lerp(a.translation, b.translation, t),

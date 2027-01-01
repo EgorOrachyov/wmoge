@@ -55,8 +55,18 @@ namespace wmoge::ecs {
         detail::make_room(m_component_ids, 1, WG_ALLOC_META("ecs component names"));
         m_component_ids.insert(key.id, component);
         for (const TypeKey& companion : companions) {
-            detail::push(m_companions, detail::CompanionRecord{component, companion}, WG_ALLOC_META("ecs companions"));
+            add_companion({key, companion});
         }
+    }
+
+    void Registry::add_companion(const detail::CompanionRecord& record) noexcept {
+        if (m_is_frozen) {
+            WG_LOG_ERROR(LOG_ECS, "A companion of '{}' came after the first world definition", record.component.name);
+            m_has_errors = true;
+            return;
+        }
+
+        detail::push(m_companions, record, WG_ALLOC_META("ecs companions"));
     }
 
     void Registry::add_world_data(const detail::WorldDataRecord& record) noexcept {
@@ -126,13 +136,18 @@ namespace wmoge::ecs {
 
         m_is_frozen = true;
         for (const detail::CompanionRecord& record : m_companions) {
-            ComponentInfo&    info      = m_components[record.component].info;
+            const ComponentId component = find_component(record.component.id);
             const ComponentId companion = find_component(record.companion.id);
-            if (companion == INVALID_COMPONENT) {
-                WG_LOG_ERROR(LOG_ECS, "Companion '{}' of '{}' is not registered", record.companion.name, info.key.name);
+            if (component == INVALID_COMPONENT || companion == INVALID_COMPONENT) {
+                WG_LOG_ERROR(
+                    LOG_ECS,
+                    "'{}' or its companion '{}' is not registered",
+                    record.component.name,
+                    record.companion.name
+                );
                 m_has_errors = true;
-            } else if (companion != record.component) {
-                info.companions.set(companion);
+            } else if (companion != component) {
+                m_components[component].info.companions.set(companion);
             }
         }
 

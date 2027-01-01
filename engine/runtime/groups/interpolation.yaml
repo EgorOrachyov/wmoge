@@ -1,0 +1,4 @@
+group: wmoge.interpolation
+systems:
+  - interpolate_transforms
+  - attach_draw_transforms

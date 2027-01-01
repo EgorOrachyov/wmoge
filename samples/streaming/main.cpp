@@ -36,6 +36,8 @@
 #include <wmoge/scene_tools/component_registry.hpp>
 #include <wmoge/scene_tools/scene_types.hpp>
 #include <wmoge/schema/schema_services.hpp>
+#include <wmoge/simulation/components.generated.hpp>
+#include <wmoge/simulation/simulation_systems.hpp>
 #include <wmoge/streaming/streaming_source.generated.hpp>
 #include <wmoge/world/region.hpp>
 #include <wmoge/world/scene_assets.hpp>
@@ -62,6 +64,8 @@ namespace {
     constexpr u32      MAX_FRAMES    = 60 * 60;
     constexpr f32      END_OF_WALK   = 150.0f;
     constexpr u32      MAX_ENTITIES  = 1u << 20;
+    constexpr f32      CRATE_SECONDS = 1.0f;
+    constexpr f32      MAX_DISTANCE  = 1.5f; ///< Of the lamp, which is drawn up to one tick late.
     constexpr StringId REGIONS[]     = {"lobby"_sid, "storage"_sid, "warehouse"_sid};
     constexpr u32      WAREHOUSE     = 2;
     constexpr char     STATE_NAMES[] = "Unloaded  Loading   Ready     ActivatingActive    Failed    ";
@@ -78,7 +82,7 @@ namespace {
         static constexpr StringView NAME = "wmoge.streaming.Shared";
 
         f32 visitor_position = 0.0f;
-        f32 camera_position  = 0.0f;
+        f32 camera_position  = 0.0f; ///< Where the lamp of the visitor is drawn.
     };
 
     void walk(
@@ -92,9 +96,13 @@ namespace {
     }
 
     /** @brief Stands for a camera, which moves once per frame instead of once per tick. */
-    void follow_visitor(ecs::Context&, ecs::Query<ecs::WriteWorld<Shared>> query) {
-        Shared& shared         = query.write_data<Shared>();
-        shared.camera_position = shared.visitor_position;
+    void follow_lamp(
+        ecs::Context&,
+        ecs::Query<ecs::Read<simulation::DrawTransform>, ecs::With<Lamp>, ecs::WriteWorld<Shared>> query
+    ) {
+        query.each([&](const simulation::DrawTransform& drawn) {
+            query.write_data<Shared>().camera_position = drawn.value.translation.x;
+        });
     }
 
     void open_doors(
@@ -126,6 +134,7 @@ namespace {
                 desc.transform.translation.z += static_cast<f32>(i);
                 const ecs::Entity crate = world::spawn(context, spawner.prefab.handle(), desc);
                 context.commands().add(crate, Crate{static_cast<f32>(i)});
+                context.commands().add(crate, simulation::Lifetime{CRATE_SECONDS});
             }
 
             context.commands().remove<Spawner>(entity);
@@ -138,8 +147,9 @@ namespace {
 
     [[nodiscard]] Status add_components(scene_tools::ComponentRegistry& components) {
         serialization_tools::Diagnostics diagnostics;
-        const bool is_ok = components.add<Walker>(diagnostics) && components.add<DoorSource>(diagnostics)
-                           && components.add<SpawnerSource>(diagnostics) && components.add<Crate>(diagnostics);
+        const bool is_ok = components.add<Walker>(diagnostics) && components.add<Lamp>(diagnostics)
+                           && components.add<DoorSource>(diagnostics) && components.add<SpawnerSource>(diagnostics)
+                           && components.add<Crate>(diagnostics);
         return is_ok ? StatusCode::Ok : StatusCode::InvalidArgument;
     }
 
@@ -194,7 +204,9 @@ namespace {
 
     /** @brief The order of these systems is in `runtime/worlds/streaming.yaml`. */
     void register_systems(ecs::Registry& registry) {
-        registry.add_component<Walker>();
+        simulation::register_types(registry);
+        registry.add_component<Walker>({.companions = {ecs::component<simulation::DrawTransform>()}});
+        registry.add_component<Lamp>();
         registry.add_component<Door>();
         registry.add_component<Spawner>();
         registry.add_component<Crate>();
@@ -202,7 +214,7 @@ namespace {
         registry.add("walk"_sid, &walk, {.parallel = ecs::Parallel::Single});
         registry.add("open_doors"_sid, &open_doors);
         registry.add("drop_crates"_sid, &drop_crates);
-        registry.add("follow_visitor"_sid, &follow_visitor);
+        registry.add("follow_lamp"_sid, &follow_lamp, {.parallel = ecs::Parallel::Single});
     }
 
     /** @brief Times of the main thread while the warehouse comes and goes. */
@@ -233,6 +245,12 @@ namespace {
             WG_TRY(runtime.execute_frame(FRAME_TIME));
             const f64 time     = platform::to_seconds(runtime.get_job_stats("update_worlds"_sid).run_time) * 1000.0;
             const f32 position = hospital.get_entities().get_data<Shared>().camera_position;
+            const f32 distance = hospital.get_entities().get_data<Shared>().visitor_position - position;
+            if (hospital.get_status() == world::WorldStatus::Ready && std::abs(distance) > MAX_DISTANCE) {
+                std::printf("The lamp is %.2f m away from the visitor\n", static_cast<f64>(distance));
+                return StatusCode::NotFound;
+            }
+
             for (usize i = 0; i < std::size(REGIONS); ++i) {
                 const RegionState state = hospital.get_region_state(REGIONS[i]);
                 if (i == WAREHOUSE

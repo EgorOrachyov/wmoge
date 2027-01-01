@@ -1,0 +1,6 @@
+# List it behind a `sync`, which applies what the systems before destroyed and spawned.
+group: wmoge.transforms
+systems:
+  - destroy_orphans
+  - sync
+  - update_transforms

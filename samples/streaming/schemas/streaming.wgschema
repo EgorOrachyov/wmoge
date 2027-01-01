@@ -25,3 +25,7 @@ component Spawner {
 component Crate {
     weight: f32 = 1.0;
 }
+
+/// Carried by the visitor.
+component Lamp {
+}

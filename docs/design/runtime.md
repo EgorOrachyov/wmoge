@@ -161,6 +161,7 @@ jobs:
 group: wmoge.transforms
 systems:
   - destroy_orphans
+  - sync
   - update_transforms
 ```
 
@@ -235,7 +236,7 @@ Both belong to the project, not to the player.
 | M07 | `logic` list in `ecs` and `WorldGraph`, files and groups, frame graph with the simulation branch, time, several worlds, update of the debug UI |
 | M08 | Rendering branch, two packets, delayed removal of assets |
 
-`runtime::register_debug_ui` adds the panels of settings, frame times, jobs, memory and worlds. The engine supplies `runtime/frame_headless.yaml`. It does not contain the jobs of [`save`](save.md), because not every program saves. `runtime/frame.yaml` follows with the rendering branch, and groups and kinds of worlds with [`simulation`](simulation.md).
+`runtime::register_debug_ui` adds the panels of settings, frame times, jobs, memory and worlds. The engine supplies `runtime/frame_headless.yaml`. It does not contain the jobs of [`save`](save.md), because not every program saves. `runtime/frame.yaml` follows with the rendering branch. Groups and kinds of worlds belong to [`simulation`](simulation.md).
 
 ## Decisions
 

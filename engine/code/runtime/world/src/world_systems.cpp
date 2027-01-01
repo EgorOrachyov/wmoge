@@ -11,6 +11,7 @@
 #include <wmoge/core/string_id.hpp>
 #include <wmoge/ecs/query.hpp>
 #include <wmoge/ecs/registry.hpp>
+#include <wmoge/world/entity_reference.hpp>
 #include <wmoge/world/region.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
 #include <wmoge/world/world_clock.hpp>
@@ -21,16 +22,12 @@ namespace wmoge::world {
 
         constexpr u32 MAX_DEPTH = 256; ///< Also ends the search if game code connects parents in a circle.
 
-        [[nodiscard]] ecs::Entity get_parent(const Parent& parent) noexcept {
-            return ecs::Entity::from_hash(parent.entity.handle().hash());
-        }
-
         /** @brief Look at all parents, so a whole tree disappears together. */
         void destroy_orphans(ecs::Context& context, ecs::Query<ecs::Read<Parent>, ecs::ReadAny<Parent>> query) {
             query.each([&](ecs::Entity entity, const Parent& parent) {
                 const Parent* link = &parent;
                 for (u32 depth = 0; link && depth < MAX_DEPTH; ++depth) {
-                    const ecs::Entity owner = get_parent(*link);
+                    const ecs::Entity owner = to_entity(link->entity);
                     if (owner && !context.contains(owner)) {
                         context.commands().destroy(entity);
                         return;

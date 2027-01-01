@@ -1,6 +1,7 @@
 wmoge_add_module(
     NAME world DOMAIN runtime LAYER 4
     PUBLIC_HEADERS
+        include/wmoge/world/entity_reference.hpp
         include/wmoge/world/object_id.hpp
         include/wmoge/world/region.hpp
         include/wmoge/world/scene_assets.hpp

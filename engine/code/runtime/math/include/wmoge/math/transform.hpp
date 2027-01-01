@@ -48,6 +48,12 @@ namespace wmoge::math {
      */
     [[nodiscard]] WG_ENGINE_API Optional<Transform> try_decompose(const Affine3& m, f32 max_shear) noexcept;
 
+    /**
+     * @brief Return the placement of a child in the space that contains its parent.
+     * Shear is removed. It results from parents that scale a rotated child unevenly.
+     */
+    [[nodiscard]] WG_ENGINE_API Transform combine(const Transform& parent, const Transform& local) noexcept;
+
     /** @brief Blend translation and scale linearly and rotation spherically. */
     [[nodiscard]] WG_ENGINE_API Transform interpolate(const Transform& a, const Transform& b, f32 t) noexcept;
 

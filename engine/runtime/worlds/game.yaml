@@ -1,0 +1,11 @@
+# Standard lists of a game. A project adds its own systems in a file with the same path.
+world: game
+logic:
+  - group: wmoge.begin_logic
+  - sync
+  - group: wmoge.transforms
+  - apply_region_requests
+tick:
+  - group: wmoge.begin_tick
+frame:
+  - group: wmoge.interpolation

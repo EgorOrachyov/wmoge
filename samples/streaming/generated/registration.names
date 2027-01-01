@@ -5,6 +5,7 @@ wmoge.streaming.Door.active_distance
 wmoge.streaming.Door.ready_distance
 wmoge.streaming.Door.region
 wmoge.streaming.Door.requested
+wmoge.streaming.Lamp
 wmoge.streaming.Spawner
 wmoge.streaming.Spawner.count
 wmoge.streaming.Spawner.prefab

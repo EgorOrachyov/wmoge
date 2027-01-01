@@ -52,6 +52,17 @@ namespace wmoge::streaming {
     static_assert(offsetof(Door, active_distance) == 12);
     static_assert(offsetof(Door, requested) == 16);
 
+    /// Carried by the visitor.
+    struct Lamp {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.streaming.Lamp";
+        ::wmoge::byte _padding[1]{};
+    };
+
+    static_assert(sizeof(Lamp) == 1);
+    static_assert(alignof(Lamp) == 1);
+    static_assert(std::is_trivially_copyable_v<Lamp>);
+
     /// Drops objects as soon as its region is active.
     struct Spawner {
         /// Full schema name, which identifies the component.
@@ -90,7 +101,7 @@ namespace wmoge::schema {
         extern const Field fields_Door[4];
         extern const Field fields_Spawner[2];
         extern const Field fields_Walker[1];
-        extern const Type  types[4];
+        extern const Type  types[5];
 
     } // namespace generated::streaming::streaming
 
@@ -99,6 +110,9 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::streaming::Door>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::streaming::Lamp>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::streaming::Spawner>() noexcept;

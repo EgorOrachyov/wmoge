@@ -1,12 +1,15 @@
 # System lists of the streaming sample.
 world: streaming
 logic:
+  - group: wmoge.begin_logic
   - open_doors
   - drop_crates
   - sync
-  - destroy_orphans
+  - group: wmoge.transforms
   - apply_region_requests
 tick:
+  - group: wmoge.begin_tick
   - walk
 frame:
-  - follow_visitor
+  - group: wmoge.interpolation
+  - follow_lamp

@@ -1,3 +1,16 @@
 # Standard files of the runtime. A project replaces them with files of the same path.
-wmoge_stage_runtime_files(engine runtime frame_headless.yaml)
-install(FILES frame_headless.yaml DESTINATION bin/$<CONFIG>/runtime)
+set(files
+    frame_headless.yaml
+    groups/begin_logic.yaml
+    groups/begin_tick.yaml
+    groups/interpolation.yaml
+    groups/transforms.yaml
+    worlds/edit.yaml
+    worlds/game.yaml
+    worlds/headless.yaml
+    worlds/preview.yaml)
+wmoge_stage_runtime_files(engine runtime ${files})
+foreach(file IN LISTS files)
+    get_filename_component(folder "${file}" DIRECTORY)
+    install(FILES ${file} DESTINATION bin/$<CONFIG>/runtime/${folder})
+endforeach()

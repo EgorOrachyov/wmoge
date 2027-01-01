@@ -45,7 +45,8 @@ frame:
 
 - Game systems belong before `wmoge.animation_logic`, so animation and physics react in the same frame.
 - Groups of modules that a game does not use are left out.
-- The edit world runs `wmoge.transforms` in its `frame` list, because it has no logic.
+- The edit world runs `wmoge.transforms` and `wmoge.begin_tick` in its `frame` list, because it has no logic and no ticks. Objects are then drawn where they are.
+- The engine supplies the kinds `game`, `headless`, `edit` and `preview` in `runtime/worlds/`. `simulation::register_types` adds the components and systems.
 
 ## Components
 
@@ -158,15 +159,17 @@ At 144 FPS, some frames have no tick. An object moved by physics would stand sti
 
 ```text
 component DrawTransform {
-    previous: Transform;    // Before the last tick
-    value:    Transform;    // For camera, sound and rendering
+    previous:      Transform;    // Before the last tick
+    value:         Transform;    // For camera, sound and rendering
+    is_continuous: bool;         // False until the next tick after spawning or teleporting
 }
 ```
 
 - **`Transform` always holds the exact position.** Interpolation never changes the game.
 - Only bodies moved by physics and children with a `Parent` have a `DrawTransform`. A child takes its drawn position from its parent.
 - Doors and other objects moved by logic change every frame and need no interpolation.
-- New and teleported objects start with both positions equal, so they do not slide across the room.
+- New and teleported objects start with both positions equal, so they do not slide across the room. Use `simulation::teleport` to move such an object at once.
+- The drawn position of a child is always right. Its `Transform` follows a parent that moved in a tick with the next `wmoge.transforms`.
 - Interpolation shows objects up to one tick late.
 
 ## Collecting for rendering

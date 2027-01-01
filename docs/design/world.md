@@ -104,6 +104,7 @@ The list is flat, so moving a node to another parent changes one line. Nodes can
 - Cooking fails if parents scale a rotated child unevenly, because a `Transform` cannot store the result.
 - Moving children have a `Parent` and a local transform. A system in `simulation` calculates their world transform [after logic](simulation.md#order-of-a-frame).
 - Destroying a parent destroys its children. The system `destroy_orphans` does this at the next `sync` after it, so list it behind the systems that destroy objects.
+- `to_reference` and `to_entity` convert between entities and fields such as the one of `Parent`, for example to put a weapon into a hand.
 - Static objects cannot be destroyed individually, only with their region. A crate that can break is therefore not `static`.
 
 ## Loading regions
