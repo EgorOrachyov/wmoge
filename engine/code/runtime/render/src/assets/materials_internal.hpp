@@ -74,6 +74,9 @@ namespace wmoge::render::detail {
         bool             is_waiting = false;
     };
 
+    /** @brief Return whether all values fit in front of the values that the engine adds. */
+    [[nodiscard]] bool is_valid_material(const MaterialDesc& desc) noexcept;
+
     /** @brief Materials with their pipelines and the table of their instances. */
     class Materials {
     public:
@@ -117,6 +120,9 @@ namespace wmoge::render::detail {
 
         /** @brief Fill a reserved instance with the defaults of a loaded material. */
         void open_instance(Handle<MaterialInstance> instance, Handle<Material> material) noexcept;
+
+        /** @brief Also set the values of the description. Return NotFound for unknown names. */
+        Status open_instance(Handle<MaterialInstance> instance, const MaterialInstanceDesc& desc) noexcept;
         void close_instance(Handle<MaterialInstance> instance) noexcept;
 
         /** @brief Return NotFound if the material does not have the parameter with as many numbers. */

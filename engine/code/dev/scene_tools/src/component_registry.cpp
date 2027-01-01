@@ -29,7 +29,9 @@ namespace wmoge::scene_tools {
                && add<simulation::FakeLightSource>(diagnostics) && add<simulation::FlareSource>(diagnostics)
                && add<simulation::Lifetime>(diagnostics) && add<simulation::LightSource>(diagnostics)
                && add<simulation::MeshRendererSource>(diagnostics)
-               && add<simulation::PostProcessVolumeSource>(diagnostics);
+               && add<simulation::PostProcessVolumeSource>(diagnostics)
+               && add<simulation::ProbeVolumeSource>(diagnostics)
+               && add<simulation::ReflectionProbeSource>(diagnostics);
     }
 
     const schema_tools::Description* ComponentRegistry::find(StringView name) const noexcept {

@@ -1,0 +1,10 @@
+namespace wmoge.render;
+
+/// Bounced light at the points of a regular grid. The base part holds four half floats for each group, color channel and
+/// probe: the average luminance, then its change along the three axes. Probes count along x, then y, then z.
+asset LightProbes {
+    /// Probes along the axes of the volume.
+    counts: array<u32, 3>;
+    /// Light groups with values, in ascending order.
+    groups: array<u8>;
+}

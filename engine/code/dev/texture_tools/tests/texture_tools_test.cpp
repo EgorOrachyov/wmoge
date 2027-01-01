@@ -212,6 +212,36 @@ namespace wmoge::texture_tools::test {
             EXPECT_NE(error.find("Hdr"), std::string::npos);
         }
 
+        TEST(TextureCompilerTest, CompressesCubemapsOfLight) {
+            std::vector<Image> images;
+            for (const u32 size : {8u, 4u}) {
+                for (u32 face = 0; face < 6; ++face) {
+                    Image& image = images.emplace_back(make_image(size, size, {static_cast<f32>(1u << face), 1, 1, 1}));
+                    image.is_linear = true;
+                }
+            }
+
+            CompiledTexture texture;
+            std::string     error;
+            ASSERT_TRUE(compile_light_cubemap(images, 0.1f, texture, error)) << error;
+            EXPECT_TRUE(texture.desc.cube);
+            EXPECT_EQ(texture.desc.layers, 6u);
+            EXPECT_EQ(texture.desc.mips, 2u);
+            EXPECT_EQ(texture.desc.base_mip, 0u);
+            ASSERT_EQ(texture.parts.size(), 1u);
+            ASSERT_EQ(texture.parts[0].size(), (6u * 4u + 6u) * 16u);
+            for (u32 block = 0; block < 30; ++block) {
+                unsigned short pixels[48];
+                const auto*    data = reinterpret_cast<const unsigned char*>(texture.parts[0].data()) + block * 16;
+                DecompressBlockBC6(data, pixels, nullptr);
+                const u32 face = block < 24 ? block / 4 : block - 24;
+                EXPECT_NEAR(pixels[0], 0x3C00 + static_cast<int>(face) * 0x400, 64); // Powers of two as half floats.
+            }
+
+            images.pop_back();
+            EXPECT_FALSE(compile_light_cubemap(images, 0.1f, texture, error));
+        }
+
         TEST(TextureCompilerTest, FlipsTheGreenOfNormalMaps) {
             const Image         image    = make_image(1, 1, {0.5f, 0.75f, 0.9f, 1.0f});
             const TextureImport settings = {.use = TextureUse::Normal, .uncompressed = true, .flip_green = true};

@@ -94,6 +94,8 @@ wmoge_add_module(
         src/render_services.cpp
         src/render_system.cpp
         src/renderers/renderer.cpp
+        src/renderers/renderer_baking.cpp
+        src/renderers/renderer_baking_internal.hpp
         src/renderers/renderer_deferred.cpp
         src/renderers/renderer_deferred_internal.hpp
         src/renderers/renderer_preview.cpp
@@ -116,7 +118,7 @@ wmoge_add_module(
         src/system_state_internal.hpp
     PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
     PRIVATE_DEPS jobs shader
-    SCHEMAS schemas/effects.wgschema schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
+    SCHEMAS schemas/effects.wgschema schemas/light_probes.wgschema schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
         schemas/renderer_settings.wgschema schemas/screen_effect.wgschema schemas/shader_graph.wgschema
         schemas/texture.wgschema
 )

@@ -1,0 +1,49 @@
+# Static scene for tracing rays in compute shaders.
+shader: trace
+
+structs:
+  BvhNode:
+    minimum: float3
+    first: uint                   # First triangle, or the first of two child nodes
+    maximum: float3
+    count: uint                   # Triangles. Zero for nodes with children
+
+  BvhTriangle:
+    corner: float3
+    tile: uint                    # Place of the material in the image
+    edge_a: float3
+    light_group: uint
+    edge_b: float3
+    two_sided: uint
+    uv_a: float2
+    uv_b: float2
+    uv_c: float2
+    unused: float2
+
+  BakeLight:
+    position: float3
+    range: float                  # Zero for the directional light
+    direction: float3
+    source_radius: float
+    intensity: float3             # Candela, or lux for the directional light
+    light_group: uint
+    cone_scale: float
+    cone_offset: float
+    is_full: uint                 # Probes also contain the direct light
+    unused: uint
+
+  TraceScene:
+    light_count: uint
+    full_light_count: uint        # At the start of the list
+    tiles_per_row: uint
+    tile_size: uint               # Pixels
+    emission_offset: uint         # Column of the image in which the emission starts
+    triangle_count: uint
+
+bindings:
+  set1:
+    scene: StructuredBuffer<TraceScene>
+    nodes: StructuredBuffer<BvhNode>
+    triangles: StructuredBuffer<BvhTriangle>
+    bake_lights: StructuredBuffer<BakeLight>
+    materials: Texture2D<float4>

@@ -1,0 +1,20 @@
+# Writes the color and emission of materials for baked light.
+shader: material_bake_cs
+
+structs:
+  Params:
+    size: uint2                   # Pixels of the scene
+    emission_scale: float         # Removes the exposure
+
+constants: Params
+
+bindings:
+  set1:
+    gbuffer_color: Texture2D<float4>
+    gbuffer_light: Texture2D<float4>
+    depth: Texture2D<float>
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  split:
+    compute: material_bake_cs

@@ -6,6 +6,7 @@
 
 #include "scene_processor_internal.hpp"
 
+#include "light_bake_internal.hpp"
 #include "scene_format_internal.hpp"
 
 #include <map>
@@ -54,9 +55,9 @@ namespace wmoge::scene_tools::detail {
 
                 const auto file = to_file(asset, kind);
                 if (!file) {
-                    const bool is_region = kind == SceneFileKind::Region;
+                    constexpr const char* NAMES[] = {"scene", "region", "prefab"};
                     m_context.get_diagnostics()
-                        .add(0, {}, std::string(asset->path) + " is not a " + (is_region ? "region" : "prefab"));
+                        .add(0, {}, std::string(asset->path) + " is not a " + NAMES[static_cast<usize>(kind)]);
                     return false;
                 }
 
@@ -159,7 +160,8 @@ namespace wmoge::scene_tools::detail {
             context.add_derived(std::move(derived));
         }
 
-        return true;
+        const auto add_scene = [&](asset::AssetId id) { return files.add(id, SceneFileKind::Scene); };
+        return declare_light_bakes({m_components, find_file}, file, add_scene, context);
     }
 
     bool SceneProcessor::cook(const cooking::AssetView& asset, cooking::CookContext& context) const {
@@ -188,6 +190,10 @@ namespace wmoge::scene_tools::detail {
     }
 
     bool SceneProcessor::cook_derived(const cooking::DerivedAsset& asset, cooking::CookContext& context) const {
+        if (asset.kind == LIGHT_PROBES_KIND || asset.kind == REFLECTION_KIND) {
+            return bake_light(asset, context);
+        }
+
         Diagnostics&      diagnostics = context.get_diagnostics();
         const std::string path        = "object " + asset.key;
         const std::string text(reinterpret_cast<const char*>(asset.parameters.data()), asset.parameters.size());
@@ -205,6 +211,24 @@ namespace wmoge::scene_tools::detail {
         return compile<world::PrefabSource>(context, [&](world::PrefabSource& prefab) {
             return compile_instance({m_components, find_file}, file, document.nodes.front(), prefab, diagnostics);
         });
+    }
+
+    bool SceneProcessor::bake_light(const cooking::DerivedAsset& asset, cooking::CookContext& context) const {
+        if (!m_light_baker) {
+            context.report("the baked light is missing or outdated. Bake the scene with wmoge_asset_tool");
+            return false;
+        }
+
+        LightBakeJobSource            job;
+        serialization_tools::Document document;
+        const std::string text(reinterpret_cast<const char*>(asset.parameters.data()), asset.parameters.size());
+        if (!document.parse("light", text, context.get_diagnostics())
+            || !document.read(reflection::ObjectView(job), context.get_diagnostics())) {
+            return false;
+        }
+
+        return asset.kind == LIGHT_PROBES_KIND ? m_light_baker->bake_probes(job.scene, job.grid, context)
+                                               : m_light_baker->bake_reflection(job.scene, job.position, context);
     }
 
 } // namespace wmoge::scene_tools::detail

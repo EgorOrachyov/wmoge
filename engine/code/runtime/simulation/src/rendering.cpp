@@ -282,6 +282,12 @@ namespace wmoge::simulation {
                            const world::Transform& transform,
                            const DrawTransform*    drawn,
                            RenderLight&            sent) {
+                // Probes contain all of its light.
+                if (light.bake == LightBake::Full) {
+                    remove_object(writer, LIGHT_CALLS, sent);
+                    return;
+                }
+
                 const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
                 if (light.type == LightType::Directional) {
                     remove_object(writer, LIGHT_CALLS, sent);

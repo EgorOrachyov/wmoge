@@ -20,6 +20,7 @@ namespace wmoge::cooking {
         const asset_tools::AssetTypeRegistry& types;
         const asset_tools::ImporterRegistry&  importers;
         const ProcessorRegistry&              processors;
+        GpuWorker*                            gpu = nullptr; ///< For baking.
     };
 
     /**

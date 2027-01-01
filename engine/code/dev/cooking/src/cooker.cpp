@@ -301,7 +301,11 @@ namespace wmoge::cooking {
                 return document && document->view ? &*document->view : nullptr;
             };
             DeclareContext context(find_document, node.inputs, node.declared, node.diagnostics);
-            return node.processor->declare(*node.file->view, context) && node.diagnostics.empty();
+            if (!node.processor->declare(*node.file->view, context) && node.diagnostics.empty()) {
+                node.diagnostics.add(0, {}, "the processor failed without a reason");
+            }
+
+            return node.diagnostics.empty();
         }
 
         void Cooker::finish_prepare(Node& node) {
@@ -432,6 +436,7 @@ namespace wmoge::cooking {
                 node.asset_inputs,
                 find_document,
                 m_desc.target,
+                m_desc.gpu,
                 node.diagnostics
             );
             context.get_content().id = node.id;

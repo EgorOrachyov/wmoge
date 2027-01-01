@@ -1,0 +1,316 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include "light_bake_internal.hpp"
+
+#include <wmoge/math/quat.hpp>
+#include <wmoge/reflection/asset_refs.hpp>
+#include <wmoge/render/light_probes_source.generated.hpp>
+#include <wmoge/render/texture_source.generated.hpp>
+#include <wmoge/serialization_tools/document.hpp>
+#include <wmoge/simulation/components_source.generated.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <string>
+
+namespace wmoge::scene_tools::detail {
+
+    namespace {
+
+        using reflection::ObjectView;
+
+        constexpr u32 MAX_PROBES = 65'536; ///< Of one volume. Keeps the result small enough to load.
+
+        [[nodiscard]] std::string make_key(const ExpandedNode& node) {
+            std::string key;
+            for (const u64 id : node.path) {
+                key += (key.empty() ? "" : "/") + std::to_string(id);
+            }
+
+            return key;
+        }
+
+        template<typename Source>
+        [[nodiscard]] Source* find_component(ExpandedNode& node) {
+            const schema_tools::Description& type = schema_tools::description_of<Source>();
+            const auto                       it   = std::ranges::find(node.components, &type, &ExpandedComponent::type);
+            return it != node.components.end() ? static_cast<Source*>(it->object->view().data()) : nullptr;
+        }
+
+        void add_object(ExpandedNode& node, LightBakeSceneSource& scene) {
+            const auto* const renderer = find_component<simulation::MeshRendererSource>(node);
+            if (!renderer || !renderer->visible || !renderer->mesh) {
+                return;
+            }
+
+            BakedObjectSource& object = scene.objects.emplace_back();
+            object.transform          = node.world;
+            object.mesh               = renderer->mesh;
+            object.light_group        = renderer->light_group;
+            object.materials.assign(std::begin(renderer->materials), std::end(renderer->materials));
+            while (!object.materials.empty() && !object.materials.back()) {
+                object.materials.pop_back();
+            }
+        }
+
+        void add_light(ExpandedNode& node, LightBakeSceneSource& scene) {
+            const auto* const light = find_component<simulation::LightSource>(node);
+            if (!light || light->bake == simulation::LightBake::None) {
+                return;
+            }
+
+            BakedLight& baked   = scene.lights.emplace_back();
+            baked.position      = node.world.translation;
+            baked.direction     = math::rotate(node.world.rotation, Vec3(0.0f, 0.0f, -1.0f));
+            baked.type          = light->type;
+            baked.color         = light->color;
+            baked.intensity     = light->intensity;
+            baked.range         = light->range;
+            baked.inner_angle   = light->inner_angle;
+            baked.outer_angle   = light->outer_angle;
+            baked.source_radius = light->source_radius;
+            baked.is_full       = light->bake == simulation::LightBake::Full;
+            baked.light_group   = light->light_group;
+        }
+
+        /** @brief Expand a file and collect its static objects. Files with problems report them on their own. */
+        [[nodiscard]] bool add_file(const CompilerDesc& desc, const SceneFile& file, LightBakeSceneSource& scene) {
+            Diagnostics   problems;
+            SceneExpander expander(desc, file, problems);
+            if (!expander.expand_file()) {
+                return false;
+            }
+
+            for (ExpandedNode& node : expander.get_nodes()) {
+                if (!node.is_moving) {
+                    add_object(node, scene);
+                    add_light(node, scene);
+                }
+            }
+
+            return true;
+        }
+
+        [[nodiscard]] bool collect_scene(const CompilerDesc& desc, const SceneFile& file, LightBakeSceneSource& scene) {
+            if (!add_file(desc, file, scene)) {
+                return false;
+            }
+
+            return std::ranges::all_of(file.document->scene.regions, [&](const RegionEntrySource& entry) {
+                const auto region = desc.find_file(asset::AssetId(entry.file.uuid()), SceneFileKind::Region);
+                return region && add_file(desc, *region, scene);
+            });
+        }
+
+        /** @brief Declare an asset with everything that it refers to. */
+        [[nodiscard]] bool
+        add_asset(asset::AssetId id, cooking::DeclareContext& context, std::set<asset::AssetId>& assets) {
+            if (!assets.insert(id).second) {
+                return true;
+            }
+
+            const cooking::AssetView* const asset = context.add_document(id);
+            if (!asset) {
+                return false;
+            }
+
+            const auto references = reflection::collect_asset_refs(asset->data);
+            return std::ranges::all_of(references, [&](const reflection::AssetRef& reference) {
+                return reference.editor_only || add_asset(asset::AssetId(reference.id), context, assets);
+            });
+        }
+
+        [[nodiscard]] bool has_volume(const Vec3& size) noexcept {
+            return size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+        }
+
+        /** @brief Return the error, or null. */
+        [[nodiscard]] const char*
+        make_grid(const simulation::ProbeVolumeSource& volume, const Transform& placement, ProbeGrid& out_grid) {
+            const Vec3 up      = math::rotate(placement.rotation, Vec3(0.0f, 1.0f, 0.0f));
+            const Vec3 forward = math::rotate(placement.rotation, Vec3(0.0f, 0.0f, -1.0f));
+            if (up.y < 0.9999f) {
+                return "a probe volume can only be rotated around the vertical axis";
+            }
+
+            if (!has_volume(volume.size)) {
+                return "the volume needs a size";
+            }
+
+            out_grid.center   = placement.translation;
+            out_grid.rotation = std::atan2(-forward.x, -forward.z);
+            out_grid.size     = volume.size;
+            f64 total         = 1.0;
+            for (u32 axis = 0; axis < 3; ++axis) {
+                const f32 steps       = std::min(std::round(volume.size[axis] / volume.spacing), 1e6f);
+                out_grid.counts[axis] = static_cast<u32>(std::max(steps, 1.0f)) + 1;
+                total *= out_grid.counts[axis];
+            }
+
+            return total > MAX_PROBES ? "the volume has more than 65536 probes. Increase the spacing or split it"
+                                      : nullptr;
+        }
+
+    } // namespace
+
+    void set_light_bakes(asset::AssetId file, std::vector<ExpandedNode>& nodes) {
+        for (ExpandedNode& node : nodes) {
+            if (node.is_moving) {
+                auto* const light = find_component<simulation::LightSource>(node);
+                if (light && light->bake == simulation::LightBake::Full) {
+                    light->bake = simulation::LightBake::Indirect;
+                }
+
+                continue;
+            }
+
+            if (auto* const volume = find_component<simulation::ProbeVolumeSource>(node)) {
+                const asset::AssetId id = cooking::make_derived_id(file, LIGHT_PROBES_KIND, make_key(node));
+                volume->probes          = schema::AssetRefSource<render::LightProbes>(id.uuid());
+            }
+
+            if (auto* const probe = find_component<simulation::ReflectionProbeSource>(node)) {
+                const asset::AssetId id = cooking::make_derived_id(file, REFLECTION_KIND, make_key(node));
+                probe->cubemap          = schema::AssetRefSource<render::Texture>(id.uuid());
+            }
+        }
+    }
+
+    bool declare_light_bakes(
+        const CompilerDesc&                        desc,
+        const SceneFile&                           file,
+        const std::function<bool(asset::AssetId)>& add_scene,
+        cooking::DeclareContext&                   context
+    ) {
+        if (file.document->kind == SceneFileKind::Prefab) {
+            return true;
+        }
+
+        // Cooking the file itself reports its problems with more detail.
+        Diagnostics   problems;
+        SceneExpander expander(desc, file, problems);
+        if (!expander.expand_file()) {
+            return true;
+        }
+
+        struct Bake {
+            const char*                      kind;
+            std::string                      key;
+            const schema_tools::Description* type;
+            ProbeGrid                        grid;
+            Vec3                             position;
+        };
+
+        std::vector<Bake> bakes;
+        Diagnostics&      diagnostics = context.get_diagnostics();
+        for (ExpandedNode& node : expander.get_nodes()) {
+            const auto* const volume = find_component<simulation::ProbeVolumeSource>(node);
+            const auto* const probe  = find_component<simulation::ReflectionProbeSource>(node);
+            if (!volume && !probe) {
+                continue;
+            }
+
+            if (node.is_moving) {
+                diagnostics.add(node.line, node.location, "baked light needs a static node");
+                continue;
+            }
+
+            if (volume) {
+                Bake bake{
+                    .kind     = LIGHT_PROBES_KIND,
+                    .key      = make_key(node),
+                    .type     = &schema_tools::description_of<render::LightProbesSource>(),
+                    .grid     = {},
+                    .position = {},
+                };
+                if (const char* const error = make_grid(*volume, node.world, bake.grid)) {
+                    diagnostics.add(node.line, node.location, error);
+                }
+
+                bakes.push_back(std::move(bake));
+            }
+
+            if (probe) {
+                if (!has_volume(probe->size)) {
+                    diagnostics.add(node.line, node.location, "the reflection probe needs a size");
+                }
+
+                bakes.push_back({
+                    .kind     = REFLECTION_KIND,
+                    .key      = make_key(node),
+                    .type     = &schema_tools::description_of<render::TextureSource>(),
+                    .grid     = {},
+                    .position = node.world.translation,
+                });
+            }
+        }
+
+        if (bakes.empty() || !diagnostics.empty()) {
+            return diagnostics.empty();
+        }
+
+        SceneFile scene = file;
+        if (file.document->kind == SceneFileKind::Region) {
+            const asset::AssetId scene_id(file.document->region.scene.uuid());
+            if (!scene_id) {
+                diagnostics.add(0, "scene", "a region with baked light must name its scene");
+                return false;
+            }
+
+            if (!add_scene(scene_id)) {
+                return false;
+            }
+
+            scene                 = *desc.find_file(scene_id, SceneFileKind::Scene);
+            const auto& regions   = scene.document->scene.regions;
+            const auto  is_listed = [&](const RegionEntrySource& entry) { return entry.file.uuid() == file.id.uuid(); };
+            if (std::ranges::none_of(regions, is_listed)) {
+                diagnostics.add(0, "scene", "the scene does not contain this region");
+                return false;
+            }
+        }
+
+        LightBakeJobSource job;
+        job.version = LIGHT_BAKE_VERSION;
+        if (!collect_scene(desc, scene, job.scene)) {
+            diagnostics.add(0, {}, "light cannot be baked, because a file of the scene has problems");
+            return false;
+        }
+
+        std::set<asset::AssetId> assets;
+        for (const reflection::AssetRef& reference : reflection::collect_asset_refs(ObjectView(job.scene))) {
+            if (!add_asset(asset::AssetId(reference.id), context, assets)) {
+                return false;
+            }
+        }
+
+        for (const Bake& bake : bakes) {
+            job.grid     = bake.grid;
+            job.position = bake.position;
+            std::string text;
+            if (!serialization_tools::write_document(
+                    ObjectView(job),
+                    {},
+                    serialization_tools::TextFormat::Json,
+                    text,
+                    diagnostics
+                )) {
+                return false;
+            }
+
+            cooking::DerivedAsset derived{.kind = bake.kind, .key = bake.key, .type = bake.type};
+            const auto            data = std::as_bytes(Span<const char>(text));
+            derived.parameters.assign(data.begin(), data.end());
+            derived.inputs.assets.assign(assets.begin(), assets.end());
+            context.add_derived(std::move(derived));
+        }
+
+        return true;
+    }
+
+} // namespace wmoge::scene_tools::detail

@@ -27,6 +27,7 @@ namespace wmoge::cooking {
             "    --folder FOLDER               Folder below assets/ for new files\n"
             "    --importer NAME               Importer to use instead of the one for the extension\n"
             "  cook PROJECT ROOTS              Cook the contents of a roots file, such as game.wgroots\n"
+            "  bake PROJECT SCENE              Cook one scene with its baked light, such as levels/hospital.wgscene\n"
             "  package PROJECT ROOTS OUTPUT    Cook and write packages to a folder\n"
             "    --name NAME                   Name of the package, game by default\n"
             "\n"
@@ -68,7 +69,8 @@ namespace wmoge::cooking {
                 }
             }
 
-            const std::map<std::string, usize> counts{{"scan", 2}, {"import", 3}, {"cook", 3}, {"package", 4}};
+            const std::map<std::string, usize>
+                       counts{{"scan", 2}, {"import", 3}, {"cook", 3}, {"bake", 3}, {"package", 4}};
             const auto it = out_line.values.empty() ? counts.end() : counts.find(out_line.values[0]);
             if (it == counts.end() || it->second != out_line.values.size()) {
                 return false;
@@ -213,6 +215,7 @@ namespace wmoge::cooking {
                     return false;
                 }
 
+                const bool            is_bake = m_line.values[0] == "bake";
                 const ContentCookDesc desc{
                     .files         = m_files,
                     .jobs          = m_jobs,
@@ -220,9 +223,11 @@ namespace wmoge::cooking {
                     .importers     = m_types.importers,
                     .processors    = m_types.processors,
                     .content_roots = m_roots,
-                    .roots_file    = m_line.values[2],
+                    .roots_file    = is_bake ? std::string() : m_line.values[2],
                     .target        = m_line.get("target", std::string(get_host_platform())),
                     .check_blocks  = is_package,
+                    .gpu           = m_types.gpu,
+                    .roots         = is_bake ? std::vector{m_line.values[2]} : std::vector<std::string>(),
                 };
                 ContentCookResult result;
                 const bool        is_cooked = cook_content(desc, result, m_problems);

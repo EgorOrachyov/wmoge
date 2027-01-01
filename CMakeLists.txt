@@ -73,10 +73,10 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
         reflection)
     wmoge_allow_dependencies(asset_tools asset core io reflection schema schema_tools serialization
         serialization_tools)
-    wmoge_allow_dependencies(cooking asset asset_tools compression core ddc io jobs reflection schema schema_tools
+    wmoge_allow_dependencies(cooking asset asset_tools compression core ddc io jobs reflection rhi schema schema_tools
         serialization serialization_tools)
-    wmoge_allow_dependencies(scene_tools asset asset_tools cooking core ddc io jobs math reflection schema schema_tools
-        serialization serialization_tools simulation world)
+    wmoge_allow_dependencies(scene_tools asset asset_tools cooking core ddc io jobs math reflection render schema
+        schema_tools serialization serialization_tools simulation world)
     foreach(_module mesh_tools texture_tools)
         wmoge_allow_dependencies(${_module} asset asset_tools cooking core ddc io jobs math reflection render rhi schema
             schema_tools serialization serialization_tools)
@@ -90,10 +90,8 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
     add_subdirectory(engine/code/dev/mesh_tools)
     add_subdirectory(engine/code/dev/texture_tools)
     add_subdirectory(engine/code/dev/material_tools)
-    add_subdirectory(tools/asset_tool)
     _wmoge_exclude_from_shipping(wmoge_module_asset_tools wmoge_module_ddc wmoge_module_cooking
-        wmoge_module_scene_tools wmoge_module_mesh_tools wmoge_module_texture_tools wmoge_module_material_tools
-        wmoge_exe_asset_tool)
+        wmoge_module_scene_tools wmoge_module_mesh_tools wmoge_module_texture_tools wmoge_module_material_tools)
 endif()
 wmoge_resolve_modules()
 
@@ -142,6 +140,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/flares_cs.yaml
     shaders/flares_vs_ps.yaml
     shaders/lighting_cs.yaml
+    shaders/material_bake_cs.yaml
     shaders/material_forward_vs_ps.yaml
     shaders/material_gbuffer_vs_ps.yaml
     shaders/material_transparent_vs_ps.yaml
@@ -157,6 +156,11 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/transparent_cull_cs.yaml
     shaders/view_cells_cs.yaml)
 add_subdirectory(plugins/graphics/rhi_vulkan)
+if(TARGET wmoge_module_scene_tools)
+    add_subdirectory(plugins/graphics/light_baking)
+    add_subdirectory(tools/asset_tool) # Uses plugins.
+    _wmoge_exclude_from_shipping(wmoge_exe_asset_tool)
+endif()
 if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)
     add_subdirectory(engine/code/runtime/render/tests)

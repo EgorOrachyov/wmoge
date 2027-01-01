@@ -6,6 +6,8 @@
 
 #include "scene_test_utils.hpp"
 
+#include <wmoge/simulation/components.generated.hpp>
+
 #include <algorithm>
 #include <numbers>
 
@@ -391,6 +393,27 @@ namespace wmoge::scene_test {
                 compile(1, region),
                 {"file_1:7: error: nodes[1].transform: the parents of the node [2] scale"}
             );
+        }
+
+        TEST_F(SceneCompilerTest, OnlyFixedLightsAreFullyBaked) {
+            Diagnostics diagnostics;
+            ASSERT_TRUE(m_components.add_engine_components(diagnostics)) << diagnostics.to_string();
+            const std::string light =
+                ", components: { wmoge.simulation.Light: { color: [1, 1, 1, 1], bake: Full } } }\n";
+            ASSERT_EQ(add_region(1, "  nodes:\n    - { id: 1, static: true" + light + "    - { id: 2" + light), "");
+            ASSERT_EQ(add_prefab(2, "  nodes:\n    - { id: 1" + light), "");
+            world::RegionSource region;
+            ASSERT_EQ(compile(1, region), "");
+            const EntityReader reader(region.entities);
+            usize              full_count = 0;
+            for (const u32 entity : reader.find_all(simulation::Light::NAME)) {
+                full_count += reader.get<simulation::Light>(entity).bake == simulation::LightBake::Full ? 1 : 0;
+            }
+
+            EXPECT_EQ(full_count, 1u);
+            world::PrefabSource prefab;
+            ASSERT_EQ(compile(2, prefab), "");
+            EXPECT_EQ(EntityReader(prefab.entities).get<simulation::Light>(0).bake, simulation::LightBake::Indirect);
         }
 
         TEST_F(SceneCompilerTest, OnlyPersistentObjectsKeepTheirId) {

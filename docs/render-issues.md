@@ -132,6 +132,26 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - The settings and the debug view `Focus` are in the menu, but not checked by eye.
 - Measured on an RTX 3060 at 1024 × 1024 in Development: depth of field 0.8 ms, motion blur 0.47 ms, a changing color table 0.013 ms, a screen effect 0.03 ms, or 0.1 ms with a blur of 16 samples. Without strength, a screen effect adds no pass. Steady frames allocate no memory.
 
+### Baking (#143)
+
+- **Please look at a baked scene.** Tests compare rooms with calculated values, color bleeding and separation, but no reference image of another renderer exists.
+- **Each static change bakes all volumes of the scene again**, because light crosses regions. The design promises that a small change rebuilds only a part. Limiting the inputs to objects near a volume would do that, but loses distant light.
+- **Results belong to the file with the probe**, a region or the scene. They then load with it. The design said the scene.
+- **A region with probes must name its scene** in the new field `scene`. Otherwise cooking the region could not find the other files.
+- **Lights are baked as `Indirect` by default.** They must also be `static`. The mark is easy to forget for lamps, and nothing warns about it yet.
+- **`bake` and `light_group` are fields of the components** and not of `LightDesc`, because the renderer does not need them. `Full` lights are not sent to it.
+- **Group 7 is the sky**, so seven groups remain for lamps. It is baked white with a brightness of one. A sky whose sides differ in color lights rooms evenly.
+- **Reflections assume a sky of 100 nits** to weigh it against the lamps, because their cubemap has no groups. In a room with a large window and lamps, one of both is wrong when the other changes.
+- **Cubemaps are divided by the average light at their position** for each color, so that the probe light can be multiplied again. Their colors change with the lamps, their shape does not.
+- **The tracer knows only diffuse reflection.** A mirror or polished metal spreads light like paint. Transparent materials block no light and add none.
+- **Materials are evaluated on 64 × 64 pixels over UV 0 to 1** without world position. Graphs that use the position bake a wrong color.
+- **Cooking and packaging bake missing light themselves**, if the tool can start a GPU. The launcher cannot, so it reports a missing result.
+- **The asset tool links the plugins `light_baking` and `rhi_vulkan` directly** until it loads development plugins.
+- **`LIGHT_BAKE_VERSION` must be raised by hand** when the tracer changes, because its shaders are not part of the key. Otherwise old results stay in use.
+- **Emission loses precision in the G-buffer format**, up to 1.6% in blue.
+- This answers #23: a path tracer of our own in compute shaders, without ray tracing hardware. Hardware support would make it faster, but not better.
+- Measured on an RTX 3060 in Development, a room with 3,012 objects: 10,648 probes with 5 groups and 4,096 paths for each probe take 6.7 s and give 1.28 MB. Tracing needs 5.6 MB of GPU memory besides the scene. A reflection of 256 pixels takes 3.5 s, mostly for filtering and compressing on the CPU.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

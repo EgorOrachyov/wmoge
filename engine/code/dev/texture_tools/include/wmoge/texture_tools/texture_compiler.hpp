@@ -25,4 +25,16 @@ namespace wmoge::texture_tools {
     [[nodiscard]] bool
     compile_texture(Image image, const TextureImport& settings, CompiledTexture& out_texture, std::string& out_error);
 
+    /**
+     * @brief Compress a cubemap of light that is always loaded completely.
+     * @param images The six faces of the largest mip in the order of the engine, then those of the following mips.
+     * @param quality Between zero and one, as in `TextureImport`.
+     */
+    [[nodiscard]] bool compile_light_cubemap(
+        const std::vector<Image>& images,
+        f32                       quality,
+        CompiledTexture&          out_texture,
+        std::string&              out_error
+    );
+
 } // namespace wmoge::texture_tools

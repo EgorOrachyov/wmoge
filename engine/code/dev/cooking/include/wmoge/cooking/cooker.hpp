@@ -33,6 +33,7 @@ namespace wmoge::cooking {
         ddc::FileHashes&                      hashes;
         std::string                           target{};             ///< Platform that uses the result.
         bool                                  check_blocks = false; ///< Read cached data completely to find damage.
+        GpuWorker*                            gpu = nullptr; ///< Without it, results that need a GPU must be cached.
     };
 
     struct CookResult {

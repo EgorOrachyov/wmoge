@@ -14,11 +14,11 @@
 namespace wmoge::scene_tools {
 
     struct SceneTypes::Impl {
-        explicit Impl(const ComponentRegistry& components) noexcept
+        Impl(const ComponentRegistry& components, const LightBaker* light_baker) noexcept
             : scene(SceneFileKind::Scene, components),
               region(SceneFileKind::Region, components),
               prefab(SceneFileKind::Prefab, components),
-              processor(components) {}
+              processor(components, light_baker) {}
 
         detail::SceneFormat    scene;
         detail::SceneFormat    region;
@@ -26,8 +26,8 @@ namespace wmoge::scene_tools {
         detail::SceneProcessor processor;
     };
 
-    SceneTypes::SceneTypes(const ComponentRegistry& components)
-        : m_impl(std::make_unique<Impl>(components)) {}
+    SceneTypes::SceneTypes(const ComponentRegistry& components, const LightBaker* light_baker)
+        : m_impl(std::make_unique<Impl>(components, light_baker)) {}
 
     SceneTypes::~SceneTypes() = default;
 

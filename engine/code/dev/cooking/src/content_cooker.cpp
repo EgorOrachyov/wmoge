@@ -36,19 +36,7 @@ namespace wmoge::cooking {
             Diagnostics&                     diagnostics
         ) {
             const std::string folder = desc.content_roots[0] + ":/" + std::string(asset_tools::ASSETS_FOLDER) + "/";
-            const std::string path   = folder + desc.roots_file;
-            diagnostics.file         = path;
-            std::vector<byte> data;
-            if (const Status status = asset_tools::read_file(desc.files, path, data); !status) {
-                diagnostics.add(0, {}, fmt::format("cannot read the file: {}", status));
-                return false;
-            }
-
-            RootsFileSource              roots;
-            const reflection::ObjectView view(roots);
-            const std::string            text(reinterpret_cast<const char*>(data.data()), data.size());
-            static_cast<void>(serialization_tools::read_plain_document(path, text, view, diagnostics));
-            const auto add = [&](const std::string& field, const std::string& asset_path, std::string name) {
+            const auto        add    = [&](const std::string& field, const std::string& asset_path, std::string name) {
                 const asset_tools::ContentEntry* const entry = index.find_path(folder + asset_path);
                 if (!entry) {
                     diagnostics.add(0, field, "the asset '" + asset_path + "' does not exist or has problems");
@@ -60,6 +48,26 @@ namespace wmoge::cooking {
                     out_names.push_back({std::move(name), entry->id});
                 }
             };
+            if (!desc.roots.empty()) {
+                for (const std::string& root : desc.roots) {
+                    add({}, root, {});
+                }
+
+                return diagnostics.empty();
+            }
+
+            const std::string path = folder + desc.roots_file;
+            diagnostics.file       = path;
+            std::vector<byte> data;
+            if (const Status status = asset_tools::read_file(desc.files, path, data); !status) {
+                diagnostics.add(0, {}, fmt::format("cannot read the file: {}", status));
+                return false;
+            }
+
+            RootsFileSource              roots;
+            const reflection::ObjectView view(roots);
+            const std::string            text(reinterpret_cast<const char*>(data.data()), data.size());
+            static_cast<void>(serialization_tools::read_plain_document(path, text, view, diagnostics));
             for (usize i = 0; i < roots.scenes.size(); ++i) {
                 const std::string& scene     = roots.scenes[i];
                 const usize        extension = io::get_extension(scene).size();
@@ -125,6 +133,7 @@ namespace wmoge::cooking {
             .hashes       = hashes,
             .target       = desc.target,
             .check_blocks = desc.check_blocks,
+            .gpu          = desc.gpu,
         };
         static_cast<void>(cook_assets(cooker, roots, out_result.assets, out_problems));
         report_save(hashes_path, hashes.save(hashes_path), out_problems);

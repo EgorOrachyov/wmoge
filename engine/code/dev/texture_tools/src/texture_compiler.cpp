@@ -142,6 +142,10 @@ namespace wmoge::texture_tools {
             void* m_bc7 = nullptr;
         };
 
+        void fill_shared_tables() {
+            static const CompressorOptions warm_up(0.0f, false); // Fills them exactly once.
+        }
+
         void write_block(
             const Vec4 (&pixels)[16],
             TextureFormat            format,
@@ -289,9 +293,9 @@ namespace wmoge::texture_tools {
             out_texture.parts[level].resize(static_cast<usize>(part));
         }
 
-        static const CompressorOptions warm_up(0.0f, false); // Fills the shared tables exactly once.
-        const CompressorOptions        options(settings.quality, image.has_alpha);
-        u64                            offset = 0;
+        fill_shared_tables();
+        const CompressorOptions options(settings.quality, image.has_alpha);
+        u64                     offset = 0;
         for (u32 mip = 0; mip < desc.mips; ++mip) {
             if (mip > 0) {
                 image = shrink(image, std::max(image.width / 2, 1u), std::max(image.height / 2, 1u));
@@ -303,6 +307,59 @@ namespace wmoge::texture_tools {
             if (is_base) {
                 offset = render::align_mip(offset + render::get_mip_size(desc, mip));
             }
+        }
+
+        out_error.clear();
+        return true;
+    }
+
+    bool compile_light_cubemap(
+        const std::vector<Image>& images,
+        f32                       quality,
+        CompiledTexture&          out_texture,
+        std::string&              out_error
+    ) {
+        render::TextureDesc& desc = out_texture.desc;
+        desc                      = {};
+        desc.width                = images.empty() ? 0 : images.front().width;
+        desc.height               = desc.width;
+        desc.layers               = 6;
+        desc.mips                 = static_cast<u32>(images.size() / 6);
+        desc.format               = TextureFormat::Bc6h;
+        desc.use                  = TextureUse::Hdr;
+        desc.cube                 = true;
+        for (usize i = 0; i < images.size(); ++i) {
+            const u32 size = std::max(desc.width >> (i / 6), 1u);
+            if (images[i].width != size || images[i].height != size || images[i].pixels.size() != usize{size} * size) {
+                out_error = "the faces and mips have wrong sizes";
+                return false;
+            }
+        }
+
+        if (images.size() % 6 != 0 || desc.width % BLOCK_SIZE != 0 || !render::is_valid_texture(desc)) {
+            out_error = "the cubemap has an unsupported size";
+            return false;
+        }
+
+        fill_shared_tables();
+        const CompressorOptions options(quality, false);
+        out_texture.parts.assign(1, {});
+        std::vector<byte>& part = out_texture.parts.front();
+        part.resize(static_cast<usize>(render::get_mips_size(desc, 0, desc.mips)));
+        u64 offset = 0;
+        for (u32 mip = 0; mip < desc.mips; ++mip) {
+            const u64 mip_size = render::get_mip_size(desc, mip);
+            for (u32 face = 0; face < 6; ++face) {
+                write_mip(
+                    images[usize{mip} * 6 + face],
+                    desc.use,
+                    desc.format,
+                    options,
+                    part.data() + offset + mip_size / 6 * face
+                );
+            }
+
+            offset = render::align_mip(offset + mip_size);
         }
 
         out_error.clear();

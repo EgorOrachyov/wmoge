@@ -120,6 +120,16 @@ namespace wmoge::schema {
             },
             // cast_shadows: bool
             {.kind = Kind::Value, .offset = 45, .size = 1, .alignment = 1},
+            // bake: wmoge.simulation.LightBake
+            {
+                .kind      = Kind::Value,
+                .offset    = 46,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.simulation.LightBake"),
+            },
+            // light_group: u8
+            {.kind = Kind::Value, .offset = 47, .size = 1, .alignment = 1},
         };
 
         constexpr Field element_MeshRenderer_materials[] = {
@@ -156,6 +166,8 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 73, .size = 1, .alignment = 1},
             // receive_decals: bool
             {.kind = Kind::Value, .offset = 74, .size = 1, .alignment = 1},
+            // light_group: u8
+            {.kind = Kind::Value, .offset = 75, .size = 1, .alignment = 1},
         };
 
         // Copy of a table of another module, which must match its type.
@@ -433,6 +445,42 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 160, .size = 1, .alignment = 1},
         };
 
+        extern constexpr Field fields_ProbeVolume[] = {
+            // size: Vec3
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+            // spacing: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // priority: i32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+            // blend_distance: f32
+            {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
+            // probes: ref<wmoge.render.LightProbes>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 24,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.LightProbes"),
+            },
+        };
+
+        extern constexpr Field fields_ReflectionProbe[] = {
+            // size: Vec3
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+            // blend_distance: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // cubemap: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 16,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // priority: i8
+            {.kind = Kind::Value, .offset = 24, .size = 1, .alignment = 1},
+        };
+
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.simulation.Camera"),
@@ -489,15 +537,21 @@ namespace wmoge::schema {
                 .alignment = 1,
             },
             {
+                .id        = StringId::from_string("wmoge.simulation.LightBake"),
+                .layout    = 0x3bd8b0203d0daa,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
                 .id        = StringId::from_string("wmoge.simulation.Light"),
-                .layout    = 0xa188215bdc6ab7cc,
+                .layout    = 0x60b64a8be833b783,
                 .size      = 48,
                 .alignment = 4,
                 .fields    = fields_Light,
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.MeshRenderer"),
-                .layout    = 0xc305e34394fa234,
+                .layout    = 0x541c77d4a53dcdda,
                 .size      = 76,
                 .alignment = 4,
                 .fields    = fields_MeshRenderer,
@@ -514,6 +568,20 @@ namespace wmoge::schema {
                 .size      = 164,
                 .alignment = 4,
                 .fields    = fields_PostProcessVolume,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.ProbeVolume"),
+                .layout    = 0x4cb271c2ace1bf16,
+                .size      = 32,
+                .alignment = 4,
+                .fields    = fields_ProbeVolume,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.ReflectionProbe"),
+                .layout    = 0x174e7e5792a75f76,
+                .size      = 28,
+                .alignment = 4,
+                .fields    = fields_ReflectionProbe,
             },
         };
 
@@ -560,23 +628,38 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::Light>() noexcept {
+    const Type& type_of<::wmoge::simulation::LightBake>() noexcept {
         return generated::simulation::components::types[8];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
+    const Type& type_of<::wmoge::simulation::Light>() noexcept {
         return generated::simulation::components::types[9];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::PostProcessFlags>() noexcept {
+    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
         return generated::simulation::components::types[10];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept {
+    const Type& type_of<::wmoge::simulation::PostProcessFlags>() noexcept {
         return generated::simulation::components::types[11];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept {
+        return generated::simulation::components::types[12];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::ProbeVolume>() noexcept {
+        return generated::simulation::components::types[13];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::ReflectionProbe>() noexcept {
+        return generated::simulation::components::types[14];
     }
 
 } // namespace wmoge::schema

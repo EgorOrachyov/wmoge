@@ -43,6 +43,9 @@ wmoge.render.FlareElement.texture
 wmoge.render.FlareElement.tint
 wmoge.render.LensFlare
 wmoge.render.LensFlare.elements
+wmoge.render.LightProbes
+wmoge.render.LightProbes.counts
+wmoge.render.LightProbes.groups
 wmoge.render.Material
 wmoge.render.Material.blend
 wmoge.render.Material.cutout_texture

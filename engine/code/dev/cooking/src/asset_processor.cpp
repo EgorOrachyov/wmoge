@@ -60,6 +60,7 @@ namespace wmoge::cooking {
         const std::map<asset::AssetId, AssetInput>& asset_inputs,
         const DocumentFinder&                       find_document,
         StringView                                  target,
+        GpuWorker*                                  gpu,
         serialization_tools::Diagnostics&           diagnostics
     )
         : m_files(files),
@@ -67,6 +68,7 @@ namespace wmoge::cooking {
           m_asset_inputs(asset_inputs),
           m_find_document(find_document),
           m_target(target),
+          m_gpu(gpu),
           m_diagnostics(diagnostics) {}
 
     bool CookContext::read_file(StringView location, std::vector<byte>& out_data) {
@@ -140,6 +142,16 @@ namespace wmoge::cooking {
         }
 
         m_content.dependencies.push_back({.id = id, .type = type, .on_demand = on_demand});
+    }
+
+    bool CookContext::run_on_gpu(const void* owner, const GpuWorker::Task& task) {
+        std::string error = "this program offers none";
+        if (!m_gpu || !m_gpu->run(owner, task, error)) {
+            report("the result is not in the cache and needs a GPU: " + error);
+            return false;
+        }
+
+        return true;
     }
 
     void CookContext::report(std::string message, std::string field) {

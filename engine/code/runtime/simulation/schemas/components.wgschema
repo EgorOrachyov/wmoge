@@ -1,6 +1,7 @@
 namespace wmoge.simulation;
 
 import <render/effects.wgschema>;
+import <render/light_probes.wgschema>;
 import <render/material.wgschema>;
 import <render/mesh.wgschema>;
 import <render/post_process.wgschema>;
@@ -36,9 +37,20 @@ component MeshRenderer {
     visible:        bool = true;
     cast_shadows:   bool = true;
     receive_decals: bool = true;
+    /// Group of the light that its materials emit, for baked light.
+    light_group:    u8 [range(0, 6)];
 }
 
 enum LightType : u8 { Directional, Point, Spot }
+
+/// Part of a light that is baked into probes. Only lights of static nodes are baked.
+enum LightBake : u8 {
+    None,
+    /// Only the bounced light. Use it for lamps.
+    Indirect,
+    /// Everything. The light costs nothing at runtime, but has no highlights and only soft shadows.
+    Full,
+}
 
 /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
 component Light {
@@ -56,6 +68,34 @@ component Light {
     /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
     pattern:       ref<wmoge.render.Texture>;
     cast_shadows:  bool = false;
+    bake:          LightBake = Indirect;
+    /// Lights of one group change their baked light together. Group 7 is the sky.
+    light_group:   u8 [range(0, 6)];
+}
+
+/// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
+component ProbeVolume {
+    size:           Vec3;
+    /// Distance between probes.
+    spacing:        f32 = 1 [unit("m"), range(0.1, 20)];
+    /// Higher ones cover others.
+    priority:       i32;
+    /// Width of the soft border inside the box. Keep it thinner than the walls.
+    blend_distance: f32 = 0.5 [unit("m"), min(0)];
+    /// Filled in by cooking.
+    probes:         ref<wmoge.render.LightProbes>;
+}
+
+/// Box of a room with a baked reflection, seen from the position of the entity. It must be static.
+component ReflectionProbe {
+    /// The box is centered on the entity.
+    size:           Vec3;
+    /// Width of the soft border inside the box.
+    blend_distance: f32 = 0.5 [unit("m"), min(0)];
+    /// Higher ones cover others.
+    priority:       i8;
+    /// Filled in by cooking.
+    cubemap:        ref<wmoge.render.Texture>;
 }
 
 /// Projects an image onto surfaces. The scale of the entity is the size of the box in meters, its z axis points away from

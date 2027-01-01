@@ -226,6 +226,39 @@ namespace wmoge::render::detail {
         return m_instances.try_emplace();
     }
 
+    bool is_valid_material(const MaterialDesc& desc) noexcept {
+        usize value_count = 0;
+        for (const MaterialParameter& parameter : desc.parameters) {
+            const usize size = parameter.value.view().size();
+            if (size == 0 || size > 4) {
+                return false;
+            }
+
+            value_count += size;
+        }
+
+        return value_count <= MaterialValues::SPARKLES_PARAMETER
+               && desc.textures.view().size() <= MaterialValues::CUTOUT_TEXTURE && desc.blend <= BlendMode::Additive
+               && desc.shading <= ShadingModel::Unlit;
+    }
+
+    Status Materials::open_instance(Handle<MaterialInstance> instance, const MaterialInstanceDesc& desc) noexcept {
+        open_instance(instance, desc.parent.handle());
+        for (const ParameterOverride& changed : desc.parameters) {
+            WG_TRY(set_parameter(instance, changed.name, changed.value.view()));
+        }
+
+        for (const TextureOverride& changed : desc.textures) {
+            WG_TRY(set_texture(instance, changed.name, changed.texture.handle()));
+        }
+
+        if (desc.cutout_texture.handle()) {
+            set_cutout_texture(instance, desc.cutout_texture.handle());
+        }
+
+        return StatusCode::Ok;
+    }
+
     void Materials::open_instance(Handle<MaterialInstance> instance, Handle<Material> handle) noexcept {
         MaterialRecord& material = m_materials.get(handle);
         WG_VERIFY(material.desc != nullptr, "Only loaded materials have defaults");

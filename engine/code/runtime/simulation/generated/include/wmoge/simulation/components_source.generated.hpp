@@ -69,6 +69,9 @@ namespace wmoge::simulation {
         /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
         ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> pattern{};
         bool                                                      cast_shadows = false;
+        ::wmoge::simulation::LightBake                            bake         = ::wmoge::simulation::LightBake::Indirect;
+        /// Lights of one group change their baked light together. Group 7 is the sky.
+        ::wmoge::u8 light_group{};
     };
 
     /// Object made of a mesh.
@@ -79,6 +82,8 @@ namespace wmoge::simulation {
         bool                                                                              visible        = true;
         bool                                                                              cast_shadows   = true;
         bool                                                                              receive_decals = true;
+        /// Group of the light that its materials emit, for baked light.
+        ::wmoge::u8 light_group{};
     };
 
     /// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
@@ -93,6 +98,31 @@ namespace wmoge::simulation {
         /// Everything else keeps the value of the volumes below.
         ::wmoge::simulation::PostProcessFlags      overrides{};
         ::wmoge::render::PostProcessSettingsSource settings{};
+    };
+
+    /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
+    struct ProbeVolumeSource {
+        ::wmoge::Vec3 size{};
+        /// Distance between probes.
+        ::wmoge::f32 spacing = 1.0f;
+        /// Higher ones cover others.
+        ::wmoge::i32 priority{};
+        /// Width of the soft border inside the box. Keep it thinner than the walls.
+        ::wmoge::f32 blend_distance = 0.5f;
+        /// Filled in by cooking.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::LightProbes> probes{};
+    };
+
+    /// Box of a room with a baked reflection, seen from the position of the entity. It must be static.
+    struct ReflectionProbeSource {
+        /// The box is centered on the entity.
+        ::wmoge::Vec3 size{};
+        /// Width of the soft border inside the box.
+        ::wmoge::f32 blend_distance = 0.5f;
+        /// Higher ones cover others.
+        ::wmoge::i8 priority{};
+        /// Filled in by cooking.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> cubemap{};
     };
 
 } // namespace wmoge::simulation
@@ -124,6 +154,9 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::simulation::LightType>() noexcept;
 
     template<>
+    inline const Description& description_of<::wmoge::simulation::LightBake>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept;
 
     template<>
@@ -134,6 +167,12 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::ProbeVolumeSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::ReflectionProbeSource>() noexcept;
 
     namespace generated::simulation::components {
 
@@ -403,11 +442,38 @@ namespace wmoge::schema_tools {
             {.name = "Spot", .type = &value_u8, .initial = "2"},
         };
 
+        inline constexpr MemberDescription members_LightBake[] = {
+            {
+                .name    = "None",
+                .type    = &value_u8,
+                .initial = "0",
+            },
+            {
+                .name          = "Indirect",
+                .type          = &value_u8,
+                .initial       = "1",
+                .documentation = " Only the bounced light. Use it for lamps.\n",
+            },
+            {
+                .name          = "Full",
+                .type          = &value_u8,
+                .initial       = "2",
+                .documentation = " Everything. The light costs nothing at runtime, but has no highlights and only soft shadows.\n",
+            },
+        };
+
         inline constexpr ValueDescription value_wmoge_simulation_LightType{
             .kind   = ValueKind::Enum,
             .name   = "wmoge.simulation.LightType",
             .size   = sizeof(::wmoge::simulation::LightType),
             .target = &description_of<::wmoge::simulation::LightType>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_simulation_LightBake{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.simulation.LightBake",
+            .size   = sizeof(::wmoge::simulation::LightBake),
+            .target = &description_of<::wmoge::simulation::LightBake>,
         };
 
         inline constexpr MemberDescription members_Light[] = {
@@ -483,6 +549,21 @@ namespace wmoge::schema_tools {
                 .offset       = offsetof(::wmoge::simulation::LightSource, cast_shadows),
                 .cooked_field = 8,
             },
+            {
+                .name         = "bake",
+                .type         = &value_wmoge_simulation_LightBake,
+                .initial      = "Indirect",
+                .offset       = offsetof(::wmoge::simulation::LightSource, bake),
+                .cooked_field = 9,
+            },
+            {
+                .name          = "light_group",
+                .type          = &value_u8,
+                .attributes    = "range(0, 6)",
+                .documentation = " Lights of one group change their baked light together. Group 7 is the sky.\n",
+                .offset        = offsetof(::wmoge::simulation::LightSource, light_group),
+                .cooked_field  = 10,
+            },
         };
 
         inline constexpr ValueDescription value_ref_wmoge_render_Mesh{
@@ -543,6 +624,14 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .offset       = offsetof(::wmoge::simulation::MeshRendererSource, receive_decals),
                 .cooked_field = 4,
+            },
+            {
+                .name          = "light_group",
+                .type          = &value_u8,
+                .attributes    = "range(0, 6)",
+                .documentation = " Group of the light that its materials emit, for baked light.\n",
+                .offset        = offsetof(::wmoge::simulation::MeshRendererSource, light_group),
+                .cooked_field  = 5,
             },
         };
 
@@ -671,6 +760,89 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_ref_wmoge_render_LightProbes{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.LightProbes>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::LightProbes>),
+            .asset_type = "wmoge.render.LightProbes",
+        };
+
+        inline constexpr MemberDescription members_ProbeVolume[] = {
+            {
+                .name         = "size",
+                .type         = &value_Vec3,
+                .offset       = offsetof(::wmoge::simulation::ProbeVolumeSource, size),
+                .cooked_field = 0,
+            },
+            {
+                .name          = "spacing",
+                .type          = &value_f32,
+                .initial       = "1",
+                .attributes    = "range(0.1, 20), unit(\"m\")",
+                .documentation = " Distance between probes.\n",
+                .offset        = offsetof(::wmoge::simulation::ProbeVolumeSource, spacing),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "priority",
+                .type          = &value_i32,
+                .documentation = " Higher ones cover others.\n",
+                .offset        = offsetof(::wmoge::simulation::ProbeVolumeSource, priority),
+                .cooked_field  = 2,
+            },
+            {
+                .name          = "blend_distance",
+                .type          = &value_f32,
+                .initial       = "0.5",
+                .attributes    = "min(0), unit(\"m\")",
+                .documentation = " Width of the soft border inside the box. Keep it thinner than the walls.\n",
+                .offset        = offsetof(::wmoge::simulation::ProbeVolumeSource, blend_distance),
+                .cooked_field  = 3,
+            },
+            {
+                .name                = "probes",
+                .type                = &value_ref_wmoge_render_LightProbes,
+                .documentation       = " Filled in by cooking.\n",
+                .offset              = offsetof(::wmoge::simulation::ProbeVolumeSource, probes),
+                .cooked_field        = 4,
+                .contains_asset_refs = true,
+            },
+        };
+
+        inline constexpr MemberDescription members_ReflectionProbe[] = {
+            {
+                .name          = "size",
+                .type          = &value_Vec3,
+                .documentation = " The box is centered on the entity.\n",
+                .offset        = offsetof(::wmoge::simulation::ReflectionProbeSource, size),
+                .cooked_field  = 0,
+            },
+            {
+                .name          = "blend_distance",
+                .type          = &value_f32,
+                .initial       = "0.5",
+                .attributes    = "min(0), unit(\"m\")",
+                .documentation = " Width of the soft border inside the box.\n",
+                .offset        = offsetof(::wmoge::simulation::ReflectionProbeSource, blend_distance),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "priority",
+                .type          = &value_i8,
+                .documentation = " Higher ones cover others.\n",
+                .offset        = offsetof(::wmoge::simulation::ReflectionProbeSource, priority),
+                .cooked_field  = 3,
+            },
+            {
+                .name                = "cubemap",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " Filled in by cooking.\n",
+                .offset              = offsetof(::wmoge::simulation::ReflectionProbeSource, cubemap),
+                .cooked_field        = 2,
+                .contains_asset_refs = true,
+            },
+        };
+
         inline constexpr Description descriptions[] = {
             {
                 .name          = "wmoge.simulation.Camera",
@@ -736,6 +908,13 @@ namespace wmoge::schema_tools {
                 .cooked  = &schema::type_of<::wmoge::simulation::LightType>,
             },
             {
+                .name          = "wmoge.simulation.LightBake",
+                .kind          = "enum",
+                .documentation = " Part of a light that is baked into probes. Only lights of static nodes are baked.\n",
+                .members       = members_LightBake,
+                .cooked        = &schema::type_of<::wmoge::simulation::LightBake>,
+            },
+            {
                 .name                = "wmoge.simulation.Light",
                 .kind                = "component",
                 .documentation       = " Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.\n",
@@ -768,6 +947,24 @@ namespace wmoge::schema_tools {
                 .contains_asset_refs = true,
                 .object              = &object_ops<::wmoge::simulation::PostProcessVolumeSource>,
                 .cooked              = &schema::type_of<::wmoge::simulation::PostProcessVolume>,
+            },
+            {
+                .name                = "wmoge.simulation.ProbeVolume",
+                .kind                = "component",
+                .documentation       = " Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.\n",
+                .members             = members_ProbeVolume,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::ProbeVolumeSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::ProbeVolume>,
+            },
+            {
+                .name                = "wmoge.simulation.ReflectionProbe",
+                .kind                = "component",
+                .documentation       = " Box of a room with a baked reflection, seen from the position of the entity. It must be static.\n",
+                .members             = members_ReflectionProbe,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::ReflectionProbeSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::ReflectionProbe>,
             },
         };
 
@@ -814,23 +1011,38 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::LightBake>() noexcept {
         return generated::simulation::components::descriptions[8];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
         return generated::simulation::components::descriptions[9];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::PostProcessFlags>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
         return generated::simulation::components::descriptions[10];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::PostProcessFlags>() noexcept {
         return generated::simulation::components::descriptions[11];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept {
+        return generated::simulation::components::descriptions[12];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::ProbeVolumeSource>() noexcept {
+        return generated::simulation::components::descriptions[13];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::ReflectionProbeSource>() noexcept {
+        return generated::simulation::components::descriptions[14];
     }
 
 } // namespace wmoge::schema_tools

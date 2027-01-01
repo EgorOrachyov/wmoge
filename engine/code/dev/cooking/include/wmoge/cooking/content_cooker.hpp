@@ -25,6 +25,8 @@ namespace wmoge::cooking {
         std::string                           roots_file{};    ///< Path relative to the assets of the project.
         std::string                           target{};        ///< Platform that uses the result.
         bool                                  check_blocks = false; ///< Read cached data completely to find damage.
+        GpuWorker*                            gpu = nullptr; ///< Without it, results that need a GPU must be cached.
+        std::vector<std::string> roots{}; ///< Assets to cook instead of a roots file, relative to `assets`.
     };
 
     struct ContentCookResult {

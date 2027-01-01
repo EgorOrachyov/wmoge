@@ -1,0 +1,22 @@
+# Collects the light that a point sees in all directions of a cubemap.
+shader: reflection_cs
+include: [trace.yaml]
+
+structs:
+  Params:
+    position: float3
+    size: uint                    # Pixels of a face
+    face: uint
+    first_path: uint
+    path_count: uint              # Of this step
+    sky_luminance: float          # Nits
+
+constants: Params
+
+bindings:
+  set2:
+    sums: RWStructuredBuffer<float4>
+
+passes:
+  trace:
+    compute: reflection_cs

@@ -41,6 +41,8 @@ namespace wmoge::scene_tools {
 
     /// Fields of a region file besides its nodes.
     struct RegionFieldsSource {
+        /// ID of the scene that contains the region. Needed for baked light, which depends on the whole scene.
+        ::wmoge::schema::ObjectId                    scene{};
         std::vector<::wmoge::scene_tools::RegionBox> bounds{};
     };
 
@@ -281,6 +283,13 @@ namespace wmoge::schema_tools {
         };
 
         inline constexpr MemberDescription members_RegionFields[] = {
+            {
+                .name          = "scene",
+                .type          = &value_object,
+                .documentation = " ID of the scene that contains the region. Needed for baked light, which depends on the whole scene.\n",
+                .offset        = offsetof(::wmoge::scene_tools::RegionFieldsSource, scene),
+                .cooked_field  = 1,
+            },
             {
                 .name         = "bounds",
                 .type         = &value_array_wmoge_scene_tools_RegionBox,

@@ -16,6 +16,7 @@ namespace wmoge::render {
 
     class Decal;
     class LensFlare;
+    class LightProbes;
     class MaterialInstance;
     class Mesh;
     class Texture;
@@ -169,6 +170,19 @@ namespace wmoge::simulation {
     static_assert(alignof(LightType) == 1);
     static_assert(std::is_trivially_copyable_v<LightType>);
 
+    /// Part of a light that is baked into probes. Only lights of static nodes are baked.
+    enum class LightBake : ::wmoge::u8 {
+        None = 0,
+        /// Only the bounced light. Use it for lamps.
+        Indirect = 1,
+        /// Everything. The light costs nothing at runtime, but has no highlights and only soft shadows.
+        Full = 2,
+    };
+
+    static_assert(sizeof(LightBake) == 1);
+    static_assert(alignof(LightBake) == 1);
+    static_assert(std::is_trivially_copyable_v<LightBake>);
+
     /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
     struct Light {
         /// Full schema name, which identifies the component.
@@ -188,7 +202,9 @@ namespace wmoge::simulation {
         ::wmoge::schema::AssetRef<::wmoge::render::Texture> pattern{};
         ::wmoge::simulation::LightType                      type         = ::wmoge::simulation::LightType::Point;
         bool                                                cast_shadows = false;
-        ::wmoge::byte                                       _padding[2]{};
+        ::wmoge::simulation::LightBake                      bake         = ::wmoge::simulation::LightBake::Indirect;
+        /// Lights of one group change their baked light together. Group 7 is the sky.
+        ::wmoge::u8 light_group{};
     };
 
     static_assert(sizeof(Light) == 48);
@@ -203,6 +219,8 @@ namespace wmoge::simulation {
     static_assert(offsetof(Light, pattern) == 36);
     static_assert(offsetof(Light, type) == 44);
     static_assert(offsetof(Light, cast_shadows) == 45);
+    static_assert(offsetof(Light, bake) == 46);
+    static_assert(offsetof(Light, light_group) == 47);
 
     /// Object made of a mesh.
     struct MeshRenderer {
@@ -215,7 +233,8 @@ namespace wmoge::simulation {
         bool                                                                        visible        = true;
         bool                                                                        cast_shadows   = true;
         bool                                                                        receive_decals = true;
-        ::wmoge::byte                                                               _padding[1]{};
+        /// Group of the light that its materials emit, for baked light.
+        ::wmoge::u8 light_group{};
     };
 
     static_assert(sizeof(MeshRenderer) == 76);
@@ -226,6 +245,7 @@ namespace wmoge::simulation {
     static_assert(offsetof(MeshRenderer, visible) == 72);
     static_assert(offsetof(MeshRenderer, cast_shadows) == 73);
     static_assert(offsetof(MeshRenderer, receive_decals) == 74);
+    static_assert(offsetof(MeshRenderer, light_group) == 75);
 
     /// Groups of image settings.
     enum class PostProcessFlags : ::wmoge::u32 {
@@ -272,6 +292,55 @@ namespace wmoge::simulation {
     static_assert(offsetof(PostProcessVolume, settings) == 24);
     static_assert(offsetof(PostProcessVolume, is_global) == 160);
 
+    /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
+    struct ProbeVolume {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.ProbeVolume";
+
+        ::wmoge::Vec3 size{};
+        /// Distance between probes.
+        ::wmoge::f32 spacing = 1.0f;
+        /// Higher ones cover others.
+        ::wmoge::i32 priority{};
+        /// Width of the soft border inside the box. Keep it thinner than the walls.
+        ::wmoge::f32 blend_distance = 0.5f;
+        /// Filled in by cooking.
+        ::wmoge::schema::AssetRef<::wmoge::render::LightProbes> probes{};
+    };
+
+    static_assert(sizeof(ProbeVolume) == 32);
+    static_assert(alignof(ProbeVolume) == 4);
+    static_assert(std::is_trivially_copyable_v<ProbeVolume>);
+    static_assert(offsetof(ProbeVolume, size) == 0);
+    static_assert(offsetof(ProbeVolume, spacing) == 12);
+    static_assert(offsetof(ProbeVolume, priority) == 16);
+    static_assert(offsetof(ProbeVolume, blend_distance) == 20);
+    static_assert(offsetof(ProbeVolume, probes) == 24);
+
+    /// Box of a room with a baked reflection, seen from the position of the entity. It must be static.
+    struct ReflectionProbe {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.ReflectionProbe";
+
+        /// The box is centered on the entity.
+        ::wmoge::Vec3 size{};
+        /// Width of the soft border inside the box.
+        ::wmoge::f32 blend_distance = 0.5f;
+        /// Filled in by cooking.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> cubemap{};
+        /// Higher ones cover others.
+        ::wmoge::i8   priority{};
+        ::wmoge::byte _padding[3]{};
+    };
+
+    static_assert(sizeof(ReflectionProbe) == 28);
+    static_assert(alignof(ReflectionProbe) == 4);
+    static_assert(std::is_trivially_copyable_v<ReflectionProbe>);
+    static_assert(offsetof(ReflectionProbe, size) == 0);
+    static_assert(offsetof(ReflectionProbe, blend_distance) == 12);
+    static_assert(offsetof(ReflectionProbe, cubemap) == 16);
+    static_assert(offsetof(ReflectionProbe, priority) == 24);
+
 } // namespace wmoge::simulation
 
 namespace wmoge::schema {
@@ -284,10 +353,12 @@ namespace wmoge::schema {
         extern const Field fields_FakeLight[6];
         extern const Field fields_Flare[4];
         extern const Field fields_Lifetime[1];
-        extern const Field fields_Light[9];
-        extern const Field fields_MeshRenderer[5];
+        extern const Field fields_Light[11];
+        extern const Field fields_MeshRenderer[6];
         extern const Field fields_PostProcessVolume[6];
-        extern const Type  types[12];
+        extern const Field fields_ProbeVolume[5];
+        extern const Field fields_ReflectionProbe[4];
+        extern const Type  types[15];
 
     } // namespace generated::simulation::components
 
@@ -316,6 +387,9 @@ namespace wmoge::schema {
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::LightType>() noexcept;
 
     template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::LightBake>() noexcept;
+
+    template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Light>() noexcept;
 
     template<>
@@ -326,6 +400,12 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::ProbeVolume>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::ReflectionProbe>() noexcept;
 
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_simulation(TypeRegistry& registry) noexcept;
 

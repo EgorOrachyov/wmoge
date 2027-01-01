@@ -35,6 +35,8 @@ struct SceneFields {
 
 /// Fields of a region file besides its nodes.
 struct RegionFields {
+    /// ID of the scene that contains the region. Needed for baked light, which depends on the whole scene.
+    scene:  object;
     bounds: array<RegionBox>;
 }
 

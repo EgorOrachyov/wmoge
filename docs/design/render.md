@@ -89,6 +89,7 @@ public:
 - **One renderer has one primary view**, set at construction. Shadow maps and other sub-views stay internal. Split screen or a security camera use another renderer.
 - `render` adds passes to the shared graph of the frame. It submits nothing itself.
 - Scene, meshes, textures and materials on the GPU are shared by all renderers. A renderer only decides which passes run.
+- `RendererBaking` is part of `render`, because it uses internal passes. Shipping does not contain it.
 - Plugins can register another implementation with `RenderSystem::add_renderer_type`. `RendererDesc` selects it by name. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX and screen effects.
 
 ## Scene and frame packet

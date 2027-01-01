@@ -101,12 +101,15 @@ namespace wmoge::scene_tools {
     /// Fields of a region file besides its nodes.
     struct RegionFields {
         ::wmoge::schema::CookedArray<::wmoge::scene_tools::RegionBox> bounds{};
+        /// ID of the scene that contains the region. Needed for baked light, which depends on the whole scene.
+        ::wmoge::schema::ObjectId scene{};
     };
 
-    static_assert(sizeof(RegionFields) == 8);
+    static_assert(sizeof(RegionFields) == 24);
     static_assert(alignof(RegionFields) == 4);
     static_assert(std::is_trivially_copyable_v<RegionFields>);
     static_assert(offsetof(RegionFields, bounds) == 0);
+    static_assert(offsetof(RegionFields, scene) == 8);
 
     /// Fields of a scene file besides its nodes.
     struct SceneFields {
@@ -128,7 +131,7 @@ namespace wmoge::schema {
         extern const Field fields_OverrideFields[2];
         extern const Field fields_RegionBox[2];
         extern const Field fields_RegionEntry[3];
-        extern const Field fields_RegionFields[1];
+        extern const Field fields_RegionFields[2];
         extern const Field fields_SceneFields[1];
         extern const Type  types[8];
 

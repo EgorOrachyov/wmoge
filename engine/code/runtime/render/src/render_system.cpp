@@ -6,6 +6,7 @@
 
 #include "log_internal.hpp"
 #include "pipelines_internal.hpp"
+#include "renderers/renderer_baking_internal.hpp"
 #include "renderers/renderer_deferred_internal.hpp"
 #include "renderers/renderer_preview_internal.hpp"
 #include "system_state_internal.hpp"
@@ -188,6 +189,9 @@ namespace wmoge::render {
         if (status) {
             status = add_renderer_type("preview"_sid, &create_renderer_preview);
             status = status ? add_renderer_type("deferred"_sid, &create_renderer_deferred) : status;
+#if WG_ENABLE_NON_RETAIL
+            status = status ? add_renderer_type("baking"_sid, &create_renderer_baking) : status;
+#endif
         }
 
         if (!status) {
@@ -409,6 +413,49 @@ namespace wmoge::render {
 
         if (!status) {
             WG_LOG_ERROR(LOG_RENDER, "The material does not have all overridden parameters and textures");
+            materials.destroy_instance(instance);
+            return status;
+        }
+
+        return instance;
+    }
+
+    Result<Handle<Material>>
+    RenderSystem::create_material(const MaterialDesc& desc, Span<const byte> library) noexcept {
+        detail::Materials&     materials = m_state->materials;
+        const Handle<Material> material  = materials.reserve_material();
+        if (!material) {
+            return StatusCode::OutOfCapacity;
+        }
+
+        const auto shaders = shader::ShaderLibrary::open(library);
+        Status     status  = detail::is_valid_material(desc) ? shaders.status() : StatusCode::CorruptData;
+        if (status) {
+            const detail::MaterialTraits traits{
+                .blend     = desc.blend,
+                .shading   = desc.shading,
+                .two_sided = desc.two_sided
+            };
+            status = materials.create_pipelines(material, traits, shaders.value(), m_state->passes);
+        }
+
+        if (!status) {
+            materials.destroy_material(material);
+            return status;
+        }
+
+        materials.open_material(material, desc);
+        return material;
+    }
+
+    Result<Handle<MaterialInstance>> RenderSystem::create_material_instance(const MaterialInstanceDesc& desc) noexcept {
+        detail::Materials&             materials = m_state->materials;
+        const Handle<MaterialInstance> instance  = materials.reserve_instance();
+        if (!instance) {
+            return StatusCode::OutOfCapacity;
+        }
+
+        if (const Status status = materials.open_instance(instance, desc); !status) {
             materials.destroy_instance(instance);
             return status;
         }

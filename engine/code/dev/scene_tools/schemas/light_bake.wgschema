@@ -1,0 +1,56 @@
+namespace wmoge.scene_tools;
+
+import <render/light_probes.wgschema>;
+import <render/material.wgschema>;
+import <render/mesh.wgschema>;
+import <simulation/components.wgschema>;
+
+/// Static object that blocks and reflects light.
+struct BakedObject {
+    transform:   Transform;
+    mesh:        ref<wmoge.render.Mesh>;
+    materials:   array<ref<wmoge.render.MaterialInstance>>;
+    /// Group of the light that its materials emit.
+    light_group: u8;
+}
+
+struct BakedLight {
+    position:     Vec3;
+    /// Direction in which it shines.
+    direction:    Vec3;
+    type:         wmoge.simulation.LightType;
+    color:        Color;
+    intensity:    f32;
+    range:        f32;
+    inner_angle:  f32;
+    outer_angle:  f32;
+    source_radius: f32;
+    /// Probes also contain its direct light.
+    is_full:      bool;
+    light_group:  u8;
+}
+
+/// Everything in a scene and its regions that never moves.
+struct LightBakeScene {
+    objects: array<BakedObject>;
+    lights:  array<BakedLight>;
+}
+
+/// Regular grid of probes in a box that is rotated around the vertical axis. The outer probes lie on its surface.
+struct ProbeGrid {
+    center:   Vec3;
+    rotation: f32 [unit("rad")];
+    size:     Vec3;
+    /// Probes along the axes.
+    counts:   array<u32, 3>;
+}
+
+/// One calculation with everything that its result depends on, besides the cooked assets.
+struct LightBakeJob {
+    version: u32;
+    scene:   LightBakeScene;
+    /// Used for light probes.
+    grid:    ProbeGrid;
+    /// Used for reflection probes.
+    position: Vec3;
+}

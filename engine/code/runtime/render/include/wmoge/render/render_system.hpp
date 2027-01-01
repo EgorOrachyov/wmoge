@@ -201,6 +201,17 @@ namespace wmoge::render {
         WG_ENGINE_API void
         set_engine_values(Handle<MaterialInstance> instance, const EngineMaterialValues& values) noexcept;
 
+        /**
+         * @brief Create a material from cooked data instead of loading it as an asset.
+         * @param desc Contains the handles of its textures. Must stay valid until the material is destroyed.
+         */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<Material>>
+        create_material(const MaterialDesc& desc, Span<const byte> library) noexcept;
+
+        /** @brief Create an instance from cooked data that contains the handles of its material and textures. */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<MaterialInstance>>
+        create_material_instance(const MaterialInstanceDesc& desc) noexcept;
+
         /** @brief Create an instance of a loaded material. Return NotFound for an override with an unknown name. */
         [[nodiscard]] WG_ENGINE_API Result<Handle<MaterialInstance>>
         create_material_instance(Handle<Material> material, const MaterialOverrides& overrides = {}) noexcept;

@@ -413,6 +413,14 @@ namespace wmoge::simulation {
             EXPECT_EQ(get_at(spot).handle, handle);
             EXPECT_EQ(get_at(spot).desc.position, Vec3(4, 2, 3));
 
+            // Probes contain the light already.
+            m_world->edit<Light>(spot)->bake = LightBake::Full;
+            run_frame();
+            EXPECT_FALSE(get_at(spot).handle);
+            m_world->edit<Light>(spot)->bake = LightBake::Indirect;
+            run_frame();
+            EXPECT_TRUE(get_at(spot).handle);
+
             // Another type, a removed component and a destroyed entity.
             m_world->edit<Light>(spot)->type = LightType::Directional;
             m_world->destroy(point);

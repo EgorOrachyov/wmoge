@@ -65,7 +65,7 @@ nodes:
 Examples show only the data of an [asset file](asset.md#asset-files) and use paths where files store UUIDs.
 
 - A small scene, such as a main menu, needs no regions.
-- A region belongs to exactly one scene, because baked light and HLOD depend on it. Regions cannot contain regions.
+- A region belongs to exactly one scene, because baked light and HLOD depend on it. Regions cannot contain regions. A region with [light or reflection probes](render-gi.md) must name its scene in the field `scene`.
 - Regions may overlap. Content for one part of the story can be a separate region [placed over a room](#scripted-sequences).
 - **An object needed by two regions belongs to the scene file.** This applies to a door between two rooms. If a scene always loads both rooms together, the door can also belong to one of them.
 - Two rooms that share a wall each own their side of it.

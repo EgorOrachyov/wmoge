@@ -1,0 +1,25 @@
+# Collects the light that reaches each probe.
+shader: probes_cs
+include: [trace.yaml]
+
+structs:
+  Params:
+    center: float3
+    first_probe: uint
+    size: float3
+    first_batch: uint             # Of 64 paths
+    counts: uint3
+    batch_count: uint             # Of the whole calculation
+    probe_count: uint
+    sine: float                   # Of the rotation around the vertical axis
+    cosine: float
+
+constants: Params
+
+bindings:
+  set2:
+    sums: RWStructuredBuffer<float4>
+
+passes:
+  trace:
+    compute: probes_cs

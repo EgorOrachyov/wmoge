@@ -6,6 +6,7 @@
 
 #include <wmoge/scene_tools/scene_compiler.hpp>
 
+#include "light_bake_internal.hpp"
 #include "scene_expander_internal.hpp"
 
 #include <wmoge/cooking/asset_processor.hpp>
@@ -272,6 +273,7 @@ namespace wmoge::scene_tools {
             std::vector<world::PersistentEntity>& out_persistent,
             Diagnostics&                          diagnostics
         ) {
+            set_light_bakes(file.id, nodes);
             for (const u32 node : selection) {
                 add_world_components(nodes[node], nodes, &file.id);
             }
@@ -307,7 +309,13 @@ namespace wmoge::scene_tools {
             }
         }
 
-        void write_prefab(std::vector<ExpandedNode>& nodes, world::PrefabSource& out_prefab, Diagnostics& diagnostics) {
+        void write_prefab(
+            asset::AssetId             id,
+            std::vector<ExpandedNode>& nodes,
+            world::PrefabSource&       out_prefab,
+            Diagnostics&               diagnostics
+        ) {
+            set_light_bakes(id, nodes);
             std::vector<u32> selection(nodes.size());
             for (u32 i = 0; i < selection.size(); ++i) {
                 selection[i] = i;
@@ -431,6 +439,11 @@ namespace wmoge::scene_tools {
                 continue;
             }
 
+            const asset::AssetId owner(region->document->region.scene.uuid());
+            if (owner && owner != file.id) {
+                problems.add(0, "scene", "the region names another scene");
+            }
+
             const std::string prefix = "in " + std::string(region->path) + ':';
             if (contents->expand_file()) {
                 add_objects(*region, contents->get_nodes(), objects, problems);
@@ -500,7 +513,7 @@ namespace wmoge::scene_tools {
         out_prefab = {};
         SceneExpander expander(desc, file, diagnostics);
         if (expander.expand_file()) {
-            write_prefab(expander.get_nodes(), out_prefab, diagnostics);
+            write_prefab(file.id, expander.get_nodes(), out_prefab, diagnostics);
         }
 
         return diagnostics.empty();
@@ -522,7 +535,7 @@ namespace wmoge::scene_tools {
                 root.persistent = Persistence::Roaming;
             }
 
-            write_prefab(expander.get_nodes(), out_prefab, diagnostics);
+            write_prefab(file.id, expander.get_nodes(), out_prefab, diagnostics);
         }
 
         return diagnostics.empty();

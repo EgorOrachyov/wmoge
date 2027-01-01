@@ -1,0 +1,7 @@
+type: wmoge.project.PluginFile
+version: 1
+data:
+  name: light_baking
+  version: 0.1.0
+  domain: Dev
+  modules: [light_baking]

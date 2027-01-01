@@ -23,23 +23,6 @@ namespace wmoge::render::detail {
             return asset::to_handle<MaterialInstance>(handle);
         }
 
-        /** @brief Return whether all values fit in front of the values that the engine adds. */
-        [[nodiscard]] bool is_valid_material(const MaterialDesc& desc) noexcept {
-            usize value_count = 0;
-            for (const MaterialParameter& parameter : desc.parameters) {
-                const usize size = parameter.value.view().size();
-                if (size == 0 || size > 4) {
-                    return false;
-                }
-
-                value_count += size;
-            }
-
-            return value_count <= MaterialValues::SPARKLES_PARAMETER
-                   && desc.textures.view().size() <= MaterialValues::CUTOUT_TEXTURE && desc.blend <= BlendMode::Additive
-                   && desc.shading <= ShadingModel::Unlit;
-        }
-
     } // namespace
 
     asset::RawHandle MaterialLoader::reserve(asset::AssetIndex) noexcept {
@@ -102,19 +85,7 @@ namespace wmoge::render::detail {
             return asset::LoadStep::Pending;
         }
 
-        m_materials.open_instance(instance, desc.parent.handle());
-        for (const ParameterOverride& changed : desc.parameters) {
-            WG_TRY(m_materials.set_parameter(instance, changed.name, changed.value.view()));
-        }
-
-        for (const TextureOverride& changed : desc.textures) {
-            WG_TRY(m_materials.set_texture(instance, changed.name, changed.texture.handle()));
-        }
-
-        if (desc.cutout_texture.handle()) {
-            m_materials.set_cutout_texture(instance, desc.cutout_texture.handle());
-        }
-
+        WG_TRY(m_materials.open_instance(instance, desc));
         return asset::LoadStep::Done;
     }
 

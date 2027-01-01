@@ -55,11 +55,12 @@ frame:
 | `Lifetime` | Remaining seconds. The entity is destroyed at zero | M07 |
 | `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
 | `Camera` | Field of view and near distance. There is no far distance, because [depth is infinite](render.md) | M08 |
-| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals | M08 |
-| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). Light groups, baking and fog follow with their effect | M08 |
+| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals, light group of its emission | M08 |
+| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). [What is baked](render-gi.md#light-groups) and its light group. Fog follows with its effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
 | `Decal`, `FakeLight`, `Flare` | Fields of the matching [render](render-lighting.md#decals) descriptor. The scale of the entity is the size of a decal. A decal whose target does not exist is not drawn | M08 |
-| `FogVolume`, `ReflectionProbe` | Fields of the matching render descriptor | M08, with the effect |
+| [`ProbeVolume`](render-gi.md#probe-volumes), [`ReflectionProbe`](render-lighting.md#reflections) | Box of a room. Cooking adds the baked light | M08 |
+| `FogVolume` | Fields of the matching render descriptor | M08, with the effect |
 
 - **An object has at most 8 materials.** An object whose materials do not match the slots of its mesh is not drawn, and the log names the problem. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.

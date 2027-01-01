@@ -8,6 +8,7 @@
 
 #include <wmoge/asset/asset_types.hpp>
 #include <wmoge/asset_tools/asset_format.hpp>
+#include <wmoge/cooking/gpu_worker.hpp>
 #include <wmoge/core/checksum.hpp>
 #include <wmoge/core/span.hpp>
 #include <wmoge/core/string_id.hpp>
@@ -112,6 +113,7 @@ namespace wmoge::cooking {
             const std::map<asset::AssetId, AssetInput>& asset_inputs,
             const DocumentFinder&                       find_document,
             StringView                                  target,
+            GpuWorker*                                  gpu,
             serialization_tools::Diagnostics&           diagnostics
         );
 
@@ -123,6 +125,11 @@ namespace wmoge::cooking {
 
         /** @brief Read description and parts of a declared asset. Return false after reporting a failure. */
         [[nodiscard]] bool read_asset(asset::AssetId id, std::vector<std::vector<byte>>& out_pieces);
+
+        /** @brief Return all declared assets. The path of an input changes with its contents. */
+        [[nodiscard]] const std::map<asset::AssetId, AssetInput>& get_asset_inputs() const noexcept {
+            return m_asset_inputs;
+        }
 
         /** @brief Return the editable contents of a declared asset, or null after reporting that it is not declared. */
         [[nodiscard]] const AssetView* find_document(asset::AssetId id);
@@ -139,6 +146,12 @@ namespace wmoge::cooking {
         /** @brief Add the base part, then the levels from coarse to fine. */
         void add_part(std::vector<byte> part) { m_content.parts.push_back(std::move(part)); }
 
+        /**
+         * @brief Run a task on the GPU and wait for it. Return false after reporting a missing GPU.
+         * @param owner Identifies the state that is kept between tasks.
+         */
+        [[nodiscard]] bool run_on_gpu(const void* owner, const GpuWorker::Task& task);
+
         void report(std::string message, std::string field = {});
         [[nodiscard]] serialization_tools::Diagnostics& get_diagnostics() noexcept { return m_diagnostics; }
 
@@ -150,6 +163,7 @@ namespace wmoge::cooking {
         const std::map<asset::AssetId, AssetInput>& m_asset_inputs;
         const DocumentFinder&                       m_find_document;
         StringView                                  m_target;
+        GpuWorker*                                  m_gpu;
         serialization_tools::Diagnostics&           m_diagnostics;
         ddc::AssetContent                           m_content;
     };

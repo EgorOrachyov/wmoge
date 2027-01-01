@@ -85,6 +85,8 @@ namespace wmoge::schema {
         extern constexpr Field fields_RegionFields[] = {
             // bounds: array<wmoge.scene_tools.RegionBox>
             {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_RegionFields_bounds},
+            // scene: object
+            {.kind = Kind::Value, .offset = 8, .size = 16, .alignment = 1},
         };
 
         constexpr Field element_SceneFields_regions[] = {
@@ -146,8 +148,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.scene_tools.RegionFields"),
-                .layout    = 0x1e5843b9bea9a3cb,
-                .size      = 8,
+                .layout    = 0xb9d5b5eff56d3be7,
+                .size      = 24,
                 .alignment = 4,
                 .fields    = fields_RegionFields,
             },

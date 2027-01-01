@@ -210,6 +210,7 @@ struct ReflectionProbeDesc {
 
 - Without SSR, only the last step runs.
 - Cubemaps are corrected by the box of the room, so reflections sit in the right place.
+- The component `ReflectionProbe` of a static node gives position and box. [Baking](render-gi.md#baking) fills in the cubemap.
 - They are stored relative to their own light and multiplied by the current [probe light](render-gi.md). When the light goes out, the reflection becomes dark too.
 - Up to 64 loaded cubemaps of 256 × 256 share one array, about 34 MB.
 - Transparent objects use only the cubemap.
