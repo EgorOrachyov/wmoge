@@ -1,0 +1,7 @@
+type: wmoge.render.MaterialInstance
+id: 0c3d8c5e-64c7-4a0b-8d57-7a0f0f3a9b03
+version: 1
+data:
+  parent: 5f1f3e0a-6f0e-4d0e-9f8b-2f1f5f0b7c11
+  parameters:
+    - { name: glow, value: [30000, 9000, 1500] }

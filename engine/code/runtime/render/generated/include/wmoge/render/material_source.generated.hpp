@@ -5,12 +5,69 @@
 
 #if WG_ENABLE_NON_RETAIL
     #include <wmoge/render/material.generated.hpp>
+    #include <wmoge/render/shader_graph_source.generated.hpp>
+    #include <wmoge/render/texture_source.generated.hpp>
     #include <wmoge/schema_tools/description.hpp>
 
     #include <cstddef>
     #include <optional>
     #include <string>
     #include <vector>
+
+namespace wmoge::render {
+
+    /// Number or vector that instances can change.
+    struct MaterialParameterSource {
+        std::string name{};
+        /// One to four numbers. Their count is the size of the parameter.
+        std::vector<::wmoge::f32> value{};
+    };
+
+    /// Texture that instances can change.
+    struct MaterialTextureSlotSource {
+        std::string name{};
+        /// Without a texture, the slot has a neutral color.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> texture{};
+        ::wmoge::render::TextureUse                               use    = ::wmoge::render::TextureUse::Color;
+        ::wmoge::render::TextureFilter                            filter = ::wmoge::render::TextureFilter::Linear;
+        ::wmoge::render::TextureWrap                              wrap   = ::wmoge::render::TextureWrap::Repeat;
+    };
+
+    /// Look of a surface. The shaders are stored as a library in the base part.
+    struct MaterialSource {
+        ::wmoge::render::BlendMode    blend     = ::wmoge::render::BlendMode::Opaque;
+        ::wmoge::render::ShadingModel shading   = ::wmoge::render::ShadingModel::Lit;
+        bool                          two_sided = false;
+        /// The opacity of this texture decides which parts of a `Cutout` material are visible.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> cutout_texture{};
+        ::wmoge::f32                                              cutout_value = 0.5f;
+        std::vector<::wmoge::render::MaterialParameterSource>     parameters{};
+        std::vector<::wmoge::render::MaterialTextureSlotSource>   textures{};
+        ::wmoge::render::ShaderGraphSource                        graph{};
+    };
+
+    /// New value of a parameter.
+    struct ParameterOverrideSource {
+        std::string               name{};
+        std::vector<::wmoge::f32> value{};
+    };
+
+    /// New texture of a slot.
+    struct TextureOverrideSource {
+        std::string                                               name{};
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> texture{};
+    };
+
+    /// Material with its own parameters and textures. Everything else comes from the parent.
+    struct MaterialInstanceSource {
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Material> parent{};
+        std::vector<::wmoge::render::ParameterOverrideSource>      parameters{};
+        std::vector<::wmoge::render::TextureOverrideSource>        textures{};
+        /// Replaces the texture of a `Cutout` material if it is set.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> cutout_texture{};
+    };
+
+} // namespace wmoge::render
 
 namespace wmoge::schema_tools {
 
@@ -19,6 +76,24 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::render::ShadingModel>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialParameterSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialTextureSlotSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::ParameterOverrideSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::TextureOverrideSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialInstanceSource>() noexcept;
 
     namespace generated::render::material {
 
@@ -40,6 +115,325 @@ namespace wmoge::schema_tools {
             {.name = "Unlit", .type = &value_u8, .initial = "1"},
         };
 
+        inline constexpr ValueDescription value_string_id{
+            .kind = ValueKind::StringId,
+            .name = "string_id",
+            .size = sizeof(std::string),
+        };
+
+        inline constexpr ValueDescription value_f32{
+            .kind = ValueKind::Float,
+            .name = "f32",
+            .size = sizeof(::wmoge::f32),
+        };
+
+        inline constexpr ValueDescription value_array_f32{
+            .kind    = ValueKind::Array,
+            .name    = "array<f32>",
+            .size    = sizeof(std::vector<::wmoge::f32>),
+            .element = &value_f32,
+            .array   = &array_ops<::wmoge::f32>,
+        };
+
+        inline constexpr MemberDescription members_MaterialParameter[] = {
+            {
+                .name         = "name",
+                .type         = &value_string_id,
+                .offset       = offsetof(::wmoge::render::MaterialParameterSource, name),
+                .cooked_field = 0,
+            },
+            {
+                .name          = "value",
+                .type          = &value_array_f32,
+                .documentation = " One to four numbers. Their count is the size of the parameter.\n",
+                .offset        = offsetof(::wmoge::render::MaterialParameterSource, value),
+                .cooked_field  = 1,
+            },
+        };
+
+        inline constexpr ValueDescription value_ref_wmoge_render_Texture{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.Texture>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::Texture>),
+            .asset_type = "wmoge.render.Texture",
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_TextureUse{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.TextureUse",
+            .size   = sizeof(::wmoge::render::TextureUse),
+            .target = &description_of<::wmoge::render::TextureUse>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_TextureFilter{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.TextureFilter",
+            .size   = sizeof(::wmoge::render::TextureFilter),
+            .target = &description_of<::wmoge::render::TextureFilter>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_TextureWrap{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.TextureWrap",
+            .size   = sizeof(::wmoge::render::TextureWrap),
+            .target = &description_of<::wmoge::render::TextureWrap>,
+        };
+
+        inline constexpr MemberDescription members_MaterialTextureSlot[] = {
+            {
+                .name         = "name",
+                .type         = &value_string_id,
+                .offset       = offsetof(::wmoge::render::MaterialTextureSlotSource, name),
+                .cooked_field = 0,
+            },
+            {
+                .name                = "texture",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " Without a texture, the slot has a neutral color.\n",
+                .offset              = offsetof(::wmoge::render::MaterialTextureSlotSource, texture),
+                .cooked_field        = 1,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "use",
+                .type         = &value_wmoge_render_TextureUse,
+                .initial      = "Color",
+                .offset       = offsetof(::wmoge::render::MaterialTextureSlotSource, use),
+                .cooked_field = 2,
+            },
+            {
+                .name         = "filter",
+                .type         = &value_wmoge_render_TextureFilter,
+                .initial      = "Linear",
+                .offset       = offsetof(::wmoge::render::MaterialTextureSlotSource, filter),
+                .cooked_field = 3,
+            },
+            {
+                .name         = "wrap",
+                .type         = &value_wmoge_render_TextureWrap,
+                .initial      = "Repeat",
+                .offset       = offsetof(::wmoge::render::MaterialTextureSlotSource, wrap),
+                .cooked_field = 4,
+            },
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_BlendMode{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.BlendMode",
+            .size   = sizeof(::wmoge::render::BlendMode),
+            .target = &description_of<::wmoge::render::BlendMode>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_ShadingModel{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.ShadingModel",
+            .size   = sizeof(::wmoge::render::ShadingModel),
+            .target = &description_of<::wmoge::render::ShadingModel>,
+        };
+
+        inline constexpr ValueDescription value_bool{
+            .kind = ValueKind::Bool,
+            .name = "bool",
+            .size = sizeof(bool),
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_MaterialParameter{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.MaterialParameter",
+            .size   = sizeof(::wmoge::render::MaterialParameterSource),
+            .target = &description_of<::wmoge::render::MaterialParameterSource>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_render_MaterialParameter{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.render.MaterialParameter>",
+            .size    = sizeof(std::vector<::wmoge::render::MaterialParameterSource>),
+            .element = &value_wmoge_render_MaterialParameter,
+            .array   = &array_ops<::wmoge::render::MaterialParameterSource>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_MaterialTextureSlot{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.MaterialTextureSlot",
+            .size   = sizeof(::wmoge::render::MaterialTextureSlotSource),
+            .target = &description_of<::wmoge::render::MaterialTextureSlotSource>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_render_MaterialTextureSlot{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.render.MaterialTextureSlot>",
+            .size    = sizeof(std::vector<::wmoge::render::MaterialTextureSlotSource>),
+            .element = &value_wmoge_render_MaterialTextureSlot,
+            .array   = &array_ops<::wmoge::render::MaterialTextureSlotSource>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_ShaderGraph{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.ShaderGraph",
+            .size   = sizeof(::wmoge::render::ShaderGraphSource),
+            .target = &description_of<::wmoge::render::ShaderGraphSource>,
+        };
+
+        inline constexpr MemberDescription members_Material[] = {
+            {
+                .name         = "blend",
+                .type         = &value_wmoge_render_BlendMode,
+                .initial      = "Opaque",
+                .offset       = offsetof(::wmoge::render::MaterialSource, blend),
+                .cooked_field = 4,
+            },
+            {
+                .name         = "shading",
+                .type         = &value_wmoge_render_ShadingModel,
+                .initial      = "Lit",
+                .offset       = offsetof(::wmoge::render::MaterialSource, shading),
+                .cooked_field = 5,
+            },
+            {
+                .name         = "two_sided",
+                .type         = &value_bool,
+                .initial      = "false",
+                .offset       = offsetof(::wmoge::render::MaterialSource, two_sided),
+                .cooked_field = 6,
+            },
+            {
+                .name                = "cutout_texture",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " The opacity of this texture decides which parts of a `Cutout` material are visible.\n",
+                .offset              = offsetof(::wmoge::render::MaterialSource, cutout_texture),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "cutout_value",
+                .type         = &value_f32,
+                .initial      = "0.5",
+                .attributes   = "range(0, 1)",
+                .offset       = offsetof(::wmoge::render::MaterialSource, cutout_value),
+                .cooked_field = 1,
+            },
+            {
+                .name         = "parameters",
+                .type         = &value_array_wmoge_render_MaterialParameter,
+                .offset       = offsetof(::wmoge::render::MaterialSource, parameters),
+                .cooked_field = 2,
+            },
+            {
+                .name                = "textures",
+                .type                = &value_array_wmoge_render_MaterialTextureSlot,
+                .offset              = offsetof(::wmoge::render::MaterialSource, textures),
+                .cooked_field        = 3,
+                .contains_asset_refs = true,
+            },
+            {
+                .name        = "graph",
+                .type        = &value_wmoge_render_ShaderGraph,
+                .attributes  = "editor_only",
+                .offset      = offsetof(::wmoge::render::MaterialSource, graph),
+                .editor_only = true,
+            },
+        };
+
+        inline constexpr MemberDescription members_ParameterOverride[] = {
+            {
+                .name         = "name",
+                .type         = &value_string_id,
+                .offset       = offsetof(::wmoge::render::ParameterOverrideSource, name),
+                .cooked_field = 0,
+            },
+            {
+                .name         = "value",
+                .type         = &value_array_f32,
+                .offset       = offsetof(::wmoge::render::ParameterOverrideSource, value),
+                .cooked_field = 1,
+            },
+        };
+
+        inline constexpr MemberDescription members_TextureOverride[] = {
+            {
+                .name         = "name",
+                .type         = &value_string_id,
+                .offset       = offsetof(::wmoge::render::TextureOverrideSource, name),
+                .cooked_field = 0,
+            },
+            {
+                .name                = "texture",
+                .type                = &value_ref_wmoge_render_Texture,
+                .offset              = offsetof(::wmoge::render::TextureOverrideSource, texture),
+                .cooked_field        = 1,
+                .contains_asset_refs = true,
+            },
+        };
+
+        inline constexpr ValueDescription value_ref_wmoge_render_Material{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.Material>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::Material>),
+            .asset_type = "wmoge.render.Material",
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_ParameterOverride{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.ParameterOverride",
+            .size   = sizeof(::wmoge::render::ParameterOverrideSource),
+            .target = &description_of<::wmoge::render::ParameterOverrideSource>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_render_ParameterOverride{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.render.ParameterOverride>",
+            .size    = sizeof(std::vector<::wmoge::render::ParameterOverrideSource>),
+            .element = &value_wmoge_render_ParameterOverride,
+            .array   = &array_ops<::wmoge::render::ParameterOverrideSource>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_TextureOverride{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.TextureOverride",
+            .size   = sizeof(::wmoge::render::TextureOverrideSource),
+            .target = &description_of<::wmoge::render::TextureOverrideSource>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_render_TextureOverride{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.render.TextureOverride>",
+            .size    = sizeof(std::vector<::wmoge::render::TextureOverrideSource>),
+            .element = &value_wmoge_render_TextureOverride,
+            .array   = &array_ops<::wmoge::render::TextureOverrideSource>,
+        };
+
+        inline constexpr MemberDescription members_MaterialInstance[] = {
+            {
+                .name                = "parent",
+                .type                = &value_ref_wmoge_render_Material,
+                .attributes          = "required",
+                .offset              = offsetof(::wmoge::render::MaterialInstanceSource, parent),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "parameters",
+                .type         = &value_array_wmoge_render_ParameterOverride,
+                .offset       = offsetof(::wmoge::render::MaterialInstanceSource, parameters),
+                .cooked_field = 1,
+            },
+            {
+                .name                = "textures",
+                .type                = &value_array_wmoge_render_TextureOverride,
+                .offset              = offsetof(::wmoge::render::MaterialInstanceSource, textures),
+                .cooked_field        = 2,
+                .contains_asset_refs = true,
+            },
+            {
+                .name                = "cutout_texture",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " Replaces the texture of a `Cutout` material if it is set.\n",
+                .offset              = offsetof(::wmoge::render::MaterialInstanceSource, cutout_texture),
+                .cooked_field        = 3,
+                .contains_asset_refs = true,
+            },
+        };
+
         inline constexpr Description descriptions[] = {
             {
                 .name    = "wmoge.render.BlendMode",
@@ -53,6 +447,58 @@ namespace wmoge::schema_tools {
                 .members = members_ShadingModel,
                 .cooked  = &schema::type_of<::wmoge::render::ShadingModel>,
             },
+            {
+                .name          = "wmoge.render.MaterialParameter",
+                .kind          = "struct",
+                .documentation = " Number or vector that instances can change.\n",
+                .members       = members_MaterialParameter,
+                .object        = &object_ops<::wmoge::render::MaterialParameterSource>,
+                .cooked        = &schema::type_of<::wmoge::render::MaterialParameter>,
+            },
+            {
+                .name                = "wmoge.render.MaterialTextureSlot",
+                .kind                = "struct",
+                .documentation       = " Texture that instances can change.\n",
+                .members             = members_MaterialTextureSlot,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::render::MaterialTextureSlotSource>,
+                .cooked              = &schema::type_of<::wmoge::render::MaterialTextureSlot>,
+            },
+            {
+                .name                = "wmoge.render.Material",
+                .kind                = "asset",
+                .documentation       = " Look of a surface. The shaders are stored as a library in the base part.\n",
+                .members             = members_Material,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::render::MaterialSource>,
+                .cooked              = &schema::type_of<::wmoge::render::MaterialDesc>,
+            },
+            {
+                .name          = "wmoge.render.ParameterOverride",
+                .kind          = "struct",
+                .documentation = " New value of a parameter.\n",
+                .members       = members_ParameterOverride,
+                .object        = &object_ops<::wmoge::render::ParameterOverrideSource>,
+                .cooked        = &schema::type_of<::wmoge::render::ParameterOverride>,
+            },
+            {
+                .name                = "wmoge.render.TextureOverride",
+                .kind                = "struct",
+                .documentation       = " New texture of a slot.\n",
+                .members             = members_TextureOverride,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::render::TextureOverrideSource>,
+                .cooked              = &schema::type_of<::wmoge::render::TextureOverride>,
+            },
+            {
+                .name                = "wmoge.render.MaterialInstance",
+                .kind                = "asset",
+                .documentation       = " Material with its own parameters and textures. Everything else comes from the parent.\n",
+                .members             = members_MaterialInstance,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::render::MaterialInstanceSource>,
+                .cooked              = &schema::type_of<::wmoge::render::MaterialInstanceDesc>,
+            },
         };
 
     } // namespace generated::render::material
@@ -65,6 +511,36 @@ namespace wmoge::schema_tools {
     template<>
     inline const Description& description_of<::wmoge::render::ShadingModel>() noexcept {
         return generated::render::material::descriptions[1];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialParameterSource>() noexcept {
+        return generated::render::material::descriptions[2];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialTextureSlotSource>() noexcept {
+        return generated::render::material::descriptions[3];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialSource>() noexcept {
+        return generated::render::material::descriptions[4];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::ParameterOverrideSource>() noexcept {
+        return generated::render::material::descriptions[5];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::TextureOverrideSource>() noexcept {
+        return generated::render::material::descriptions[6];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MaterialInstanceSource>() noexcept {
+        return generated::render::material::descriptions[7];
     }
 
 } // namespace wmoge::schema_tools

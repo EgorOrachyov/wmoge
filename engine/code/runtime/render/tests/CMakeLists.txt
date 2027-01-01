@@ -12,6 +12,8 @@ if(TARGET wmoge::mesh_tools)
     target_link_libraries(wmoge_render_asset_tests PRIVATE
         wmoge::engine wmoge::mesh_tools wmoge::texture_tools wmoge::cooking wmoge::asset_tools wmoge::ddc
         wmoge::serialization_tools wmoge::reflection wmoge::schema_tools wmoge_compiler wmoge::deps::gtest_main)
+    target_compile_definitions(wmoge_render_asset_tests PRIVATE
+        WG_TEST_SHADERS="${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/shaders/engine.wgshaders")
     add_test(NAME wmoge_render_asset_tests COMMAND wmoge_render_asset_tests)
     if(_multi)
         set_tests_properties(wmoge_render_asset_tests PROPERTIES DISABLED "$<CONFIG:Shipping>")

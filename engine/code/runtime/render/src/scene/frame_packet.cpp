@@ -98,12 +98,27 @@ namespace wmoge::render {
         return push(m_flags, {.handle = instance, .flags = flags});
     }
 
+    Status
+    PacketWriter::set_material_parameter(Handle<MaterialInstance> material, StringId name, const Vec4& value) noexcept {
+        return push(m_parameters, {.material = material, .name = name, .value = value});
+    }
+
+    Status PacketWriter::set_material_texture(
+        Handle<MaterialInstance> material,
+        StringId                 name,
+        Handle<Texture>          texture
+    ) noexcept {
+        return push(m_textures, {.material = material, .name = name, .texture = texture});
+    }
+
     void PacketWriter::clear() noexcept {
         m_added.clear();
         m_removed.clear();
         m_transforms.clear();
         m_customs.clear();
         m_flags.clear();
+        m_parameters.clear();
+        m_textures.clear();
     }
 
     void FramePacket::initialize(MemoryBlock storage, detail::HandleTable& instances) noexcept {

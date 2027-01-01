@@ -1,0 +1,25 @@
+namespace wmoge.render;
+
+/// Value of an input. Either the result of another node or one to four numbers.
+struct ShaderGraphInput {
+    name:   string;
+    /// Name of a node, optionally with the wanted channels, such as `albedo` or `albedo.rgb`.
+    source: string;
+    value:  array<f32>;
+}
+
+/// One calculation of a graph.
+struct ShaderGraphNode {
+    /// Unique within the graph.
+    name:   string;
+    type:   string;
+    /// Name of the parameter or texture slot that the node reads.
+    slot:   string;
+    inputs: array<ShaderGraphInput>;
+}
+
+/// Calculations that fill the outputs of a shader. Cooking turns them into code.
+struct ShaderGraph {
+    nodes:   array<ShaderGraphNode>;
+    outputs: array<ShaderGraphInput>;
+}

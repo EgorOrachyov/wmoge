@@ -221,6 +221,23 @@ namespace wmoge::render::detail {
         update_sphere(index);
     }
 
+    void SceneState::set_parameter(const MaterialParameterChange& change) noexcept {
+        // The instance can be gone since the packet was filled.
+        Materials& materials = m_system.materials;
+        if (materials.is_valid(change.material)
+            && !materials.set_parameter(change.material, change.name, change.value)) {
+            WG_LOG_WARNING(LOG_RENDER, "A packet changes an unknown material parameter");
+        }
+    }
+
+    void SceneState::set_texture(const MaterialTextureChange& change) noexcept {
+        Materials& materials = m_system.materials;
+        if (materials.is_valid(change.material)
+            && !materials.set_texture(change.material, change.name, change.texture)) {
+            WG_LOG_WARNING(LOG_RENDER, "A packet changes an unknown texture slot of a material");
+        }
+    }
+
     void SceneState::update_sphere(u32 index) noexcept {
         const MeshRecord& mesh = m_system.geometry.get(m_records[index].mesh);
         m_spheres[index]       = math::transform_sphere(m_instances[index].world_from_local, mesh.sphere);
@@ -236,7 +253,7 @@ namespace wmoge::render::detail {
     void SceneState::upload(rdg::RenderGraph& graph) noexcept {
         m_instance_buffer.import(graph, "instances");
         m_slot_buffer.import(graph, "material slots");
-        m_uploaded_bytes = 0;
+        m_uploaded_bytes = m_system.materials.upload(graph, m_system.pipelines.upload, m_system.textures);
 
         // Whole instances follow the transforms, because they contain the same new values.
         upload_removals(graph);

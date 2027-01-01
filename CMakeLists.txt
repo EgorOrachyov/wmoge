@@ -80,15 +80,19 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
         wmoge_allow_dependencies(${_module} asset asset_tools cooking core ddc io jobs math reflection render rhi schema
             schema_tools serialization serialization_tools)
     endforeach()
+    wmoge_allow_dependencies(material_tools asset asset_tools cooking core ddc io jobs math reflection render rhi schema
+        schema_tools serialization serialization_tools shader shader_tools)
     add_subdirectory(engine/code/dev/asset_tools)
     add_subdirectory(engine/code/dev/ddc)
     add_subdirectory(engine/code/dev/cooking)
     add_subdirectory(engine/code/dev/scene_tools)
     add_subdirectory(engine/code/dev/mesh_tools)
     add_subdirectory(engine/code/dev/texture_tools)
+    add_subdirectory(engine/code/dev/material_tools)
     add_subdirectory(tools/asset_tool)
     _wmoge_exclude_from_shipping(wmoge_module_asset_tools wmoge_module_ddc wmoge_module_cooking
-        wmoge_module_scene_tools wmoge_module_mesh_tools wmoge_module_texture_tools wmoge_exe_asset_tool)
+        wmoge_module_scene_tools wmoge_module_mesh_tools wmoge_module_texture_tools wmoge_module_material_tools
+        wmoge_exe_asset_tool)
 endif()
 wmoge_resolve_modules()
 

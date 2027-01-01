@@ -50,6 +50,8 @@ namespace wmoge::render::detail {
         void add_instance(const InstanceAdd& instance) noexcept;
         void set_custom(const CustomChange& change) noexcept;
         void set_flags(const FlagsChange& change) noexcept;
+        void set_parameter(const MaterialParameterChange& change) noexcept;
+        void set_texture(const MaterialTextureChange& change) noexcept;
 
         /** @brief Move an instance. New ones have no earlier position. */
         void set_transform(const TransformChange& change) noexcept;

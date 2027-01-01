@@ -24,6 +24,8 @@
 #include <wmoge/mesh_tools/mesh_compiler.hpp>
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/rdg/render_graph.hpp>
+#include <wmoge/reflection/asset_refs.hpp>
+#include <wmoge/render/material_source.generated.hpp>
 #include <wmoge/render/render_services.hpp>
 #include <wmoge/render/render_system.hpp>
 #include <wmoge/render/texture_source.generated.hpp>
@@ -36,6 +38,8 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -62,9 +66,11 @@ namespace wmoge::render::test {
         /** @brief Loads cooked meshes and textures from a package onto a device without a GPU. */
         class AssetLoadingTest : public ::testing::Test {
         protected:
-            static constexpr u8 TEXTURE = 1;
-            static constexpr u8 MESH    = 2;
-            static constexpr u8 OTHER   = 3;
+            static constexpr u8 TEXTURE  = 1;
+            static constexpr u8 MESH     = 2;
+            static constexpr u8 OTHER    = 3;
+            static constexpr u8 MATERIAL = 4;
+            static constexpr u8 INSTANCE = 5;
 
             void SetUp() override {
                 m_sequence = memory::get_allocation_sequence();
@@ -156,6 +162,10 @@ namespace wmoge::render::test {
                 content.type = std::string(view.type().name);
                 ASSERT_TRUE(serialization_tools::cook_object(view, {}, content.description, diagnostics))
                     << diagnostics.to_string();
+                for (const reflection::AssetRef& reference : reflection::collect_asset_refs(view)) {
+                    content.dependencies.push_back({.id = asset::AssetId(reference.id), .type = reference.type});
+                }
+
                 Bytes file;
                 ASSERT_TRUE(ddc::build_cooked_file(content, file));
                 ddc::CookedEntry& entry = m_entries.emplace_back();
@@ -272,7 +282,7 @@ namespace wmoge::render::test {
             io::FileSystem                        m_files;
             std::unique_ptr<io::AsyncIo>          m_async_io = std::make_unique<io::AsyncIo>(m_files);
             std::unique_ptr<jobs::JobSystem>      m_jobs     = std::make_unique<jobs::JobSystem>();
-            const schema::Type*                   m_type_storage[32]{};
+            const schema::Type*                   m_type_storage[64]{};
             schema::TypeRegistry                  m_types{m_type_storage};
             asset::LoaderRegistry                 m_loaders;
             std::vector<ddc::CookedEntry>         m_entries;
@@ -318,6 +328,90 @@ namespace wmoge::render::test {
             // A smaller texture can grow again.
             m_assets->set_wanted_level(find(TEXTURE), 2);
             ASSERT_TRUE(run_until([&] { return get_level(TEXTURE) == 2; }));
+        }
+
+        TEST_F(AssetLoadingTest, LoadsMaterialsWithTheirInstances) {
+            std::ifstream     file(WG_TEST_SHADERS, std::ios::binary);
+            const std::string library(std::istreambuf_iterator<char>(file), {});
+            if (library.empty()) {
+                GTEST_SKIP() << "No engine shaders";
+            }
+
+            const texture_tools::CompiledTexture texture = make_texture();
+            const mesh_tools::CompiledMesh       mesh    = make_mesh();
+            add(TEXTURE, TextureSource(texture.desc), texture.parts);
+            add(MESH, mesh.desc, mesh.parts);
+            MaterialSource material;
+            material.parameters = {{"gloss", {0.5f}}, {"tint", {1.0f, 1.0f, 1.0f}}};
+            material.textures   = {{.name = "albedo"}};
+            const auto bytes    = std::as_bytes(Span<const char>(library));
+            add(MATERIAL, material, {Bytes(bytes.begin(), bytes.end())});
+            MaterialInstanceSource instance;
+            instance.parent     = schema::AssetRefSource<Material>(make_id(MATERIAL).uuid());
+            instance.parameters = {{"tint", {1.0f, 0.0f, 0.0f}}};
+            instance.textures   = {
+                {.name = "albedo", .texture = schema::AssetRefSource<Texture>(make_id(TEXTURE).uuid())}
+            };
+            add(INSTANCE, instance, {});
+            open();
+
+            asset::AssetGroup group(*m_assets);
+            ASSERT_TRUE(load(group, {INSTANCE, MESH}));
+            EXPECT_EQ(m_system->get_stats().material_count, 1u);
+            EXPECT_EQ(m_system->get_stats().material_instance_count, 1u);
+            const auto loaded = m_assets->get_handle<MaterialInstance>(find(INSTANCE));
+            const auto parent = m_assets->get_handle<Material>(find(MATERIAL));
+
+            // Code can add instances of a loaded material.
+            const MaterialOverrides::Parameter known[]   = {{.name = "gloss"_sid, .value = {1.0f, 0.0f, 0.0f, 0.0f}}};
+            const MaterialOverrides::Parameter unknown[] = {{.name = "size"_sid, .value = {}}};
+            const auto created = m_system->create_material_instance(parent, {.parameters = known, .textures = {}});
+            ASSERT_TRUE(created.is_ok());
+            EXPECT_EQ(
+                m_system->create_material_instance(parent, {.parameters = unknown, .textures = {}}).status(),
+                StatusCode::NotFound
+            );
+            EXPECT_EQ(m_system->get_stats().material_instance_count, 2u);
+
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().uploaded_bytes, 0u);
+            PacketWriter* writer = &m_scene->get_write_packet().get_writer();
+            const auto    object = writer->add_instance({
+                .mesh      = m_assets->get_handle<Mesh>(find(MESH)),
+                .materials = {&loaded, 1},
+            });
+            ASSERT_TRUE(object.is_ok());
+            run_frame();
+            writer = &m_scene->get_write_packet().get_writer();
+            ASSERT_TRUE(writer->set_material_parameter(loaded, "tint"_sid, {0.0f, 1.0f, 0.0f, 0.0f}));
+            ASSERT_TRUE(writer->set_material_texture(created.value(), "albedo"_sid, {}));
+            run_frame();
+            EXPECT_GE(m_scene->get_stats().uploaded_bytes, 2u * 320u);
+            EXPECT_FALSE(has_message("unknown material parameter"));
+            writer = &m_scene->get_write_packet().get_writer();
+            ASSERT_TRUE(writer->set_material_parameter(loaded, "size"_sid, {}));
+            m_system->destroy_material_instance(created.value());
+            ASSERT_TRUE(writer->set_material_parameter(created.value(), "gloss"_sid, {}));
+            run_frame();
+            EXPECT_TRUE(has_message("unknown material parameter"));
+
+            // A removed object no longer needs its material.
+            ASSERT_TRUE(m_scene->get_write_packet().get_writer().remove_instance(object.value()));
+            run_frames(3);
+            group.release();
+            run_frames(3);
+            m_assets->shutdown();
+            EXPECT_EQ(m_system->get_stats().material_count, 0u);
+            EXPECT_EQ(m_system->get_stats().material_instance_count, 0u);
+        }
+
+        TEST_F(AssetLoadingTest, RejectsDamagedMaterials) {
+            MaterialSource material;
+            add(MATERIAL, material, {Bytes(4096)});
+            open();
+            asset::AssetGroup group(*m_assets);
+            EXPECT_FALSE(load(group, {MATERIAL}));
+            EXPECT_EQ(group.get_state(), asset::AssetState::Failed);
         }
 
         TEST_F(AssetLoadingTest, StopsLoadingAtAnyTime) {

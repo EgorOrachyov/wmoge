@@ -21,13 +21,7 @@ namespace wmoge::render {
 namespace wmoge::schema_tools {
 
     template<>
-    inline const Description& description_of<::wmoge::render::TextureFormat>() noexcept;
-
-    template<>
     inline const Description& description_of<::wmoge::render::TextureUse>() noexcept;
-
-    template<>
-    inline const Description& description_of<::wmoge::render::TextureSource>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::render::TextureFilter>() noexcept;
@@ -35,23 +29,18 @@ namespace wmoge::schema_tools {
     template<>
     inline const Description& description_of<::wmoge::render::TextureWrap>() noexcept;
 
+    template<>
+    inline const Description& description_of<::wmoge::render::TextureFormat>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::TextureSource>() noexcept;
+
     namespace generated::render::texture {
 
         inline constexpr ValueDescription value_u8{
             .kind = ValueKind::Unsigned,
             .name = "u8",
             .size = sizeof(::wmoge::u8),
-        };
-
-        inline constexpr MemberDescription members_TextureFormat[] = {
-            {.name = "Rgba8", .type = &value_u8, .initial = "0"},
-            {.name = "Rgba8Srgb", .type = &value_u8, .initial = "1"},
-            {.name = "Rgba16Float", .type = &value_u8, .initial = "2"},
-            {.name = "Bc4", .type = &value_u8, .initial = "3"},
-            {.name = "Bc5", .type = &value_u8, .initial = "4"},
-            {.name = "Bc6h", .type = &value_u8, .initial = "5"},
-            {.name = "Bc7", .type = &value_u8, .initial = "6"},
-            {.name = "Bc7Srgb", .type = &value_u8, .initial = "7"},
         };
 
         inline constexpr MemberDescription members_TextureUse[] = {
@@ -79,6 +68,28 @@ namespace wmoge::schema_tools {
                 .initial       = "3",
                 .documentation = " Linear light without an upper limit.\n",
             },
+        };
+
+        inline constexpr MemberDescription members_TextureFilter[] = {
+            {.name = "Linear", .type = &value_u8, .initial = "0"},
+            {.name = "Nearest", .type = &value_u8, .initial = "1"},
+        };
+
+        inline constexpr MemberDescription members_TextureWrap[] = {
+            {.name = "Repeat", .type = &value_u8, .initial = "0"},
+            {.name = "Clamp", .type = &value_u8, .initial = "1"},
+            {.name = "Mirror", .type = &value_u8, .initial = "2"},
+        };
+
+        inline constexpr MemberDescription members_TextureFormat[] = {
+            {.name = "Rgba8", .type = &value_u8, .initial = "0"},
+            {.name = "Rgba8Srgb", .type = &value_u8, .initial = "1"},
+            {.name = "Rgba16Float", .type = &value_u8, .initial = "2"},
+            {.name = "Bc4", .type = &value_u8, .initial = "3"},
+            {.name = "Bc5", .type = &value_u8, .initial = "4"},
+            {.name = "Bc6h", .type = &value_u8, .initial = "5"},
+            {.name = "Bc7", .type = &value_u8, .initial = "6"},
+            {.name = "Bc7Srgb", .type = &value_u8, .initial = "7"},
         };
 
         inline constexpr ValueDescription value_u32{
@@ -171,38 +182,13 @@ namespace wmoge::schema_tools {
             },
         };
 
-        inline constexpr MemberDescription members_TextureFilter[] = {
-            {.name = "Linear", .type = &value_u8, .initial = "0"},
-            {.name = "Nearest", .type = &value_u8, .initial = "1"},
-        };
-
-        inline constexpr MemberDescription members_TextureWrap[] = {
-            {.name = "Repeat", .type = &value_u8, .initial = "0"},
-            {.name = "Clamp", .type = &value_u8, .initial = "1"},
-            {.name = "Mirror", .type = &value_u8, .initial = "2"},
-        };
-
         inline constexpr Description descriptions[] = {
-            {
-                .name    = "wmoge.render.TextureFormat",
-                .kind    = "enum",
-                .members = members_TextureFormat,
-                .cooked  = &schema::type_of<::wmoge::render::TextureFormat>,
-            },
             {
                 .name          = "wmoge.render.TextureUse",
                 .kind          = "enum",
                 .documentation = " What a texture contains. Selects compression and color space.\n",
                 .members       = members_TextureUse,
                 .cooked        = &schema::type_of<::wmoge::render::TextureUse>,
-            },
-            {
-                .name          = "wmoge.render.Texture",
-                .kind          = "asset",
-                .documentation = " Image on the GPU. The base part holds the small mips, each level adds the next larger one.\n",
-                .members       = members_Texture,
-                .object        = &object_ops<::wmoge::render::TextureSource>,
-                .cooked        = &schema::type_of<::wmoge::render::TextureDesc>,
             },
             {
                 .name    = "wmoge.render.TextureFilter",
@@ -216,32 +202,46 @@ namespace wmoge::schema_tools {
                 .members = members_TextureWrap,
                 .cooked  = &schema::type_of<::wmoge::render::TextureWrap>,
             },
+            {
+                .name    = "wmoge.render.TextureFormat",
+                .kind    = "enum",
+                .members = members_TextureFormat,
+                .cooked  = &schema::type_of<::wmoge::render::TextureFormat>,
+            },
+            {
+                .name          = "wmoge.render.Texture",
+                .kind          = "asset",
+                .documentation = " Image on the GPU. The base part holds the small mips, each level adds the next larger one.\n",
+                .members       = members_Texture,
+                .object        = &object_ops<::wmoge::render::TextureSource>,
+                .cooked        = &schema::type_of<::wmoge::render::TextureDesc>,
+            },
         };
 
     } // namespace generated::render::texture
 
     template<>
-    inline const Description& description_of<::wmoge::render::TextureFormat>() noexcept {
+    inline const Description& description_of<::wmoge::render::TextureUse>() noexcept {
         return generated::render::texture::descriptions[0];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::TextureUse>() noexcept {
+    inline const Description& description_of<::wmoge::render::TextureFilter>() noexcept {
         return generated::render::texture::descriptions[1];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::TextureSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::TextureWrap>() noexcept {
         return generated::render::texture::descriptions[2];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::TextureFilter>() noexcept {
+    inline const Description& description_of<::wmoge::render::TextureFormat>() noexcept {
         return generated::render::texture::descriptions[3];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::TextureWrap>() noexcept {
+    inline const Description& description_of<::wmoge::render::TextureSource>() noexcept {
         return generated::render::texture::descriptions[4];
     }
 

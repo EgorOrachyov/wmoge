@@ -30,8 +30,9 @@ asset Material {
     cutout_value:   f32 = 0.5 [range(0, 1)];
     particles:      bool = false;                // Can be used by VFX effects
     sparkles:       bool = false;                // Always a source of sparkles
-    parameters:     array<MaterialParameter>;    // Name, default value, tint mark
-    textures:       array<TextureSlot>;
+    parameters:     array<MaterialParameter>;    // Name and one to four numbers
+    textures:       array<MaterialTextureSlot>;  // Name, default texture, use, filter and wrap
+    graph:          ShaderGraph [editor_only];
 }
 ```
 
@@ -56,23 +57,54 @@ struct Surface {
 
 Graphs can read UVs, vertex color, world position, normal, time and the custom value of the instance. Particle color and age are also available. They are white and zero for ordinary meshes.
 
+### Graph
+
+Graphs are written by hand as data until the [editor](shaders.md#delivery) exists. Nodes have unique names and can appear in any order.
+
+```yaml
+graph:
+  nodes:
+    - { name: albedo, type: texture, slot: color }
+    - { name: tint, type: parameter, slot: tint }
+    - name: tinted
+      type: multiply
+      inputs: [{ name: a, source: albedo.rgb }, { name: b, source: tint }]
+  outputs:
+    - { name: base_color, source: tinted }
+    - { name: roughness, value: [0.8] }
+```
+
+- An input takes the `source`, a node with optional channels such as `albedo.rgb`, or a constant `value` of one to four numbers.
+- A single number fits everywhere and is repeated in all channels. Other sizes must match.
+- Outputs that are not set keep their defaults. Values are limited to their valid range.
+
+| Nodes | Types |
+| --- | --- |
+| Slots | `parameter`, `texture`, `normal_map` |
+| Surface | `uv`, `uv2`, `vertex_color`, `position`, `normal`, `time`, `custom`, `particle_color`, `particle_age` |
+| Vectors | `constant`, `combine`, `dot`, `cross`, `length`, `distance`, `normalize` |
+| Math | `add`, `subtract`, `multiply`, `divide`, `min`, `max`, `power`, `step`, `abs`, `floor`, `ceil`, `fraction`, `square_root`, `sine`, `cosine`, `saturate`, `one_minus`, `negate`, `lerp`, `clamp`, `smooth_step` |
+
+A graph has at most 256 nodes and 32 texture samples that affect the result.
+
 **Cutout.** Shadow and picking passes run no graphs. They read only the cutout texture and value, which therefore stay outside the graph.
 
 ## Instances
 
 ```text
 asset MaterialInstance {
-    parent:     ref<Material> [required];
-    parameters: array<MaterialParameter>;        // Overrides only
-    textures:   array<TextureSlot>;
+    parent:         ref<Material> [required];
+    parameters:     array<ParameterOverride>;
+    textures:       array<TextureOverride>;
+    cutout_texture: ref<Texture>;                // Replaces the one of a Cutout material
 }
 ```
 
 - **Mesh instances accept only material instances**, never a material directly. There is one kind of handle everywhere, at the cost of a small file per material.
 - An instance cannot change blend mode, shading model or graph, so it never needs a new pipeline.
-- **Every instance has the same size on the GPU:** up to 64 floats and 16 textures, 320 bytes in total. All of them live in one structured buffer. Cooking rejects graphs that need more.
+- **Every instance has the same size on the GPU:** 64 floats and 16 textures, 320 bytes in total. The last of each belongs to the cutout, so graphs can use 63 numbers and 15 textures. All of them live in one structured buffer. Cooking rejects graphs that need more.
 - Textures are stored as [bindless indices](rhi.md#bindless-textures) with their sampler.
-- Code can create instances at runtime and change parameters through the frame packet. Use the `custom` value of a mesh instance for simple per-object changes such as damage.
+- Code can create instances with `RenderSystem::create_material_instance` and change parameters and textures by name through the frame packet. Use the `custom` value of a mesh instance for simple per-object changes such as damage.
 
 ## Passes
 

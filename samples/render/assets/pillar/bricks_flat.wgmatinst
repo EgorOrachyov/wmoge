@@ -1,0 +1,8 @@
+type: wmoge.render.MaterialInstance
+id: 0c3d8c5e-64c7-4a0b-8d57-7a0f0f3a9b04
+version: 1
+data:
+  parent: 5f1f3e0a-6f0e-4d0e-9f8b-2f1f5f0b7c11
+  parameters:
+    - { name: tint, value: [0.8, 1, 0.6] }
+    - { name: bump_strength, value: [0] }

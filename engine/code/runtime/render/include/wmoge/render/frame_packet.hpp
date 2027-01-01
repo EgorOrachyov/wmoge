@@ -131,6 +131,18 @@ namespace wmoge::render {
             InstanceFlags  flags;
         };
 
+        struct MaterialParameterChange {
+            Handle<MaterialInstance> material;
+            StringId                 name;
+            Vec4                     value;
+        };
+
+        struct MaterialTextureChange {
+            Handle<MaterialInstance> material;
+            StringId                 name;
+            Handle<Texture>          texture;
+        };
+
     } // namespace detail
 
     /**
@@ -156,6 +168,17 @@ namespace wmoge::render {
         WG_ENGINE_API Status set_custom(InstanceHandle instance, const Vec4& custom) noexcept;
         WG_ENGINE_API Status set_flags(InstanceHandle instance, InstanceFlags flags) noexcept;
 
+        /**
+         * @brief Change a parameter for everything that uses a material instance. Parameters with fewer numbers ignore
+         * the others. The last change of a packet wins if they come from the same writer.
+         */
+        WG_ENGINE_API Status
+        set_material_parameter(Handle<MaterialInstance> material, StringId name, const Vec4& value) noexcept;
+
+        /** @brief Change a texture, which must be loaded. Null selects a neutral color. */
+        WG_ENGINE_API Status
+        set_material_texture(Handle<MaterialInstance> material, StringId name, Handle<Texture> texture) noexcept;
+
     private:
         friend class FramePacket;
         friend class RenderScene;
@@ -166,13 +189,15 @@ namespace wmoge::render {
         Status push(detail::PacketList<T>& list, const T& value) noexcept;
 
     private:
-        detail::PacketMemory*                       m_memory    = nullptr;
-        detail::HandleTable*                        m_instances = nullptr;
-        detail::PacketList<detail::InstanceAdd>     m_added;
-        detail::PacketList<InstanceHandle>          m_removed;
-        detail::PacketList<detail::TransformChange> m_transforms;
-        detail::PacketList<detail::CustomChange>    m_customs;
-        detail::PacketList<detail::FlagsChange>     m_flags;
+        detail::PacketMemory*                               m_memory    = nullptr;
+        detail::HandleTable*                                m_instances = nullptr;
+        detail::PacketList<detail::InstanceAdd>             m_added;
+        detail::PacketList<InstanceHandle>                  m_removed;
+        detail::PacketList<detail::TransformChange>         m_transforms;
+        detail::PacketList<detail::CustomChange>            m_customs;
+        detail::PacketList<detail::FlagsChange>             m_flags;
+        detail::PacketList<detail::MaterialParameterChange> m_parameters;
+        detail::PacketList<detail::MaterialTextureChange>   m_textures;
         [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.
     };
 

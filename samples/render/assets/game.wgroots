@@ -1,5 +1,7 @@
 assets:
   - { name: pillar, path: pillar/pillar.wgmesh }
   - { name: bricks_color, path: pillar/bricks_color.wgtexture }
-  - { name: bricks_normal, path: pillar/bricks_normal.wgtexture }
-  - { name: bricks_surface, path: pillar/bricks_surface.wgtexture }
+  - { name: bricks, path: pillar/bricks.wgmatinst }
+  - { name: bricks_blue, path: pillar/bricks_blue.wgmatinst }
+  - { name: bricks_glowing, path: pillar/bricks_glowing.wgmatinst }
+  - { name: bricks_flat, path: pillar/bricks_flat.wgmatinst }

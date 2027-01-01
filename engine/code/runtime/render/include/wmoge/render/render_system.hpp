@@ -63,6 +63,22 @@ namespace wmoge::render {
         TextureWrap     wrap   = TextureWrap::Repeat;
     };
 
+    /** @brief Differences between an instance and its material. */
+    struct MaterialOverrides {
+        struct Parameter {
+            StringId name;
+            Vec4     value; ///< Parameters with fewer numbers ignore the others.
+        };
+
+        struct TextureSlot {
+            StringId        name;
+            Handle<Texture> texture; ///< Null selects a neutral color.
+        };
+
+        Span<const Parameter>   parameters;
+        Span<const TextureSlot> textures;
+    };
+
     struct RenderSystemStats {
         u32 mesh_count              = 0;
         u32 texture_count           = 0;
@@ -107,7 +123,7 @@ namespace wmoge::render {
         /** @brief Upload shared data. Call it once per graph before scenes and renderers use it. */
         WG_ENGINE_API Status begin_frame(rdg::RenderGraph& graph) noexcept;
 
-        /** @brief Let assets of the types Mesh and Texture load. Unload them all before the shutdown. */
+        /** @brief Let meshes, textures, materials and their instances load. Unload them all before the shutdown. */
         WG_ENGINE_API Status add_loaders(asset::LoaderRegistry& loaders) noexcept;
 
         /** @brief Check a part of the instances and state which levels of their assets are worth loading. */
@@ -146,6 +162,10 @@ namespace wmoge::render {
         create_engine_instance(Handle<Material> material, const EngineMaterialValues& values) noexcept;
         WG_ENGINE_API void
         set_engine_values(Handle<MaterialInstance> instance, const EngineMaterialValues& values) noexcept;
+
+        /** @brief Create an instance of a loaded material. Return NotFound for an override with an unknown name. */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<MaterialInstance>>
+        create_material_instance(Handle<Material> material, const MaterialOverrides& overrides = {}) noexcept;
 
         /** @brief Remove a material instance after the removal of everything that uses it was applied. */
         WG_ENGINE_API void destroy_material_instance(Handle<MaterialInstance> instance) noexcept;

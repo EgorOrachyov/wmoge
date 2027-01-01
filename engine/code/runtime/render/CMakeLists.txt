@@ -12,6 +12,8 @@ wmoge_add_module(
     PRIVATE_SOURCES
         src/assets/geometry.cpp
         src/assets/geometry_internal.hpp
+        src/assets/material_loader.cpp
+        src/assets/material_loader_internal.hpp
         src/assets/materials.cpp
         src/assets/materials_internal.hpp
         src/assets/range_allocator.cpp
@@ -51,7 +53,7 @@ wmoge_add_module(
     PUBLIC_DEPS asset core di math rdg rhi schema
     PRIVATE_DEPS shader
     SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/renderer_settings.wgschema
-        schemas/texture.wgschema
+        schemas/shader_graph.wgschema schemas/texture.wgschema
 )
 
 # Layouts of the engine shaders.

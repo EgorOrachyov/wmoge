@@ -5,6 +5,8 @@
 #include <wmoge/math/affine.hpp>
 #include <wmoge/math/color.hpp>
 #include <wmoge/math/transform.hpp>
+#include <wmoge/render/shader_graph.generated.hpp>
+#include <wmoge/render/texture.generated.hpp>
 #include <wmoge/schema/schema.hpp>
 
 #include <array>
@@ -12,6 +14,9 @@
 #include <type_traits>
 
 namespace wmoge::render {
+
+    class Material;
+    class MaterialInstance;
 
     enum class BlendMode : ::wmoge::u8 {
         Opaque      = 0,
@@ -33,13 +38,117 @@ namespace wmoge::render {
     static_assert(alignof(ShadingModel) == 1);
     static_assert(std::is_trivially_copyable_v<ShadingModel>);
 
+    /// Number or vector that instances can change.
+    struct MaterialParameter {
+        ::wmoge::StringId name{};
+        /// One to four numbers. Their count is the size of the parameter.
+        ::wmoge::schema::CookedArray<::wmoge::f32> value{};
+    };
+
+    static_assert(sizeof(MaterialParameter) == 16);
+    static_assert(alignof(MaterialParameter) == 8);
+    static_assert(std::is_trivially_copyable_v<MaterialParameter>);
+    static_assert(offsetof(MaterialParameter, name) == 0);
+    static_assert(offsetof(MaterialParameter, value) == 8);
+
+    /// Texture that instances can change.
+    struct MaterialTextureSlot {
+        ::wmoge::StringId name{};
+        /// Without a texture, the slot has a neutral color.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> texture{};
+        ::wmoge::render::TextureUse                         use    = ::wmoge::render::TextureUse::Color;
+        ::wmoge::render::TextureFilter                      filter = ::wmoge::render::TextureFilter::Linear;
+        ::wmoge::render::TextureWrap                        wrap   = ::wmoge::render::TextureWrap::Repeat;
+        ::wmoge::byte                                       _padding[5]{};
+    };
+
+    static_assert(sizeof(MaterialTextureSlot) == 24);
+    static_assert(alignof(MaterialTextureSlot) == 8);
+    static_assert(std::is_trivially_copyable_v<MaterialTextureSlot>);
+    static_assert(offsetof(MaterialTextureSlot, name) == 0);
+    static_assert(offsetof(MaterialTextureSlot, texture) == 8);
+    static_assert(offsetof(MaterialTextureSlot, use) == 16);
+    static_assert(offsetof(MaterialTextureSlot, filter) == 17);
+    static_assert(offsetof(MaterialTextureSlot, wrap) == 18);
+
+    /// Look of a surface. The shaders are stored as a library in the base part.
+    struct MaterialDesc {
+        /// The opacity of this texture decides which parts of a `Cutout` material are visible.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture>                cutout_texture{};
+        ::wmoge::f32                                                       cutout_value = 0.5f;
+        ::wmoge::schema::CookedArray<::wmoge::render::MaterialParameter>   parameters{};
+        ::wmoge::schema::CookedArray<::wmoge::render::MaterialTextureSlot> textures{};
+        ::wmoge::render::BlendMode                                         blend     = ::wmoge::render::BlendMode::Opaque;
+        ::wmoge::render::ShadingModel                                      shading   = ::wmoge::render::ShadingModel::Lit;
+        bool                                                               two_sided = false;
+        ::wmoge::byte                                                      _padding[1]{};
+    };
+
+    static_assert(sizeof(MaterialDesc) == 32);
+    static_assert(alignof(MaterialDesc) == 4);
+    static_assert(std::is_trivially_copyable_v<MaterialDesc>);
+    static_assert(offsetof(MaterialDesc, cutout_texture) == 0);
+    static_assert(offsetof(MaterialDesc, cutout_value) == 8);
+    static_assert(offsetof(MaterialDesc, parameters) == 12);
+    static_assert(offsetof(MaterialDesc, textures) == 20);
+    static_assert(offsetof(MaterialDesc, blend) == 28);
+    static_assert(offsetof(MaterialDesc, shading) == 29);
+    static_assert(offsetof(MaterialDesc, two_sided) == 30);
+
+    /// New value of a parameter.
+    struct ParameterOverride {
+        ::wmoge::StringId                          name{};
+        ::wmoge::schema::CookedArray<::wmoge::f32> value{};
+    };
+
+    static_assert(sizeof(ParameterOverride) == 16);
+    static_assert(alignof(ParameterOverride) == 8);
+    static_assert(std::is_trivially_copyable_v<ParameterOverride>);
+    static_assert(offsetof(ParameterOverride, name) == 0);
+    static_assert(offsetof(ParameterOverride, value) == 8);
+
+    /// New texture of a slot.
+    struct TextureOverride {
+        ::wmoge::StringId                                   name{};
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> texture{};
+    };
+
+    static_assert(sizeof(TextureOverride) == 16);
+    static_assert(alignof(TextureOverride) == 8);
+    static_assert(std::is_trivially_copyable_v<TextureOverride>);
+    static_assert(offsetof(TextureOverride, name) == 0);
+    static_assert(offsetof(TextureOverride, texture) == 8);
+
+    /// Material with its own parameters and textures. Everything else comes from the parent.
+    struct MaterialInstanceDesc {
+        ::wmoge::schema::AssetRef<::wmoge::render::Material>             parent{};
+        ::wmoge::schema::CookedArray<::wmoge::render::ParameterOverride> parameters{};
+        ::wmoge::schema::CookedArray<::wmoge::render::TextureOverride>   textures{};
+        /// Replaces the texture of a `Cutout` material if it is set.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> cutout_texture{};
+    };
+
+    static_assert(sizeof(MaterialInstanceDesc) == 32);
+    static_assert(alignof(MaterialInstanceDesc) == 4);
+    static_assert(std::is_trivially_copyable_v<MaterialInstanceDesc>);
+    static_assert(offsetof(MaterialInstanceDesc, parent) == 0);
+    static_assert(offsetof(MaterialInstanceDesc, parameters) == 8);
+    static_assert(offsetof(MaterialInstanceDesc, textures) == 16);
+    static_assert(offsetof(MaterialInstanceDesc, cutout_texture) == 24);
+
 } // namespace wmoge::render
 
 namespace wmoge::schema {
 
     namespace generated::render::material {
 
-        extern const Type types[2];
+        extern const Field fields_MaterialParameter[2];
+        extern const Field fields_MaterialTextureSlot[5];
+        extern const Field fields_Material[7];
+        extern const Field fields_ParameterOverride[2];
+        extern const Field fields_TextureOverride[2];
+        extern const Field fields_MaterialInstance[4];
+        extern const Type  types[8];
 
     } // namespace generated::render::material
 
@@ -48,6 +157,38 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::ShadingModel>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MaterialParameter>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MaterialTextureSlot>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MaterialDesc>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::ParameterOverride>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureOverride>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MaterialInstanceDesc>() noexcept;
+
+    template<>
+    struct AssetTraits<::wmoge::render::Material> {
+        using Desc = ::wmoge::render::MaterialDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("wmoge.render.Material");
+    };
+
+    template<>
+    struct AssetTraits<::wmoge::render::MaterialInstance> {
+        using Desc = ::wmoge::render::MaterialInstanceDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("wmoge.render.MaterialInstance");
+    };
 
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_render(TypeRegistry& registry) noexcept;
 

@@ -48,6 +48,10 @@ float get_material_parameter(SurfaceInput input, uint index) {
     return materials[input.material].parameters[index];
 }
 
+float2 get_material_parameter2(SurfaceInput input, uint index) {
+    return float2(materials[input.material].parameters[index], materials[input.material].parameters[index + 1]);
+}
+
 float3 get_material_parameter3(SurfaceInput input, uint index) {
     return float3(
         materials[input.material].parameters[index],

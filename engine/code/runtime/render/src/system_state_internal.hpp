@@ -7,6 +7,7 @@
 #pragma once
 
 #include "assets/geometry_internal.hpp"
+#include "assets/material_loader_internal.hpp"
 #include "assets/materials_internal.hpp"
 #include "assets/mesh_loader_internal.hpp"
 #include "assets/streaming_internal.hpp"
@@ -65,17 +66,19 @@ namespace wmoge::render::detail {
             RendererFactory factory = nullptr;
         };
 
-        Allocator&       allocator;
-        rhi::Device&     device;
-        RendererSettings settings;
-        MaterialPasses   passes;
-        Geometry         geometry;
-        Textures         textures;
-        Materials        materials;
-        EnginePipelines  pipelines;
-        MeshLoader       mesh_loader;
-        TextureLoader    texture_loader;
-        Streaming        streaming;
+        Allocator&             allocator;
+        rhi::Device&           device;
+        RendererSettings       settings;
+        MaterialPasses         passes;
+        Geometry               geometry;
+        Textures               textures;
+        Materials              materials;
+        EnginePipelines        pipelines;
+        MeshLoader             mesh_loader;
+        TextureLoader          texture_loader;
+        MaterialLoader         material_loader;
+        MaterialInstanceLoader instance_loader;
+        Streaming              streaming;
 
         BoundedPool<SceneEntry*, RenderScene> scenes;
         BoundedPool<RendererEntry, Renderer>  renderers;

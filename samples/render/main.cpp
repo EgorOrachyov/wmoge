@@ -257,7 +257,9 @@ namespace {
               m_group(assets) {}
 
         Status request() noexcept {
-            for (const StringId name : {"pillar"_sid, "bricks_color"_sid, "bricks_normal"_sid, "bricks_surface"_sid}) {
+            // The textures follow from the materials.
+            WG_TRY(m_group.add("pillar"_sid));
+            for (const StringId name : MATERIALS) {
                 WG_TRY(m_group.add(name));
             }
 
@@ -265,29 +267,19 @@ namespace {
         }
 
         /** @brief Place the pillars once everything is loaded. */
-        Status update(RenderSystem& system, PacketWriter& writer) noexcept {
+        Status update(PacketWriter& writer) noexcept {
             if (m_is_placed || m_group.get_state() == asset::AssetState::Loading) {
                 return StatusCode::Ok;
             }
 
             WG_TRY(m_group.get_failure());
-            const auto material = system.create_engine_material({});
-            WG_TRY(material.status());
-            const auto instance = system.create_engine_instance(
-                material.value(),
-                {
-                    .roughness          = 1.0f,
-                    .base_color_texture = find<Texture>("bricks_color"_sid),
-                    .normal_texture     = find<Texture>("bricks_normal"_sid),
-                    .surface_texture    = find<Texture>("bricks_surface"_sid),
-                }
-            );
-            WG_TRY(instance.status());
-            for (const Vec2 place : {Vec2(-4.0f, -4.0f), Vec2(4.0f, -4.0f), Vec2(-4.0f, 4.0f), Vec2(4.0f, 4.0f)}) {
-                const auto pillar = writer.add_instance({
+            for (usize i = 0; i < std::size(MATERIALS); ++i) {
+                const auto material = find<MaterialInstance>(MATERIALS[i]);
+                const auto pillar   = writer.add_instance({
                     .mesh      = find<Mesh>("pillar"_sid),
-                    .materials = {&instance.value(), 1},
-                    .transform = math::to_affine({.translation = {place.x, -0.5f, place.y}}),
+                    .materials = {&material, 1},
+                    .transform =
+                        math::to_affine({.translation = {i % 2 == 0 ? -4.0f : 4.0f, -0.5f, i / 2 == 0 ? -4.0f : 4.0f}}),
                 });
                 WG_TRY(pillar.status());
             }
@@ -310,6 +302,13 @@ namespace {
         }
 
     private:
+        static constexpr StringId MATERIALS[] = {
+            "bricks"_sid,
+            "bricks_blue"_sid,
+            "bricks_glowing"_sid,
+            "bricks_flat"_sid,
+        };
+
         template<typename T>
         [[nodiscard]] Handle<T> find(StringId name) const noexcept {
             return m_assets.get_handle<T>(m_assets.find(name));
@@ -398,7 +397,7 @@ namespace {
                 if (m_pillars) {
                     m_assets->update();
                     m_system.update_streaming(*m_assets, {m_scene_handle, get_camera(), get_target().height});
-                    WG_TRY(m_pillars->update(m_system, writer));
+                    WG_TRY(m_pillars->update(writer));
                 }
 
                 m_scene->swap_packets();
@@ -623,7 +622,7 @@ namespace {
         io::FileSystem                      files;
         std::unique_ptr<asset::AssetSource> source;
         WG_TRY(open_content(options, files, source));
-        const schema::Type*  type_storage[32] = {};
+        const schema::Type*  type_storage[64] = {};
         schema::TypeRegistry types(type_storage);
         WG_TRY(schema::register_render(types));
         io::AsyncIo async_io(files);

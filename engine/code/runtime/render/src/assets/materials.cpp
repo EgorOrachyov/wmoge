@@ -107,47 +107,65 @@ namespace wmoge::render::detail {
         const shader::ShaderLibrary* library,
         MaterialPasses               passes
     ) noexcept {
-        const Handle<Material> handle = m_materials.try_emplace();
+        const Handle<Material> handle = reserve_material();
         if (!handle) {
             WG_LOG_ERROR(LOG_RENDER, "Too many materials. Raise render.max_materials");
             return StatusCode::OutOfCapacity;
         }
 
-        MaterialRecord& material = m_materials.get(handle);
-        material.traits          = traits;
-        if (library == nullptr) {
-            return handle;
-        }
-
-        const bool is_transparent = traits.is_transparent();
-        Status     status;
-        if (is_transparent && passes.has(MaterialPass::Transparent)) {
-            const auto pipeline = create_transparent_pipeline(m_device, *library, traits);
-            status              = pipeline.status();
-            if (pipeline) {
-                material.transparent = pipeline.value();
+        m_materials.get(handle).traits = traits;
+        if (library != nullptr) {
+            const Status status = create_pipelines(handle, traits, *library, passes);
+            if (!status) {
+                destroy_material(handle);
+                return status;
             }
-        } else if (!is_transparent && passes.has(MaterialPass::Forward)) {
-            const auto pipeline = create_forward_pipeline(m_device, *library, traits);
-            status              = pipeline.status();
-            if (pipeline) {
-                material.forward = pipeline.value();
-            }
-        }
-
-        if (!status) {
-            destroy_material(handle);
-            return status;
         }
 
         return handle;
     }
 
     void Materials::destroy_material(Handle<Material> handle) noexcept {
-        MaterialRecord& material = m_materials.get(handle);
-        WG_VERIFY(material.instance_count == 0, "Destroy all instances of a material first");
-        destroy_pipelines(material);
+        close_material(handle);
         m_materials.destroy(handle);
+    }
+
+    Handle<Material> Materials::reserve_material() noexcept {
+        return m_materials.try_emplace();
+    }
+
+    Status Materials::create_pipelines(
+        Handle<Material>             handle,
+        const MaterialTraits&        traits,
+        const shader::ShaderLibrary& library,
+        MaterialPasses               passes
+    ) noexcept {
+        MaterialRecord& material = m_materials.get(handle);
+        material.traits          = traits;
+        if (traits.is_transparent()) {
+            if (passes.has(MaterialPass::Transparent)) {
+                const auto pipeline = create_transparent_pipeline(m_device, library, traits);
+                WG_TRY(pipeline.status());
+                material.transparent = pipeline.value();
+            }
+        } else if (passes.has(MaterialPass::Forward)) {
+            const auto pipeline = create_forward_pipeline(m_device, library, traits);
+            WG_TRY(pipeline.status());
+            material.forward = pipeline.value();
+        }
+
+        return StatusCode::Ok;
+    }
+
+    void Materials::open_material(Handle<Material> handle, const MaterialDesc& desc) noexcept {
+        m_materials.get(handle).desc = &desc;
+    }
+
+    void Materials::close_material(Handle<Material> handle) noexcept {
+        MaterialRecord& material = m_materials.get(handle);
+        WG_VERIFY(material.instance_count == 0, "Remove all instances of a material first");
+        destroy_pipelines(material);
+        material = {};
     }
 
     void Materials::destroy_pipelines(MaterialRecord& material) noexcept {
@@ -158,26 +176,134 @@ namespace wmoge::render::detail {
     Result<Handle<MaterialInstance>>
     Materials::create_instance(Handle<Material> material, const MaterialValues& values) noexcept {
         MaterialRecord&                record = m_materials.get(material);
-        const Handle<MaterialInstance> handle = m_instances.try_emplace(MaterialInstanceRecord{.material = material});
+        const Handle<MaterialInstance> handle = reserve_instance();
         if (!handle) {
             WG_LOG_ERROR(LOG_RENDER, "Too many material instances. Raise render.max_material_instances");
             return StatusCode::OutOfCapacity;
         }
 
         ++record.instance_count;
+        m_instances.get(handle).material = material;
         set_values(handle, values);
         return handle;
     }
 
+    Handle<MaterialInstance> Materials::reserve_instance() noexcept {
+        return m_instances.try_emplace();
+    }
+
+    void Materials::open_instance(Handle<MaterialInstance> instance, Handle<Material> handle) noexcept {
+        MaterialRecord& material = m_materials.get(handle);
+        WG_VERIFY(material.desc != nullptr, "Only loaded materials have defaults");
+        ++material.instance_count;
+        m_instances.get(instance).material = handle;
+
+        const MaterialDesc& desc = *material.desc;
+        MaterialValues      values;
+        usize               offset = 0;
+        for (const MaterialParameter& parameter : desc.parameters) {
+            const Span<const f32> value = parameter.value.view();
+            std::ranges::copy(value, values.gpu.parameters + offset);
+            offset += value.size();
+        }
+
+        const auto slots = desc.textures.view();
+        for (usize i = 0; i < slots.size(); ++i) {
+            values.textures[i] = {
+                .texture = slots[i].texture.handle(),
+                .use     = slots[i].use,
+                .filter  = slots[i].filter,
+                .wrap    = slots[i].wrap,
+            };
+        }
+
+        values.gpu.parameters[MaterialValues::CUTOUT_PARAMETER] = desc.cutout_value;
+        values.textures[MaterialValues::CUTOUT_TEXTURE]         = {
+            .texture = desc.cutout_texture.handle(),
+            .use     = TextureUse::Color,
+        };
+        set_values(instance, values);
+    }
+
+    const MaterialDesc* Materials::find_description(Handle<MaterialInstance> instance) const noexcept {
+        const Handle<Material> material = m_instances.get(instance).material;
+        return material ? m_materials.get(material).desc : nullptr;
+    }
+
+    Materials::ParameterPlace
+    Materials::find_parameter(Handle<MaterialInstance> instance, StringId name) const noexcept {
+        const MaterialDesc* const desc = find_description(instance);
+        if (desc != nullptr) {
+            u32 offset = 0;
+            for (const MaterialParameter& parameter : desc->parameters) {
+                const auto size = static_cast<u32>(parameter.value.view().size());
+                if (parameter.name == name) {
+                    return {.offset = offset, .size = size};
+                }
+
+                offset += size;
+            }
+        }
+
+        return {};
+    }
+
+    Status Materials::set_parameter(Handle<MaterialInstance> instance, StringId name, Span<const f32> value) noexcept {
+        const ParameterPlace place = find_parameter(instance, name);
+        if (place.size == 0 || place.size != value.size()) {
+            return StatusCode::NotFound;
+        }
+
+        std::ranges::copy(value, m_values[get_index(instance)].parameters + place.offset);
+        mark_waiting(instance);
+        return StatusCode::Ok;
+    }
+
+    Status Materials::set_parameter(Handle<MaterialInstance> instance, StringId name, const Vec4& value) noexcept {
+        const f32            numbers[] = {value.x, value.y, value.z, value.w};
+        const ParameterPlace place     = find_parameter(instance, name);
+        return place.size != 0 ? set_parameter(instance, name, Span<const f32>(numbers).first(place.size))
+                               : Status(StatusCode::NotFound);
+    }
+
+    Status Materials::set_texture(Handle<MaterialInstance> instance, StringId name, Handle<Texture> texture) noexcept {
+        const MaterialDesc* const desc = find_description(instance);
+        if (desc != nullptr) {
+            const auto slots = desc->textures.view();
+            for (usize i = 0; i < slots.size(); ++i) {
+                if (slots[i].name == name) {
+                    get_texture_slots(instance)[i].texture = texture;
+                    mark_waiting(instance);
+                    return StatusCode::Ok;
+                }
+            }
+        }
+
+        return StatusCode::NotFound;
+    }
+
+    void Materials::set_cutout_texture(Handle<MaterialInstance> instance, Handle<Texture> texture) noexcept {
+        get_texture_slots(instance)[MaterialValues::CUTOUT_TEXTURE].texture = texture;
+        mark_waiting(instance);
+    }
+
+    MaterialTexture* Materials::get_texture_slots(Handle<MaterialInstance> instance) noexcept {
+        return m_textures.data() + usize{get_index(instance)} * MaterialValues::TEXTURE_COUNT;
+    }
+
     void Materials::set_values(Handle<MaterialInstance> instance, const MaterialValues& values) noexcept {
-        const u32 index = get_index(instance);
-        m_values[index] = values.gpu;
-        std::ranges::copy(values.textures, m_textures.begin() + usize{index} * MaterialValues::TEXTURE_COUNT);
+        m_values[get_index(instance)] = values.gpu;
+        std::ranges::copy(values.textures, get_texture_slots(instance));
         mark_waiting(instance);
     }
 
     void Materials::destroy_instance(Handle<MaterialInstance> handle) noexcept {
-        const MaterialInstanceRecord& instance = m_instances.get(handle);
+        close_instance(handle);
+        m_instances.destroy(handle);
+    }
+
+    void Materials::close_instance(Handle<MaterialInstance> handle) noexcept {
+        MaterialInstanceRecord& instance = m_instances.get(handle);
         WG_VERIFY(m_user_counts[get_index(handle)] == 0, "Remove everything that uses a material instance first");
         if (instance.is_waiting) {
             // Removal is rare, and the list must keep room for every slot.
@@ -189,8 +315,12 @@ namespace wmoge::render::detail {
             }
         }
 
-        --m_materials.get(instance.material).instance_count;
-        m_instances.destroy(handle);
+        if (instance.material) {
+            --m_materials.get(instance.material).instance_count;
+        }
+
+        std::fill_n(get_texture_slots(handle), MaterialValues::TEXTURE_COUNT, MaterialTexture{});
+        instance = {};
     }
 
     void Materials::add_user(Handle<MaterialInstance> instance) noexcept {
@@ -226,6 +356,10 @@ namespace wmoge::render::detail {
     u64 Materials::update(rdg::RenderGraph& graph, const UploadPipelines& pipelines, Textures& textures) noexcept {
         m_buffer.import(graph, "materials");
         mark_users_of_changed_textures(textures);
+        return upload(graph, pipelines, textures);
+    }
+
+    u64 Materials::upload(rdg::RenderGraph& graph, const UploadPipelines& pipelines, Textures& textures) noexcept {
         if (m_waiting.empty()) {
             return 0;
         }

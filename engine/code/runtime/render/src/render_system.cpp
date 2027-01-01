@@ -28,9 +28,6 @@ namespace wmoge::render {
         constexpr u32 MAX_RENDERERS = 64;
 
         [[nodiscard]] detail::MaterialValues to_material_values(const EngineMaterialValues& values) noexcept {
-            constexpr usize CUTOUT_TEXTURE   = 15;
-            constexpr usize CUTOUT_PARAMETER = 63;
-
             detail::MaterialValues result;
             const f32              parameters[] = {
                 values.base_color.r,
@@ -46,7 +43,7 @@ namespace wmoge::render {
                 values.normal_strength,
             };
             std::ranges::copy(parameters, result.gpu.parameters);
-            result.gpu.parameters[CUTOUT_PARAMETER] = values.cutout_value;
+            result.gpu.parameters[detail::MaterialValues::CUTOUT_PARAMETER] = values.cutout_value;
 
             const auto get_texture = [&](Handle<Texture> texture, TextureUse use) {
                 return detail::MaterialTexture{
@@ -56,11 +53,11 @@ namespace wmoge::render {
                     .wrap    = values.wrap,
                 };
             };
-            result.textures[0]              = get_texture(values.base_color_texture, TextureUse::Color);
-            result.textures[1]              = get_texture(values.normal_texture, TextureUse::Normal);
-            result.textures[2]              = get_texture(values.surface_texture, TextureUse::Mask);
-            result.textures[3]              = get_texture(values.emission_texture, TextureUse::Color);
-            result.textures[CUTOUT_TEXTURE] = result.textures[0];
+            result.textures[0] = get_texture(values.base_color_texture, TextureUse::Color);
+            result.textures[1] = get_texture(values.normal_texture, TextureUse::Normal);
+            result.textures[2] = get_texture(values.surface_texture, TextureUse::Mask);
+            result.textures[3] = get_texture(values.emission_texture, TextureUse::Color);
+            result.textures[detail::MaterialValues::CUTOUT_TEXTURE] = result.textures[0];
             return result;
         }
 
@@ -83,6 +80,8 @@ namespace wmoge::render {
               materials(memory, gpu),
               mesh_loader(geometry),
               texture_loader(textures),
+              material_loader(materials, desc.passes),
+              instance_loader(materials),
               streaming(*this),
               scenes(memory),
               renderers(memory) {}
@@ -224,7 +223,9 @@ namespace wmoge::render {
 
     Status RenderSystem::add_loaders(asset::LoaderRegistry& loaders) noexcept {
         WG_TRY(loaders.add<Mesh>(m_state->mesh_loader));
-        return loaders.add<Texture>(m_state->texture_loader);
+        WG_TRY(loaders.add<Texture>(m_state->texture_loader));
+        WG_TRY(loaders.add<Material>(m_state->material_loader));
+        return loaders.add<MaterialInstance>(m_state->instance_loader);
     }
 
     void RenderSystem::update_streaming(asset::AssetSystem& assets, const StreamingView& view) noexcept {
@@ -347,6 +348,34 @@ namespace wmoge::render {
     void
     RenderSystem::set_engine_values(Handle<MaterialInstance> instance, const EngineMaterialValues& values) noexcept {
         m_state->materials.set_values(instance, to_material_values(values));
+    }
+
+    Result<Handle<MaterialInstance>>
+    RenderSystem::create_material_instance(Handle<Material> material, const MaterialOverrides& overrides) noexcept {
+        detail::Materials&             materials = m_state->materials;
+        const Handle<MaterialInstance> instance  = materials.reserve_instance();
+        if (!instance) {
+            WG_LOG_ERROR(LOG_RENDER, "Too many material instances. Raise render.max_material_instances");
+            return StatusCode::OutOfCapacity;
+        }
+
+        materials.open_instance(instance, material);
+        Status status;
+        for (const MaterialOverrides::Parameter& parameter : overrides.parameters) {
+            status = status ? materials.set_parameter(instance, parameter.name, parameter.value) : status;
+        }
+
+        for (const MaterialOverrides::TextureSlot& slot : overrides.textures) {
+            status = status ? materials.set_texture(instance, slot.name, slot.texture) : status;
+        }
+
+        if (!status) {
+            WG_LOG_ERROR(LOG_RENDER, "The material does not have all overridden parameters and textures");
+            materials.destroy_instance(instance);
+            return status;
+        }
+
+        return instance;
     }
 
     void RenderSystem::destroy_material_instance(Handle<MaterialInstance> instance) noexcept {

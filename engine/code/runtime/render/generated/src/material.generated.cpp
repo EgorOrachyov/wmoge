@@ -5,6 +5,192 @@ namespace wmoge::schema {
 
     namespace generated::render::material {
 
+        constexpr Field element_MaterialParameter_value[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+        };
+
+        extern constexpr Field fields_MaterialParameter[] = {
+            // name: string_id
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
+            // value: array<f32>
+            {.kind = Kind::Array, .offset = 8, .size = 8, .alignment = 4, .children = element_MaterialParameter_value},
+        };
+
+        extern constexpr Field fields_MaterialTextureSlot[] = {
+            // name: string_id
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
+            // texture: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // use: wmoge.render.TextureUse
+            {
+                .kind      = Kind::Value,
+                .offset    = 16,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.TextureUse"),
+            },
+            // filter: wmoge.render.TextureFilter
+            {
+                .kind      = Kind::Value,
+                .offset    = 17,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.TextureFilter"),
+            },
+            // wrap: wmoge.render.TextureWrap
+            {
+                .kind      = Kind::Value,
+                .offset    = 18,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.TextureWrap"),
+            },
+        };
+
+        constexpr Field element_Material_parameters[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 16,
+                .alignment = 8,
+                .target    = StringId::from_string("wmoge.render.MaterialParameter"),
+                .children  = fields_MaterialParameter,
+            },
+        };
+
+        constexpr Field element_Material_textures[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 24,
+                .alignment = 8,
+                .target    = StringId::from_string("wmoge.render.MaterialTextureSlot"),
+                .children  = fields_MaterialTextureSlot,
+            },
+        };
+
+        extern constexpr Field fields_Material[] = {
+            // cutout_texture: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // cutout_value: f32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // parameters: array<wmoge.render.MaterialParameter>
+            {.kind = Kind::Array, .offset = 12, .size = 8, .alignment = 4, .children = element_Material_parameters},
+            // textures: array<wmoge.render.MaterialTextureSlot>
+            {.kind = Kind::Array, .offset = 20, .size = 8, .alignment = 4, .children = element_Material_textures},
+            // blend: wmoge.render.BlendMode
+            {
+                .kind      = Kind::Value,
+                .offset    = 28,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.BlendMode"),
+            },
+            // shading: wmoge.render.ShadingModel
+            {
+                .kind      = Kind::Value,
+                .offset    = 29,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.ShadingModel"),
+            },
+            // two_sided: bool
+            {.kind = Kind::Value, .offset = 30, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_ParameterOverride_value[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+        };
+
+        extern constexpr Field fields_ParameterOverride[] = {
+            // name: string_id
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
+            // value: array<f32>
+            {.kind = Kind::Array, .offset = 8, .size = 8, .alignment = 4, .children = element_ParameterOverride_value},
+        };
+
+        extern constexpr Field fields_TextureOverride[] = {
+            // name: string_id
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
+            // texture: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+        };
+
+        constexpr Field element_MaterialInstance_parameters[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 16,
+                .alignment = 8,
+                .target    = StringId::from_string("wmoge.render.ParameterOverride"),
+                .children  = fields_ParameterOverride,
+            },
+        };
+
+        constexpr Field element_MaterialInstance_textures[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 16,
+                .alignment = 8,
+                .target    = StringId::from_string("wmoge.render.TextureOverride"),
+                .children  = fields_TextureOverride,
+            },
+        };
+
+        extern constexpr Field fields_MaterialInstance[] = {
+            // parent: ref<wmoge.render.Material>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Material"),
+            },
+            // parameters: array<wmoge.render.ParameterOverride>
+            {
+                .kind      = Kind::Array,
+                .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_MaterialInstance_parameters,
+            },
+            // textures: array<wmoge.render.TextureOverride>
+            {
+                .kind      = Kind::Array,
+                .offset    = 16,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_MaterialInstance_textures,
+            },
+            // cutout_texture: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 24,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+        };
+
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.render.BlendMode"),
@@ -18,6 +204,48 @@ namespace wmoge::schema {
                 .size      = 1,
                 .alignment = 1,
             },
+            {
+                .id        = StringId::from_string("wmoge.render.MaterialParameter"),
+                .layout    = 0xedae4b1b9e3868fb,
+                .size      = 16,
+                .alignment = 8,
+                .fields    = fields_MaterialParameter,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.MaterialTextureSlot"),
+                .layout    = 0xd17f73623c084443,
+                .size      = 24,
+                .alignment = 8,
+                .fields    = fields_MaterialTextureSlot,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.Material"),
+                .layout    = 0x76eab467b5aefebf,
+                .size      = 32,
+                .alignment = 4,
+                .fields    = fields_Material,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.ParameterOverride"),
+                .layout    = 0xb026ede8a94a62f0,
+                .size      = 16,
+                .alignment = 8,
+                .fields    = fields_ParameterOverride,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.TextureOverride"),
+                .layout    = 0x5c7c9439ae7c4f29,
+                .size      = 16,
+                .alignment = 8,
+                .fields    = fields_TextureOverride,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.MaterialInstance"),
+                .layout    = 0xdf94eed47730f2ad,
+                .size      = 32,
+                .alignment = 4,
+                .fields    = fields_MaterialInstance,
+            },
         };
 
     } // namespace generated::render::material
@@ -30,6 +258,36 @@ namespace wmoge::schema {
     template<>
     const Type& type_of<::wmoge::render::ShadingModel>() noexcept {
         return generated::render::material::types[1];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MaterialParameter>() noexcept {
+        return generated::render::material::types[2];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MaterialTextureSlot>() noexcept {
+        return generated::render::material::types[3];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MaterialDesc>() noexcept {
+        return generated::render::material::types[4];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::ParameterOverride>() noexcept {
+        return generated::render::material::types[5];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::TextureOverride>() noexcept {
+        return generated::render::material::types[6];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MaterialInstanceDesc>() noexcept {
+        return generated::render::material::types[7];
     }
 
 } // namespace wmoge::schema

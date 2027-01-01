@@ -15,21 +15,6 @@ namespace wmoge::render {
 
     class Texture;
 
-    enum class TextureFormat : ::wmoge::u8 {
-        Rgba8       = 0,
-        Rgba8Srgb   = 1,
-        Rgba16Float = 2,
-        Bc4         = 3,
-        Bc5         = 4,
-        Bc6h        = 5,
-        Bc7         = 6,
-        Bc7Srgb     = 7,
-    };
-
-    static_assert(sizeof(TextureFormat) == 1);
-    static_assert(alignof(TextureFormat) == 1);
-    static_assert(std::is_trivially_copyable_v<TextureFormat>);
-
     /// What a texture contains. Selects compression and color space.
     enum class TextureUse : ::wmoge::u8 {
         /// Color with opacity, seen by people.
@@ -45,6 +30,40 @@ namespace wmoge::render {
     static_assert(sizeof(TextureUse) == 1);
     static_assert(alignof(TextureUse) == 1);
     static_assert(std::is_trivially_copyable_v<TextureUse>);
+
+    enum class TextureFilter : ::wmoge::u8 {
+        Linear  = 0,
+        Nearest = 1,
+    };
+
+    static_assert(sizeof(TextureFilter) == 1);
+    static_assert(alignof(TextureFilter) == 1);
+    static_assert(std::is_trivially_copyable_v<TextureFilter>);
+
+    enum class TextureWrap : ::wmoge::u8 {
+        Repeat = 0,
+        Clamp  = 1,
+        Mirror = 2,
+    };
+
+    static_assert(sizeof(TextureWrap) == 1);
+    static_assert(alignof(TextureWrap) == 1);
+    static_assert(std::is_trivially_copyable_v<TextureWrap>);
+
+    enum class TextureFormat : ::wmoge::u8 {
+        Rgba8       = 0,
+        Rgba8Srgb   = 1,
+        Rgba16Float = 2,
+        Bc4         = 3,
+        Bc5         = 4,
+        Bc6h        = 5,
+        Bc7         = 6,
+        Bc7Srgb     = 7,
+    };
+
+    static_assert(sizeof(TextureFormat) == 1);
+    static_assert(alignof(TextureFormat) == 1);
+    static_assert(std::is_trivially_copyable_v<TextureFormat>);
 
     /// Image on the GPU. The base part holds the small mips, each level adds the next larger one.
     struct TextureDesc {
@@ -75,25 +94,6 @@ namespace wmoge::render {
     static_assert(offsetof(TextureDesc, use) == 25);
     static_assert(offsetof(TextureDesc, cube) == 26);
 
-    enum class TextureFilter : ::wmoge::u8 {
-        Linear  = 0,
-        Nearest = 1,
-    };
-
-    static_assert(sizeof(TextureFilter) == 1);
-    static_assert(alignof(TextureFilter) == 1);
-    static_assert(std::is_trivially_copyable_v<TextureFilter>);
-
-    enum class TextureWrap : ::wmoge::u8 {
-        Repeat = 0,
-        Clamp  = 1,
-        Mirror = 2,
-    };
-
-    static_assert(sizeof(TextureWrap) == 1);
-    static_assert(alignof(TextureWrap) == 1);
-    static_assert(std::is_trivially_copyable_v<TextureWrap>);
-
 } // namespace wmoge::render
 
 namespace wmoge::schema {
@@ -106,19 +106,19 @@ namespace wmoge::schema {
     } // namespace generated::render::texture
 
     template<>
-    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureFormat>() noexcept;
-
-    template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureUse>() noexcept;
-
-    template<>
-    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureDesc>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureFilter>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureWrap>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureFormat>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::TextureDesc>() noexcept;
 
     template<>
     struct AssetTraits<::wmoge::render::Texture> {

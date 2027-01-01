@@ -40,23 +40,10 @@ namespace wmoge::schema {
 
         extern constexpr Type types[] = {
             {
-                .id        = StringId::from_string("wmoge.render.TextureFormat"),
-                .layout    = 0xce2c7858ad284123,
-                .size      = 1,
-                .alignment = 1,
-            },
-            {
                 .id        = StringId::from_string("wmoge.render.TextureUse"),
                 .layout    = 0x44f3af0fb4dda7c8,
                 .size      = 1,
                 .alignment = 1,
-            },
-            {
-                .id        = StringId::from_string("wmoge.render.Texture"),
-                .layout    = 0x153371cc3929492b,
-                .size      = 28,
-                .alignment = 4,
-                .fields    = fields_Texture,
             },
             {
                 .id        = StringId::from_string("wmoge.render.TextureFilter"),
@@ -70,32 +57,45 @@ namespace wmoge::schema {
                 .size      = 1,
                 .alignment = 1,
             },
+            {
+                .id        = StringId::from_string("wmoge.render.TextureFormat"),
+                .layout    = 0xce2c7858ad284123,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.Texture"),
+                .layout    = 0x153371cc3929492b,
+                .size      = 28,
+                .alignment = 4,
+                .fields    = fields_Texture,
+            },
         };
 
     } // namespace generated::render::texture
 
     template<>
-    const Type& type_of<::wmoge::render::TextureFormat>() noexcept {
+    const Type& type_of<::wmoge::render::TextureUse>() noexcept {
         return generated::render::texture::types[0];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::TextureUse>() noexcept {
+    const Type& type_of<::wmoge::render::TextureFilter>() noexcept {
         return generated::render::texture::types[1];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::TextureDesc>() noexcept {
+    const Type& type_of<::wmoge::render::TextureWrap>() noexcept {
         return generated::render::texture::types[2];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::TextureFilter>() noexcept {
+    const Type& type_of<::wmoge::render::TextureFormat>() noexcept {
         return generated::render::texture::types[3];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::TextureWrap>() noexcept {
+    const Type& type_of<::wmoge::render::TextureDesc>() noexcept {
         return generated::render::texture::types[4];
     }
 

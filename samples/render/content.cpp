@@ -13,6 +13,7 @@
     #include <wmoge/core/try.hpp>
     #include <wmoge/ddc/cache_source.hpp>
     #include <wmoge/jobs/job_system.hpp>
+    #include <wmoge/material_tools/material_types.hpp>
     #include <wmoge/mesh_tools/mesh_types.hpp>
     #include <wmoge/texture_tools/texture_types.hpp>
 
@@ -21,14 +22,16 @@
 namespace wmoge::sample {
 
     Status cook_content(io::FileSystem& files, std::unique_ptr<asset::AssetSource>& out_source) {
-        const mesh_tools::MeshTypes       mesh_types;
-        const texture_tools::TextureTypes texture_types;
-        asset_tools::AssetTypeRegistry    types;
-        asset_tools::ImporterRegistry     importers;
-        cooking::ProcessorRegistry        processors;
-        serialization_tools::Diagnostics  diagnostics;
+        const mesh_tools::MeshTypes         mesh_types;
+        const texture_tools::TextureTypes   texture_types;
+        const material_tools::MaterialTypes material_types;
+        asset_tools::AssetTypeRegistry      types;
+        asset_tools::ImporterRegistry       importers;
+        cooking::ProcessorRegistry          processors;
+        serialization_tools::Diagnostics    diagnostics;
         if (!mesh_types.add_to(types, importers, processors, diagnostics)
-            || !texture_types.add_to(types, importers, processors, diagnostics)) {
+            || !texture_types.add_to(types, importers, processors, diagnostics)
+            || !material_types.add_to(types, processors, diagnostics)) {
             return StatusCode::InvalidArgument;
         }
 

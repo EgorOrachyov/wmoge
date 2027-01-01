@@ -22,6 +22,16 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **One part has at most 32 MB**, because it must fit into the upload memory. A compressed texture of 8192 pixels is 64 MB, so cooking limits textures to 4096 pixels by default. Uncompressed ones reach the limit at 2896 pixels.
 - **Default quality of BC7**: two kinds of blocks instead of eight. A texture of 2048 pixels takes about 6 s on one core. `quality: 0.5` uses all kinds, takes about 57 s and gains about 1 dB in PSNR.
 
+### Materials (#123)
+
+- **Overrides have their own small structs**, because an instance cannot change the filter, wrap mode or use of a texture. The design used the structs of the material.
+- **An instance can replace the cutout texture.** Otherwise each leaf texture would need its own material and pipelines.
+- **A parameter has one to four plain numbers** and no type such as color. An editor needs marks for colors and for `impostor_tint`, which can be added to the schema later.
+- **Cooking compiles the passes given to `MaterialToolsDesc`**, by default all that exist. A project setting with the renderers of a game should replace it, so games do not ship shaders of unused renderers.
+- **Shader libraries of materials contain no names or source**, in contrast to the engine shaders. RenderDoc shows only the compiled code. A target with debug information could be added.
+- **Changing an engine shader or the DXC version cooks all materials again**, because both are part of the cache key. A change to any engine shader counts, even to an unrelated one.
+- **`material_tools` finds the engine shaders in the source folder of its build.** An installed SDK needs the folder from `MaterialToolsDesc::engine`, and the installation does not contain the declarations yet.
+
 ## Known problems
 
 - **Mirrored instances** (negative scale) show their back faces, because the winding flips. Draw groups would need to separate them, or cooking could forbid negative scale.

@@ -1,5 +1,59 @@
 namespace wmoge.render;
 
+import "shader_graph.wgschema";
+import "texture.wgschema";
+
 enum BlendMode : u8 { Opaque, Cutout, Transparent, Additive }
 
 enum ShadingModel : u8 { Lit, Unlit }
+
+/// Number or vector that instances can change.
+struct MaterialParameter {
+    name:  string_id;
+    /// One to four numbers. Their count is the size of the parameter.
+    value: array<f32>;
+}
+
+/// Texture that instances can change.
+struct MaterialTextureSlot {
+    name:    string_id;
+    /// Without a texture, the slot has a neutral color.
+    texture: ref<Texture>;
+    use:     TextureUse = Color;
+    filter:  TextureFilter = Linear;
+    wrap:    TextureWrap = Repeat;
+}
+
+/// Look of a surface. The shaders are stored as a library in the base part.
+asset Material {
+    blend:          BlendMode = Opaque;
+    shading:        ShadingModel = Lit;
+    two_sided:      bool = false;
+    /// The opacity of this texture decides which parts of a `Cutout` material are visible.
+    cutout_texture: ref<Texture>;
+    cutout_value:   f32 = 0.5 [range(0, 1)];
+    parameters:     array<MaterialParameter>;
+    textures:       array<MaterialTextureSlot>;
+    graph:          ShaderGraph [editor_only];
+}
+
+/// New value of a parameter.
+struct ParameterOverride {
+    name:  string_id;
+    value: array<f32>;
+}
+
+/// New texture of a slot.
+struct TextureOverride {
+    name:    string_id;
+    texture: ref<Texture>;
+}
+
+/// Material with its own parameters and textures. Everything else comes from the parent.
+asset MaterialInstance {
+    parent:         ref<Material> [required];
+    parameters:     array<ParameterOverride>;
+    textures:       array<TextureOverride>;
+    /// Replaces the texture of a `Cutout` material if it is set.
+    cutout_texture: ref<Texture>;
+}

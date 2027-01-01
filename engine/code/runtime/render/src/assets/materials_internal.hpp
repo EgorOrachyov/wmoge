@@ -37,7 +37,8 @@ namespace wmoge::render::detail {
 
     struct MaterialRecord {
         MaterialTraits              traits;
-        rhi::GraphicsPipelineHandle forward; ///< Opaque and cutout materials.
+        const MaterialDesc*         desc = nullptr; ///< Names and defaults of a loaded asset.
+        rhi::GraphicsPipelineHandle forward;        ///< Opaque and cutout materials.
         rhi::GraphicsPipelineHandle transparent;
         u32                         instance_count = 0;
     };
@@ -52,7 +53,12 @@ namespace wmoge::render::detail {
 
     /** @brief Content of a material instance. */
     struct MaterialValues {
-        static constexpr usize TEXTURE_COUNT = 16;
+        static constexpr usize TEXTURE_COUNT   = 16;
+        static constexpr usize PARAMETER_COUNT = 64;
+
+        /** @brief Places that shaders without a graph read. Graphs use the ones before. */
+        static constexpr usize CUTOUT_TEXTURE   = TEXTURE_COUNT - 1;
+        static constexpr usize CUTOUT_PARAMETER = PARAMETER_COUNT - 1;
 
         shaders::scene::Material gpu; ///< The indices of the textures are filled in later.
         MaterialTexture          textures[TEXTURE_COUNT];
@@ -79,10 +85,46 @@ namespace wmoge::render::detail {
         ) noexcept;
         void destroy_material(Handle<Material> material) noexcept;
 
+        // Materials of assets have slots that stay reserved while the material is loaded and unloaded.
+
+        /** @brief Return null if all slots are in use. */
+        [[nodiscard]] Handle<Material> reserve_material() noexcept;
+
+        /** @brief Create the pipelines of a reserved material on any thread. */
+        Status create_pipelines(
+            Handle<Material>             material,
+            const MaterialTraits&        traits,
+            const shader::ShaderLibrary& library,
+            MaterialPasses               passes
+        ) noexcept;
+
+        /** @brief Add the description, which must stay valid until the material is closed. */
+        void open_material(Handle<Material> material, const MaterialDesc& desc) noexcept;
+        void close_material(Handle<Material> material) noexcept;
+
         [[nodiscard]] Result<Handle<MaterialInstance>>
         create_instance(Handle<Material> material, const MaterialValues& values) noexcept;
         void set_values(Handle<MaterialInstance> instance, const MaterialValues& values) noexcept;
         void destroy_instance(Handle<MaterialInstance> instance) noexcept;
+
+        /** @brief Return null if all slots are in use. */
+        [[nodiscard]] Handle<MaterialInstance> reserve_instance() noexcept;
+
+        /** @brief Fill a reserved instance with the defaults of a loaded material. */
+        void open_instance(Handle<MaterialInstance> instance, Handle<Material> material) noexcept;
+        void close_instance(Handle<MaterialInstance> instance) noexcept;
+
+        /** @brief Return NotFound if the material does not have the parameter with as many numbers. */
+        Status set_parameter(Handle<MaterialInstance> instance, StringId name, Span<const f32> value) noexcept;
+
+        /** @brief Change a parameter of any size. Return NotFound if it does not exist. */
+        Status set_parameter(Handle<MaterialInstance> instance, StringId name, const Vec4& value) noexcept;
+        Status set_texture(Handle<MaterialInstance> instance, StringId name, Handle<Texture> texture) noexcept;
+        void set_cutout_texture(Handle<MaterialInstance> instance, Handle<Texture> texture) noexcept;
+
+        [[nodiscard]] bool is_valid(Handle<MaterialInstance> instance) const noexcept {
+            return m_instances.is_valid(instance);
+        }
 
         [[nodiscard]] const MaterialRecord& get(Handle<Material> material) const noexcept {
             return m_materials.get(material);
@@ -104,14 +146,27 @@ namespace wmoge::render::detail {
             );
         }
 
-        /** @brief Upload changed instances and return the bytes. */
+        /** @brief Begin a frame and upload changed instances. Return the bytes. */
         u64 update(rdg::RenderGraph& graph, const UploadPipelines& pipelines, Textures& textures) noexcept;
+
+        /** @brief Upload instances that changed since the last upload in the same frame. Return the bytes. */
+        u64 upload(rdg::RenderGraph& graph, const UploadPipelines& pipelines, Textures& textures) noexcept;
 
         [[nodiscard]] const PersistentBuffer& get_buffer() const noexcept { return m_buffer; }
         [[nodiscard]] u32 get_material_count() const noexcept { return static_cast<u32>(m_materials.size()); }
         [[nodiscard]] u32 get_instance_count() const noexcept { return static_cast<u32>(m_instances.size()); }
 
     private:
+        /** @brief Position and size of a parameter in the values of its instances. */
+        struct ParameterPlace {
+            u32 offset = 0;
+            u32 size   = 0; ///< Zero if the parameter does not exist.
+        };
+
+        /** @brief Return null for the engine material and for instances that are not loaded. */
+        [[nodiscard]] const MaterialDesc* find_description(Handle<MaterialInstance> instance) const noexcept;
+        [[nodiscard]] ParameterPlace find_parameter(Handle<MaterialInstance> instance, StringId name) const noexcept;
+        [[nodiscard]] MaterialTexture* get_texture_slots(Handle<MaterialInstance> instance) noexcept;
         void mark_waiting(Handle<MaterialInstance> handle) noexcept;
         void mark_users_of_changed_textures(Textures& textures) noexcept;
         void destroy_pipelines(MaterialRecord& material) noexcept;

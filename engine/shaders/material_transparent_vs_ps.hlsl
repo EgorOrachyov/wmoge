@@ -3,9 +3,8 @@
 #include "lights.hlsl"
 #include "material_vertex.hlsl"
 
-#ifndef WG_MATERIAL_GRAPH
-    #include "engine_material.hlsl"
-#endif
+// Cooking replaces this file with the code of a material graph.
+#include "engine_material.hlsl"
 
 // The color is multiplied by the opacity. Additive states ignore the alpha channel.
 float4 transparent_ps(MaterialVaryings varyings, bool is_front : SV_IsFrontFace) : SV_Target {
