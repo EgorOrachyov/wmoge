@@ -185,14 +185,40 @@ namespace wmoge::shader_tools {
                     }
 
                     const ShaderDecl& other = included->second;
-                    if (!other.constants.empty() || !other.bindings.empty() || !other.options.empty()
-                        || !other.passes.empty()) {
-                        fail(child, "an included declaration can only contain structs: " + child.value);
+                    const bool has_set2 =
+                        std::any_of(other.bindings.begin(), other.bindings.end(), [](const BindingDecl& decl) {
+                            return decl.binding.set != 1;
+                        });
+                    if (!other.constants.empty() || has_set2 || !other.options.empty() || !other.passes.empty()) {
+                        fail(child, "an included declaration can only contain structs and set1: " + child.value);
                         return;
                     }
 
                     m_shader.includes.push_back(other.name);
                     add_included_structs(child, other);
+                    add_included_bindings(child, other);
+                }
+            }
+
+            /** @brief Two paths to the same included set are fine. */
+            void add_included_bindings(const yaml::Node& node, const ShaderDecl& shader) {
+                if (shader.bindings.empty() || !m_error.empty()) {
+                    return;
+                }
+
+                if (!m_shader.bindings.empty()) {
+                    if (m_shader.bindings.front().name != shader.bindings.front().name) {
+                        fail(node, "only one included declaration can contain set1");
+                    }
+
+                    return;
+                }
+
+                for (const BindingDecl& decl : shader.bindings) {
+                    if (add_name(node, decl.name)) {
+                        m_shader.bindings.push_back(decl);
+                        m_shader.bindings.back().is_included = true;
+                    }
                 }
             }
 
@@ -318,6 +344,10 @@ namespace wmoge::shader_tools {
                 for (const yaml::Node& set : node.children) {
                     if (set.key != "set1" && set.key != "set2") {
                         fail(set, "expected set1 or set2. The device owns set 0");
+                    }
+
+                    if (set.key == "set1" && !m_shader.bindings.empty() && m_shader.bindings.front().is_included) {
+                        fail(set, "set1 is already declared by an included file");
                     }
 
                     if (!expect(set, yaml::Kind::Map)) {

@@ -51,6 +51,7 @@ namespace wmoge::shader_tools {
         std::string        type;   ///< HLSL type.
         std::string        format; ///< Texel format of a writable texture, as in HLSL.
         rhi::ShaderBinding binding;
+        bool               is_included = false; ///< Declared by an included file.
     };
 
     struct OptionDecl {

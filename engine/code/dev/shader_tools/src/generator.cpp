@@ -8,6 +8,7 @@
 
 #include "casing_internal.hpp"
 
+#include <algorithm>
 #include <sstream>
 
 namespace wmoge::shader_tools {
@@ -64,7 +65,7 @@ namespace wmoge::shader_tools {
         void write_cpp_set(std::ostringstream& out, const ShaderDecl& shader, u32 set) {
             std::vector<const BindingDecl*> bindings;
             for (const BindingDecl& binding : shader.bindings) {
-                if (binding.binding.set == set) {
+                if (binding.binding.set == set && !binding.is_included) {
                     bindings.push_back(&binding);
                 }
             }
@@ -239,6 +240,10 @@ namespace wmoge::shader_tools {
         }
 
         for (const BindingDecl& decl : shader.bindings) {
+            if (decl.is_included) {
+                continue;
+            }
+
             if (!decl.format.empty()) {
                 out << "[[vk::image_format(\"" << decl.format << "\")]] ";
             }
@@ -267,7 +272,10 @@ namespace wmoge::shader_tools {
 
         out << (shader.includes.empty() ? "" : "\n");
         write_cpp_structs(out, shader);
-        if (!shader.bindings.empty()) {
+        const bool has_sets = std::any_of(shader.bindings.begin(), shader.bindings.end(), [](const BindingDecl& decl) {
+            return !decl.is_included;
+        });
+        if (has_sets) {
             write_title(out, "Binding sets");
         }
 

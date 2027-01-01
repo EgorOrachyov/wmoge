@@ -184,6 +184,34 @@ namespace wmoge::shader_tools::test {
             expect_contains(run_generate({"a.yaml", "types.yaml"}), "includes itself");
         }
 
+        TEST_F(ShaderToolsTest, SharesSetsThroughIncludes) {
+            write("scene.yaml", "shader: scene\nbindings:\n  set1:\n    values: ByteAddressBuffer\n");
+            write("types.yaml", "shader: types\ninclude: [scene.yaml]\n");
+            write(
+                "a.yaml",
+                "shader: a\ninclude: [scene.yaml, types.yaml]\nbindings:\n  set2:\n    image: Texture2D<float4>\n"
+            );
+            EXPECT_EQ(run_generate({"a.yaml", "scene.yaml", "types.yaml"}), "");
+
+            const std::string hlsl = read(m_folder / "generated/shaders/a.generated.hlsl");
+            EXPECT_EQ(hlsl.find("values"), std::string::npos);
+            expect_contains(hlsl, "image");
+            const std::string cpp = read(m_folder / "generated/include/wmoge/test/shaders/a.generated.hpp");
+            EXPECT_EQ(cpp.find("struct Set1"), std::string::npos);
+            expect_contains(cpp, "struct Set2");
+
+            write("a.yaml", "shader: a\ninclude: [scene.yaml]\nbindings:\n  set1:\n    image: Texture2D<float4>\n");
+            expect_contains(run_generate({"a.yaml", "scene.yaml", "types.yaml"}), "already declared by an included");
+
+            write("other.yaml", "shader: other\nbindings:\n  set1:\n    numbers: ByteAddressBuffer\n");
+            write("a.yaml", "shader: a\ninclude: [scene.yaml, other.yaml]\n");
+            expect_contains(run_generate({"a.yaml", "scene.yaml", "types.yaml", "other.yaml"}), "only one included");
+
+            write("other.yaml", "shader: other\nbindings:\n  set2:\n    numbers: ByteAddressBuffer\n");
+            write("a.yaml", "shader: a\ninclude: [other.yaml]\n");
+            expect_contains(run_generate({"a.yaml", "scene.yaml", "types.yaml", "other.yaml"}), "structs and set1");
+        }
+
         TEST_F(ShaderToolsTest, ReportsOutdatedFiles) {
             EXPECT_EQ(run_sections("structs:\n  P: { x: float }\n"), "");
             EXPECT_EQ(run_generate({"a.yaml"}, true), "");
