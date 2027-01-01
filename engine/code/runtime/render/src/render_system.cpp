@@ -44,7 +44,8 @@ namespace wmoge::render {
                 values.normal_strength,
             };
             std::ranges::copy(parameters, result.gpu.parameters);
-            result.gpu.parameters[detail::MaterialValues::CUTOUT_PARAMETER] = values.cutout_value;
+            result.gpu.parameters[detail::MaterialValues::CUTOUT_PARAMETER]   = values.cutout_value;
+            result.gpu.parameters[detail::MaterialValues::SPARKLES_PARAMETER] = values.sparkles ? 1.0f : 0.0f;
 
             const auto get_texture = [&](Handle<Texture> texture, TextureUse use) {
                 return detail::MaterialTexture{
@@ -81,10 +82,13 @@ namespace wmoge::render {
               geometry(memory, gpu),
               textures(memory, gpu, uploader),
               materials(memory, gpu),
+              effects(memory),
               mesh_loader(geometry),
               texture_loader(textures),
               material_loader(materials, desc.passes),
               instance_loader(materials),
+              decal_loader(effects),
+              lens_flare_loader(effects),
               streaming(*this),
 #if WG_ENABLE_NON_RETAIL
               debug_ui_pass(*this),
@@ -113,6 +117,7 @@ namespace wmoge::render {
             WG_TRY(geometry.initialize(settings));
             WG_TRY(textures.initialize(settings));
             WG_TRY(materials.initialize(settings));
+            WG_TRY(effects.initialize());
             if (shaders.empty() && device.get_caps().adapter_type == rhi::AdapterType::Null) {
                 return StatusCode::Ok;
             }
@@ -212,6 +217,8 @@ namespace wmoge::render {
         WG_TRY(loaders.add<Mesh>(m_state->mesh_loader));
         WG_TRY(loaders.add<Texture>(m_state->texture_loader));
         WG_TRY(loaders.add<Material>(m_state->material_loader));
+        WG_TRY(loaders.add<Decal>(m_state->decal_loader));
+        WG_TRY(loaders.add<LensFlare>(m_state->lens_flare_loader));
         return loaders.add<MaterialInstance>(m_state->instance_loader);
     }
 
@@ -269,6 +276,10 @@ namespace wmoge::render {
 
     const LightCounters& RenderSystem::get_light_counters() const noexcept {
         return m_state->debug.lights;
+    }
+
+    const EffectCounters& RenderSystem::get_effect_counters() const noexcept {
+        return m_state->debug.effects;
     }
 
     Status RenderSystem::render_debug_ui(const DebugUiContext& context) noexcept {
@@ -402,6 +413,35 @@ namespace wmoge::render {
 
     void RenderSystem::destroy_material_instance(Handle<MaterialInstance> instance) noexcept {
         m_state->materials.destroy_instance(instance);
+    }
+
+    Result<Handle<Decal>> RenderSystem::create_decal(const DecalDesc& desc) noexcept {
+        const Handle<Decal> decal = m_state->effects.decals.try_emplace(desc, true);
+        return decal ? Result<Handle<Decal>>(decal) : StatusCode::OutOfCapacity;
+    }
+
+    void RenderSystem::destroy_decal(Handle<Decal> decal) noexcept {
+        m_state->effects.decals.destroy(decal);
+    }
+
+    Result<Handle<LensFlare>> RenderSystem::create_lens_flare(Span<const FlareElement> elements) noexcept {
+        using detail::LensFlareRecord;
+        WG_VERIFY(elements.size() <= LensFlareRecord::MAX_ELEMENTS, "A lens flare has too many elements");
+        const Handle<LensFlare> flare = m_state->effects.lens_flares.try_emplace();
+        if (!flare) {
+            return StatusCode::OutOfCapacity;
+        }
+
+        LensFlareRecord& record = m_state->effects.lens_flares.get(flare);
+        for (const FlareElement& element : elements) {
+            record.elements.push_back(element);
+        }
+
+        return flare;
+    }
+
+    void RenderSystem::destroy_lens_flare(Handle<LensFlare> flare) noexcept {
+        m_state->effects.lens_flares.destroy(flare);
     }
 
     RenderSystemStats RenderSystem::get_stats() const noexcept {

@@ -17,6 +17,8 @@
 
 namespace wmoge::render {
 
+    class Decal;
+    class LensFlare;
     class Material;
     class MaterialInstance;
     class Mesh;
@@ -24,13 +26,20 @@ namespace wmoge::render {
     class RenderScene;
     class Texture;
 
+    struct DecalInstance;
+    struct FakeLight;
+    struct Flare;
     struct Instance;
     struct Light;
 
-    using InstanceHandle = Handle<Instance>; ///< Mesh instance of one scene.
-    using LightHandle    = Handle<Light>;    ///< Point or spot light of one scene.
-    using RendererHandle = Handle<Renderer>;
-    using SceneHandle    = Handle<RenderScene>;
+    // Objects of one scene.
+    using DecalHandle     = Handle<DecalInstance>;
+    using FakeLightHandle = Handle<FakeLight>;
+    using FlareHandle     = Handle<Flare>;
+    using InstanceHandle  = Handle<Instance>; ///< Mesh instance.
+    using LightHandle     = Handle<Light>;    ///< Point or spot light.
+    using RendererHandle  = Handle<Renderer>;
+    using SceneHandle     = Handle<RenderScene>;
 
     /** @brief How the vertices of an instance move. Materials never move vertices. */
     enum class Deformation : u8 {
@@ -123,6 +132,53 @@ namespace wmoge::render {
         LightFlags      flags;
 
         friend bool operator==(const LightDesc&, const LightDesc&) noexcept = default;
+    };
+
+    /**
+     * @brief Box that projects a decal onto the surfaces inside.
+     *
+     * The transform maps a cube with an edge length of one. Its z axis points away from the surface, its y axis to the
+     * top of the image.
+     */
+    struct DecalInstanceDesc {
+        Handle<Decal>  decal;
+        Affine3        transform;
+        f32            opacity    = 1.0f;
+        f32            fade_angle = 1.2f; ///< Radians between z axis and surface at which the decal disappears.
+        i8             priority   = 0;    ///< Higher ones cover others.
+        InstanceHandle target;            ///< Optional object that is the only one affected.
+
+        friend bool operator==(const DecalInstanceDesc&, const DecalInstanceDesc&) noexcept = default;
+    };
+
+    /**
+     * @brief Light without highlights and shadows. It costs little, but shines through walls.
+     * Transparent objects and fog ignore it.
+     */
+    struct FakeLightDesc {
+        LightType       type = LightType::Point;
+        Vec3            position;
+        Vec3            direction   = {0.0f, 0.0f, -1.0f}; ///< Unit vector in which a spot light shines.
+        Vec3            up          = {0.0f, 1.0f, 0.0f};  ///< Toward the top of the pattern.
+        Color           color       = {1.0f, 1.0f, 1.0f};
+        f32             intensity   = 0.0f; ///< Lumens.
+        f32             range       = 3.0f; ///< Meters. Nothing beyond it is lit.
+        f32             outer_angle = 0.6f; ///< Radians between the axis and the end of the light.
+        Handle<Texture> pattern;            ///< Optional shape of the beam, spot lights only.
+
+        friend bool operator==(const FakeLightDesc&, const FakeLightDesc&) noexcept = default;
+    };
+
+    /** @brief Bright point that causes reflections in the lens. */
+    struct FlareDesc {
+        Handle<LensFlare> flare;
+        Vec3              position;
+        Vec3              direction  = {0.0f, 0.0f, -1.0f}; ///< Unit vector in which it shines.
+        Color             color      = {1.0f, 1.0f, 1.0f};
+        f32               intensity  = 1.0f;  ///< Multiplies the elements. Does not depend on the exposure.
+        f32               cone_angle = 3.15f; ///< Radians from the direction. Viewers outside see no flare.
+
+        friend bool operator==(const FlareDesc&, const FlareDesc&) noexcept = default;
     };
 
     /** @brief Light and air of the whole world. */

@@ -53,6 +53,9 @@ namespace wmoge::render {
           m_view_cells(system),
           m_shadows(system),
           m_visibility(system),
+          m_decals(system),
+          m_fake_lights(system),
+          m_flares(system),
           m_tonemap(system.device)
 #if WG_ENABLE_NON_RETAIL
           ,
@@ -69,11 +72,14 @@ namespace wmoge::render {
         WG_TRY(m_view_cells.initialize());
         WG_TRY(m_shadows.initialize());
         WG_TRY(m_visibility.initialize());
+        WG_TRY(m_decals.initialize());
+        WG_TRY(m_fake_lights.initialize());
         WG_TRY(m_occlusion.initialize(pipelines));
         WG_TRY(m_lighting.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
         WG_TRY(m_exposure.initialize(pipelines));
         WG_TRY(m_bloom.initialize(pipelines));
+        WG_TRY(m_flares.initialize());
         WG_TRY(m_tonemap.initialize(pipelines));
 #if WG_ENABLE_NON_RETAIL
         WG_TRY(m_debug_view.initialize(pipelines));
@@ -146,6 +152,8 @@ namespace wmoge::render {
 
         // Surfaces
         const GBuffer gbuffer = m_gbuffer.add(frame, visible.opaque, visible.depth);
+        WG_TRY(m_decals.add(frame, gbuffer));
+        WG_TRY(m_fake_lights.add(frame, gbuffer));
 
         // Light
         WG_TRY(m_shadows.add(frame, visible));
@@ -176,8 +184,15 @@ namespace wmoge::render {
         ExposureResult exposure;
         WG_TRY(m_exposure
                    .add(frame, image, extent, post_process->exposure, m_history, context.time.delta, is_cut, exposure));
-        const rdg::TextureRef bloom = m_bloom.add(frame, image, extent, post_process->bloom);
-        rdg::TextureRef       color = m_tonemap.add(frame, image, bloom, exposure, *post_process);
+        const rdg::TextureRef bloom  = m_bloom.add(frame, image, extent, post_process->bloom);
+        const auto            flares = m_flares.add(
+            frame,
+            gbuffer,
+            {.light = image, .delta_time = context.time.delta, .is_cut = is_cut},
+            post_process->sparkles
+        );
+        WG_TRY(flares.status());
+        rdg::TextureRef color = m_tonemap.add(frame, image, bloom, flares.value(), exposure, *post_process);
 #if WG_ENABLE_NON_RETAIL
         const DebugTexture textures[] = {
             {.name = "light", .texture = light},
@@ -192,6 +207,7 @@ namespace wmoge::render {
             {.name = "reactive mask", .texture = reactive},
             {.name = "antialiased light", .texture = image},
             {.name = "bloom", .texture = bloom},
+            {.name = "flares", .texture = flares.value()},
         };
         set_debug_textures(m_system.debug, textures);
         const DebugViewPass::Inputs inputs{

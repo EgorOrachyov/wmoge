@@ -138,13 +138,47 @@ namespace wmoge::schema_tools {
                 .cooked_field  = 8,
             },
             {
+                .name          = "max_fake_lights",
+                .type          = &value_u32,
+                .initial       = "1024",
+                .attributes    = "range(1, 65535)",
+                .documentation = " Cheap lights without shadows and highlights.\n",
+                .offset        = offsetof(::wmoge::render::RendererSettings, max_fake_lights),
+                .cooked_field  = 9,
+            },
+            {
+                .name         = "max_decals",
+                .type         = &value_u32,
+                .initial      = "4096",
+                .attributes   = "range(1, 65535)",
+                .offset       = offsetof(::wmoge::render::RendererSettings, max_decals),
+                .cooked_field = 10,
+            },
+            {
+                .name          = "max_visible_decals",
+                .type          = &value_u32,
+                .initial       = "1024",
+                .attributes    = "range(1, 65535)",
+                .documentation = " Decals drawn in one view. Those with a low priority disappear first.\n",
+                .offset        = offsetof(::wmoge::render::RendererSettings, max_visible_decals),
+                .cooked_field  = 11,
+            },
+            {
+                .name         = "max_flares",
+                .type         = &value_u32,
+                .initial      = "1024",
+                .attributes   = "range(1, 65535)",
+                .offset       = offsetof(::wmoge::render::RendererSettings, max_flares),
+                .cooked_field = 12,
+            },
+            {
                 .name          = "shadow_atlas_size",
                 .type          = &value_u32,
                 .initial       = "4096",
                 .attributes    = "range(1024, 16384)",
                 .documentation = " Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, shadow_atlas_size),
-                .cooked_field  = 9,
+                .cooked_field  = 13,
             },
             {
                 .name          = "max_shadow_tiles_per_frame",
@@ -153,7 +187,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 64)",
                 .documentation = " Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, max_shadow_tiles_per_frame),
-                .cooked_field  = 10,
+                .cooked_field  = 14,
             },
             {
                 .name         = "geometry_memory_mb",
@@ -161,7 +195,7 @@ namespace wmoge::schema_tools {
                 .initial      = "512",
                 .attributes   = "range(1, 4096)",
                 .offset       = offsetof(::wmoge::render::RendererSettings, geometry_memory_mb),
-                .cooked_field = 11,
+                .cooked_field = 15,
             },
             {
                 .name          = "upload_mb_per_frame",
@@ -170,7 +204,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 256)",
                 .documentation = " Geometry and instances copied in one frame. Transforms are not limited.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, upload_mb_per_frame),
-                .cooked_field  = 12,
+                .cooked_field  = 16,
             },
             {
                 .name          = "packet_memory_mb",
@@ -179,7 +213,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 1024)",
                 .documentation = " Changes of one scene collected for one frame.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, packet_memory_mb),
-                .cooked_field  = 13,
+                .cooked_field  = 17,
             },
             {
                 .name          = "render_scale",
@@ -188,7 +222,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "live, range(0.5, 2), user",
                 .documentation = " Pixels of the scene for each pixel of the target in both directions.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, render_scale),
-                .cooked_field  = 14,
+                .cooked_field  = 18,
             },
             {
                 .name         = "ambient_occlusion",
@@ -196,7 +230,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, ambient_occlusion),
-                .cooked_field = 15,
+                .cooked_field = 19,
             },
             {
                 .name         = "shadow_quality",
@@ -204,7 +238,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, shadow_quality),
-                .cooked_field = 16,
+                .cooked_field = 20,
             },
             {
                 .name         = "film_grain",
@@ -212,7 +246,7 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, film_grain),
-                .cooked_field = 17,
+                .cooked_field = 21,
             },
             {
                 .name          = "texture_quality",
@@ -221,7 +255,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "user",
                 .documentation = " Each step below High halves the size of the textures.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, texture_quality),
-                .cooked_field  = 18,
+                .cooked_field  = 22,
             },
         };
 

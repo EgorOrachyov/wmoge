@@ -31,7 +31,7 @@ namespace wmoge::render::detail {
         void apply(asset::AssetSystem& assets) noexcept;
 
     private:
-        void check_patterns(const SceneState& scene, const StreamingView& view) noexcept;
+        void check_effects(const SceneState& scene, const StreamingView& view) noexcept;
         void check_instance(const SceneState& scene, u32 index, const StreamingView& view) noexcept;
 
     private:

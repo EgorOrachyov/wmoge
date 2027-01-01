@@ -66,6 +66,7 @@ void tonemap_cs(uint2 pixel : SV_DispatchThreadID) {
 
     // The image was made with the exposure of the last frame.
     color *= exposure[0].exposure / exposure[0].previous_exposure;
+    color += flares.SampleLevel(linear_clamp, uv, 0).rgb;
     color = color_lut.SampleLevel(linear_clamp, get_lut_coordinate(color), 0).rgb;
 
     // Grain is strongest between black and white.

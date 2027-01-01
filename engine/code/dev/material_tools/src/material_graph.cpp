@@ -51,7 +51,7 @@ namespace wmoge::material_tools {
             };
 
             // Passes without a graph read the cutout from the last parameter and the last texture.
-            domain.max_parameter_values = 63;
+            domain.max_parameter_values = 62;
             domain.max_textures         = 15;
             return domain;
         }

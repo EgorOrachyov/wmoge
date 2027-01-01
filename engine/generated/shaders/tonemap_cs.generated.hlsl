@@ -19,7 +19,8 @@ struct Params {
 
 [[vk::binding(0, 1)]] Texture2D<float4> light;
 [[vk::binding(1, 1)]] Texture2D<float4> bloom;
-[[vk::binding(2, 1)]] Texture3D<float4> color_lut;
-[[vk::binding(3, 1)]] StructuredBuffer<ExposureState> exposure;
-[[vk::binding(4, 1)]] SamplerState linear_clamp;
-[[vk::image_format("rgb10a2")]] [[vk::binding(5, 1)]] RWTexture2D<float4> output;
+[[vk::binding(2, 1)]] Texture2D<float4> flares;
+[[vk::binding(3, 1)]] Texture3D<float4> color_lut;
+[[vk::binding(4, 1)]] StructuredBuffer<ExposureState> exposure;
+[[vk::binding(5, 1)]] SamplerState linear_clamp;
+[[vk::image_format("rgb10a2")]] [[vk::binding(6, 1)]] RWTexture2D<float4> output;

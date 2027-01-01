@@ -39,6 +39,12 @@ namespace wmoge::render {
         ::wmoge::u32 max_material_instances = 16384;
         /// Point and spot lights of one scene. At most 256 are visible at once.
         ::wmoge::u32 max_lights = 4096;
+        /// Cheap lights without shadows and highlights.
+        ::wmoge::u32 max_fake_lights = 1024;
+        ::wmoge::u32 max_decals      = 4096;
+        /// Decals drawn in one view. Those with a low priority disappear first.
+        ::wmoge::u32 max_visible_decals = 1024;
+        ::wmoge::u32 max_flares         = 1024;
         /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
         ::wmoge::u32 shadow_atlas_size = 4096;
         /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.
@@ -57,7 +63,7 @@ namespace wmoge::render {
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
     };
 
-    static_assert(sizeof(RendererSettings) == 64);
+    static_assert(sizeof(RendererSettings) == 80);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -69,16 +75,20 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, max_materials) == 24);
     static_assert(offsetof(RendererSettings, max_material_instances) == 28);
     static_assert(offsetof(RendererSettings, max_lights) == 32);
-    static_assert(offsetof(RendererSettings, shadow_atlas_size) == 36);
-    static_assert(offsetof(RendererSettings, max_shadow_tiles_per_frame) == 40);
-    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 44);
-    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 48);
-    static_assert(offsetof(RendererSettings, packet_memory_mb) == 52);
-    static_assert(offsetof(RendererSettings, render_scale) == 56);
-    static_assert(offsetof(RendererSettings, ambient_occlusion) == 60);
-    static_assert(offsetof(RendererSettings, shadow_quality) == 61);
-    static_assert(offsetof(RendererSettings, film_grain) == 62);
-    static_assert(offsetof(RendererSettings, texture_quality) == 63);
+    static_assert(offsetof(RendererSettings, max_fake_lights) == 36);
+    static_assert(offsetof(RendererSettings, max_decals) == 40);
+    static_assert(offsetof(RendererSettings, max_visible_decals) == 44);
+    static_assert(offsetof(RendererSettings, max_flares) == 48);
+    static_assert(offsetof(RendererSettings, shadow_atlas_size) == 52);
+    static_assert(offsetof(RendererSettings, max_shadow_tiles_per_frame) == 56);
+    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 60);
+    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 64);
+    static_assert(offsetof(RendererSettings, packet_memory_mb) == 68);
+    static_assert(offsetof(RendererSettings, render_scale) == 72);
+    static_assert(offsetof(RendererSettings, ambient_occlusion) == 76);
+    static_assert(offsetof(RendererSettings, shadow_quality) == 77);
+    static_assert(offsetof(RendererSettings, film_grain) == 78);
+    static_assert(offsetof(RendererSettings, texture_quality) == 79);
 
 } // namespace wmoge::render
 
@@ -86,7 +96,7 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[19];
+        extern const Field fields_RendererSettings[23];
         extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings

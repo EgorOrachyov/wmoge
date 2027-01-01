@@ -10,7 +10,10 @@
 #include "../debug/debug_view_pass_internal.hpp"
 #include "../passes/ambient_occlusion_pass_internal.hpp"
 #include "../passes/bloom_pass_internal.hpp"
+#include "../passes/decal_pass_internal.hpp"
 #include "../passes/exposure_pass_internal.hpp"
+#include "../passes/fake_light_pass_internal.hpp"
+#include "../passes/flare_pass_internal.hpp"
 #include "../passes/gbuffer_pass_internal.hpp"
 #include "../passes/lighting_pass_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
@@ -50,11 +53,14 @@ namespace wmoge::render {
         detail::ShadowPass           m_shadows;
         detail::VisibilityPass       m_visibility;
         detail::GBufferPass          m_gbuffer;
+        detail::DecalPass            m_decals;
+        detail::FakeLightPass        m_fake_lights;
         detail::AmbientOcclusionPass m_occlusion;
         detail::LightingPass         m_lighting;
         detail::TaaPass              m_taa;
         detail::ExposurePass         m_exposure;
         detail::BloomPass            m_bloom;
+        detail::FlarePass            m_flares;
         detail::TonemapPass          m_tonemap;
         detail::CopyPass             m_copy;
 #if WG_ENABLE_NON_RETAIL

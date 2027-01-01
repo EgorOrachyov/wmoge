@@ -47,34 +47,34 @@ namespace wmoge::render::detail {
             return Vec3(desc.color.r, desc.color.g, desc.color.b) * (desc.intensity / angle);
         }
 
-        [[nodiscard]] GpuLight to_gpu_light(const LightDesc& desc, const Textures& textures) noexcept {
-            GpuLight light{};
-            light.position      = desc.position;
-            light.range         = desc.range;
-            light.intensity     = get_intensity(desc);
-            light.source_radius = desc.source_radius;
-            if (desc.type == LightType::Spot) {
-                const LightAxes axes  = get_light_axes(desc.direction, desc.up);
-                const f32       outer = std::cos(desc.outer_angle);
-                const f32       inner = std::cos(std::min(desc.inner_angle, desc.outer_angle));
-                light.direction       = desc.direction;
-                light.right           = axes.right;
-                light.up              = axes.up;
-                light.cone_scale      = 1.0f / std::max(inner - outer, 1e-3f);
-                light.cone_offset     = -outer * light.cone_scale;
-                light.pattern_scale   = 1.0f / std::tan(desc.outer_angle);
-                light.flags           = LIGHT_SPOT;
-                if (desc.pattern) {
-                    light.flags |= LIGHT_HAS_PATTERN;
-                    light.pattern = textures.get_shader_index(desc.pattern, TextureUse::Color)
-                                    | (textures.get_sampler_index(TextureFilter::Linear, TextureWrap::Clamp) << 16);
-                }
-            }
+    } // namespace
 
-            return light;
+    GpuLight to_gpu_light(const LightDesc& desc, const Textures& textures) noexcept {
+        GpuLight light{};
+        light.position      = desc.position;
+        light.range         = desc.range;
+        light.intensity     = get_intensity(desc);
+        light.source_radius = desc.source_radius;
+        if (desc.type == LightType::Spot) {
+            const LightAxes axes  = get_light_axes(desc.direction, desc.up);
+            const f32       outer = std::cos(desc.outer_angle);
+            const f32       inner = std::cos(std::min(desc.inner_angle, desc.outer_angle));
+            light.direction       = desc.direction;
+            light.right           = axes.right;
+            light.up              = axes.up;
+            light.cone_scale      = 1.0f / std::max(inner - outer, 1e-3f);
+            light.cone_offset     = -outer * light.cone_scale;
+            light.pattern_scale   = 1.0f / std::tan(desc.outer_angle);
+            light.flags           = LIGHT_SPOT;
+            if (desc.pattern) {
+                light.flags |= LIGHT_HAS_PATTERN;
+                light.pattern = textures.get_shader_index(desc.pattern, TextureUse::Color)
+                                | (textures.get_sampler_index(TextureFilter::Linear, TextureWrap::Clamp) << 16);
+            }
         }
 
-    } // namespace
+        return light;
+    }
 
 #if WG_ENABLE_NON_RETAIL
     void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept {

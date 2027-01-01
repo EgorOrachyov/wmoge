@@ -14,6 +14,7 @@
 #include <wmoge/render/render_scene.hpp>
 #include <wmoge/simulation/components.generated.hpp>
 #include <wmoge/simulation/rendering.hpp>
+#include <wmoge/world/entity_reference.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
 #include <wmoge/world/world_clock.hpp>
 
@@ -177,19 +178,69 @@ namespace wmoge::simulation {
             });
         }
 
-        void collect_removed_lights(
-            ecs::Context&                                                     context,
-            ecs::Query<ecs::Removed<RenderLight>, ecs::ReadWorld<WorldScene>> query
+        /** @brief Functions of the packet writer for one kind of object that is always replaced as a whole. */
+        template<typename Handle, typename Desc>
+        struct ObjectCalls {
+            Result<Handle> (render::PacketWriter::*add)(const Desc&) noexcept;
+            Status (render::PacketWriter::*set)(Handle, const Desc&) noexcept;
+            Status (render::PacketWriter::*remove)(Handle) noexcept;
+        };
+
+        constexpr ObjectCalls<render::LightHandle, render::LightDesc> LIGHT_CALLS{
+            .add    = &render::PacketWriter::add_light,
+            .set    = &render::PacketWriter::set_light,
+            .remove = &render::PacketWriter::remove_light,
+        };
+        constexpr ObjectCalls<render::DecalHandle, render::DecalInstanceDesc> DECAL_CALLS{
+            .add    = &render::PacketWriter::add_decal,
+            .set    = &render::PacketWriter::set_decal,
+            .remove = &render::PacketWriter::remove_decal,
+        };
+        constexpr ObjectCalls<render::FakeLightHandle, render::FakeLightDesc> FAKE_LIGHT_CALLS{
+            .add    = &render::PacketWriter::add_fake_light,
+            .set    = &render::PacketWriter::set_fake_light,
+            .remove = &render::PacketWriter::remove_fake_light,
+        };
+        constexpr ObjectCalls<render::FlareHandle, render::FlareDesc> FLARE_CALLS{
+            .add    = &render::PacketWriter::add_flare,
+            .set    = &render::PacketWriter::set_flare,
+            .remove = &render::PacketWriter::remove_flare,
+        };
+
+        /** @brief Send the values of an object if they differ from the last ones. The writer logs its failures. */
+        template<typename Companion, typename Calls, typename Desc>
+        void send_object(render::PacketWriter& writer, const Calls& calls, Companion& sent, const Desc& desc) noexcept {
+            if (!sent.handle) {
+                if (const auto added = (writer.*calls.add)(desc)) {
+                    sent = {.handle = added.value(), .desc = desc};
+                }
+            } else if (desc != sent.desc && (writer.*calls.set)(sent.handle, desc)) {
+                sent.desc = desc;
+            }
+        }
+
+        template<typename Companion, typename Calls>
+        void remove_object(render::PacketWriter& writer, const Calls& calls, Companion& sent) noexcept {
+            if (sent.handle) {
+                static_cast<void>((writer.*calls.remove)(sent.handle));
+                sent = {};
+            }
+        }
+
+        template<typename Companion, const auto& CALLS>
+        void collect_removed_objects(
+            ecs::Context&                                                   context,
+            ecs::Query<ecs::Removed<Companion>, ecs::ReadWorld<WorldScene>> query
         ) {
-            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            render::RenderScene* const scene = query.template read_data<WorldScene>().scene;
             if (!scene) {
                 return;
             }
 
             render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
-            query.each_removed<RenderLight>([&](ecs::Entity, const RenderLight& light) {
-                if (light.handle) {
-                    static_cast<void>(writer.remove_light(light.handle));
+            query.template each_removed<Companion>([&](ecs::Entity, const Companion& object) {
+                if (object.handle) {
+                    static_cast<void>((writer.*CALLS.remove)(object.handle));
                 }
             });
         }
@@ -233,11 +284,7 @@ namespace wmoge::simulation {
                            RenderLight&            sent) {
                 const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
                 if (light.type == LightType::Directional) {
-                    if (sent.handle) {
-                        static_cast<void>(writer.remove_light(sent.handle));
-                        sent = {};
-                    }
-
+                    remove_object(writer, LIGHT_CALLS, sent);
                     if (light.intensity > sun.intensity) {
                         sun = {
                             .direction    = math::rotate(placement.rotation, FORWARD),
@@ -250,16 +297,126 @@ namespace wmoge::simulation {
                     return;
                 }
 
-                const render::LightDesc desc = to_light(light, placement);
-                if (!sent.handle) {
-                    if (const auto added = writer.add_light(desc)) {
-                        sent = {.handle = added.value(), .desc = desc};
-                    }
-                } else if (desc != sent.desc && writer.set_light(sent.handle, desc)) {
-                    sent.desc = desc;
-                }
+                send_object(writer, LIGHT_CALLS, sent, to_light(light, placement));
             });
             scene->get_write_packet().set_sun(sun);
+        }
+
+        void collect_decals(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<Decal>,
+                ecs::Read<world::Transform>,
+                ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Write<RenderDecal>,
+                ecs::ReadAny<RenderInstance>,
+                ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const Decal&            decal,
+                           const world::Transform& transform,
+                           const DrawTransform*    drawn,
+                           RenderDecal&            sent) {
+                const ecs::Entity      target_entity = world::to_entity(decal.target);
+                render::InstanceHandle target;
+                if (target_entity) {
+                    const auto* const instance = query.find<RenderInstance>(target_entity);
+                    target                     = instance ? instance->handle : target;
+                }
+
+                // Without its target, the decal would appear on everything else.
+                if (!decal.decal.handle() || (target_entity && !target)) {
+                    remove_object(writer, DECAL_CALLS, sent);
+                    return;
+                }
+
+                const render::DecalInstanceDesc desc{
+                    .decal      = decal.decal.handle(),
+                    .transform  = math::to_affine(drawn ? drawn->value : transform.value),
+                    .opacity    = decal.opacity,
+                    .fade_angle = decal.fade_angle,
+                    .priority   = decal.priority,
+                    .target     = target,
+                };
+                send_object(writer, DECAL_CALLS, sent, desc);
+            });
+        }
+
+        void collect_fake_lights(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<FakeLight>,
+                ecs::Read<world::Transform>,
+                ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Write<RenderFakeLight>,
+                ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const FakeLight&        light,
+                           const world::Transform& transform,
+                           const DrawTransform*    drawn,
+                           RenderFakeLight&        sent) {
+                const wmoge::Transform&     placement = drawn ? drawn->value : transform.value;
+                const render::FakeLightDesc desc{
+                    .type      = light.type == FakeLightType::Spot ? render::LightType::Spot : render::LightType::Point,
+                    .position  = placement.translation,
+                    .direction = math::rotate(placement.rotation, FORWARD),
+                    .up        = math::rotate(placement.rotation, UP),
+                    .color     = light.color,
+                    .intensity = light.intensity,
+                    .range     = light.range,
+                    .outer_angle = light.outer_angle,
+                    .pattern     = light.pattern.handle(),
+                };
+                send_object(writer, FAKE_LIGHT_CALLS, sent, desc);
+            });
+        }
+
+        void collect_flares(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<Flare>,
+                ecs::Read<world::Transform>,
+                ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Write<RenderFlare>,
+                ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const Flare&            flare,
+                           const world::Transform& transform,
+                           const DrawTransform*    drawn,
+                           RenderFlare&            sent) {
+                if (!flare.flare.handle()) {
+                    remove_object(writer, FLARE_CALLS, sent);
+                    return;
+                }
+
+                const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
+                const render::FlareDesc desc{
+                    .flare      = flare.flare.handle(),
+                    .position   = placement.translation,
+                    .direction  = math::rotate(placement.rotation, FORWARD),
+                    .color      = flare.color,
+                    .intensity  = flare.intensity,
+                    .cone_angle = flare.cone_angle,
+                };
+                send_object(writer, FLARE_CALLS, sent, desc);
+            });
         }
 
         void collect_camera(
@@ -337,6 +494,12 @@ namespace wmoge::simulation {
         registry.add_component<Camera>();
         registry.add_component<RenderLight>({.track_removal = true});
         registry.add_component<Light>({.companions = {ecs::component<RenderLight>()}});
+        registry.add_component<RenderDecal>({.track_removal = true});
+        registry.add_component<Decal>({.companions = {ecs::component<RenderDecal>()}});
+        registry.add_component<RenderFakeLight>({.track_removal = true});
+        registry.add_component<FakeLight>({.companions = {ecs::component<RenderFakeLight>()}});
+        registry.add_component<RenderFlare>({.track_removal = true});
+        registry.add_component<Flare>({.companions = {ecs::component<RenderFlare>()}});
         registry.add_component<RenderInstance>({.track_removal = true});
         registry.add_component<MeshRenderer>({.track_changes = true, .companions = {ecs::component<RenderInstance>()}});
         registry.add_world_data<WorldScene>();
@@ -347,8 +510,19 @@ namespace wmoge::simulation {
         registry.add("collect_transforms"_sid, &collect_transforms<world::Transform, ecs::Without<DrawTransform>>);
         registry.add("collect_draw_transforms"_sid, &collect_transforms<DrawTransform>);
         registry.add("collect_meshes"_sid, &collect_meshes);
-        registry.add("collect_removed_lights"_sid, &collect_removed_lights, {.parallel = ecs::Parallel::Single});
-        registry.add("collect_lights"_sid, &collect_lights, {.parallel = ecs::Parallel::Single});
+        constexpr ecs::SystemOptions SINGLE{.parallel = ecs::Parallel::Single};
+        registry.add("collect_removed_lights"_sid, &collect_removed_objects<RenderLight, LIGHT_CALLS>, SINGLE);
+        registry.add("collect_lights"_sid, &collect_lights, SINGLE);
+        registry.add("collect_removed_decals"_sid, &collect_removed_objects<RenderDecal, DECAL_CALLS>, SINGLE);
+        registry.add("collect_decals"_sid, &collect_decals, SINGLE);
+        registry.add(
+            "collect_removed_fake_lights"_sid,
+            &collect_removed_objects<RenderFakeLight, FAKE_LIGHT_CALLS>,
+            SINGLE
+        );
+        registry.add("collect_fake_lights"_sid, &collect_fake_lights);
+        registry.add("collect_removed_flares"_sid, &collect_removed_objects<RenderFlare, FLARE_CALLS>, SINGLE);
+        registry.add("collect_flares"_sid, &collect_flares);
         registry.add("collect_camera"_sid, &collect_camera, {.parallel = ecs::Parallel::Single});
         registry.add("collect_debug_draw"_sid, &collect_debug_draw, {.parallel = ecs::Parallel::Single});
     }

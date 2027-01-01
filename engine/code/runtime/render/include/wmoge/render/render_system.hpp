@@ -17,6 +17,7 @@
 #include <wmoge/debug_ui/debug_menu.hpp>
 #include <wmoge/rdg/render_graph.hpp>
 #include <wmoge/render/debug_view.hpp>
+#include <wmoge/render/effects.generated.hpp>
 #include <wmoge/render/material.generated.hpp>
 #include <wmoge/render/mesh_data.hpp>
 #include <wmoge/render/render_scene.hpp>
@@ -68,6 +69,7 @@ namespace wmoge::render {
         Color emission        = {0.0f, 0.0f, 0.0f}; ///< Nits.
         f32   cutout_value    = 0.5f;
         f32   normal_strength = 1.0f;
+        bool  sparkles        = false; ///< Parts with emission look like bright lamps in a lens.
 
         // Textures are multiplied with the values above. Null has no effect.
         Handle<Texture> base_color_texture; ///< Alpha is the opacity.
@@ -162,6 +164,7 @@ namespace wmoge::render {
         [[nodiscard]] WG_ENGINE_API DebugViewDesc& get_debug_view() noexcept;
         [[nodiscard]] WG_ENGINE_API const VisibilityCounters& get_visibility() const noexcept;
         [[nodiscard]] WG_ENGINE_API const LightCounters& get_light_counters() const noexcept;
+        [[nodiscard]] WG_ENGINE_API const EffectCounters& get_effect_counters() const noexcept;
 
         /** @brief Add a pass that draws the debug UI over a finished image. Without quads, there is none. */
         WG_ENGINE_API Status render_debug_ui(const DebugUiContext& context) noexcept;
@@ -203,6 +206,15 @@ namespace wmoge::render {
 
         /** @brief Remove a material instance after the removal of everything that uses it was applied. */
         WG_ENGINE_API void destroy_material_instance(Handle<MaterialInstance> instance) noexcept;
+
+        /** @brief Create a decal asset with textures of `create_texture`. */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<Decal>> create_decal(const DecalDesc& desc) noexcept;
+        WG_ENGINE_API void destroy_decal(Handle<Decal> decal) noexcept;
+
+        /** @brief Create a lens flare asset with up to 16 elements. */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<LensFlare>>
+        create_lens_flare(Span<const FlareElement> elements) noexcept;
+        WG_ENGINE_API void destroy_lens_flare(Handle<LensFlare> flare) noexcept;
 
         [[nodiscard]] WG_ENGINE_API RenderSystemStats get_stats() const noexcept;
         [[nodiscard]] detail::RenderSystemState& get_state() const noexcept { return *m_state; }

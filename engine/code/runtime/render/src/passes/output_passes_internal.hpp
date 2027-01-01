@@ -27,6 +27,7 @@ namespace wmoge::render::detail {
         add(const FrameBuild&          frame,
             rdg::TextureRef            light,
             rdg::TextureRef            bloom,
+            rdg::TextureRef            flares,
             const ExposureResult&      exposure,
             const PostProcessSettings& settings) noexcept;
 

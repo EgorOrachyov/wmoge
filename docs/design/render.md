@@ -260,6 +260,7 @@ struct RendererSettings [settings("render")] {
     max_fake_lights:        u32 = 1024;
     max_decals:             u32 = 4096;
     max_visible_decals:     u32 = 1024;
+    max_flares:             u32 = 1024;
     max_probes:             u32 = 262144;
     shadow_atlas_size:      u32 = 4096;
     max_shadow_tiles_per_frame: u32 = 16;

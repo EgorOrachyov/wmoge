@@ -90,6 +90,14 @@ namespace wmoge::render {
         f32 used_space     = 0.0f; ///< Part of the atlas.
     };
 
+    /** @brief Effects drawn in the last frame of the last main renderer. */
+    struct EffectCounters {
+        u32 decals         = 0;
+        u32 dropped_decals = 0; ///< In the view, but too many.
+        u32 fake_lights    = 0;
+        u32 flares         = 0; ///< Without sparkles, which only the GPU counts.
+    };
+
     struct DebugViewDesc {
         DebugView       view        = DebugView::None;
         f32             depth_range = 50.0f; ///< Meters. White in the view of the depth.

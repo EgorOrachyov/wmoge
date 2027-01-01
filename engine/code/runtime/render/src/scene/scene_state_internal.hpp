@@ -9,6 +9,7 @@
 #include "draw_groups_internal.hpp"
 #include "handle_table_internal.hpp"
 #include "scene_lights_internal.hpp"
+#include "scene_objects_internal.hpp"
 #include "slot_allocator_internal.hpp"
 
 #include <wmoge/debug_draw/debug_draw.hpp>
@@ -56,10 +57,6 @@ namespace wmoge::render::detail {
         void add_instance(const InstanceAdd& instance) noexcept;
         void set_custom(const CustomChange& change) noexcept;
         void set_flags(const FlagsChange& change) noexcept;
-        /** @brief Add a light or replace its values. */
-        void set_light(const LightChange& change) noexcept;
-        void remove_light(LightHandle handle) noexcept;
-        void remove_new_light(LightHandle handle) noexcept;
         void set_parameter(const MaterialParameterChange& change) noexcept;
         void set_texture(const MaterialTextureChange& change) noexcept;
 
@@ -69,6 +66,7 @@ namespace wmoge::render::detail {
         /** @brief Add the passes that bring the GPU up to date. */
         void upload(rdg::RenderGraph& graph) noexcept;
 
+        [[nodiscard]] bool is_alive(InstanceHandle handle) const noexcept;
         [[nodiscard]] Span<const Sphere> get_spheres() const noexcept {
             return m_spheres.as_span().first(m_index_count);
         }
@@ -90,6 +88,12 @@ namespace wmoge::render::detail {
 
         [[nodiscard]] SceneLights& get_lights() noexcept { return m_lights; }
         [[nodiscard]] const SceneLights& get_lights() const noexcept { return m_lights; }
+        [[nodiscard]] SceneObjects<DecalInstanceDesc>& get_decals() noexcept { return m_decals; }
+        [[nodiscard]] const SceneObjects<DecalInstanceDesc>& get_decals() const noexcept { return m_decals; }
+        [[nodiscard]] SceneObjects<FakeLightDesc>& get_fake_lights() noexcept { return m_fake_lights; }
+        [[nodiscard]] const SceneObjects<FakeLightDesc>& get_fake_lights() const noexcept { return m_fake_lights; }
+        [[nodiscard]] SceneObjects<FlareDesc>& get_flares() noexcept { return m_flares; }
+        [[nodiscard]] const SceneObjects<FlareDesc>& get_flares() const noexcept { return m_flares; }
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
@@ -109,7 +113,6 @@ namespace wmoge::render::detail {
 
         /** @brief Report that an object with these flags looks different inside the bounds. */
         void change_shadow(const Sphere& bounds, u32 flags) noexcept;
-        [[nodiscard]] bool is_alive(InstanceHandle handle) const noexcept;
 
         void upload_removals(rdg::RenderGraph& graph) noexcept;
         void upload_transforms(rdg::RenderGraph& graph) noexcept;
@@ -122,6 +125,10 @@ namespace wmoge::render::detail {
         MemoryBlock        m_packet_memory;
         DrawGroups         m_groups;
         SceneLights        m_lights;
+
+        SceneObjects<DecalInstanceDesc> m_decals;
+        SceneObjects<FakeLightDesc>     m_fake_lights;
+        SceneObjects<FlareDesc>         m_flares;
 
         // Entries are selected by the index of the handle.
         Array<shaders::scene::Instance> m_instances; ///< Copy of the table on the GPU.

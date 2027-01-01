@@ -108,6 +108,8 @@ namespace wmoge::schema {
             },
             // two_sided: bool
             {.kind = Kind::Value, .offset = 30, .size = 1, .alignment = 1},
+            // sparkles: bool
+            {.kind = Kind::Value, .offset = 31, .size = 1, .alignment = 1},
         };
 
         constexpr Field element_ParameterOverride_value[] = {
@@ -220,7 +222,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.Material"),
-                .layout    = 0x76eab467b5aefebf,
+                .layout    = 0x3479de7d8137a0cb,
                 .size      = 32,
                 .alignment = 4,
                 .fields    = fields_Material,

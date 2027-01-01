@@ -1,0 +1,19 @@
+# Adds the light of fake lights to the G-buffer. Each one is a rectangle on the screen.
+shader: fake_lights_vs_ps
+include: [scene.yaml]
+
+bindings:
+  set2:
+    fake_lights: StructuredBuffer<Light>
+    bounds: StructuredBuffer<float4>        # Sphere around each light
+    gbuffer_color: Texture2D<float4>
+    gbuffer_normal: Texture2D<float4>
+    gbuffer_surface: Texture2D<float4>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+
+passes:
+  lights:
+    vertex: fake_light_vs
+    pixel: fake_light_ps
+    state: { cull: none, blend: { mode: additive, write_mask: rgb } }

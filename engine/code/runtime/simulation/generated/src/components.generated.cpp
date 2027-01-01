@@ -12,6 +12,25 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
         };
 
+        extern constexpr Field fields_Decal[] = {
+            // decal: ref<wmoge.render.Decal>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Decal"),
+            },
+            // opacity: f32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // fade_angle: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // target: entity
+            {.kind = Kind::Entity, .offset = 16, .size = 8, .alignment = 4},
+            // priority: i8
+            {.kind = Kind::Value, .offset = 24, .size = 1, .alignment = 1},
+        };
+
         extern constexpr Field fields_DrawTransform[] = {
             // previous: Transform
             {.kind = Kind::Value, .offset = 0, .size = 40, .alignment = 4},
@@ -19,6 +38,50 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 40, .size = 40, .alignment = 4},
             // is_continuous: bool
             {.kind = Kind::Value, .offset = 80, .size = 1, .alignment = 1},
+        };
+
+        extern constexpr Field fields_FakeLight[] = {
+            // color: Color
+            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 4},
+            // intensity: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+            // range: f32
+            {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
+            // outer_angle: f32
+            {.kind = Kind::Value, .offset = 24, .size = 4, .alignment = 4},
+            // pattern: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 28,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
+            // type: wmoge.simulation.FakeLightType
+            {
+                .kind      = Kind::Value,
+                .offset    = 36,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.simulation.FakeLightType"),
+            },
+        };
+
+        extern constexpr Field fields_Flare[] = {
+            // flare: ref<wmoge.render.LensFlare>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.LensFlare"),
+            },
+            // color: Color
+            {.kind = Kind::Value, .offset = 8, .size = 16, .alignment = 4},
+            // intensity: f32
+            {.kind = Kind::Value, .offset = 24, .size = 4, .alignment = 4},
+            // cone_angle: f32
+            {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
         };
 
         extern constexpr Field fields_Lifetime[] = {
@@ -104,11 +167,38 @@ namespace wmoge::schema {
                 .fields    = fields_Camera,
             },
             {
+                .id        = StringId::from_string("wmoge.simulation.Decal"),
+                .layout    = 0x63f9719f8a4fea40,
+                .size      = 28,
+                .alignment = 4,
+                .fields    = fields_Decal,
+            },
+            {
                 .id        = StringId::from_string("wmoge.simulation.DrawTransform"),
                 .layout    = 0x42e880549756b861,
                 .size      = 84,
                 .alignment = 4,
                 .fields    = fields_DrawTransform,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.FakeLightType"),
+                .layout    = 0xff48b971cc232515,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.FakeLight"),
+                .layout    = 0x71f7efd3f7b26591,
+                .size      = 40,
+                .alignment = 4,
+                .fields    = fields_FakeLight,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.Flare"),
+                .layout    = 0xcadad3cc0600b6df,
+                .size      = 32,
+                .alignment = 4,
+                .fields    = fields_Flare,
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.Lifetime"),
@@ -147,28 +237,48 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::DrawTransform>() noexcept {
+    const Type& type_of<::wmoge::simulation::Decal>() noexcept {
         return generated::simulation::components::types[1];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::Lifetime>() noexcept {
+    const Type& type_of<::wmoge::simulation::DrawTransform>() noexcept {
         return generated::simulation::components::types[2];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::LightType>() noexcept {
+    const Type& type_of<::wmoge::simulation::FakeLightType>() noexcept {
         return generated::simulation::components::types[3];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::Light>() noexcept {
+    const Type& type_of<::wmoge::simulation::FakeLight>() noexcept {
         return generated::simulation::components::types[4];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
+    const Type& type_of<::wmoge::simulation::Flare>() noexcept {
         return generated::simulation::components::types[5];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::Lifetime>() noexcept {
+        return generated::simulation::components::types[6];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::LightType>() noexcept {
+        return generated::simulation::components::types[7];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::Light>() noexcept {
+        return generated::simulation::components::types[8];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
+        return generated::simulation::components::types[9];
     }
 
 } // namespace wmoge::schema

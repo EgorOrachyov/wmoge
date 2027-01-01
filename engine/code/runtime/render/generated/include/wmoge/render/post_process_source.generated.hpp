@@ -26,6 +26,18 @@ namespace wmoge::render {
         ::wmoge::f32                                              dirt_strength = 0.0f;
     };
 
+    /// Stars around small bright parts of the image, such as lamps and candles.
+    struct SparklesSource {
+        /// Without a texture, a star with four rays.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> shape{};
+        /// Zero switches them off.
+        ::wmoge::f32 strength = 0.5f;
+        /// Part of the image height.
+        ::wmoge::f32 size = 0.08f;
+        /// Brightness at which everything sparkles. Zero leaves it to materials with `sparkles`.
+        ::wmoge::f32 threshold = 0.0f;
+    };
+
     struct ToneMappingSource {
         ::wmoge::render::ToneCurve curve      = ::wmoge::render::ToneCurve::AgX;
         ::wmoge::f32               contrast   = 1.0f;
@@ -41,6 +53,7 @@ namespace wmoge::render {
         ::wmoge::render::AmbientOcclusion  ambient_occlusion{};
         ::wmoge::render::Exposure          exposure{};
         ::wmoge::render::BloomSource       bloom{};
+        ::wmoge::render::SparklesSource    sparkles{};
         ::wmoge::render::ToneMappingSource tone_mapping{};
         /// Shift of red and blue in the corners as a part of the image.
         ::wmoge::f32 chromatic_aberration = 0.0f;
@@ -67,6 +80,9 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::render::Exposure>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept;
@@ -253,6 +269,44 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr MemberDescription members_Sparkles[] = {
+            {
+                .name                = "shape",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " Without a texture, a star with four rays.\n",
+                .offset              = offsetof(::wmoge::render::SparklesSource, shape),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name          = "strength",
+                .type          = &value_f32,
+                .initial       = "0.5",
+                .attributes    = "range(0, 10)",
+                .documentation = " Zero switches them off.\n",
+                .offset        = offsetof(::wmoge::render::SparklesSource, strength),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "size",
+                .type          = &value_f32,
+                .initial       = "0.08",
+                .attributes    = "range(0, 1)",
+                .documentation = " Part of the image height.\n",
+                .offset        = offsetof(::wmoge::render::SparklesSource, size),
+                .cooked_field  = 2,
+            },
+            {
+                .name          = "threshold",
+                .type          = &value_f32,
+                .initial       = "0.0",
+                .attributes    = "min(0), unit(\"nt\")",
+                .documentation = " Brightness at which everything sparkles. Zero leaves it to materials with `sparkles`.\n",
+                .offset        = offsetof(::wmoge::render::SparklesSource, threshold),
+                .cooked_field  = 3,
+            },
+        };
+
         inline constexpr MemberDescription members_ToneCurve[] = {
             {.name = "AgX", .type = &value_u8, .initial = "0"},
         };
@@ -326,6 +380,13 @@ namespace wmoge::schema_tools {
             .target = &description_of<::wmoge::render::BloomSource>,
         };
 
+        inline constexpr ValueDescription value_wmoge_render_Sparkles{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.Sparkles",
+            .size   = sizeof(::wmoge::render::SparklesSource),
+            .target = &description_of<::wmoge::render::SparklesSource>,
+        };
+
         inline constexpr ValueDescription value_wmoge_render_ToneMapping{
             .kind   = ValueKind::Struct,
             .name   = "wmoge.render.ToneMapping",
@@ -339,7 +400,7 @@ namespace wmoge::schema_tools {
                 .type         = &value_wmoge_render_AntiAliasing,
                 .initial      = "Taa",
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, anti_aliasing),
-                .cooked_field = 7,
+                .cooked_field = 8,
             },
             {
                 .name         = "ambient_occlusion",
@@ -361,10 +422,17 @@ namespace wmoge::schema_tools {
                 .contains_asset_refs = true,
             },
             {
+                .name                = "sparkles",
+                .type                = &value_wmoge_render_Sparkles,
+                .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, sparkles),
+                .cooked_field        = 3,
+                .contains_asset_refs = true,
+            },
+            {
                 .name                = "tone_mapping",
                 .type                = &value_wmoge_render_ToneMapping,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, tone_mapping),
-                .cooked_field        = 3,
+                .cooked_field        = 4,
                 .contains_asset_refs = true,
             },
             {
@@ -374,7 +442,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 0.1)",
                 .documentation = " Shift of red and blue in the corners as a part of the image.\n",
                 .offset        = offsetof(::wmoge::render::PostProcessSettingsSource, chromatic_aberration),
-                .cooked_field  = 4,
+                .cooked_field  = 5,
             },
             {
                 .name          = "vignette",
@@ -383,7 +451,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 1)",
                 .documentation = " Darkness of the corners.\n",
                 .offset        = offsetof(::wmoge::render::PostProcessSettingsSource, vignette),
-                .cooked_field  = 5,
+                .cooked_field  = 6,
             },
             {
                 .name         = "film_grain",
@@ -391,7 +459,7 @@ namespace wmoge::schema_tools {
                 .initial      = "0.0",
                 .attributes   = "range(0, 1)",
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, film_grain),
-                .cooked_field = 6,
+                .cooked_field = 7,
             },
         };
 
@@ -431,6 +499,15 @@ namespace wmoge::schema_tools {
                 .members = members_Exposure,
                 .object  = &object_ops<::wmoge::render::Exposure>,
                 .cooked  = &schema::type_of<::wmoge::render::Exposure>,
+            },
+            {
+                .name                = "wmoge.render.Sparkles",
+                .kind                = "struct",
+                .documentation       = " Stars around small bright parts of the image, such as lamps and candles.\n",
+                .members             = members_Sparkles,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::render::SparklesSource>,
+                .cooked              = &schema::type_of<::wmoge::render::Sparkles>,
             },
             {
                 .name    = "wmoge.render.ToneCurve",
@@ -485,18 +562,23 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
+    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
         return generated::render::post_process::descriptions[5];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
         return generated::render::post_process::descriptions[6];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
         return generated::render::post_process::descriptions[7];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
+        return generated::render::post_process::descriptions[8];
     }
 
 } // namespace wmoge::schema_tools

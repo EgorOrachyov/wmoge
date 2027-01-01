@@ -1,0 +1,13 @@
+# Draws the sprites of all flares.
+shader: flares_vs_ps
+include: [flares.yaml]
+
+bindings:
+  set1:
+    sprites: StructuredBuffer<FlareSprite>
+
+passes:
+  sprites:
+    vertex: sprite_vs
+    pixel: sprite_ps
+    state: { cull: none, blend: additive }

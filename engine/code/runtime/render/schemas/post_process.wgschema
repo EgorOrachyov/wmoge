@@ -49,6 +49,18 @@ struct Bloom {
     dirt_strength: f32 = 0.0 [range(0, 10)];
 }
 
+/// Stars around small bright parts of the image, such as lamps and candles.
+struct Sparkles {
+    /// Without a texture, a star with four rays.
+    shape:     ref<Texture>;
+    /// Zero switches them off.
+    strength:  f32 = 0.5 [range(0, 10)];
+    /// Part of the image height.
+    size:      f32 = 0.08 [range(0, 1)];
+    /// Brightness at which everything sparkles. Zero leaves it to materials with `sparkles`.
+    threshold: f32 = 0.0 [min(0), unit("nt")];
+}
+
 struct ToneMapping {
     curve:       ToneCurve = AgX;
     contrast:    f32 = 1.0 [range(0.1, 4)];
@@ -64,6 +76,7 @@ struct PostProcessSettings {
     ambient_occlusion:    AmbientOcclusion;
     exposure:             Exposure;
     bloom:                Bloom;
+    sparkles:             Sparkles;
     tone_mapping:         ToneMapping;
     /// Shift of red and blue in the corners as a part of the image.
     chromatic_aberration: f32 = 0.0 [range(0, 0.1)];

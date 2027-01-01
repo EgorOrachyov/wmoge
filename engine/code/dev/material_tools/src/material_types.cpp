@@ -9,6 +9,7 @@
 #include <wmoge/engine/shaders/material_transparent_vs_ps.generated.hpp>
 #include <wmoge/material_tools/material_graph.hpp>
 #include <wmoge/material_tools/material_types.hpp>
+#include <wmoge/render/effects_source.generated.hpp>
 #include <wmoge/shader_tools/template_compiler.hpp>
 
 #include <algorithm>
@@ -226,6 +227,8 @@ namespace wmoge::material_tools {
     ) const {
         return types.add<MaterialSource>("wgmaterial", diagnostics)
                && types.add<MaterialInstanceSource>("wgmatinst", diagnostics)
+               && types.add<render::DecalSource>("wgdecal", diagnostics)
+               && types.add<render::LensFlareSource>("wgflare", diagnostics)
                && processors.add(schema_tools::description_of<MaterialSource>(), m_impl->material, diagnostics)
                && processors.add(schema_tools::description_of<MaterialInstanceSource>(), m_impl->instance, diagnostics);
     }

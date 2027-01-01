@@ -33,6 +33,7 @@
 #include <wmoge/simulation/components.generated.hpp>
 #include <wmoge/simulation/rendering.hpp>
 #include <wmoge/simulation/simulation_systems.hpp>
+#include <wmoge/world/entity_reference.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
 #include <wmoge/world/world_clock.hpp>
 #include <wmoge/world/world_systems.hpp>
@@ -180,6 +181,12 @@ namespace wmoge::simulation {
                     {.name = "collect_meshes"},
                     {.name = "collect_removed_lights"},
                     {.name = "collect_lights"},
+                    {.name = "collect_removed_decals"},
+                    {.name = "collect_decals"},
+                    {.name = "collect_removed_fake_lights"},
+                    {.name = "collect_fake_lights"},
+                    {.name = "collect_removed_flares"},
+                    {.name = "collect_flares"},
                     {.name = "collect_camera"},
                     {.name = "collect_debug_draw"},
                 };
@@ -412,6 +419,66 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_scene->get_stats().light_count, 0u);
             EXPECT_FALSE(get_at(spot).handle);
             EXPECT_EQ(m_sink.text, "");
+        }
+
+        TEST_F(RenderingTest, DecalsFakeLightsAndFlaresAreSentWhenTheyChange) {
+            const Handle<render::Decal>     image = m_system->create_decal({}).value();
+            const Handle<render::LensFlare> lens  = m_system->create_lens_flare({}).value();
+            const Entity                    door  = add_object();
+            const auto                      add   = [&](const auto& component) {
+                const Entity entity = m_world->create();
+                m_world->add(
+                    entity,
+                    world::Transform{.value = {.translation = {1, 2, 3}, .scale = {2.0f, 1.0f, 0.5f}}}
+                );
+                m_world->add(entity, component);
+                return entity;
+            };
+            Decal decal;
+            decal.decal        = schema::AssetRef<render::Decal>(image);
+            decal.priority     = -3;
+            const Entity stain = add(decal);
+            decal.target       = world::to_reference(door);
+            const Entity hole  = add(decal);
+            FakeLight    fake;
+            fake.type          = FakeLightType::Spot;
+            fake.color         = {1.0f, 0.5f, 0.25f};
+            const Entity light = add(fake);
+            Flare        flare;
+            flare.flare       = schema::AssetRef<render::LensFlare>(lens);
+            const Entity lamp = add(flare);
+            run_frame();
+            const auto& sent = *m_world->find<RenderDecal>(stain);
+            ASSERT_TRUE(sent.handle);
+            EXPECT_EQ(sent.desc.priority, -3);
+            EXPECT_EQ(sent.desc.transform[0].x, 2.0f) << "The scale is the size of the box";
+            EXPECT_FALSE(sent.desc.target);
+            EXPECT_EQ(m_world->find<RenderDecal>(hole)->desc.target, m_world->find<RenderInstance>(door)->handle);
+            EXPECT_EQ(m_world->find<RenderFakeLight>(light)->desc.type, render::LightType::Spot);
+            EXPECT_EQ(m_world->find<RenderFlare>(lamp)->desc.position, Vec3(1, 2, 3));
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().decal_count, 2u);
+            EXPECT_EQ(m_scene->get_stats().fake_light_count, 1u);
+            EXPECT_EQ(m_scene->get_stats().flare_count, 1u);
+            EXPECT_EQ(get_collected_size(), 0u) << "Nothing has changed";
+
+            // Without its door, a hole must not appear on the wall behind it.
+            m_world->destroy(door);
+            run_frame();
+            EXPECT_FALSE(m_world->find<RenderDecal>(hole)->handle);
+            EXPECT_TRUE(m_world->find<RenderDecal>(stain)->handle);
+
+            m_world->edit<Decal>(stain)->decal = {};
+            m_world->destroy(light);
+            m_world->destroy(lamp);
+            run_frame();
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().decal_count, 0u);
+            EXPECT_EQ(m_scene->get_stats().fake_light_count, 0u);
+            EXPECT_EQ(m_scene->get_stats().flare_count, 0u);
+            EXPECT_EQ(m_sink.text, "");
+            m_system->destroy_decal(image);
+            m_system->destroy_lens_flare(lens);
         }
 
         TEST_F(RenderingTest, DrawnPositionsReplaceExactOnes) {

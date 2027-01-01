@@ -102,7 +102,7 @@ asset MaterialInstance {
 
 - **Mesh instances accept only material instances**, never a material directly. There is one kind of handle everywhere, at the cost of a small file per material.
 - An instance cannot change blend mode, shading model or graph, so it never needs a new pipeline.
-- **Every instance has the same size on the GPU:** 64 floats and 16 textures, 320 bytes in total. The last of each belongs to the cutout, so graphs can use 63 numbers and 15 textures. All of them live in one structured buffer. Cooking rejects graphs that need more.
+- **Every instance has the same size on the GPU:** 64 floats and 16 textures, 320 bytes in total. The engine needs two numbers and one texture for cutouts and sparkles, so graphs can use 62 numbers and 15 textures. All of them live in one structured buffer. Cooking rejects graphs that need more.
 - Textures are stored as [bindless indices](rhi.md#bindless-textures) with their sampler.
 - Code can create instances with `RenderSystem::create_material_instance` and change parameters and textures by name through the frame packet. Use the `custom` value of a mesh instance for simple per-object changes such as damage.
 

@@ -58,7 +58,8 @@ frame:
 | `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals | M08 |
 | `Light` | Fields of [`LightDesc`](render-lighting.md#lights). Light groups, baking and fog follow with their effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
-| `Decal`, `FakeLight`, `Flare`, `FogVolume`, `ReflectionProbe` | Fields of the matching [render](render-lighting.md) descriptor | M08, with the effect |
+| `Decal`, `FakeLight`, `Flare` | Fields of the matching [render](render-lighting.md#decals) descriptor. The scale of the entity is the size of a decal. A decal whose target does not exist is not drawn | M08 |
+| `FogVolume`, `ReflectionProbe` | Fields of the matching render descriptor | M08, with the effect |
 
 - **An object has at most 8 materials.** An object whose materials do not match the slots of its mesh is not drawn, and the log names the problem. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.

@@ -200,9 +200,9 @@ namespace wmoge::material_tools::test {
             }
 
             std::string problems = generate(material).problems;
-            expect_contains(problems, "all parameters together can have at most 63 numbers, not 64");
+            expect_contains(problems, "all parameters together can have at most 62 numbers, not 64");
             expect_contains(problems, "there can be at most 15 texture slots");
-            material.parameters.back().value.pop_back();
+            material.parameters.back().value.resize(2);
             material.textures.pop_back();
             EXPECT_TRUE(generate(material).is_valid);
 

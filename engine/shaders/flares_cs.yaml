@@ -1,0 +1,70 @@
+# Finds bright points of the image and places the sprites of all flares.
+shader: flares_cs
+include: [scene.yaml, flares.yaml]
+
+structs:
+  # Flare that the game has placed in the world.
+  FlareSource:
+    position: float3
+    visibility_slot: uint         # In visibility
+    color: float3                 # With the strength
+    first_element: uint           # Also of its first sprite
+    element_count: uint
+    padding: float3
+
+  GpuFlareElement:
+    tint: float3
+    position: float
+    size: float
+    texture: uint
+    padding: float2
+
+  # Smoothed part of a flare that nothing covers.
+  FlareVisibility:
+    value: float
+    frame: uint                   # Of the last update
+
+  # Bright pixels of 16 x 16 pixels.
+  SparkleTile:
+    weighted_position: float2     # Sum in parts of the image
+    weight: float
+    color: uint                   # Average, each part relative to the largest one
+
+  Params:
+    size: uint2                   # Pixels
+    tile_count: uint2
+    threshold: float              # Nits. Zero counts only marked materials
+    strength: float
+    sparkle_size: float           # Part of the image height
+    shape: uint                   # Like FlareSprite.texture
+    width_scale: float            # From parts of the image height to parts of its width
+    placed_sprite_count: uint     # They come before the sparkles
+    blend: float                  # Part of the new visibility
+    frame: uint
+    is_cut: uint
+
+constants: Params
+
+bindings:
+  set2:
+    light: Texture2D<float4>                # Without noise
+    gbuffer_light: Texture2D<float4>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+    sources: StructuredBuffer<FlareSource>
+    elements: StructuredBuffer<GpuFlareElement>
+    visibility: RWStructuredBuffer<FlareVisibility>
+    tiles: RWStructuredBuffer<SparkleTile>
+    sprites: RWStructuredBuffer<FlareSprite>
+    counter: RWStructuredBuffer<uint>       # Found sparkles
+    arguments: RWStructuredBuffer<uint>     # DrawArguments
+
+passes:
+  measure:
+    compute: measure_cs
+  select:
+    compute: select_cs
+  place:
+    compute: place_cs
+  finish:
+    compute: finish_cs

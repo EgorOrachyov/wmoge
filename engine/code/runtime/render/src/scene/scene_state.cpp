@@ -44,6 +44,9 @@ namespace wmoge::render::detail {
           m_handles(allocator),
           m_groups(allocator, system.geometry, system.materials),
           m_lights(allocator),
+          m_decals(allocator),
+          m_fake_lights(allocator),
+          m_flares(allocator),
           m_instances(allocator),
           m_records(allocator),
           m_spheres(allocator),
@@ -74,6 +77,12 @@ namespace wmoge::render::detail {
         WG_TRY(m_handles.instances.initialize(count));
         WG_TRY(m_handles.lights.initialize(settings.max_lights));
         WG_TRY(m_lights.initialize(settings));
+        WG_TRY(m_handles.decals.initialize(settings.max_decals));
+        WG_TRY(m_decals.initialize(settings.max_decals));
+        WG_TRY(m_handles.fake_lights.initialize(settings.max_fake_lights));
+        WG_TRY(m_fake_lights.initialize(settings.max_fake_lights));
+        WG_TRY(m_handles.flares.initialize(settings.max_flares));
+        WG_TRY(m_flares.initialize(settings.max_flares));
         WG_TRY(m_groups.initialize(m_system.device, settings));
         WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_records.try_reserve(count, WG_ALLOC_META("render instances")));
@@ -279,29 +288,6 @@ namespace wmoge::render::detail {
         }
     }
 
-    void SceneState::set_light(const LightChange& change) noexcept {
-        if (m_handles.lights.is_valid(change.handle)) {
-            m_lights.set(get_index(change.handle), change.desc);
-        }
-    }
-
-    void SceneState::remove_light(LightHandle handle) noexcept {
-        if (m_lights.is_alive(get_index(handle))) {
-            m_lights.remove(get_index(handle));
-            m_handles.lights.release(handle);
-        }
-    }
-
-    void SceneState::remove_new_light(LightHandle handle) noexcept {
-        if (m_handles.lights.is_valid(handle)) {
-            remove_light(handle);
-        }
-
-        if (m_handles.lights.is_valid(handle)) {
-            m_handles.lights.release(handle);
-        }
-    }
-
     void SceneState::set_parameter(const MaterialParameterChange& change) noexcept {
         // The instance can be gone since the packet was filled.
         Materials& materials = m_system.materials;
@@ -476,6 +462,9 @@ namespace wmoge::render::detail {
         return {
             .instance_count   = m_instance_count,
             .light_count      = m_lights.get_count(),
+            .fake_light_count = m_fake_lights.get_count(),
+            .decal_count      = m_decals.get_count(),
+            .flare_count      = m_flares.get_count(),
             .waiting_count    = static_cast<u32>(m_waiting.size()),
             .draw_set_count   = m_groups.get_set_count(),
             .draw_group_count = m_groups.get_group_count(),

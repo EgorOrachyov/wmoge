@@ -1,0 +1,9 @@
+# Images that bright points cause in the lens.
+shader: flares
+
+structs:
+  FlareSprite:
+    center: float2                # In the image
+    size: float2                  # Half of it, in parts of the image
+    color: float3                 # Exposed light. Zero hides the sprite
+    texture: uint                 # Texture in the low 16 bits, sampler in the high 16 bits. Or a SPRITE_ shape

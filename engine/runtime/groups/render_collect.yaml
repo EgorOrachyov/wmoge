@@ -8,5 +8,12 @@ systems:
   - collect_meshes
   - collect_removed_lights
   - collect_lights
+  # After new objects, because decals can have one as their target.
+  - collect_removed_decals
+  - collect_decals
+  - collect_removed_fake_lights
+  - collect_fake_lights
+  - collect_removed_flares
+  - collect_flares
   - collect_camera
   - collect_debug_draw

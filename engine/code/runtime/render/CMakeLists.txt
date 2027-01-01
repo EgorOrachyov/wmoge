@@ -12,6 +12,8 @@ wmoge_add_module(
         include/wmoge/render/renderer.hpp
         include/wmoge/render/texture_data.hpp
     PRIVATE_SOURCES
+        src/assets/effect_assets.cpp
+        src/assets/effect_assets_internal.hpp
         src/assets/geometry.cpp
         src/assets/geometry_internal.hpp
         src/assets/material_loader.cpp
@@ -45,12 +47,18 @@ wmoge_add_module(
         src/passes/ambient_occlusion_pass_internal.hpp
         src/passes/bloom_pass.cpp
         src/passes/bloom_pass_internal.hpp
+        src/passes/decal_pass.cpp
+        src/passes/decal_pass_internal.hpp
         src/passes/depth_pyramid_pass.cpp
         src/passes/depth_pyramid_pass_internal.hpp
         src/passes/draw_lists.cpp
         src/passes/draw_lists_internal.hpp
         src/passes/exposure_pass.cpp
         src/passes/exposure_pass_internal.hpp
+        src/passes/fake_light_pass.cpp
+        src/passes/fake_light_pass_internal.hpp
+        src/passes/flare_pass.cpp
+        src/passes/flare_pass_internal.hpp
         src/passes/frame_build.cpp
         src/passes/frame_build_internal.hpp
         src/passes/gbuffer_pass.cpp
@@ -91,6 +99,7 @@ wmoge_add_module(
         src/scene/render_scene.cpp
         src/scene/scene_lights.cpp
         src/scene/scene_lights_internal.hpp
+        src/scene/scene_objects_internal.hpp
         src/scene/scene_state.cpp
         src/scene/scene_state_internal.hpp
         src/scene/shadow_cache.cpp
@@ -99,7 +108,7 @@ wmoge_add_module(
         src/system_state_internal.hpp
     PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
     PRIVATE_DEPS jobs shader
-    SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
+    SCHEMAS schemas/effects.wgschema schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
         schemas/renderer_settings.wgschema schemas/shader_graph.wgschema schemas/texture.wgschema
 )
 

@@ -81,7 +81,8 @@ namespace wmoge::render {
         ::wmoge::render::BlendMode                                         blend     = ::wmoge::render::BlendMode::Opaque;
         ::wmoge::render::ShadingModel                                      shading   = ::wmoge::render::ShadingModel::Lit;
         bool                                                               two_sided = false;
-        ::wmoge::byte                                                      _padding[1]{};
+        /// Parts with emission look like bright lamps in a lens. Needs an opaque or cutout material.
+        bool sparkles = false;
     };
 
     static_assert(sizeof(MaterialDesc) == 32);
@@ -94,6 +95,7 @@ namespace wmoge::render {
     static_assert(offsetof(MaterialDesc, blend) == 28);
     static_assert(offsetof(MaterialDesc, shading) == 29);
     static_assert(offsetof(MaterialDesc, two_sided) == 30);
+    static_assert(offsetof(MaterialDesc, sparkles) == 31);
 
     /// New value of a parameter.
     struct ParameterOverride {
@@ -144,7 +146,7 @@ namespace wmoge::schema {
 
         extern const Field fields_MaterialParameter[2];
         extern const Field fields_MaterialTextureSlot[5];
-        extern const Field fields_Material[7];
+        extern const Field fields_Material[8];
         extern const Field fields_ParameterOverride[2];
         extern const Field fields_TextureOverride[2];
         extern const Field fields_MaterialInstance[4];

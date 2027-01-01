@@ -30,7 +30,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | Group | Extensions |
 | --- | --- |
 | Graphics | `.wgtexture`, `.wgmesh`, `.wgmaterial`, `.wgmatinst` |
-| Effects | `.wgvfx`, `.wgscreenfx`, `.wgflare` |
+| Effects | `.wgvfx`, `.wgscreenfx`, `.wgdecal`, `.wgflare` |
 | [World](world.md#scope-and-dependencies) | `.wgscene`, `.wgregion`, `.wgprefab` |
 | Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound`, `.wgfont`, `.wgui` |
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |

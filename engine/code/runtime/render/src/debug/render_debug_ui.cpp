@@ -135,8 +135,14 @@ namespace wmoge::render {
         void draw_scene(debug_ui::DebugPanel& panel) noexcept {
             RenderSystemState& state = m_system.get_state();
             panel.checkbox("Show bounds", state.debug.shows_bounds);
+            panel.checkbox("Show decals, fake lights and flares", state.debug.shows_effects);
             panel.checkbox("Cull on the CPU", state.debug.view.culls_on_cpu);
             panel.checkbox("Freeze culling", state.debug.view.is_culling_frozen);
+            const EffectCounters& effects = state.debug.effects;
+            panel.value("Visible decals", "{} of {}", effects.decals, state.settings.max_visible_decals);
+            panel.value("Dropped decals", effects.dropped_decals);
+            panel.value("Visible fake lights", effects.fake_lights);
+            panel.value("Visible flares", effects.flares);
             u32 number = 0;
             state.scenes.for_each([&](SceneHandle, auto* entry) {
                 const SceneStats stats = entry->scene.get_stats();
@@ -145,6 +151,9 @@ namespace wmoge::render {
                 panel.value("Instances", "{} of {}", stats.instance_count, state.settings.max_instances);
                 panel.value("Waiting", stats.waiting_count);
                 panel.value("Draw groups", "{} of {}", stats.draw_group_count, state.settings.max_draw_groups);
+                panel.value("Decals", "{} of {}", stats.decal_count, state.settings.max_decals);
+                panel.value("Fake lights", "{} of {}", stats.fake_light_count, state.settings.max_fake_lights);
+                panel.value("Flares", "{} of {}", stats.flare_count, state.settings.max_flares);
                 panel.value("Uploaded", "{:.2f} MiB", to_mebibytes(stats.uploaded_bytes));
             });
         }
@@ -224,6 +233,9 @@ namespace wmoge::render {
             panel.heading("Lens");
             panel.slider("Bloom", image.bloom.strength, 0.0f, 1.0f);
             panel.slider("Bloom radius", image.bloom.radius, 0.0f, 1.0f);
+            panel.slider("Sparkles", image.sparkles.strength, 0.0f, 10.0f);
+            panel.slider("Sparkle size", image.sparkles.size, 0.0f, 1.0f);
+            panel.slider("Sparkle threshold, nt", image.sparkles.threshold, 0.0f, 100'000.0f);
             panel.slider("Chromatic aberration", image.chromatic_aberration, 0.0f, 0.1f);
             panel.slider("Vignette", image.vignette, 0.0f, 1.0f);
             panel.slider("Film grain", image.film_grain, 0.0f, 1.0f);
@@ -256,6 +268,10 @@ namespace wmoge::render {
         void draw_tuning(debug_ui::DebugPanel& panel) noexcept {
             draw_view_tuning(panel);
             draw_visibility_tuning(panel);
+            panel.heading("Effects");
+            draw_decal_tuning(panel);
+            draw_fake_light_tuning(panel);
+            draw_flare_tuning(panel);
             draw_taa_tuning(panel);
             draw_exposure_tuning(panel);
         }

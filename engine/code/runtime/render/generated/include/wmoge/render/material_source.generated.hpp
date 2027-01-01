@@ -41,9 +41,11 @@ namespace wmoge::render {
         /// The opacity of this texture decides which parts of a `Cutout` material are visible.
         ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> cutout_texture{};
         ::wmoge::f32                                              cutout_value = 0.5f;
-        std::vector<::wmoge::render::MaterialParameterSource>     parameters{};
-        std::vector<::wmoge::render::MaterialTextureSlotSource>   textures{};
-        ::wmoge::render::ShaderGraphSource                        graph{};
+        /// Parts with emission look like bright lamps in a lens. Needs an opaque or cutout material.
+        bool                                                    sparkles = false;
+        std::vector<::wmoge::render::MaterialParameterSource>   parameters{};
+        std::vector<::wmoge::render::MaterialTextureSlotSource> textures{};
+        ::wmoge::render::ShaderGraphSource                      graph{};
     };
 
     /// New value of a parameter.
@@ -311,6 +313,14 @@ namespace wmoge::schema_tools {
                 .attributes   = "range(0, 1)",
                 .offset       = offsetof(::wmoge::render::MaterialSource, cutout_value),
                 .cooked_field = 1,
+            },
+            {
+                .name          = "sparkles",
+                .type          = &value_bool,
+                .initial       = "false",
+                .documentation = " Parts with emission look like bright lamps in a lens. Needs an opaque or cutout material.\n",
+                .offset        = offsetof(::wmoge::render::MaterialSource, sparkles),
+                .cooked_field  = 7,
             },
             {
                 .name         = "parameters",

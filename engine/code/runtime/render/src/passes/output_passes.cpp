@@ -91,6 +91,7 @@ namespace wmoge::render::detail {
         const FrameBuild&          frame,
         rdg::TextureRef            light,
         rdg::TextureRef            bloom,
+        rdg::TextureRef            flares,
         const ExposureResult&      exposure,
         const PostProcessSettings& settings
     ) noexcept {
@@ -114,7 +115,7 @@ namespace wmoge::render::detail {
         frame.graph.add_pass(
             "tonemap",
             [&](rdg::PassBuilder& pass) {
-                for (const rdg::TextureRef texture : {light, bloom, table}) {
+                for (const rdg::TextureRef texture : {light, bloom, flares, table}) {
                     pass.read(texture, rhi::ShaderStage::Compute);
                 }
 
@@ -128,6 +129,7 @@ namespace wmoge::render::detail {
                 const tonemap_shader::Set1 resources{
                     .light     = context.get_view(light),
                     .bloom     = context.get_view(bloom),
+                    .flares    = context.get_view(flares),
                     .color_lut = context.get_view(table),
                     .exposure =
                         exposure.state ? shader::BufferRange{.buffer = exposure.state_buffer} : exposure.constant,

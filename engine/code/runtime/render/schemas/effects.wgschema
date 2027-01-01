@@ -1,0 +1,41 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+namespace wmoge.render;
+
+import "texture.wgschema";
+
+/// Blood, dirt or damage that is projected onto surfaces.
+asset Decal {
+    /// Alpha is the opacity of the whole decal.
+    color:    ref<Texture>;
+    /// Without a texture, the surface keeps its shape.
+    normal:   ref<Texture>;
+    /// Roughness in green and metallic in blue, as in glTF. Without a texture, the surface keeps its own.
+    mask:     ref<Texture>;
+    /// Multiplies the color. Alpha multiplies the opacity. White if absent.
+    tint:     optional<Color>;
+    /// Strength of the color as a source of light.
+    emission: f32 = 0 [unit("nt"), min(0)];
+}
+
+/// One image on the line from a bright point through the center of the screen.
+struct FlareElement {
+    /// Without a texture, the element is a soft glow.
+    texture:  ref<Texture>;
+    /// Zero at the bright point, one at the center of the screen, two on the opposite side.
+    position: f32 = 0 [range(-2, 4)];
+    /// Part of the image height.
+    size:     f32 = 0.1 [range(0, 4)];
+    /// White if absent.
+    tint:     optional<Color>;
+}
+
+/// Reflections inside a lens around one bright point.
+asset LensFlare {
+    /// At most 16.
+    elements: array<FlareElement>;
+}

@@ -62,6 +62,9 @@ namespace wmoge::render::detail {
         static constexpr usize CUTOUT_TEXTURE   = TEXTURE_COUNT - 1;
         static constexpr usize CUTOUT_PARAMETER = PARAMETER_COUNT - 1;
 
+        /** @brief Above zero for materials with sparkles. */
+        static constexpr usize SPARKLES_PARAMETER = PARAMETER_COUNT - 2;
+
         shaders::scene::Material gpu; ///< The indices of the textures are filled in later.
         MaterialTexture          textures[TEXTURE_COUNT];
     };
@@ -154,6 +157,8 @@ namespace wmoge::render::detail {
         /** @brief Upload instances that changed since the last upload in the same frame. Return the bytes. */
         u64 upload(rdg::RenderGraph& graph, const UploadPipelines& pipelines, Textures& textures) noexcept;
 
+        /** @brief Return whether any instance so far had a material with sparkles. */
+        [[nodiscard]] bool has_sparkles() const noexcept { return m_has_sparkles; }
         [[nodiscard]] const PersistentBuffer& get_buffer() const noexcept { return m_buffer; }
         [[nodiscard]] u32 get_material_count() const noexcept { return static_cast<u32>(m_materials.size()); }
         [[nodiscard]] u32 get_instance_count() const noexcept { return static_cast<u32>(m_instances.size()); }
@@ -182,6 +187,7 @@ namespace wmoge::render::detail {
         Array<u32>                                            m_user_counts;
         Array<Handle<MaterialInstance>>                       m_waiting; ///< Changed since the last upload.
         PersistentBuffer                                      m_buffer;
+        bool                                                  m_has_sparkles = false;
     };
 
 } // namespace wmoge::render::detail

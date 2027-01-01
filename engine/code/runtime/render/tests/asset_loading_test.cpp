@@ -25,6 +25,7 @@
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/rdg/render_graph.hpp>
 #include <wmoge/reflection/asset_refs.hpp>
+#include <wmoge/render/effects_source.generated.hpp>
 #include <wmoge/render/material_source.generated.hpp>
 #include <wmoge/render/render_services.hpp>
 #include <wmoge/render/render_system.hpp>
@@ -71,6 +72,8 @@ namespace wmoge::render::test {
             static constexpr u8 OTHER    = 3;
             static constexpr u8 MATERIAL = 4;
             static constexpr u8 INSTANCE = 5;
+            static constexpr u8 DECAL    = 6;
+            static constexpr u8 FLARE    = 7;
 
             void SetUp() override {
                 m_sequence = memory::get_allocation_sequence();
@@ -301,6 +304,37 @@ namespace wmoge::render::test {
             bool                                  m_is_streaming = false;
             Camera                                m_camera{.world_from_camera = make_translation({0.0f, 0.0f, 5.0f})};
         };
+
+        TEST_F(AssetLoadingTest, LoadsDecalsAndLensFlares) {
+            const texture_tools::CompiledTexture texture = make_texture();
+            add(TEXTURE, TextureSource(texture.desc), texture.parts);
+            DecalSource decal;
+            decal.color = schema::AssetRefSource<Texture>(make_id(TEXTURE).uuid());
+            decal.tint  = schema::Optional<Color>{.value = {0.5f, 0.25f, 0.125f, 1.0f}, .present = 1};
+            add(DECAL, decal, {});
+            LensFlareSource flare;
+            flare.elements.resize(3);
+            flare.elements[1].size = 0.7f;
+            add(FLARE, flare, {});
+            flare.elements.resize(17);
+            add(OTHER, flare, {});
+            open();
+            asset::AssetGroup group(*m_assets);
+            ASSERT_TRUE(load(group, {DECAL, FLARE}));
+
+            // Their textures load larger mips as soon as the camera sees them.
+            m_is_streaming       = true;
+            PacketWriter& writer = m_scene->get_write_packet().get_writer();
+            ASSERT_TRUE(writer.add_decal({
+                .decal     = m_assets->get_handle<Decal>(find(DECAL)),
+                .transform = math::to_affine({.scale = {4.0f, 4.0f, 1.0f}}),
+            }));
+            ASSERT_TRUE(run_until([&] { return get_level(TEXTURE) > 0; }));
+
+            asset::AssetGroup broken(*m_assets);
+            EXPECT_FALSE(load(broken, {OTHER}));
+            EXPECT_TRUE(has_message("more than 16 elements"));
+        }
 
         TEST_F(AssetLoadingTest, ChangesLevelsOfTextures) {
             const texture_tools::CompiledTexture texture = make_texture();

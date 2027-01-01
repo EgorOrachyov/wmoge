@@ -49,14 +49,16 @@ namespace wmoge::shaders::tonemap_cs {
     struct Set1 {
         rhi::TextureViewHandle light;
         rhi::TextureViewHandle bloom;
+        rhi::TextureViewHandle flares;
         rhi::TextureViewHandle color_lut;
         shader::BufferRange exposure;
         rhi::SamplerHandle linear_clamp;
         rhi::TextureViewHandle output;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 6> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 7> get_bindings() const noexcept {
             WG_ASSERT(light, "Set the binding 'light'");
             WG_ASSERT(bloom, "Set the binding 'bloom'");
+            WG_ASSERT(flares, "Set the binding 'flares'");
             WG_ASSERT(color_lut, "Set the binding 'color_lut'");
             WG_ASSERT(exposure.buffer, "Set the binding 'exposure'");
             WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
@@ -64,10 +66,11 @@ namespace wmoge::shaders::tonemap_cs {
             return {{
                 rhi::make_texture_binding(0, light),
                 rhi::make_texture_binding(1, bloom),
-                rhi::make_texture_binding(2, color_lut),
-                rhi::make_buffer_binding(3, exposure.buffer, exposure.offset, exposure.size),
-                rhi::make_sampler_binding(4, linear_clamp),
-                rhi::make_writable_texture_binding(5, output),
+                rhi::make_texture_binding(2, flares),
+                rhi::make_texture_binding(3, color_lut),
+                rhi::make_buffer_binding(4, exposure.buffer, exposure.offset, exposure.size),
+                rhi::make_sampler_binding(5, linear_clamp),
+                rhi::make_writable_texture_binding(6, output),
             }};
         }
     };
@@ -75,7 +78,7 @@ namespace wmoge::shaders::tonemap_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xc1ec72ec50ad9cd6;
+    inline constexpr u64 INTERFACE_HASH = 0x7866a3f301bce036;
 
     inline constexpr shader::PassId TONEMAP_PASS{
         .shader         = "tonemap_cs",

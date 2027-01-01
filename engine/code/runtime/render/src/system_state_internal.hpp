@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "assets/effect_assets_internal.hpp"
 #include "assets/geometry_internal.hpp"
 #include "assets/material_loader_internal.hpp"
 #include "assets/materials_internal.hpp"
@@ -79,11 +80,14 @@ namespace wmoge::render::detail {
         Geometry                geometry;
         Textures                textures;
         Materials               materials;
+        EffectAssets            effects;
         EnginePipelines         pipelines;
         MeshLoader              mesh_loader;
         TextureLoader           texture_loader;
         MaterialLoader          material_loader;
         MaterialInstanceLoader  instance_loader;
+        EffectLoader<Decal>     decal_loader;
+        EffectLoader<LensFlare> lens_flare_loader;
         Streaming               streaming;
 #if WG_ENABLE_NON_RETAIL
         DebugUiPass debug_ui_pass;

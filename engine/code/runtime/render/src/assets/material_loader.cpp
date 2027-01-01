@@ -23,7 +23,7 @@ namespace wmoge::render::detail {
             return asset::to_handle<MaterialInstance>(handle);
         }
 
-        /** @brief Return whether all values fit in front of the cutout values. */
+        /** @brief Return whether all values fit in front of the values that the engine adds. */
         [[nodiscard]] bool is_valid_material(const MaterialDesc& desc) noexcept {
             usize value_count = 0;
             for (const MaterialParameter& parameter : desc.parameters) {
@@ -35,7 +35,7 @@ namespace wmoge::render::detail {
                 value_count += size;
             }
 
-            return value_count <= MaterialValues::CUTOUT_PARAMETER
+            return value_count <= MaterialValues::SPARKLES_PARAMETER
                    && desc.textures.view().size() <= MaterialValues::CUTOUT_TEXTURE && desc.blend <= BlendMode::Additive
                    && desc.shading <= ShadingModel::Unlit;
         }

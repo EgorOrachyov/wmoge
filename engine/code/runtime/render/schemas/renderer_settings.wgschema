@@ -18,6 +18,12 @@ struct RendererSettings [settings("render")] {
     max_material_instances: u32 = 16384 [range(1, 1048576)];
     /// Point and spot lights of one scene. At most 256 are visible at once.
     max_lights: u32 = 4096 [range(1, 65535)];
+    /// Cheap lights without shadows and highlights.
+    max_fake_lights: u32 = 1024 [range(1, 65535)];
+    max_decals: u32 = 4096 [range(1, 65535)];
+    /// Decals drawn in one view. Those with a low priority disappear first.
+    max_visible_decals: u32 = 1024 [range(1, 65535)];
+    max_flares: u32 = 1024 [range(1, 65535)];
     /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
     shadow_atlas_size: u32 = 4096 [range(1024, 16384)];
     /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.

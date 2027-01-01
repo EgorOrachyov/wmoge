@@ -10,6 +10,9 @@
 
 namespace wmoge::render::detail {
 
+    /** @brief Convert a light to the form for shaders, without a shadow. */
+    [[nodiscard]] shaders::scene::Light to_gpu_light(const LightDesc& desc, const Textures& textures) noexcept;
+
     /** @brief Chooses the lights of a view and finds those that reach each of its cells. */
     class ViewCellsPass {
     public:

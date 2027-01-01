@@ -130,11 +130,16 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/debug_texture_cs.yaml
     shaders/debug_ui_vs_ps.yaml
     shaders/debug_view_cs.yaml
+    shaders/decals_vs_ps.yaml
     shaders/depth_pyramid_cs.yaml
     shaders/depth_vs_ps.yaml
     shaders/draw_lists_cs.yaml
     shaders/exposure.yaml
     shaders/exposure_cs.yaml
+    shaders/fake_lights_vs_ps.yaml
+    shaders/flares.yaml
+    shaders/flares_cs.yaml
+    shaders/flares_vs_ps.yaml
     shaders/lighting_cs.yaml
     shaders/material_forward_vs_ps.yaml
     shaders/material_gbuffer_vs_ps.yaml

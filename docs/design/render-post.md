@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [Materials](render-materials.md) · [Simulation](simulation.md#post-process-volumes) · [Shaders](shaders.md#graph-shaders)
 
-**Status** — Approved design. TAA, ambient occlusion, exposure, bloom, tone mapping, chromatic aberration, vignette and grain are implemented. See [decisions](#decisions).
+**Status** — Approved design. TAA, ambient occlusion, exposure, bloom, flares, tone mapping, chromatic aberration, vignette and grain are implemented. See [decisions](#decisions).
 
 Common effects are **built-in parts of `RendererDeferred`**, controlled by one struct. Projects add their own as [screen effects](#screen-effects). Simulation blends the settings of [volumes in the scene](simulation.md#post-process-volumes), for example one per room.
 
@@ -125,7 +125,7 @@ Bright parts such as car lights, lamps or candles get an effect as if seen throu
 | Source | Use | How |
 | --- | --- | --- |
 | **Placed** | Lamps, headlights, sun | `FlareDesc`, usually part of a prefab |
-| **Automatic** | Candles, bulbs, bright reflections | `flares_cs` finds the brightest point of each 16 × 16 pixel tile |
+| **Automatic** | Candles, bulbs, bright reflections | `flares_cs` finds the center of bright pixels in tiles of 16 × 16 pixels |
 
 ```text
 asset LensFlare {
@@ -143,7 +143,7 @@ struct FlareDesc {
 };
 
 struct Sparkles {
-    Handle<Texture> shape;
+    Handle<Texture> shape;                     // Without one, a star with four rays
     f32             strength, size;
     f32             threshold;                 // Nits. Zero counts marked materials only
 };
@@ -151,6 +151,8 @@ struct Sparkles {
 
 - **Materials marked [`sparkles`](render-materials.md#material)** always count as automatic sources. Artists control car lights and bulbs exactly in this way.
 - Other pixels, such as flames, count above `threshold`.
+- **Strength and position do not depend on the exposure.** The strength grows with the number of bright pixels up to four. The tile with the most of them shows one sparkle for itself and its neighbors, so nothing jumps while a lamp moves. Large surfaces, such as screens, show none.
+- Flares are drawn at half resolution into their own texture, which tone mapping adds. The history of TAA never contains them.
 - Placed flares are tested against depth. Both kinds fade smoothly, and fog dims them.
 - Up to 512 sparkles are shown. One indirect draw contains all flares and sparkles.
 - A flare is separate from its light, so distant cars can have flares without real lights.

@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include "../passes/decal_pass_internal.hpp"
 #include "../system_state_internal.hpp"
 #include "streaming_internal.hpp"
 
@@ -31,7 +32,7 @@ namespace wmoge::render::detail {
         }
 
         if (m_next_instance == 0) {
-            check_patterns(scene, view);
+            check_effects(scene, view);
         }
 
         const u32 count = static_cast<u32>(scene.get_spheres().size());
@@ -44,20 +45,44 @@ namespace wmoge::render::detail {
         m_next_instance = m_is_complete ? 0 : end;
     }
 
-    void Streaming::check_patterns(const SceneState& scene, const StreamingView& view) noexcept {
-        for (const LightRecord& light : scene.get_lights().get_lights()) {
-            TextureRecord* const texture =
-                light.is_alive && light.desc.pattern ? m_system.textures.find(light.desc.pattern) : nullptr;
-            if (texture == nullptr) {
-                continue;
+    void Streaming::check_effects(const SceneState& scene, const StreamingView& view) noexcept {
+        const auto want = [&](Handle<Texture> handle, f32 size) {
+            if (TextureRecord* const texture = m_system.textures.find(handle); texture != nullptr) {
+                texture->wanted_scale = std::max(texture->wanted_scale, size * static_cast<f32>(view.height));
             }
-
-            // Within its range, the beam fills the view.
-            const Sphere bounds   = get_light_bounds(light.desc);
-            const f32    distance = math::length(bounds.center - view.camera.world_from_camera.get_translation());
-            const f32    size     = std::min(bounds.radius / std::max(distance, 1e-3f), 1.0f);
-            texture->wanted_scale = std::max(texture->wanted_scale, size * static_cast<f32>(view.height));
+        };
+        // Within its bounds, an effect fills the view.
+        const auto get_size = [&](const Sphere& bounds) {
+            const f32 distance = math::length(bounds.center - view.camera.world_from_camera.get_translation());
+            return std::min(bounds.radius / std::max(distance, 1e-3f), 1.0f);
+        };
+        for (const LightRecord& light : scene.get_lights().get_lights()) {
+            if (light.is_alive && light.desc.pattern) {
+                want(light.desc.pattern, get_size(get_light_bounds(light.desc)));
+            }
         }
+
+        scene.get_fake_lights().for_each([&](u32, const FakeLightDesc& light) {
+            want(light.pattern, get_size({.center = light.position, .radius = light.range}));
+        });
+        scene.get_decals().for_each([&](u32, const DecalInstanceDesc& decal) {
+            const DecalRecord* const asset = m_system.effects.decals.find(decal.decal);
+            if (asset != nullptr) {
+                // The bounds are larger than the image, which makes up for surfaces close to the camera.
+                const f32 size = get_size(get_decal_bounds(decal));
+                want(asset->desc.color.handle(), size);
+                want(asset->desc.normal.handle(), size);
+                want(asset->desc.mask.handle(), size);
+            }
+        });
+        scene.get_flares().for_each([&](u32, const FlareDesc& flare) {
+            const LensFlareRecord* const asset = m_system.effects.lens_flares.find(flare.flare);
+            if (asset != nullptr) {
+                for (const FlareElement& element : asset->elements) {
+                    want(element.texture.handle(), element.size);
+                }
+            }
+        });
     }
 
     void Streaming::check_instance(const SceneState& scene, u32 index, const StreamingView& view) noexcept {

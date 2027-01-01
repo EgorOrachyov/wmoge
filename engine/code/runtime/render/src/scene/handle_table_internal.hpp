@@ -12,6 +12,7 @@
 #include <wmoge/render/render_types.hpp>
 
 #include <mutex>
+#include <tuple>
 
 namespace wmoge::render::detail {
 
@@ -62,10 +63,22 @@ namespace wmoge::render::detail {
     struct SceneHandles {
         explicit SceneHandles(Allocator& allocator) noexcept
             : instances(allocator),
-              lights(allocator) {}
+              lights(allocator),
+              decals(allocator),
+              fake_lights(allocator),
+              flares(allocator) {}
 
-        HandleTable<Instance> instances;
-        HandleTable<Light>    lights;
+        /** @brief Return the table of one kind of object. */
+        template<typename T>
+        [[nodiscard]] HandleTable<T>& get() noexcept {
+            return std::get<HandleTable<T>&>(std::tie(instances, lights, decals, fake_lights, flares));
+        }
+
+        HandleTable<Instance>      instances;
+        HandleTable<Light>         lights;
+        HandleTable<DecalInstance> decals;
+        HandleTable<FakeLight>     fake_lights;
+        HandleTable<Flare>         flares;
     };
 
 } // namespace wmoge::render::detail

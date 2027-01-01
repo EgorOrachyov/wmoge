@@ -26,22 +26,30 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
             // max_lights: u32
             {.kind = Kind::Value, .offset = 32, .size = 4, .alignment = 4},
-            // shadow_atlas_size: u32
+            // max_fake_lights: u32
             {.kind = Kind::Value, .offset = 36, .size = 4, .alignment = 4},
-            // max_shadow_tiles_per_frame: u32
+            // max_decals: u32
             {.kind = Kind::Value, .offset = 40, .size = 4, .alignment = 4},
-            // geometry_memory_mb: u32
+            // max_visible_decals: u32
             {.kind = Kind::Value, .offset = 44, .size = 4, .alignment = 4},
-            // upload_mb_per_frame: u32
+            // max_flares: u32
             {.kind = Kind::Value, .offset = 48, .size = 4, .alignment = 4},
-            // packet_memory_mb: u32
+            // shadow_atlas_size: u32
             {.kind = Kind::Value, .offset = 52, .size = 4, .alignment = 4},
-            // render_scale: f32
+            // max_shadow_tiles_per_frame: u32
             {.kind = Kind::Value, .offset = 56, .size = 4, .alignment = 4},
+            // geometry_memory_mb: u32
+            {.kind = Kind::Value, .offset = 60, .size = 4, .alignment = 4},
+            // upload_mb_per_frame: u32
+            {.kind = Kind::Value, .offset = 64, .size = 4, .alignment = 4},
+            // packet_memory_mb: u32
+            {.kind = Kind::Value, .offset = 68, .size = 4, .alignment = 4},
+            // render_scale: f32
+            {.kind = Kind::Value, .offset = 72, .size = 4, .alignment = 4},
             // ambient_occlusion: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 60,
+                .offset    = 76,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
@@ -49,17 +57,17 @@ namespace wmoge::schema {
             // shadow_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 61,
+                .offset    = 77,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
             // film_grain: bool
-            {.kind = Kind::Value, .offset = 62, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 78, .size = 1, .alignment = 1},
             // texture_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 63,
+                .offset    = 79,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
@@ -149,44 +157,72 @@ namespace wmoge::schema {
                 .maximum = "65535",
             },
             {
-                .name    = "shadow_atlas_size",
+                .name    = "max_fake_lights",
                 .type    = "u32",
                 .offset  = 36,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "max_decals",
+                .type    = "u32",
+                .offset  = 40,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "max_visible_decals",
+                .type    = "u32",
+                .offset  = 44,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "max_flares",
+                .type    = "u32",
+                .offset  = 48,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "shadow_atlas_size",
+                .type    = "u32",
+                .offset  = 52,
                 .minimum = "1024",
                 .maximum = "16384",
             },
             {
                 .name    = "max_shadow_tiles_per_frame",
                 .type    = "u32",
-                .offset  = 40,
+                .offset  = 56,
                 .minimum = "1",
                 .maximum = "64",
             },
             {
                 .name    = "geometry_memory_mb",
                 .type    = "u32",
-                .offset  = 44,
+                .offset  = 60,
                 .minimum = "1",
                 .maximum = "4096",
             },
             {
                 .name    = "upload_mb_per_frame",
                 .type    = "u32",
-                .offset  = 48,
+                .offset  = 64,
                 .minimum = "1",
                 .maximum = "256",
             },
             {
                 .name    = "packet_memory_mb",
                 .type    = "u32",
-                .offset  = 52,
+                .offset  = 68,
                 .minimum = "1",
                 .maximum = "1024",
             },
             {
                 .name    = "render_scale",
                 .type    = "f32",
-                .offset  = 56,
+                .offset  = 72,
                 .minimum = "0.5",
                 .maximum = "2",
                 .user    = true,
@@ -195,7 +231,7 @@ namespace wmoge::schema {
             {
                 .name   = "ambient_occlusion",
                 .type   = "u8",
-                .offset = 60,
+                .offset = 76,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_ambient_occlusion,
@@ -203,7 +239,7 @@ namespace wmoge::schema {
             {
                 .name   = "shadow_quality",
                 .type   = "u8",
-                .offset = 61,
+                .offset = 77,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_shadow_quality,
@@ -211,14 +247,14 @@ namespace wmoge::schema {
             {
                 .name   = "film_grain",
                 .type   = "bool",
-                .offset = 62,
+                .offset = 78,
                 .user   = true,
                 .live   = true,
             },
             {
                 .name   = "texture_quality",
                 .type   = "u8",
-                .offset = 63,
+                .offset = 79,
                 .user   = true,
                 .values = values_RendererSettings_texture_quality,
             },
@@ -241,8 +277,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0xdf6c6a22c1a45e02,
-                .size      = 64,
+                .layout    = 0x81fb7ce7353eba92,
+                .size      = 80,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,
                 .settings  = &settings_RendererSettings,

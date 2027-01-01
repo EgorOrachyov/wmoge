@@ -9,6 +9,7 @@
 #if WG_ENABLE_NON_RETAIL
 
     #include "../log_internal.hpp"
+    #include "../passes/decal_pass_internal.hpp"
 
     #include <wmoge/math/intersection.hpp>
 
@@ -50,11 +51,35 @@ namespace wmoge::render::detail {
             }
         }
 
+        void draw_effects(const FrameBuild& frame, const debug_draw::DebugDraw& draw) noexcept {
+            frame.scene.get_decals().for_each([&](u32, const DecalInstanceDesc& desc) {
+                if (math::overlaps(frame.view.frustum, get_decal_bounds(desc))) {
+                    draw.box(desc.transform, {0.5f, 0.5f, 0.5f}, {.color = {255, 130, 200}});
+                }
+            });
+            frame.scene.get_fake_lights().for_each([&](u32, const FakeLightDesc& desc) {
+                const debug_draw::DrawStyle style{.color = {255, 210, 90}};
+                if (!math::overlaps(frame.view.frustum, Sphere{.center = desc.position, .radius = desc.range})) {
+                    return;
+                }
+
+                if (desc.type == LightType::Point) {
+                    draw.sphere(desc.position, desc.range, style);
+                } else {
+                    draw.cone(desc.position, desc.direction, desc.range, 2.0f * desc.outer_angle, style);
+                }
+            });
+            frame.scene.get_flares().for_each([&](u32, const FlareDesc& desc) {
+                constexpr f32 LENGTH = 0.5f;
+                draw.arrow(desc.position, desc.position + desc.direction * LENGTH, {.color = {120, 255, 140}});
+            });
+        }
+
     } // namespace
 
     DebugShapes update_scene_shapes(const FrameBuild& frame) noexcept {
         const DebugState& debug = frame.system.debug;
-        if (!debug.shows_bounds && !debug.shows_lights) {
+        if (!debug.shows_bounds && !debug.shows_lights && !debug.shows_effects) {
             return {};
         }
 
@@ -76,6 +101,10 @@ namespace wmoge::render::detail {
 
         if (debug.shows_lights) {
             draw_lights(frame, draw);
+        }
+
+        if (debug.shows_effects) {
+            draw_effects(frame, draw);
         }
 
         return {.lines = draw.get_lines(), .shapes = draw.get_shapes(), .texts = draw.get_texts()};

@@ -59,15 +59,15 @@ asset Decal {
     color:    ref<Texture>;                    // With opacity
     normal:   ref<Texture>;
     mask:     ref<Texture>;                    // Roughness, metallic
-    tint:     Color;
+    tint:     optional<Color>;                 // White if absent
     emission: f32 = 0 [unit("nt"), min(0)];
 }
 ```
 
 ```cpp
-struct DecalDesc {
+struct DecalInstanceDesc {
     Handle<Decal>  decal;
-    Affine3        transform;                  // Box that projects the decal
+    Affine3        transform;                  // Cube with an edge length of one that projects the decal
     f32            opacity;
     f32            fade_angle;                 // Radians. Fades on steep surfaces
     i8             priority;
@@ -77,6 +77,8 @@ struct DecalDesc {
 
 `decals_vs_ps` draws all visible boxes over the finished G-buffer in **one instanced draw**, ordered by priority. Each pixel finds its place in the box from depth and blends the result. Fixed blending is enough, because the normal is stored without packing.
 
+- The z axis of the box points away from the surface, and its y axis to the top of the image.
+- The angle comes from the depth of neighboring pixels, so normal maps do not change it.
 - **One engine shader with fixed features.** Decals have no graphs in the first version.
 - They affect only surfaces with `ReceiveDecals`, which is on for static objects. Otherwise a stain on the floor would slide over a character.
 - `target` suits a bullet hole in a door. Simulation moves both together.
@@ -138,8 +140,8 @@ A fake light imitates a point or spot light where a real one is not worth its co
 
 ```cpp
 struct FakeLightDesc {
-    FakeLightShape  shape;                     // Point, Spot
-    Vec3            position, direction;
+    LightType       type;                      // Point, Spot
+    Vec3            position, direction, up;
     Color           color;
     f32             intensity;                 // Lumens
     f32             range, outer_angle;        // Meters, radians

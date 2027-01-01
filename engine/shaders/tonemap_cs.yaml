@@ -20,6 +20,7 @@ bindings:
   set1:
     light: Texture2D<float4>
     bloom: Texture2D<float4>
+    flares: Texture2D<float4>     # Exposed light
     color_lut: Texture3D<float4>
     exposure: StructuredBuffer<ExposureState>
     linear_clamp: SamplerState

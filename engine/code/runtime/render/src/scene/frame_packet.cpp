@@ -98,34 +98,103 @@ namespace wmoge::render {
         return push(m_flags, {.handle = instance, .flags = flags});
     }
 
+    template<typename T, typename Desc>
+    Status PacketWriter::remove_object(detail::ObjectChanges<T, Desc>& changes, Handle<T> handle) noexcept {
+        WG_ASSERT(m_handles->get<T>().is_valid(handle), "The object was already removed");
+        return push(changes.removed, handle);
+    }
+
+    template<typename T, typename Desc>
+    Status
+    PacketWriter::set_object(detail::ObjectChanges<T, Desc>& changes, Handle<T> handle, const Desc& desc) noexcept {
+        WG_ASSERT(m_handles->get<T>().is_valid(handle), "The object was already removed");
+        return push(changes.changed, {.handle = handle, .desc = desc});
+    }
+
+    namespace {
+
+        /** @brief Reserve a handle and set the first values. */
+        template<typename T, typename F>
+        [[nodiscard]] Result<Handle<T>>
+        add_object(detail::SceneHandles& handles, [[maybe_unused]] StringView setting, F&& set) noexcept {
+            const Handle<T> handle = handles.get<T>().reserve();
+            if (!handle) {
+                WG_LOG_ERROR(LOG_RENDER, "The scene is full. Raise render.{}", setting);
+                return StatusCode::OutOfCapacity;
+            }
+
+            if (const Status status = set(handle); !status) {
+                handles.get<T>().release(handle);
+                return status;
+            }
+
+            return handle;
+        }
+
+        [[maybe_unused]] constexpr f32 MAX_SPOT_ANGLE = 1.55f;
+
+    } // namespace
+
     Result<LightHandle> PacketWriter::add_light(const LightDesc& desc) noexcept {
-        const LightHandle handle = m_handles->lights.reserve();
-        if (!handle) {
-            WG_LOG_ERROR(LOG_RENDER, "The scene has too many lights. Raise render.max_lights");
-            return StatusCode::OutOfCapacity;
-        }
-
-        if (const Status status = set_light(handle, desc); !status) {
-            m_handles->lights.release(handle);
-            return status;
-        }
-
-        return handle;
+        return add_object<Light>(*m_handles, "max_lights", [&](LightHandle handle) { return set_light(handle, desc); });
     }
 
     Status PacketWriter::remove_light(LightHandle light) noexcept {
-        WG_ASSERT(m_handles->lights.is_valid(light), "The light was already removed");
-        return push(m_removed_lights, light);
+        return remove_object(m_lights, light);
     }
 
     Status PacketWriter::set_light(LightHandle light, const LightDesc& desc) noexcept {
-        WG_ASSERT(m_handles->lights.is_valid(light), "The light was already removed");
         WG_ASSERT(desc.range > 0.0f && desc.intensity >= 0.0f, "A light needs a range and no negative intensity");
         WG_ASSERT(
-            desc.type != LightType::Spot || (desc.outer_angle > 0.0f && desc.outer_angle < 1.55f),
+            desc.type != LightType::Spot || (desc.outer_angle > 0.0f && desc.outer_angle < MAX_SPOT_ANGLE),
             "The angle of a spot light must be less than 90 degrees"
         );
-        return push(m_lights, {.handle = light, .desc = desc});
+        return set_object(m_lights, light, desc);
+    }
+
+    Result<DecalHandle> PacketWriter::add_decal(const DecalInstanceDesc& desc) noexcept {
+        return add_object<DecalInstance>(*m_handles, "max_decals", [&](DecalHandle handle) {
+            return set_decal(handle, desc);
+        });
+    }
+
+    Status PacketWriter::remove_decal(DecalHandle decal) noexcept {
+        return remove_object(m_decals, decal);
+    }
+
+    Status PacketWriter::set_decal(DecalHandle decal, const DecalInstanceDesc& desc) noexcept {
+        return set_object(m_decals, decal, desc);
+    }
+
+    Result<FakeLightHandle> PacketWriter::add_fake_light(const FakeLightDesc& desc) noexcept {
+        return add_object<FakeLight>(*m_handles, "max_fake_lights", [&](FakeLightHandle handle) {
+            return set_fake_light(handle, desc);
+        });
+    }
+
+    Status PacketWriter::remove_fake_light(FakeLightHandle light) noexcept {
+        return remove_object(m_fake_lights, light);
+    }
+
+    Status PacketWriter::set_fake_light(FakeLightHandle light, const FakeLightDesc& desc) noexcept {
+        WG_ASSERT(desc.range > 0.0f && desc.intensity >= 0.0f, "A light needs a range and no negative intensity");
+        WG_ASSERT(
+            desc.type != LightType::Spot || (desc.outer_angle > 0.0f && desc.outer_angle < MAX_SPOT_ANGLE),
+            "The angle of a spot light must be less than 90 degrees"
+        );
+        return set_object(m_fake_lights, light, desc);
+    }
+
+    Result<FlareHandle> PacketWriter::add_flare(const FlareDesc& desc) noexcept {
+        return add_object<Flare>(*m_handles, "max_flares", [&](FlareHandle handle) { return set_flare(handle, desc); });
+    }
+
+    Status PacketWriter::remove_flare(FlareHandle flare) noexcept {
+        return remove_object(m_flares, flare);
+    }
+
+    Status PacketWriter::set_flare(FlareHandle flare, const FlareDesc& desc) noexcept {
+        return set_object(m_flares, flare, desc);
     }
 
     Status
@@ -147,8 +216,10 @@ namespace wmoge::render {
         m_transforms.clear();
         m_customs.clear();
         m_flags.clear();
-        m_removed_lights.clear();
-        m_lights.clear();
+        m_lights      = {};
+        m_decals      = {};
+        m_fake_lights = {};
+        m_flares      = {};
         m_parameters.clear();
         m_textures.clear();
     }

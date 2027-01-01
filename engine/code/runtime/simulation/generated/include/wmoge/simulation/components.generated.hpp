@@ -13,6 +13,8 @@
 
 namespace wmoge::render {
 
+    class Decal;
+    class LensFlare;
     class MaterialInstance;
     class Mesh;
     class Texture;
@@ -37,6 +39,32 @@ namespace wmoge::simulation {
     static_assert(offsetof(Camera, vertical_fov) == 0);
     static_assert(offsetof(Camera, near_distance) == 4);
 
+    /// Projects an image onto surfaces. The scale of the entity is the size of the box in meters, its z axis points away from
+    /// the surface and its y axis to the top of the image.
+    struct Decal {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Decal";
+
+        ::wmoge::schema::AssetRef<::wmoge::render::Decal> decal{};
+        ::wmoge::f32                                      opacity = 1.0f;
+        /// Angle between the z axis and the surface at which the decal disappears.
+        ::wmoge::f32 fade_angle = 1.2f;
+        /// The only object affected, for example a door. Without it, all objects that receive decals. Move both together.
+        ::wmoge::schema::EntityRef target{};
+        /// Higher ones cover others.
+        ::wmoge::i8   priority{};
+        ::wmoge::byte _padding[3]{};
+    };
+
+    static_assert(sizeof(Decal) == 28);
+    static_assert(alignof(Decal) == 4);
+    static_assert(std::is_trivially_copyable_v<Decal>);
+    static_assert(offsetof(Decal, decal) == 0);
+    static_assert(offsetof(Decal, opacity) == 8);
+    static_assert(offsetof(Decal, fade_angle) == 12);
+    static_assert(offsetof(Decal, target) == 16);
+    static_assert(offsetof(Decal, priority) == 24);
+
     /// Position for the camera, sound and rendering. It lies between the last two ticks.
     struct DrawTransform {
         /// Full schema name, which identifies the component.
@@ -56,6 +84,65 @@ namespace wmoge::simulation {
     static_assert(offsetof(DrawTransform, previous) == 0);
     static_assert(offsetof(DrawTransform, value) == 40);
     static_assert(offsetof(DrawTransform, is_continuous) == 80);
+
+    enum class FakeLightType : ::wmoge::u8 {
+        Point = 0,
+        Spot  = 1,
+    };
+
+    static_assert(sizeof(FakeLightType) == 1);
+    static_assert(alignof(FakeLightType) == 1);
+    static_assert(std::is_trivially_copyable_v<FakeLightType>);
+
+    /// Cheap light without highlights and shadows. It shines along the negative z axis of the entity and through walls.
+    struct FakeLight {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.FakeLight";
+
+        /// Black without a value, so always state it.
+        ::wmoge::Color color{};
+        /// Lumens.
+        ::wmoge::f32 intensity = 200.0f;
+        ::wmoge::f32 range     = 3.0f;
+        /// Angle between the axis and the border of a spot light.
+        ::wmoge::f32 outer_angle = 0.6f;
+        /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> pattern{};
+        ::wmoge::simulation::FakeLightType                  type = ::wmoge::simulation::FakeLightType::Point;
+        ::wmoge::byte                                       _padding[3]{};
+    };
+
+    static_assert(sizeof(FakeLight) == 40);
+    static_assert(alignof(FakeLight) == 4);
+    static_assert(std::is_trivially_copyable_v<FakeLight>);
+    static_assert(offsetof(FakeLight, color) == 0);
+    static_assert(offsetof(FakeLight, intensity) == 16);
+    static_assert(offsetof(FakeLight, range) == 20);
+    static_assert(offsetof(FakeLight, outer_angle) == 24);
+    static_assert(offsetof(FakeLight, pattern) == 28);
+    static_assert(offsetof(FakeLight, type) == 36);
+
+    /// Reflections in the lens around a bright point. It shines along the negative z axis of the entity.
+    struct Flare {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Flare";
+
+        ::wmoge::schema::AssetRef<::wmoge::render::LensFlare> flare{};
+        /// Black without a value, so always state it.
+        ::wmoge::Color color{};
+        /// Multiplies the elements of the flare. It does not depend on the exposure.
+        ::wmoge::f32 intensity = 1.0f;
+        /// Viewers farther from the axis see no flare. The default shines in all directions.
+        ::wmoge::f32 cone_angle = 3.15f;
+    };
+
+    static_assert(sizeof(Flare) == 32);
+    static_assert(alignof(Flare) == 4);
+    static_assert(std::is_trivially_copyable_v<Flare>);
+    static_assert(offsetof(Flare, flare) == 0);
+    static_assert(offsetof(Flare, color) == 8);
+    static_assert(offsetof(Flare, intensity) == 24);
+    static_assert(offsetof(Flare, cone_angle) == 28);
 
     /// Destroys the entity after some time.
     struct Lifetime {
@@ -146,11 +233,14 @@ namespace wmoge::schema {
     namespace generated::simulation::components {
 
         extern const Field fields_Camera[2];
+        extern const Field fields_Decal[5];
         extern const Field fields_DrawTransform[3];
+        extern const Field fields_FakeLight[6];
+        extern const Field fields_Flare[4];
         extern const Field fields_Lifetime[1];
         extern const Field fields_Light[9];
         extern const Field fields_MeshRenderer[5];
-        extern const Type  types[6];
+        extern const Type  types[10];
 
     } // namespace generated::simulation::components
 
@@ -158,7 +248,19 @@ namespace wmoge::schema {
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Camera>() noexcept;
 
     template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Decal>() noexcept;
+
+    template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::DrawTransform>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::FakeLightType>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::FakeLight>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Flare>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Lifetime>() noexcept;

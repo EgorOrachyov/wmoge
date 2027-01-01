@@ -24,6 +24,9 @@ namespace wmoge::render {
     struct SceneStats {
         u32 instance_count   = 0;
         u32 light_count      = 0; ///< Without the sun.
+        u32 fake_light_count = 0;
+        u32 decal_count      = 0;
+        u32 flare_count      = 0;
         u32 waiting_count    = 0; ///< Instances that wait for the upload budget.
         u32 draw_set_count   = 0;
         u32 draw_group_count = 0;

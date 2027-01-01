@@ -93,6 +93,26 @@ namespace wmoge::render {
     static_assert(offsetof(Exposure, speed_down) == 20);
     static_assert(offsetof(Exposure, mode) == 24);
 
+    /// Stars around small bright parts of the image, such as lamps and candles.
+    struct Sparkles {
+        /// Without a texture, a star with four rays.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> shape{};
+        /// Zero switches them off.
+        ::wmoge::f32 strength = 0.5f;
+        /// Part of the image height.
+        ::wmoge::f32 size = 0.08f;
+        /// Brightness at which everything sparkles. Zero leaves it to materials with `sparkles`.
+        ::wmoge::f32 threshold = 0.0f;
+    };
+
+    static_assert(sizeof(Sparkles) == 20);
+    static_assert(alignof(Sparkles) == 4);
+    static_assert(std::is_trivially_copyable_v<Sparkles>);
+    static_assert(offsetof(Sparkles, shape) == 0);
+    static_assert(offsetof(Sparkles, strength) == 8);
+    static_assert(offsetof(Sparkles, size) == 12);
+    static_assert(offsetof(Sparkles, threshold) == 16);
+
     enum class ToneCurve : ::wmoge::u8 {
         AgX = 0,
     };
@@ -124,6 +144,7 @@ namespace wmoge::render {
         ::wmoge::render::AmbientOcclusion ambient_occlusion{};
         ::wmoge::render::Exposure         exposure{};
         ::wmoge::render::Bloom            bloom{};
+        ::wmoge::render::Sparkles         sparkles{};
         ::wmoge::render::ToneMapping      tone_mapping{};
         /// Shift of red and blue in the corners as a part of the image.
         ::wmoge::f32 chromatic_aberration = 0.0f;
@@ -134,17 +155,18 @@ namespace wmoge::render {
         ::wmoge::byte                 _padding[3]{};
     };
 
-    static_assert(sizeof(PostProcessSettings) == 92);
+    static_assert(sizeof(PostProcessSettings) == 112);
     static_assert(alignof(PostProcessSettings) == 4);
     static_assert(std::is_trivially_copyable_v<PostProcessSettings>);
     static_assert(offsetof(PostProcessSettings, ambient_occlusion) == 0);
     static_assert(offsetof(PostProcessSettings, exposure) == 8);
     static_assert(offsetof(PostProcessSettings, bloom) == 36);
-    static_assert(offsetof(PostProcessSettings, tone_mapping) == 56);
-    static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 76);
-    static_assert(offsetof(PostProcessSettings, vignette) == 80);
-    static_assert(offsetof(PostProcessSettings, film_grain) == 84);
-    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 88);
+    static_assert(offsetof(PostProcessSettings, sparkles) == 56);
+    static_assert(offsetof(PostProcessSettings, tone_mapping) == 76);
+    static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 96);
+    static_assert(offsetof(PostProcessSettings, vignette) == 100);
+    static_assert(offsetof(PostProcessSettings, film_grain) == 104);
+    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 108);
 
 } // namespace wmoge::render
 
@@ -155,9 +177,10 @@ namespace wmoge::schema {
         extern const Field fields_AmbientOcclusion[2];
         extern const Field fields_Bloom[4];
         extern const Field fields_Exposure[7];
+        extern const Field fields_Sparkles[4];
         extern const Field fields_ToneMapping[4];
-        extern const Field fields_PostProcessSettings[8];
-        extern const Type  types[8];
+        extern const Field fields_PostProcessSettings[9];
+        extern const Type  types[9];
 
     } // namespace generated::render::post_process
 
@@ -175,6 +198,9 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Exposure>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Sparkles>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::ToneCurve>() noexcept;

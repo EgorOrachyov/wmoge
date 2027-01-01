@@ -14,6 +14,12 @@ wmoge.render.Bloom.dirt_strength
 wmoge.render.Bloom.dirt_texture
 wmoge.render.Bloom.radius
 wmoge.render.Bloom.strength
+wmoge.render.Decal
+wmoge.render.Decal.color
+wmoge.render.Decal.emission
+wmoge.render.Decal.mask
+wmoge.render.Decal.normal
+wmoge.render.Decal.tint
 wmoge.render.Exposure
 wmoge.render.Exposure.compensation
 wmoge.render.Exposure.ev
@@ -25,6 +31,13 @@ wmoge.render.Exposure.speed_up
 wmoge.render.ExposureMode
 wmoge.render.ExposureMode.Automatic
 wmoge.render.ExposureMode.Fixed
+wmoge.render.FlareElement
+wmoge.render.FlareElement.position
+wmoge.render.FlareElement.size
+wmoge.render.FlareElement.texture
+wmoge.render.FlareElement.tint
+wmoge.render.LensFlare
+wmoge.render.LensFlare.elements
 wmoge.render.Material
 wmoge.render.Material.blend
 wmoge.render.Material.cutout_texture
@@ -32,6 +45,7 @@ wmoge.render.Material.cutout_value
 wmoge.render.Material.graph
 wmoge.render.Material.parameters
 wmoge.render.Material.shading
+wmoge.render.Material.sparkles
 wmoge.render.Material.textures
 wmoge.render.Material.two_sided
 wmoge.render.MaterialInstance
@@ -71,6 +85,7 @@ wmoge.render.PostProcessSettings.bloom
 wmoge.render.PostProcessSettings.chromatic_aberration
 wmoge.render.PostProcessSettings.exposure
 wmoge.render.PostProcessSettings.film_grain
+wmoge.render.PostProcessSettings.sparkles
 wmoge.render.PostProcessSettings.tone_mapping
 wmoge.render.PostProcessSettings.vignette
 wmoge.render.Quality
@@ -81,7 +96,10 @@ wmoge.render.RendererSettings
 wmoge.render.RendererSettings.ambient_occlusion
 wmoge.render.RendererSettings.film_grain
 wmoge.render.RendererSettings.geometry_memory_mb
+wmoge.render.RendererSettings.max_decals
 wmoge.render.RendererSettings.max_draw_groups
+wmoge.render.RendererSettings.max_fake_lights
+wmoge.render.RendererSettings.max_flares
 wmoge.render.RendererSettings.max_instances
 wmoge.render.RendererSettings.max_lights
 wmoge.render.RendererSettings.max_material_instances
@@ -90,6 +108,7 @@ wmoge.render.RendererSettings.max_meshes
 wmoge.render.RendererSettings.max_shadow_tiles_per_frame
 wmoge.render.RendererSettings.max_textures
 wmoge.render.RendererSettings.max_transparent_draws
+wmoge.render.RendererSettings.max_visible_decals
 wmoge.render.RendererSettings.max_visible_draws
 wmoge.render.RendererSettings.packet_memory_mb
 wmoge.render.RendererSettings.render_scale
@@ -112,6 +131,11 @@ wmoge.render.ShaderGraphNode.type
 wmoge.render.ShadingModel
 wmoge.render.ShadingModel.Lit
 wmoge.render.ShadingModel.Unlit
+wmoge.render.Sparkles
+wmoge.render.Sparkles.shape
+wmoge.render.Sparkles.size
+wmoge.render.Sparkles.strength
+wmoge.render.Sparkles.threshold
 wmoge.render.SubMesh
 wmoge.render.SubMesh.first_index
 wmoge.render.SubMesh.index_count

@@ -11,7 +11,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **The geometry memory has a fixed split**: 25% positions, 35% attributes and 40% indices. Content with many vertex colors or few indices wastes some of it. Settings for each part are the alternative.
 - **The CPU keeps a copy of each instance**, 144 bytes, so changed custom values or flags upload the whole instance. This costs 19 MB per scene with 131,072 instances. Separate uploads for each field would save it but add shaders.
 - **Each draw set owns its groups.** Two sets that share a mesh but differ in one material do not share the other groups. This creates a few more commands and keeps adding and removing simple.
-- **Cutout needs texture slot 15 and parameter 63** of the material table, because depth passes run no material graph. Graphs can use 15 textures and 63 numbers.
+- **Cutout needs texture slot 15 and parameter 63** of the material table, because depth passes run no material graph. Sparkles use parameter 62. Graphs can use 15 textures and 62 numbers.
 
 ### Meshes and textures (#122)
 
@@ -105,6 +105,18 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Shadow maps use 32 bits.** 16 bits would halve the 192 MB, but need a larger bias.
 - **Lists for culling have room for all shadow tiles** of a frame, about 20 MB.
 - Measured on an RTX 3060 at 1024 × 1024 in Development, with 300 static boxes and 200 small lights of which 162 are visible: view cells 0.07 ms, lighting 0.42 ms. With 12 more large lights with shadows: lighting 0.66 ms, no shadow pass while nothing moves, 0.1 ms with a moving object. Four cascades take 0.09 ms, the sun 0.1 ms in lighting. The CPU needs about 0.03 ms.
+
+### Decals, fake lights and flares (#141)
+
+- **A placed decal is a `DecalInstanceDesc`**, because the description generated for the asset `Decal` is already called `DecalDesc`.
+- **Decals with a target follow it only if the game moves both**, as designed. A hole in a door is easy to forget. Consider a transform relative to the target.
+- **Colors in schemas cannot have a default.** `tint` is therefore optional and white if absent. `FakeLight` and `Flare` need a stated color, like `Light`.
+- **Too many decals in the view hide those with the lowest priority**, then the smallest ones, with one warning in the log.
+- **Lamps smaller than about four pixels have weaker sparkles and can flicker slightly**, because the G-buffer has no antialiasing. Flames and other transparent objects sparkle only above `threshold`, because they are not in the G-buffer.
+- **Fog does not dim flares yet.** This follows with [fog](design/render-atmosphere.md).
+- **`.wgdecal` and `.wgflare` are registered by `material_tools`.** They only need their fields, so a module of their own would be empty.
+- The switch-off size, the speed of fading and the rays of the default star are constants. Please check their look with real scenes.
+- Measured on an RTX 3060 at 1024 × 1024 in Development: 1,000 overlapping decals 0.15 ms, 800 visible fake lights 0.65 ms, sparkles 0.13 ms, 40 flares 0.03 ms. The CPU needs 0.06 ms for the decals and 0.06 ms for the fake lights.
 
 ## Known problems
 

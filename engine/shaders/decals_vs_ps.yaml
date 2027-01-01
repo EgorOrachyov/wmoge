@@ -1,0 +1,35 @@
+# Projects decals onto the surfaces of the G-buffer.
+shader: decals_vs_ps
+include: [scene.yaml]
+
+structs:
+  GpuDecal:
+    decal_from_world: float3x4    # The decal is the cube from -0.5 to 0.5
+    world_from_decal: float3x4
+    tint: float4                  # Alpha is the opacity
+    emission: float               # Nits
+    fade_cosine: float            # Of the angle at which the decal disappears
+    target: uint                  # Instance, or NO_TARGET
+    flags: uint                   # DECAL_ flags
+    color: uint                   # Texture in the low 16 bits, sampler in the high 16 bits
+    normal: uint
+    mask: uint
+    padding: uint
+
+bindings:
+  set2:
+    decals: StructuredBuffer<GpuDecal>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+
+passes:
+  decals:
+    vertex: decal_vs
+    pixel: decal_ps
+    state:
+      cull: front
+      blend:
+        - { mode: alpha, write_mask: rgb }  # Base color
+        - { mode: alpha, write_mask: rgb }  # Normal
+        - { mode: alpha, write_mask: rg }   # Roughness, metallic
+        - { mode: additive, write_mask: rgb } # Emission

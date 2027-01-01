@@ -7,6 +7,9 @@
 // Cooking replaces this file with the code of a material graph.
 #include "engine_material.hlsl"
 
+// Same value as in MaterialValues.
+static const uint SPARKLES_PARAMETER = 62;
+
 struct Varyings {
     MaterialVaryings material;
     float4           previous_position : PREVIOUS_POSITION; // Clip space.
@@ -38,6 +41,7 @@ GBufferOutput gbuffer_ps(Varyings varyings, bool is_front : SV_IsFrontFace) {
     const float3 luminance = surface.emission;
 #endif
     const bool receives_decals = (instances[material.instance].flags & INSTANCE_RECEIVE_DECALS) != 0;
+    const bool sparkles        = materials[material.material].parameters[SPARKLES_PARAMETER] > 0.0;
 
     GBufferOutput output;
     output.color   = float4(surface.base_color, surface.occlusion);
@@ -48,7 +52,7 @@ GBufferOutput gbuffer_ps(Varyings varyings, bool is_front : SV_IsFrontFace) {
     output.object  = pack_object(
         material.instance,
         SHADING == SHADING_UNLIT ? SHADING_MODEL_UNLIT : SHADING_MODEL_LIT,
-        receives_decals ? OBJECT_RECEIVES_DECALS : 0,
+        (receives_decals ? OBJECT_RECEIVES_DECALS : 0) | (sparkles ? OBJECT_SPARKLES : 0),
         surface.custom.y);
     return output;
 }

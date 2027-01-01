@@ -251,8 +251,9 @@ namespace wmoge::render::detail {
             };
         }
 
-        values.gpu.parameters[MaterialValues::CUTOUT_PARAMETER] = desc.cutout_value;
-        values.textures[MaterialValues::CUTOUT_TEXTURE]         = {
+        values.gpu.parameters[MaterialValues::CUTOUT_PARAMETER]   = desc.cutout_value;
+        values.gpu.parameters[MaterialValues::SPARKLES_PARAMETER] = desc.sparkles ? 1.0f : 0.0f;
+        values.textures[MaterialValues::CUTOUT_TEXTURE]           = {
             .texture = desc.cutout_texture.handle(),
             .use     = TextureUse::Color,
         };
@@ -326,6 +327,7 @@ namespace wmoge::render::detail {
     }
 
     void Materials::set_values(Handle<MaterialInstance> instance, const MaterialValues& values) noexcept {
+        m_has_sparkles |= values.gpu.parameters[MaterialValues::SPARKLES_PARAMETER] > 0.0f;
         m_values[get_index(instance)] = values.gpu;
         std::ranges::copy(values.textures, get_texture_slots(instance));
         mark_waiting(instance);

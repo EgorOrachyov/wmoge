@@ -10,6 +10,7 @@ static const uint SHADING_MODEL_UNLIT = 1;
 static const uint OBJECT_INSTANCE_MASK   = (1 << 17) - 1;
 static const uint OBJECT_SHADING_SHIFT   = 17;
 static const uint OBJECT_RECEIVES_DECALS = 1 << 21;
+static const uint OBJECT_SPARKLES        = 1 << 22;
 
 struct GBufferOutput {
     float4 color : SV_Target0;   // Base color, occlusion.

@@ -56,4 +56,28 @@ namespace wmoge::simulation {
         render::LightDesc   desc;   ///< Last values that were sent.
     };
 
+    /** @brief Decal in the render scene, a companion of Decal. */
+    struct RenderDecal {
+        static constexpr StringView NAME = "wmoge.simulation.RenderDecal";
+
+        render::DecalHandle       handle; ///< Null without an asset or a visible target.
+        render::DecalInstanceDesc desc;   ///< Last values that were sent.
+    };
+
+    /** @brief Fake light in the render scene, a companion of FakeLight. */
+    struct RenderFakeLight {
+        static constexpr StringView NAME = "wmoge.simulation.RenderFakeLight";
+
+        render::FakeLightHandle handle;
+        render::FakeLightDesc   desc; ///< Last values that were sent.
+    };
+
+    /** @brief Flare in the render scene, a companion of Flare. */
+    struct RenderFlare {
+        static constexpr StringView NAME = "wmoge.simulation.RenderFlare";
+
+        render::FlareHandle handle; ///< Null without an asset.
+        render::FlareDesc   desc;   ///< Last values that were sent.
+    };
+
 } // namespace wmoge::simulation

@@ -14,6 +14,44 @@
 
 namespace wmoge::simulation {
 
+    /// Projects an image onto surfaces. The scale of the entity is the size of the box in meters, its z axis points away from
+    /// the surface and its y axis to the top of the image.
+    struct DecalSource {
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Decal> decal{};
+        ::wmoge::f32                                            opacity = 1.0f;
+        /// Angle between the z axis and the surface at which the decal disappears.
+        ::wmoge::f32 fade_angle = 1.2f;
+        /// Higher ones cover others.
+        ::wmoge::i8 priority{};
+        /// The only object affected, for example a door. Without it, all objects that receive decals. Move both together.
+        ::wmoge::Uuid target{};
+    };
+
+    /// Cheap light without highlights and shadows. It shines along the negative z axis of the entity and through walls.
+    struct FakeLightSource {
+        ::wmoge::simulation::FakeLightType type = ::wmoge::simulation::FakeLightType::Point;
+        /// Black without a value, so always state it.
+        ::wmoge::Color color{};
+        /// Lumens.
+        ::wmoge::f32 intensity = 200.0f;
+        ::wmoge::f32 range     = 3.0f;
+        /// Angle between the axis and the border of a spot light.
+        ::wmoge::f32 outer_angle = 0.6f;
+        /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> pattern{};
+    };
+
+    /// Reflections in the lens around a bright point. It shines along the negative z axis of the entity.
+    struct FlareSource {
+        ::wmoge::schema::AssetRefSource<::wmoge::render::LensFlare> flare{};
+        /// Black without a value, so always state it.
+        ::wmoge::Color color{};
+        /// Multiplies the elements of the flare. It does not depend on the exposure.
+        ::wmoge::f32 intensity = 1.0f;
+        /// Viewers farther from the axis see no flare. The default shines in all directions.
+        ::wmoge::f32 cone_angle = 3.15f;
+    };
+
     /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
     struct LightSource {
         ::wmoge::simulation::LightType type = ::wmoge::simulation::LightType::Point;
@@ -50,7 +88,19 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::simulation::Camera>() noexcept;
 
     template<>
+    inline const Description& description_of<::wmoge::simulation::DecalSource>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::simulation::DrawTransform>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::FakeLightType>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::FakeLightSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::FlareSource>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept;
@@ -92,6 +142,66 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_ref_wmoge_render_Decal{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.Decal>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::Decal>),
+            .asset_type = "wmoge.render.Decal",
+        };
+
+        inline constexpr ValueDescription value_i8{
+            .kind = ValueKind::Signed,
+            .name = "i8",
+            .size = sizeof(::wmoge::i8),
+        };
+
+        inline constexpr ValueDescription value_entity{
+            .kind = ValueKind::Entity,
+            .name = "entity",
+            .size = sizeof(::wmoge::Uuid),
+        };
+
+        inline constexpr MemberDescription members_Decal[] = {
+            {
+                .name                = "decal",
+                .type                = &value_ref_wmoge_render_Decal,
+                .offset              = offsetof(::wmoge::simulation::DecalSource, decal),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name         = "opacity",
+                .type         = &value_f32,
+                .initial      = "1",
+                .attributes   = "range(0, 1)",
+                .offset       = offsetof(::wmoge::simulation::DecalSource, opacity),
+                .cooked_field = 1,
+            },
+            {
+                .name          = "fade_angle",
+                .type          = &value_f32,
+                .initial       = "1.2",
+                .attributes    = "range(0.01, 3.2), unit(\"rad\")",
+                .documentation = " Angle between the z axis and the surface at which the decal disappears.\n",
+                .offset        = offsetof(::wmoge::simulation::DecalSource, fade_angle),
+                .cooked_field  = 2,
+            },
+            {
+                .name          = "priority",
+                .type          = &value_i8,
+                .documentation = " Higher ones cover others.\n",
+                .offset        = offsetof(::wmoge::simulation::DecalSource, priority),
+                .cooked_field  = 4,
+            },
+            {
+                .name          = "target",
+                .type          = &value_entity,
+                .documentation = " The only object affected, for example a door. Without it, all objects that receive decals. Move both together.\n",
+                .offset        = offsetof(::wmoge::simulation::DecalSource, target),
+                .cooked_field  = 3,
+            },
+        };
+
         inline constexpr ValueDescription value_Transform{
             .kind    = ValueKind::Math,
             .name    = "Transform",
@@ -129,34 +239,22 @@ namespace wmoge::schema_tools {
             },
         };
 
-        inline constexpr MemberDescription members_Lifetime[] = {
-            {
-                .name          = "remaining",
-                .type          = &value_f32,
-                .attributes    = "unit(\"s\")",
-                .documentation = " Seconds.\n",
-                .offset        = offsetof(::wmoge::simulation::Lifetime, remaining),
-                .cooked_field  = 0,
-            },
-        };
-
         inline constexpr ValueDescription value_u8{
             .kind = ValueKind::Unsigned,
             .name = "u8",
             .size = sizeof(::wmoge::u8),
         };
 
-        inline constexpr MemberDescription members_LightType[] = {
-            {.name = "Directional", .type = &value_u8, .initial = "0"},
-            {.name = "Point", .type = &value_u8, .initial = "1"},
-            {.name = "Spot", .type = &value_u8, .initial = "2"},
+        inline constexpr MemberDescription members_FakeLightType[] = {
+            {.name = "Point", .type = &value_u8, .initial = "0"},
+            {.name = "Spot", .type = &value_u8, .initial = "1"},
         };
 
-        inline constexpr ValueDescription value_wmoge_simulation_LightType{
+        inline constexpr ValueDescription value_wmoge_simulation_FakeLightType{
             .kind   = ValueKind::Enum,
-            .name   = "wmoge.simulation.LightType",
-            .size   = sizeof(::wmoge::simulation::LightType),
-            .target = &description_of<::wmoge::simulation::LightType>,
+            .name   = "wmoge.simulation.FakeLightType",
+            .size   = sizeof(::wmoge::simulation::FakeLightType),
+            .target = &description_of<::wmoge::simulation::FakeLightType>,
         };
 
         inline constexpr ValueDescription value_Color{
@@ -172,6 +270,123 @@ namespace wmoge::schema_tools {
             .name       = "ref<wmoge.render.Texture>",
             .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::Texture>),
             .asset_type = "wmoge.render.Texture",
+        };
+
+        inline constexpr MemberDescription members_FakeLight[] = {
+            {
+                .name         = "type",
+                .type         = &value_wmoge_simulation_FakeLightType,
+                .initial      = "Point",
+                .offset       = offsetof(::wmoge::simulation::FakeLightSource, type),
+                .cooked_field = 5,
+            },
+            {
+                .name          = "color",
+                .type          = &value_Color,
+                .documentation = " Black without a value, so always state it.\n",
+                .offset        = offsetof(::wmoge::simulation::FakeLightSource, color),
+                .cooked_field  = 0,
+            },
+            {
+                .name          = "intensity",
+                .type          = &value_f32,
+                .initial       = "200",
+                .attributes    = "min(0)",
+                .documentation = " Lumens.\n",
+                .offset        = offsetof(::wmoge::simulation::FakeLightSource, intensity),
+                .cooked_field  = 1,
+            },
+            {
+                .name         = "range",
+                .type         = &value_f32,
+                .initial      = "3",
+                .attributes   = "min(0.01), unit(\"m\")",
+                .offset       = offsetof(::wmoge::simulation::FakeLightSource, range),
+                .cooked_field = 2,
+            },
+            {
+                .name          = "outer_angle",
+                .type          = &value_f32,
+                .initial       = "0.6",
+                .attributes    = "range(0.01, 1.5), unit(\"rad\")",
+                .documentation = " Angle between the axis and the border of a spot light.\n",
+                .offset        = offsetof(::wmoge::simulation::FakeLightSource, outer_angle),
+                .cooked_field  = 3,
+            },
+            {
+                .name                = "pattern",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.\n",
+                .offset              = offsetof(::wmoge::simulation::FakeLightSource, pattern),
+                .cooked_field        = 4,
+                .contains_asset_refs = true,
+            },
+        };
+
+        inline constexpr ValueDescription value_ref_wmoge_render_LensFlare{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.LensFlare>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::LensFlare>),
+            .asset_type = "wmoge.render.LensFlare",
+        };
+
+        inline constexpr MemberDescription members_Flare[] = {
+            {
+                .name                = "flare",
+                .type                = &value_ref_wmoge_render_LensFlare,
+                .offset              = offsetof(::wmoge::simulation::FlareSource, flare),
+                .cooked_field        = 0,
+                .contains_asset_refs = true,
+            },
+            {
+                .name          = "color",
+                .type          = &value_Color,
+                .documentation = " Black without a value, so always state it.\n",
+                .offset        = offsetof(::wmoge::simulation::FlareSource, color),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "intensity",
+                .type          = &value_f32,
+                .initial       = "1",
+                .attributes    = "min(0)",
+                .documentation = " Multiplies the elements of the flare. It does not depend on the exposure.\n",
+                .offset        = offsetof(::wmoge::simulation::FlareSource, intensity),
+                .cooked_field  = 2,
+            },
+            {
+                .name          = "cone_angle",
+                .type          = &value_f32,
+                .initial       = "3.15",
+                .attributes    = "range(0.01, 3.2), unit(\"rad\")",
+                .documentation = " Viewers farther from the axis see no flare. The default shines in all directions.\n",
+                .offset        = offsetof(::wmoge::simulation::FlareSource, cone_angle),
+                .cooked_field  = 3,
+            },
+        };
+
+        inline constexpr MemberDescription members_Lifetime[] = {
+            {
+                .name          = "remaining",
+                .type          = &value_f32,
+                .attributes    = "unit(\"s\")",
+                .documentation = " Seconds.\n",
+                .offset        = offsetof(::wmoge::simulation::Lifetime, remaining),
+                .cooked_field  = 0,
+            },
+        };
+
+        inline constexpr MemberDescription members_LightType[] = {
+            {.name = "Directional", .type = &value_u8, .initial = "0"},
+            {.name = "Point", .type = &value_u8, .initial = "1"},
+            {.name = "Spot", .type = &value_u8, .initial = "2"},
+        };
+
+        inline constexpr ValueDescription value_wmoge_simulation_LightType{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.simulation.LightType",
+            .size   = sizeof(::wmoge::simulation::LightType),
+            .target = &description_of<::wmoge::simulation::LightType>,
         };
 
         inline constexpr MemberDescription members_Light[] = {
@@ -320,12 +535,45 @@ namespace wmoge::schema_tools {
                 .cooked        = &schema::type_of<::wmoge::simulation::Camera>,
             },
             {
+                .name                = "wmoge.simulation.Decal",
+                .kind                = "component",
+                .documentation       = " Projects an image onto surfaces. The scale of the entity is the size of the box in meters, its z axis points away from\n the surface and its y axis to the top of the image.\n",
+                .members             = members_Decal,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::DecalSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::Decal>,
+            },
+            {
                 .name          = "wmoge.simulation.DrawTransform",
                 .kind          = "component",
                 .documentation = " Position for the camera, sound and rendering. It lies between the last two ticks.\n",
                 .members       = members_DrawTransform,
                 .object        = &object_ops<::wmoge::simulation::DrawTransform>,
                 .cooked        = &schema::type_of<::wmoge::simulation::DrawTransform>,
+            },
+            {
+                .name    = "wmoge.simulation.FakeLightType",
+                .kind    = "enum",
+                .members = members_FakeLightType,
+                .cooked  = &schema::type_of<::wmoge::simulation::FakeLightType>,
+            },
+            {
+                .name                = "wmoge.simulation.FakeLight",
+                .kind                = "component",
+                .documentation       = " Cheap light without highlights and shadows. It shines along the negative z axis of the entity and through walls.\n",
+                .members             = members_FakeLight,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::FakeLightSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::FakeLight>,
+            },
+            {
+                .name                = "wmoge.simulation.Flare",
+                .kind                = "component",
+                .documentation       = " Reflections in the lens around a bright point. It shines along the negative z axis of the entity.\n",
+                .members             = members_Flare,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::FlareSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::Flare>,
             },
             {
                 .name          = "wmoge.simulation.Lifetime",
@@ -369,28 +617,48 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::DrawTransform>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::DecalSource>() noexcept {
         return generated::simulation::components::descriptions[1];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::DrawTransform>() noexcept {
         return generated::simulation::components::descriptions[2];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::LightType>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::FakeLightType>() noexcept {
         return generated::simulation::components::descriptions[3];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::FakeLightSource>() noexcept {
         return generated::simulation::components::descriptions[4];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::FlareSource>() noexcept {
         return generated::simulation::components::descriptions[5];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept {
+        return generated::simulation::components::descriptions[6];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::LightType>() noexcept {
+        return generated::simulation::components::descriptions[7];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
+        return generated::simulation::components::descriptions[8];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
+        return generated::simulation::components::descriptions[9];
     }
 
 } // namespace wmoge::schema_tools

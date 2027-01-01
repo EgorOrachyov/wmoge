@@ -134,10 +134,18 @@ namespace wmoge::render {
             InstanceFlags  flags;
         };
 
-        /** @brief New values of a light, which appears with the first ones. */
-        struct LightChange {
-            LightHandle handle;
-            LightDesc   desc;
+        /** @brief New values of an object, which appears with the first ones. */
+        template<typename T, typename Desc>
+        struct ObjectChange {
+            Handle<T> handle;
+            Desc      desc;
+        };
+
+        /** @brief Changes of objects whose values are always replaced as a whole. */
+        template<typename T, typename Desc>
+        struct ObjectChanges {
+            PacketList<Handle<T>>             removed;
+            PacketList<ObjectChange<T, Desc>> changed;
         };
 
         struct MaterialParameterChange {
@@ -186,6 +194,20 @@ namespace wmoge::render {
         /** @brief Replace all values of a light, at most once per packet. */
         WG_ENGINE_API Status set_light(LightHandle light, const LightDesc& desc) noexcept;
 
+        // Decals, fake lights and flares follow the same rules as lights.
+
+        [[nodiscard]] WG_ENGINE_API Result<DecalHandle> add_decal(const DecalInstanceDesc& desc) noexcept;
+        WG_ENGINE_API Status remove_decal(DecalHandle decal) noexcept;
+        WG_ENGINE_API Status set_decal(DecalHandle decal, const DecalInstanceDesc& desc) noexcept;
+
+        [[nodiscard]] WG_ENGINE_API Result<FakeLightHandle> add_fake_light(const FakeLightDesc& desc) noexcept;
+        WG_ENGINE_API Status remove_fake_light(FakeLightHandle light) noexcept;
+        WG_ENGINE_API Status set_fake_light(FakeLightHandle light, const FakeLightDesc& desc) noexcept;
+
+        [[nodiscard]] WG_ENGINE_API Result<FlareHandle> add_flare(const FlareDesc& desc) noexcept;
+        WG_ENGINE_API Status remove_flare(FlareHandle flare) noexcept;
+        WG_ENGINE_API Status set_flare(FlareHandle flare, const FlareDesc& desc) noexcept;
+
         /**
          * @brief Change a parameter for everything that uses a material instance. Parameters with fewer numbers ignore
          * the others. The last change of a packet wins if they come from the same writer.
@@ -205,19 +227,25 @@ namespace wmoge::render {
 
         template<typename T>
         Status push(detail::PacketList<T>& list, const T& value) noexcept;
+        template<typename T, typename Desc>
+        Status remove_object(detail::ObjectChanges<T, Desc>& changes, Handle<T> handle) noexcept;
+        template<typename T, typename Desc>
+        Status set_object(detail::ObjectChanges<T, Desc>& changes, Handle<T> handle, const Desc& desc) noexcept;
 
     private:
-        detail::PacketMemory*                               m_memory  = nullptr;
-        detail::SceneHandles*                               m_handles = nullptr;
-        detail::PacketList<detail::InstanceAdd>             m_added;
-        detail::PacketList<InstanceHandle>                  m_removed;
-        detail::PacketList<detail::TransformChange>         m_transforms;
-        detail::PacketList<detail::CustomChange>            m_customs;
-        detail::PacketList<detail::FlagsChange>             m_flags;
-        detail::PacketList<LightHandle>                     m_removed_lights;
-        detail::PacketList<detail::LightChange>             m_lights;
-        detail::PacketList<detail::MaterialParameterChange> m_parameters;
-        detail::PacketList<detail::MaterialTextureChange>   m_textures;
+        detail::PacketMemory*                                   m_memory  = nullptr;
+        detail::SceneHandles*                                   m_handles = nullptr;
+        detail::PacketList<detail::InstanceAdd>                 m_added;
+        detail::PacketList<InstanceHandle>                      m_removed;
+        detail::PacketList<detail::TransformChange>             m_transforms;
+        detail::PacketList<detail::CustomChange>                m_customs;
+        detail::PacketList<detail::FlagsChange>                 m_flags;
+        detail::ObjectChanges<Light, LightDesc>                 m_lights;
+        detail::ObjectChanges<DecalInstance, DecalInstanceDesc> m_decals;
+        detail::ObjectChanges<FakeLight, FakeLightDesc>         m_fake_lights;
+        detail::ObjectChanges<Flare, FlareDesc>                 m_flares;
+        detail::PacketList<detail::MaterialParameterChange>     m_parameters;
+        detail::PacketList<detail::MaterialTextureChange>       m_textures;
         [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.
     };
 

@@ -87,7 +87,7 @@ namespace wmoge::render {
         ExposureResult exposure;
         WG_TRY(m_exposure.add(frame, light, extent, post_process.exposure, history, 0.0f, true, exposure));
         const rdg::TextureRef black = m_system.textures.get_black();
-        m_copy.add(frame, m_tonemap.add(frame, light, black, exposure, post_process), context.target);
+        m_copy.add(frame, m_tonemap.add(frame, light, black, black, exposure, post_process), context.target);
 #if WG_ENABLE_NON_RETAIL
         m_debug_draw.add(
             frame,
