@@ -185,7 +185,7 @@ namespace wmoge::shader_tools {
                     }
 
                     const ShaderDecl& other = included->second;
-                    const bool has_set2 =
+                    const bool        has_set2 =
                         std::any_of(other.bindings.begin(), other.bindings.end(), [](const BindingDecl& decl) {
                             return decl.binding.set != 1;
                         });

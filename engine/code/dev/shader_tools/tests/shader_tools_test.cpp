@@ -327,6 +327,22 @@ namespace wmoge::shader_tools::test {
             EXPECT_EQ(library.find("VALUE"), std::string::npos);
         }
 
+        TEST_F(ShaderToolsTest, IncludesSharedFilesOnce) {
+            if (!has_compiler()) {
+                GTEST_SKIP() << "No DXC from the Vulkan SDK";
+            }
+
+            write("types.yaml", "shader: types\nstructs:\n  P: { x: float }\n");
+            write("a.yaml", "shader: a\ninclude: [types.yaml]\npasses:\n  p: { compute: main_cs }\n");
+            ASSERT_EQ(run_generate({"a.yaml", "types.yaml"}), "");
+            write("shared.hlsl", "#pragma once\n#include \"types.generated.hlsl\"\nfloat get(P p) { return p.x; }\n");
+            write(
+                "a.hlsl",
+                "#include \"a.generated.hlsl\"\n#include \"shared.hlsl\"\n[numthreads(1, 1, 1)] void main_cs() {}\n"
+            );
+            EXPECT_EQ(run_build({"a.yaml", "types.yaml"}), "");
+        }
+
         TEST_F(ShaderToolsTest, ReportsCompilerErrorsAtTheirSource) {
             if (!has_compiler()) {
                 GTEST_SKIP() << "No DXC from the Vulkan SDK";

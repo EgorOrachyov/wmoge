@@ -83,12 +83,18 @@ namespace wmoge::shader_tools {
             );
         }
 
-        /** @brief Serves the files that were read and hashed before. Lives on the stack of one compilation. */
+        /**
+         * @brief Serves the files that were read and hashed before. Lives on the stack of one compilation.
+         *
+         * DXC joins folders and names with different separators and compares the results as text, so `#pragma once`
+         * fails for files that are reached in two ways. Their second copy is empty.
+         */
         class IncludeHandler final : public IDxcIncludeHandler {
         public:
             IncludeHandler(IDxcUtils& utils, const std::vector<IncludeFile>& files)
                 : m_utils(utils),
-                  m_files(files) {}
+                  m_files(files),
+                  m_is_loaded(files.size()) {}
 
             HRESULT STDMETHODCALLTYPE LoadSource(LPCWSTR name, IDxcBlob** out_source) override {
                 const std::string path = to_utf8(std::filesystem::path(name));
@@ -99,13 +105,14 @@ namespace wmoge::shader_tools {
                     return E_FAIL;
                 }
 
-                IDxcBlobEncoding* blob   = nullptr;
-                const HRESULT     result = m_utils.CreateBlobFromPinned(
-                    file->text.data(),
-                    static_cast<UINT32>(file->text.size()),
-                    DXC_CP_UTF8,
-                    &blob
-                );
+                const auto index  = static_cast<usize>(file - m_files.begin());
+                const bool is_new = !m_is_loaded[index] || file->text.find("#pragma once") == std::string::npos;
+                const std::string_view text = is_new ? std::string_view(file->text) : "\n";
+                m_is_loaded[index]          = true;
+
+                IDxcBlobEncoding* blob = nullptr;
+                const HRESULT     result =
+                    m_utils.CreateBlobFromPinned(text.data(), static_cast<UINT32>(text.size()), DXC_CP_UTF8, &blob);
                 *out_source = blob;
                 return result;
             }
@@ -121,6 +128,7 @@ namespace wmoge::shader_tools {
         private:
             IDxcUtils&                      m_utils;
             const std::vector<IncludeFile>& m_files;
+            std::vector<bool>               m_is_loaded;
         };
 
         [[nodiscard]] std::string to_string(IDxcBlob* blob) {
