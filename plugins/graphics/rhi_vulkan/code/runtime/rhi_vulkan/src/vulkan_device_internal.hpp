@@ -41,6 +41,7 @@ namespace wmoge::rhi_vulkan {
         bool is_lost() const noexcept override { return m_context.is_lost(); }
         rhi::MemoryStats get_memory_stats() const noexcept override;
         rhi::DeviceStats get_stats() const noexcept override;
+        Span<const rhi::RegionTime> get_region_times() const noexcept override { return m_profiler.get_times(); }
 
         Result<rhi::BufferHandle> create_buffer(const rhi::BufferDesc& desc) noexcept override;
         Result<rhi::TextureHandle> create_texture(const rhi::TextureDesc& desc) noexcept override;

@@ -139,14 +139,16 @@ namespace wmoge::schema {
     /** @brief Description of one settings field. */
     struct Setting {
         StringView            name;
-        StringView            type;             ///< Schema type, or the underlying type of an enum.
-        u32                   offset;           ///< Bytes from the start of the settings struct.
-        StringView            minimum{};        ///< Exact decimal limit, which avoids rounding. Empty if unbounded.
-        StringView            maximum{};        ///< Exact decimal limit or text length. Empty if unbounded.
-        u32                   capacity = 0;     ///< Maximum bytes of a string, otherwise zero.
-        bool                  user     = false; ///< Players may change the value.
-        bool                  live     = false; ///< Changes take effect while running. Numbers have both limits.
-        Span<const EnumValue> values{};         ///< Allowed values of an enum, otherwise empty.
+        StringView            type;         ///< Schema type, or the underlying type of an enum.
+        u32                   offset;       ///< Bytes from the start of the settings struct.
+        StringView            minimum{};    ///< Exact decimal limit, which avoids rounding. Empty if unbounded.
+        StringView            maximum{};    ///< Exact decimal limit or text length. Empty if unbounded.
+        u32                   capacity = 0; ///< Maximum bytes of a string, otherwise zero.
+        StringView            caption{};    ///< Name for people. Empty without one.
+        StringView            unit{};       ///< Unit of the value, such as "m". Empty without one.
+        bool                  user = false; ///< Players may change the value.
+        bool                  live = false; ///< Changes take effect while running. Numbers have both limits.
+        Span<const EnumValue> values{};     ///< Allowed values of an enum, otherwise empty.
     };
 
     /** @brief Settings section stored in one struct. */

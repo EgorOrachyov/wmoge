@@ -22,9 +22,8 @@ namespace wmoge::input {
         ::wmoge::f32 stick_dead_zone = 0.15f;
         /// Strength of the motors. Has no effect yet.
         ::wmoge::f32 vibration = 1.0f;
-        /// Seconds.
         ::wmoge::f32 hold_time = 0.4f;
-        /// Longest time between both presses in seconds.
+        /// Longest time between both presses.
         ::wmoge::f32 double_tap_time = 0.3f;
         /// Looking up needs a movement down.
         bool          invert_look{};

@@ -8,36 +8,27 @@
 
 #if WG_ENABLE_NON_RETAIL
 
-    #include "../pipelines_internal.hpp"
-    #include "frame_build_internal.hpp"
+    #include "../passes/frame_build_internal.hpp"
 
     #include <wmoge/core/try.hpp>
-    #include <wmoge/engine/shaders/debug_ui.generated.hpp>
+    #include <wmoge/engine/shaders/debug_ui_vs_ps.generated.hpp>
 
 namespace wmoge::render::detail {
 
-    DebugUiPass::~DebugUiPass() {
-        destroy_pipeline(m_system.device, m_pipeline);
-    }
-
     Status DebugUiPass::add(const DebugUiContext& context) noexcept {
-        namespace shader = shaders::debug_ui;
+        namespace shader = shaders::debug_ui_vs_ps;
 
         if (context.quads.empty() || m_system.get_library() == nullptr) {
             return StatusCode::Ok;
         }
 
         if (context.size.format != m_format) {
-            const auto pipeline = create_graphics_pipeline(
-                m_system.device,
-                *m_system.get_library(),
+            WG_TRY(m_system.pipeline_cache.get(
                 shader::DEBUG_UI_PASS,
-                {.state = {}, .color_formats = {&context.size.format, 1}}
-            );
-            WG_TRY(pipeline.status());
-            destroy_pipeline(m_system.device, m_pipeline);
-            m_pipeline = pipeline.value();
-            m_format   = context.size.format;
+                {.state = {}, .color_formats = {&context.size.format, 1}},
+                m_pipeline
+            ));
+            m_format = context.size.format;
         }
 
         static_assert(sizeof(debug_ui::DebugQuad) == sizeof(shader::Quad));

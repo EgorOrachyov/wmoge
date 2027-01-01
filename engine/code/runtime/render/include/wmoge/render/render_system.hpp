@@ -16,6 +16,7 @@
 #include <wmoge/core/types.hpp>
 #include <wmoge/debug_ui/debug_menu.hpp>
 #include <wmoge/rdg/render_graph.hpp>
+#include <wmoge/render/debug_view.hpp>
 #include <wmoge/render/material.generated.hpp>
 #include <wmoge/render/mesh_data.hpp>
 #include <wmoge/render/render_scene.hpp>
@@ -36,7 +37,8 @@ namespace wmoge::render {
     struct RenderSystemDesc {
         RendererSettings settings;
         Span<const byte> shaders; ///< Library `engine.wgshaders`. Borrowed until shutdown. Aligned to 8 bytes.
-        MaterialPasses   passes = MaterialPass::Depth | MaterialPass::Forward | MaterialPass::Transparent;
+        MaterialPasses   passes =
+            MaterialPass::Depth | MaterialPass::GBuffer | MaterialPass::Forward | MaterialPass::Transparent;
     };
 
 #if WG_ENABLE_NON_RETAIL
@@ -154,6 +156,9 @@ namespace wmoge::render {
         WG_ENGINE_API Status apply_packets(rdg::RenderGraph& graph) noexcept;
 
 #if WG_ENABLE_NON_RETAIL
+        /** @brief Image that main renderers show instead of the normal one. Change it between frames. */
+        [[nodiscard]] WG_ENGINE_API DebugViewDesc& get_debug_view() noexcept;
+
         /** @brief Add a pass that draws the debug UI over a finished image. Without quads, there is none. */
         WG_ENGINE_API Status render_debug_ui(const DebugUiContext& context) noexcept;
 #endif

@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "frame_build_internal.hpp"
+#include "../passes/frame_build_internal.hpp"
 
 #include <wmoge/core/config.hpp>
 #include <wmoge/render/frame_packet.hpp>
@@ -15,12 +15,25 @@
 
 namespace wmoge::render::detail {
 
-    /** @brief Draws the debug shapes of a packet over the finished image. Every renderer owns one. */
+    struct DebugShapes {
+        Span<const debug_draw::DebugLine>  lines;
+        Span<const debug_draw::DebugShape> shapes;
+        Span<const debug_draw::DebugText>  texts;
+    };
+
+    [[nodiscard]] inline DebugShapes get_debug_shapes(const FramePacket& packet) noexcept {
+        return {
+            .lines  = packet.get_debug_lines(),
+            .shapes = packet.get_debug_shapes(),
+            .texts  = packet.get_debug_texts()
+        };
+    }
+
+    /** @brief Draws debug shapes over the finished image. Every renderer owns one. */
     class DebugDrawPass {
     public:
         explicit DebugDrawPass(RenderSystemState& system) noexcept
             : m_system(system) {}
-        ~DebugDrawPass();
 
         DebugDrawPass(const DebugDrawPass&)            = delete;
         DebugDrawPass& operator=(const DebugDrawPass&) = delete;
@@ -39,7 +52,7 @@ namespace wmoge::render::detail {
         void
         add(const FrameBuild&  frame,
             const Camera&      camera,
-            const FramePacket& packet,
+            const DebugShapes& shapes,
             rdg::TextureRef    depth,
             const Target&      target) noexcept;
 
@@ -68,12 +81,11 @@ namespace wmoge::render::detail {
             usize count = 0;
         };
 
-        Status make_draws(const FramePacket& packet, DrawList& out_list) const noexcept;
+        Status make_draws(const DebugShapes& shapes, DrawList& out_list) const noexcept;
         Status
         add_shapes(Span<const debug_draw::DebugShape> shapes, Pipeline pipeline, DrawList& out_list) const noexcept;
         Status add_lines(Span<const debug_draw::DebugLine> lines, DrawList& out_list) const noexcept;
         Status add_texts(Span<const debug_draw::DebugText> texts, DrawList& out_list) const noexcept;
-        void destroy_pipelines() noexcept;
 
     private:
         RenderSystemState&          m_system;

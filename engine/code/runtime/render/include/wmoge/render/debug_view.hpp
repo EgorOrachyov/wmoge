@@ -1,0 +1,91 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include <wmoge/core/config.hpp>
+
+#if WG_ENABLE_NON_RETAIL
+
+    #include <wmoge/core/fixed_string.hpp>
+    #include <wmoge/core/string_view.hpp>
+    #include <wmoge/core/types.hpp>
+
+namespace wmoge::render {
+
+    /** @brief Image that replaces the normal one. The numbers are also in `debug_view_cs.hlsl`. */
+    enum class DebugView : u8 {
+        None,
+        BaseColor,
+        Normal,
+        Roughness,
+        Metallic,
+        Specular,
+        Occlusion,
+        Emission,
+        ShadingModel,
+        Instance,
+        Motion,
+        Depth,
+        DirectLight,
+        IndirectLight,
+        Overdraw, ///< Pixels that are drawn often are bright.
+        Wireframe,
+        Texture, ///< One texture of the frame, selected by name.
+        Count,
+    };
+
+    [[nodiscard]] constexpr StringView to_string(DebugView view) noexcept {
+        constexpr StringView NAMES[] = {
+            "Off",
+            "Base color",
+            "Normal",
+            "Roughness",
+            "Metallic",
+            "Specular",
+            "Occlusion",
+            "Emission",
+            "Shading model",
+            "Instance",
+            "Motion",
+            "Depth",
+            "Direct light",
+            "Indirect light",
+            "Overdraw",
+            "Wireframe",
+            "Texture",
+        };
+        static_assert(sizeof(NAMES) / sizeof(StringView) == static_cast<usize>(DebugView::Count));
+        return view < DebugView::Count ? NAMES[static_cast<usize>(view)] : StringView("?");
+    }
+
+    enum class DebugChannel : u8 {
+        Color,
+        Red,
+        Green,
+        Blue,
+        Alpha,
+        Count,
+    };
+
+    [[nodiscard]] constexpr StringView to_string(DebugChannel channel) noexcept {
+        constexpr StringView NAMES[] = {"Color", "Red", "Green", "Blue", "Alpha"};
+        return channel < DebugChannel::Count ? NAMES[static_cast<usize>(channel)] : StringView("?");
+    }
+
+    struct DebugViewDesc {
+        DebugView       view        = DebugView::None;
+        f32             depth_range = 50.0f; ///< Meters. White in the view of the depth.
+        FixedString<31> texture;             ///< Name in the render graph, such as "light".
+        u32             mip     = 0;
+        DebugChannel    channel = DebugChannel::Color;
+        f32             minimum = 0.0f; ///< Shown as black.
+        f32             maximum = 1.0f; ///< Shown as white.
+    };
+
+} // namespace wmoge::render
+
+#endif

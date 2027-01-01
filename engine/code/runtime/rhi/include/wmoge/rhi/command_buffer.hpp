@@ -14,6 +14,7 @@
 #include <wmoge/rhi/pipeline.hpp>
 #include <wmoge/rhi/resources.hpp>
 #include <wmoge/rhi/shader.hpp>
+#include <wmoge/rhi/stats.hpp>
 #include <wmoge/rhi/submission.hpp>
 
 #include <array>
@@ -258,8 +259,8 @@ namespace wmoge::rhi {
 
 } // namespace wmoge::rhi
 
-/** @brief Mark the commands recorded until the end of the scope. Compiled out without profiling. */
-#if WG_ENABLE_PROFILING
+/** @brief Mark the commands recorded until the end of the scope. Compiled out in Shipping without profiling. */
+#if WG_RHI_MEASURES_REGIONS
     #define WG_DETAIL_RHI_REGION_NAME(line) wg_rhi_region_##line
     #define WG_DETAIL_RHI_REGION(cmd, name, line)                                                                      \
         const ::wmoge::rhi::CommandRegion WG_DETAIL_RHI_REGION_NAME(line)((cmd), (name))

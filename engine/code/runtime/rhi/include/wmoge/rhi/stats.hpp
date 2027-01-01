@@ -6,11 +6,16 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
+#include <wmoge/core/fixed_string.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/rhi/resources.hpp>
 
 #include <array>
+
+/** @brief Regions of command buffers are measured for Tracy and for Device::get_region_times. */
+#define WG_RHI_MEASURES_REGIONS (WG_ENABLE_PROFILING || WG_ENABLE_NON_RETAIL)
 
 namespace wmoge::rhi {
 
@@ -47,6 +52,13 @@ namespace wmoge::rhi {
         u32          sampled_textures = 0; ///< Used slots of the bindless texture table, without the fallback.
         u32          samplers         = 0; ///< Used slots of the bindless sampler table, without the fallback.
         u64          frame_data_used  = 0; ///< Bytes including alignment.
+    };
+
+    /** @brief Time that the GPU needed for one region. Regions that run at the same time overlap. */
+    struct RegionTime {
+        FixedString<63> name;
+        u32             depth        = 0; ///< Number of regions around this one in the same command buffer.
+        f32             milliseconds = 0.0f;
     };
 
     struct UploaderStats {

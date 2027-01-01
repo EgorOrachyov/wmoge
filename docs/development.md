@@ -120,7 +120,7 @@ build/windows-msvc-x64-development/bin/wmoge_sample_streaming --project samples/
 build/windows-msvc-x64-development/bin/wmoge_sample_streaming --project samples/streaming --window 1
 ```
 
-With `--window 1`, `RendererPreview` draws the walk, debug shapes show the doors, and F1 opens the [debug menu](design/debug-ui.md). Otherwise, the rendering jobs run on a device without a GPU. `samples/streaming/sources/make_box.py` creates the only mesh.
+With `--window 1`, `RendererDeferred` draws the walk, debug shapes show the doors, and F1 opens the [debug menu](design/debug-ui.md). Otherwise, the rendering jobs run on a device without a GPU. `samples/streaming/sources/make_box.py` creates the only mesh.
 
 Shipping has no YAML parser and needs a [cooked project](design/app.md#project). `wmoge_add_project(<name> <directory>)` declares one. The explicit target `wmoge_projects` writes `project.wgcooked`, `runtime.wgcooked`, `input.wgcooked` if there are actions, and a copy of the settings to `bin/projects/<name>/`. The files are the same for all platforms. Build the target in Development and copy the folder, or point `WG_HOST_TOOLS_DIR` of the Shipping build to the `bin` folder of a Development build.
 

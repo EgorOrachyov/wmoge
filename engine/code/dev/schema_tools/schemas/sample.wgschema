@@ -4,7 +4,7 @@ import "types.wgschema";
 struct RendererSettings [settings("render")] {
     quality: Mode = High [user];
     vsync: bool = true [user];
-    scale: f32 = 1.0 [range(0.5, 2), user, live];
+    scale: f32 = 1.0 [name("Render scale"), unit("x"), range(0.5, 2), user, live];
     title: string<32> = "Night Shift";
     max_lights: u32 = 4096;
 }

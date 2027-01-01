@@ -6,9 +6,9 @@
 
 #pragma once
 
-#include <wmoge/core/config.hpp>
+#include <wmoge/rhi/stats.hpp>
 
-#if WG_ENABLE_PROFILING
+#if WG_RHI_MEASURES_REGIONS
 
     #include <wmoge/core/containers/array.hpp>
     #include <wmoge/core/containers/fixed_array.hpp>
@@ -44,7 +44,7 @@ namespace wmoge::rhi::backend {
     };
 
     /**
-     * @brief Turns regions into one Tracy zone each, shared by all backends.
+     * @brief Measures regions for Device::get_region_times and turns each into a Tracy zone. Shared by all backends.
      * The backend owns MAX_TIMESTAMPS timestamps per frame slot. It writes and reads them at the indices given here.
      */
     class GpuProfiler {
@@ -65,6 +65,7 @@ namespace wmoge::rhi::backend {
 
         GpuProfiler(Allocator& allocator, GpuApi api) noexcept
             : m_events(allocator),
+              m_times(allocator),
               m_api(api) {}
 
         WG_ENGINE_API Status initialize(u32 frames_in_flight) noexcept;
@@ -78,6 +79,9 @@ namespace wmoge::rhi::backend {
         /** @brief Send the times of the slot's earlier frame before recording starts. */
         WG_ENGINE_API void publish(Span<const GpuTimestamp> timestamps) noexcept;
 
+        /** @brief Times of the last published frame in the order of their start, at most MAX_TIMES. */
+        [[nodiscard]] Span<const RegionTime> get_times() const noexcept { return m_times.as_span(); }
+
         /**
          * @brief Return the index of the timestamp to write, or NO_TIMESTAMP.
          * Recording is safe from any thread, with one list per command buffer.
@@ -89,25 +93,33 @@ namespace wmoge::rhi::backend {
         WG_ENGINE_API void submit(QueueType queue, const RegionList& regions) noexcept;
 
     private:
+        static constexpr u32   MAX_TIMES   = 512;
         static constexpr u32   MAX_FRAMES  = 0x1'0000 / MAX_TIMESTAMPS; ///< Tracy identifies timestamps with 16 bits.
         static constexpr usize QUEUE_COUNT = static_cast<usize>(QueueType::Count);
 
         struct Event {
             FixedString<63> name; ///< Empty at the end of a region.
-            u32             next       = NO_TIMESTAMP;
-            u64             connection = 0; ///< Tracy session that knows the event. Zero for none.
-            u8              context    = 0;
+            u32             next          = NO_TIMESTAMP;
+            u64             connection    = 0; ///< Tracy session that knows the event. Zero for none.
+            u8              context       = 0;
+            u8              depth         = 0;
+            bool            was_submitted = false;
+            QueueType       queue         = QueueType::Graphics;
         };
 
         struct Queue {
+            f32  period      = 1.0f;
             u8   context     = 0;
             bool is_measured = false;
         };
 
+        void update_times(Span<const GpuTimestamp> timestamps) noexcept;
+        void publish_to_tracy(Span<const GpuTimestamp> timestamps) const noexcept;
         u32 append(RegionList& regions, u32 event) noexcept;
 
     private:
         Array<Event>                             m_events; ///< MAX_TIMESTAMPS per frame slot.
+        Array<RegionTime>                        m_times;
         std::array<std::atomic<u32>, MAX_FRAMES> m_counts{};
         std::array<Queue, QUEUE_COUNT>           m_queues{};
         u32                                      m_slot = 0;

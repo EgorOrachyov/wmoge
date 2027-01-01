@@ -16,7 +16,7 @@
 #include <wmoge/debug_ui/tweakable.hpp>
 #include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
-#include <wmoge/engine/shaders/debug_ui.generated.hpp>
+#include <wmoge/engine/shaders/debug_ui_vs_ps.generated.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/platform/crash_handler.hpp>
 #include <wmoge/platform/platform_services.hpp>
@@ -163,7 +163,7 @@ namespace {
             m_swapchain = swapchain.value();
 #if WG_ENABLE_NON_RETAIL
             WG_TRY(m_panel.initialize());
-            WG_TRY(create_pipeline(ENGINE_LIBRARY, shaders::debug_ui::DEBUG_UI_PASS, m_debug_ui_pipeline));
+            WG_TRY(create_pipeline(ENGINE_LIBRARY, shaders::debug_ui_vs_ps::DEBUG_UI_PASS, m_debug_ui_pipeline));
 #endif
             return create_pipeline(TRIANGLE_LIBRARY, shaders::triangle::TRIANGLE_PASS, m_pipeline);
         }

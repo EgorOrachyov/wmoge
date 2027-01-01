@@ -5,12 +5,14 @@
 // -----------------------------------------------------------------------------
 
 #include "../log_internal.hpp"
+#include "../passes/gbuffer_pass_internal.hpp"
 #include "../pipelines_internal.hpp"
 #include "../scene/handle_table_internal.hpp"
 #include "materials_internal.hpp"
 
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/material_forward_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/material_gbuffer_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/material_transparent_vs_ps.generated.hpp>
 
 #include <algorithm>
@@ -20,6 +22,7 @@ namespace wmoge::render::detail {
     namespace {
 
         namespace forward_shader     = shaders::material_forward_vs_ps;
+        namespace gbuffer_shader     = shaders::material_gbuffer_vs_ps;
         namespace transparent_shader = shaders::material_transparent_vs_ps;
 
         [[nodiscard]] StringView get_transparent_state(const MaterialTraits& traits) noexcept {
@@ -45,6 +48,27 @@ namespace wmoge::render::detail {
                     ),
                     .state         = traits.two_sided ? "two_sided" : "one_sided",
                     .color_formats = {&LIGHT_FORMAT, 1},
+                    .depth_format  = DEPTH_FORMAT,
+                }
+            );
+        }
+
+        Result<rhi::GraphicsPipelineHandle> create_gbuffer_pipeline(
+            rhi::Device&                 device,
+            const shader::ShaderLibrary& library,
+            const MaterialTraits&        traits
+        ) noexcept {
+            return create_graphics_pipeline(
+                device,
+                library,
+                gbuffer_shader::GBUFFER_PASS,
+                {
+                    .option_index  = gbuffer_shader::get_gbuffer_variant({
+                        .shading   = static_cast<gbuffer_shader::Shading>(traits.shading),
+                        .is_cutout = traits.blend == BlendMode::Cutout,
+                    }),
+                    .state         = traits.two_sided ? "two_sided" : "one_sided",
+                    .color_formats = GBuffer::COLOR_FORMATS,
                     .depth_format  = DEPTH_FORMAT,
                 }
             );
@@ -148,10 +172,18 @@ namespace wmoge::render::detail {
                 WG_TRY(pipeline.status());
                 material.transparent = pipeline.value();
             }
-        } else if (passes.has(MaterialPass::Forward)) {
-            const auto pipeline = create_forward_pipeline(m_device, library, traits);
-            WG_TRY(pipeline.status());
-            material.forward = pipeline.value();
+        } else {
+            if (passes.has(MaterialPass::GBuffer)) {
+                const auto pipeline = create_gbuffer_pipeline(m_device, library, traits);
+                WG_TRY(pipeline.status());
+                material.gbuffer = pipeline.value();
+            }
+
+            if (passes.has(MaterialPass::Forward)) {
+                const auto pipeline = create_forward_pipeline(m_device, library, traits);
+                WG_TRY(pipeline.status());
+                material.forward = pipeline.value();
+            }
         }
 
         return StatusCode::Ok;
@@ -169,6 +201,7 @@ namespace wmoge::render::detail {
     }
 
     void Materials::destroy_pipelines(MaterialRecord& material) noexcept {
+        destroy_pipeline(m_device, material.gbuffer);
         destroy_pipeline(m_device, material.forward);
         destroy_pipeline(m_device, material.transparent);
     }

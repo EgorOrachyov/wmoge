@@ -2,7 +2,7 @@
 
 [Architecture](../architecture.md#runtime-layers) · [Config](config.md#live-settings) · [Runtime](runtime.md#frame) · [Render](render.md#debug-ui) · [Input](input.md#frame) · [Debug draw](debug-draw.md) · [DI](di.md)
 
-**Status** — Steps 1 to 3 of the [delivery](#delivery) are implemented. The triangle sample draws the menu until `render` exists. See [decisions](#decisions).
+**Status** — Implemented, including the first [panels of `render`](render-deferred.md#debug-tools). See [decisions](#decisions).
 
 ## Scope and dependencies
 

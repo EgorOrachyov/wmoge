@@ -1,0 +1,80 @@
+#include "debug_view_cs.generated.hlsl"
+
+#include "color.hlsl"
+#include "gbuffer.hlsl"
+#include "lights.hlsl"
+
+// Same values as DebugView.
+static const uint VIEW_BASE_COLOR    = 1;
+static const uint VIEW_NORMAL        = 2;
+static const uint VIEW_ROUGHNESS     = 3;
+static const uint VIEW_METALLIC      = 4;
+static const uint VIEW_SPECULAR      = 5;
+static const uint VIEW_OCCLUSION     = 6;
+static const uint VIEW_EMISSION      = 7;
+static const uint VIEW_SHADING_MODEL = 8;
+static const uint VIEW_INSTANCE      = 9;
+static const uint VIEW_MOTION        = 10;
+static const uint VIEW_DEPTH         = 11;
+static const uint VIEW_DIRECT        = 12;
+static const uint VIEW_INDIRECT      = 13;
+
+// Different colors for neighboring numbers.
+float3 get_number_color(uint number) {
+    const uint hash = (number + 1) * 2654435761;
+    return float3((hash >> 24) & 0xFF, (hash >> 16) & 0xFF, (hash >> 8) & 0xFF) / 255.0;
+}
+
+float3 get_view_color(uint2 pixel, float pixel_depth) {
+    const View    view      = get_view();
+    const uint    object    = gbuffer_object[pixel];
+    const float4  normal    = gbuffer_normal[pixel];
+    const Surface surface   = unpack_surface(gbuffer_color[pixel], normal, gbuffer_surface[pixel], object);
+    const float2  uv        = (float2(pixel) + 0.5) * view.pixel_size;
+    const float3  position  = get_world_position(uv, pixel_depth);
+    const float3  to_viewer = normalize(view.camera_position - position);
+    const bool    is_lit    = get_object_shading(object) != SHADING_MODEL_UNLIT;
+    switch (constants.view) {
+        case VIEW_BASE_COLOR:
+            return linear_to_srgb(surface.base_color);
+        case VIEW_NORMAL:
+            return normal.xyz;
+        case VIEW_ROUGHNESS:
+            return surface.roughness;
+        case VIEW_METALLIC:
+            return surface.metallic;
+        case VIEW_SPECULAR:
+            return surface.specular;
+        case VIEW_OCCLUSION:
+            return surface.occlusion;
+        case VIEW_EMISSION:
+            return linear_to_srgb(gbuffer_light[pixel].rgb);
+        case VIEW_SHADING_MODEL:
+            return get_number_color(get_object_shading(object));
+        case VIEW_INSTANCE:
+            return get_number_color(get_object_instance(object));
+        case VIEW_MOTION:
+            // Gray stands still. Full red or green means eight pixels.
+            return float3(0.5 + gbuffer_motion[pixel].xy * view.resolution / 16.0, 0.5);
+        case VIEW_DEPTH:
+            return linear_to_srgb((view.near_distance / pixel_depth / constants.depth_range).xxx);
+        case VIEW_DIRECT:
+            return is_lit ? linear_to_srgb(
+                                light_directly(surface, make_surface_brdf(surface), to_viewer) * view.exposure)
+                          : 0.0;
+        case VIEW_INDIRECT:
+            return is_lit ? linear_to_srgb(
+                                light_indirectly(surface, make_surface_brdf(surface), to_viewer) * view.exposure)
+                          : 0.0;
+        default:
+            return 0.0;
+    }
+}
+
+[numthreads(8, 8, 1)]
+void debug_view_cs(uint2 pixel : SV_DispatchThreadID) {
+    if (all(pixel < uint2(get_view().resolution))) {
+        const float pixel_depth = depth[pixel];
+        output[pixel]           = float4(pixel_depth > 0.0 ? get_view_color(pixel, pixel_depth) : 0.0, 1.0);
+    }
+}

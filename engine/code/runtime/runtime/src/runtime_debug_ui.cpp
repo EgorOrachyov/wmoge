@@ -104,36 +104,43 @@ namespace wmoge::runtime {
         }
 
         void draw_setting(debug_ui::DebugPanel& panel, usize section, const schema::Setting& field) noexcept {
+            FixedString<127> label((field.caption.empty() ? field.name : field.caption).substr(0, 127));
+            if (!field.unit.empty() && label.size() + field.unit.size() + 2 <= label.capacity()) {
+                label.append(", ");
+                label.append(field.unit);
+            }
+
             char             buffer[MAX_VALUE_SIZE];
             const bool       is_short = field.capacity < sizeof(buffer);
             const StringView text     = is_short ? m_settings.format_value(section, field, buffer) : "(long text)";
             if (!field.live) {
-                panel.value(field.name, text);
+                panel.value(label, text);
                 return;
             }
 
             const void* const value = m_settings.get_value(section, field);
             if (field.type == "bool") {
                 bool is_on = *static_cast<const bool*>(value);
-                if (panel.checkbox(field.name, is_on)) {
+                if (panel.checkbox(label, is_on)) {
                     static_cast<void>(m_settings.change_live(section, field, is_on ? "true" : "false"));
                 }
             } else if (!field.values.empty()) {
                 const auto current = std::ranges::find(field.values, text, &schema::EnumValue::name);
                 u32        index   = static_cast<u32>(current - field.values.begin());
-                if (panel.select(field.name, index, static_cast<u32>(field.values.size()), [&](u32 i) {
+                if (panel.select(label, index, static_cast<u32>(field.values.size()), [&](u32 i) {
                         return field.values[i].name;
                     })) {
                     static_cast<void>(m_settings.change_live(section, field, field.values[index].name));
                 }
             } else {
-                draw_number<i8, i16, i32, i64, u8, u16, u32, u64, f32, f64>(panel, section, field, value);
+                draw_number<i8, i16, i32, i64, u8, u16, u32, u64, f32, f64>(panel, label, section, field, value);
             }
         }
 
         template<typename... T>
         void draw_number(
             debug_ui::DebugPanel&  panel,
+            StringView             label,
             usize                  section,
             const schema::Setting& field,
             const void*            value
@@ -142,13 +149,15 @@ namespace wmoge::runtime {
             static_assert(std::size(NAMES) == sizeof...(T));
             const StringView* name = NAMES;
             static_cast<void>(
-                ((field.type == *name++ ? (draw_typed_number<T>(panel, section, field, value), true) : false) || ...)
+                ((field.type == *name++ ? (draw_typed_number<T>(panel, label, section, field, value), true) : false)
+                 || ...)
             );
         }
 
         template<typename T>
         void draw_typed_number(
             debug_ui::DebugPanel&  panel,
+            StringView             label,
             usize                  section,
             const schema::Setting& field,
             const void*            value
@@ -158,7 +167,7 @@ namespace wmoge::runtime {
             T maximum{};
             std::memcpy(&number, value, sizeof(T));
             config::Settings::get_limits(field, &minimum, &maximum);
-            if (panel.slider(field.name, number, minimum, maximum)) {
+            if (panel.slider(label, number, minimum, maximum)) {
                 char buffer[48];
                 static_cast<void>(m_settings.change_live(section, field, format_to(buffer, "{}", number)));
             }

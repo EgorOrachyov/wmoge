@@ -1,5 +1,5 @@
 # Draws the rectangles and letters of the debug UI over the finished image.
-shader: debug_ui
+shader: debug_ui_vs_ps
 
 structs:
   # Same layout as `debug_ui::DebugQuad`.

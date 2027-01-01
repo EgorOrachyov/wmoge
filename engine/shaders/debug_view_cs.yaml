@@ -1,0 +1,25 @@
+# Shows one part of the G-buffer or of the light. Development only.
+shader: debug_view_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    view: uint                 # DebugView
+    depth_range: float         # Meters. White in the depth view
+
+constants: Params
+
+bindings:
+  set2:
+    gbuffer_color: Texture2D<float4>
+    gbuffer_normal: Texture2D<float4>
+    gbuffer_surface: Texture2D<float4>
+    gbuffer_motion: Texture2D<float4>
+    gbuffer_light: Texture2D<float4>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+    output: { type: RWTexture2D<float4>, format: rgb10a2 }
+
+passes:
+  view:
+    compute: debug_view_cs

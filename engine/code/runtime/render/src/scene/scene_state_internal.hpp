@@ -10,6 +10,7 @@
 #include "handle_table_internal.hpp"
 #include "slot_allocator_internal.hpp"
 
+#include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/render/render_scene.hpp>
 
 namespace wmoge::render::detail {
@@ -81,6 +82,11 @@ namespace wmoge::render::detail {
         [[nodiscard]] const PersistentBuffer& get_instance_buffer() const noexcept { return m_instance_buffer; }
         [[nodiscard]] const PersistentBuffer& get_slot_buffer() const noexcept { return m_slot_buffer; }
         [[nodiscard]] SceneStats get_stats() const noexcept;
+
+#if WG_ENABLE_NON_RETAIL
+        debug_draw::DebugDraw debug_shapes; ///< Drawn by the renderer itself.
+        bool                  has_debug_shapes = false;
+#endif
 
     private:
         void clear_instance(u32 index) noexcept;

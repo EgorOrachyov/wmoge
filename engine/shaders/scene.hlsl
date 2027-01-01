@@ -3,12 +3,25 @@
 
 #include "scene.generated.hlsl"
 
-static const uint INSTANCE_VISIBLE = 1 << 0;
+static const uint INSTANCE_VISIBLE        = 1 << 0;
+static const uint INSTANCE_RECEIVE_DECALS = 1 << 3;
 
 static const uint VERTEX_FORMAT_STATIC_COLOR_UV2 = 1;
 
 View get_view() {
     return views[0];
+}
+
+// Position of a pixel from its depth. The image coordinate grows to the right and down.
+float3 get_world_position(float2 uv, float depth) {
+    const float4 clip     = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    const float4 position = mul(get_view().world_from_clip, clip);
+    return position.xyz / position.w;
+}
+
+// Image coordinate of a position in clip space.
+float2 get_uv(float4 clip) {
+    return float2(0.5, 0.5) + float2(0.5, -0.5) * clip.xy / clip.w;
 }
 
 uint get_vertex_format(Instance instance) {

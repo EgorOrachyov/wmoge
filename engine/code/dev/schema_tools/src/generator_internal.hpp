@@ -558,6 +558,12 @@ namespace wmoge::schema_tools::detail {
                     field.add("capacity", std::to_string(s.count));
                 }
 
+                for (const auto& [attribute, member] : {std::pair{"name", "caption"}, std::pair{"unit", "unit"}}) {
+                    if (attrs.contains(attribute)) {
+                        field.add(member, attrs.at(attribute)[0]);
+                    }
+                }
+
                 field.add_flag("user", attrs.contains("user"));
                 field.add_flag("live", attrs.contains("live"));
                 if (!values.empty()) {

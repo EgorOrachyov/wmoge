@@ -1,0 +1,17 @@
+# Light all opaque surfaces of the G-buffer.
+shader: lighting_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    gbuffer_color: Texture2D<float4>
+    gbuffer_normal: Texture2D<float4>
+    gbuffer_surface: Texture2D<float4>
+    gbuffer_light: Texture2D<float4>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  lighting:
+    compute: lighting_cs

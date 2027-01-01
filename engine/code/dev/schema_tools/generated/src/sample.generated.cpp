@@ -247,6 +247,8 @@ namespace wmoge::schema {
                 .offset  = 48,
                 .minimum = "0.5",
                 .maximum = "2",
+                .caption = "Render scale",
+                .unit    = "x",
                 .user    = true,
                 .live    = true,
             },

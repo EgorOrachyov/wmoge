@@ -42,6 +42,7 @@ namespace wmoge::rhi {
         bool is_lost() const noexcept override { return m_is_lost.load(std::memory_order_acquire); }
         MemoryStats get_memory_stats() const noexcept override;
         DeviceStats get_stats() const noexcept override;
+        Span<const RegionTime> get_region_times() const noexcept override { return {}; }
 
         Result<BufferHandle> create_buffer(const BufferDesc& desc) noexcept override;
         Result<TextureHandle> create_texture(const TextureDesc& desc) noexcept override;

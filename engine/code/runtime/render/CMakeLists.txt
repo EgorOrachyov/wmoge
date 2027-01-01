@@ -1,6 +1,7 @@
 wmoge_add_module(
     NAME render DOMAIN runtime LAYER 3
     PUBLIC_HEADERS
+        include/wmoge/render/debug_view.hpp
         include/wmoge/render/frame_packet.hpp
         include/wmoge/render/frame_renderer.hpp
         include/wmoge/render/mesh_data.hpp
@@ -27,23 +28,36 @@ wmoge_add_module(
         src/assets/texture_loader_internal.hpp
         src/assets/textures.cpp
         src/assets/textures_internal.hpp
+        src/debug/debug_draw_pass.cpp
+        src/debug/debug_draw_pass_internal.hpp
+        src/debug/debug_state_internal.hpp
+        src/debug/debug_ui_pass.cpp
+        src/debug/debug_ui_pass_internal.hpp
+        src/debug/debug_view_pass.cpp
+        src/debug/debug_view_pass_internal.hpp
+        src/debug/render_debug_ui.cpp
+        src/debug/scene_shapes.cpp
+        src/debug/scene_shapes_internal.hpp
         src/frame_renderer.cpp
         src/log.cpp
         src/log_internal.hpp
-        src/passes/debug_draw_pass.cpp
-        src/passes/debug_draw_pass_internal.hpp
-        src/passes/debug_ui_pass.cpp
-        src/passes/debug_ui_pass_internal.hpp
         src/passes/draw_lists.cpp
         src/passes/draw_lists_internal.hpp
         src/passes/frame_build.cpp
         src/passes/frame_build_internal.hpp
+        src/passes/gbuffer_pass.cpp
+        src/passes/gbuffer_pass_internal.hpp
+        src/passes/lighting_pass.cpp
+        src/passes/lighting_pass_internal.hpp
+        src/passes/output_passes.cpp
+        src/passes/output_passes_internal.hpp
         src/pipelines.cpp
         src/pipelines_internal.hpp
-        src/render_debug_ui.cpp
         src/render_services.cpp
         src/render_system.cpp
         src/renderers/renderer.cpp
+        src/renderers/renderer_deferred.cpp
+        src/renderers/renderer_deferred_internal.hpp
         src/renderers/renderer_preview.cpp
         src/renderers/renderer_preview_internal.hpp
         src/scene/draw_groups.cpp

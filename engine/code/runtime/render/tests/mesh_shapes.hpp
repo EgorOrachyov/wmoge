@@ -10,6 +10,7 @@
 #include <wmoge/math/quat.hpp>
 #include <wmoge/render/mesh_data.hpp>
 
+#include <cmath>
 #include <vector>
 
 namespace wmoge::render::test {
@@ -76,6 +77,43 @@ namespace wmoge::render::test {
     [[nodiscard]] inline Shape make_quad() {
         Shape shape;
         shape.add_quad({}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+        shape.end_submesh(0);
+        return shape;
+    }
+
+    /** @brief Ball with a radius of one and smooth normals. */
+    [[nodiscard]] inline Shape make_sphere() {
+        constexpr u32 RINGS    = 24;
+        constexpr u32 SEGMENTS = 48;
+
+        Shape shape;
+        for (u32 ring = 0; ring <= RINGS; ++ring) {
+            for (u32 segment = 0; segment <= SEGMENTS; ++segment) {
+                const f32  u         = static_cast<f32>(segment) / static_cast<f32>(SEGMENTS);
+                const f32  v         = static_cast<f32>(ring) / static_cast<f32>(RINGS);
+                const f32  longitude = u * 6.2831853f;
+                const f32  latitude  = v * 3.1415927f;
+                const Vec3 normal(
+                    std::sin(latitude) * std::cos(longitude),
+                    std::cos(latitude),
+                    -std::sin(latitude) * std::sin(longitude)
+                );
+                shape.positions.push_back(normal);
+                shape.vertices.push_back({
+                    .normal  = pack_normal(normal),
+                    .tangent = pack_tangent({-std::sin(longitude), 0.0f, -std::cos(longitude), 1.0f}),
+                    .uv      = {u, v},
+                });
+                if (ring < RINGS && segment < SEGMENTS) {
+                    const u32 first = ring * (SEGMENTS + 1) + segment;
+                    const u32 below = first + SEGMENTS + 1;
+                    for (const u32 corner : {first, below, below + 1, first, below + 1, first + 1}) {
+                        shape.indices.push_back(corner);
+                    }
+                }
+            }
+        }
+
         shape.end_submesh(0);
         return shape;
     }

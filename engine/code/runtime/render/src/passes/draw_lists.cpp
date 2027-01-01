@@ -199,6 +199,57 @@ namespace wmoge::render::detail {
         return StatusCode::Ok;
     }
 
+    u64 DrawLists::count_triangles() const noexcept {
+        u64 count = 0;
+        for (const Span<const DrawCommand> draws : {get_opaque(), get_transparent()}) {
+            for (const DrawCommand& draw : draws) {
+                count += u64{draw.index_count} / 3 * draw.instance_count;
+            }
+        }
+
+        return count;
+    }
+
+    namespace {
+
+        /** @brief Record draws with a pipeline for each, chosen by `get_pipeline(const DrawCommand&)`. */
+        template<typename Function>
+        void record_all(
+            rhi::CommandBuffer&         commands,
+            const RenderSystemState&    system,
+            Span<const DrawCommand>     draws,
+            const shaders::scene::Set1& common,
+            const shader::BufferRange&  items,
+            Function&&                  get_pipeline
+        ) noexcept {
+            // All material passes declare the same bindings, so both sets stay bound when the pipeline changes.
+            static_assert(sizeof(shaders::depth_vs_ps::Set2) == sizeof(shader::BufferRange));
+            const shaders::depth_vs_ps::Set2 resources{.draws = items};
+            const rhi::BufferHandle          indices = system.geometry.get_buffer(GeometryStream::Indices).handle;
+            commands.bind_index_buffer(indices, 0, rhi::IndexFormat::Uint32);
+            rhi::GraphicsPipelineHandle bound;
+            for (const DrawCommand& draw : draws) {
+                const rhi::GraphicsPipelineHandle pipeline = get_pipeline(draw);
+                if (!pipeline) {
+                    continue; // The material does not support this pass.
+                }
+
+                if (pipeline != bound) {
+                    const bool is_first = !bound;
+                    commands.bind_pipeline(pipeline);
+                    bound = pipeline;
+                    if (is_first) {
+                        commands.bind_resources(1, common.get_bindings());
+                        commands.bind_resources(2, resources.get_bindings());
+                    }
+                }
+
+                commands.draw_indexed(draw.index_count, draw.instance_count, draw.first_index, 0, draw.first_item);
+            }
+        }
+
+    } // namespace
+
     void record_draws(
         rhi::CommandBuffer&         commands,
         const RenderSystemState&    system,
@@ -207,8 +258,11 @@ namespace wmoge::render::detail {
         const shaders::scene::Set1& common,
         const shader::BufferRange&  items
     ) noexcept {
-        const auto get_pipeline = [&](const MaterialRecord& material) {
+        record_all(commands, system, draws, common, items, [&](const DrawCommand& draw) {
+            const MaterialRecord& material = system.materials.get(draw.material);
             switch (pass) {
+                case DrawPass::GBuffer:
+                    return material.gbuffer;
                 case DrawPass::Forward:
                     return material.forward;
                 case DrawPass::Transparent:
@@ -217,34 +271,34 @@ namespace wmoge::render::detail {
                     break;
             }
 
-            const auto& pipelines = material.traits.blend == BlendMode::Cutout ? system.pipelines.depth_cutout
-                                                                               : system.pipelines.depth_opaque;
+            const bool  is_cutout = material.traits.blend == BlendMode::Cutout;
+            const auto& pipelines = is_cutout ? system.pipelines.depth_cutout : system.pipelines.depth_opaque;
             return pipelines[material.traits.two_sided ? 1 : 0];
-        };
+        });
+    }
 
-        // All material passes declare the same bindings, so both sets stay bound when the pipeline changes.
-        static_assert(sizeof(shaders::depth_vs_ps::Set2) == sizeof(shader::BufferRange));
-        const shaders::depth_vs_ps::Set2 resources{.draws = items};
-        commands
-            .bind_index_buffer(system.geometry.get_buffer(GeometryStream::Indices).handle, 0, rhi::IndexFormat::Uint32);
-        rhi::GraphicsPipelineHandle bound;
-        for (const DrawCommand& draw : draws) {
-            const rhi::GraphicsPipelineHandle pipeline = get_pipeline(system.materials.get(draw.material));
-            if (!pipeline) {
-                continue; // The material does not support this pass.
-            }
+    void record_draws(
+        rhi::CommandBuffer&         commands,
+        const RenderSystemState&    system,
+        Span<const DrawCommand>     draws,
+        rhi::GraphicsPipelineHandle pipeline,
+        const shaders::scene::Set1& common,
+        const shader::BufferRange&  items
+    ) noexcept {
+        record_all(commands, system, draws, common, items, [&](const DrawCommand&) { return pipeline; });
+    }
 
-            if (pipeline != bound) {
-                const bool is_first = !bound;
-                commands.bind_pipeline(pipeline);
-                bound = pipeline;
-                if (is_first) {
-                    commands.bind_resources(1, common.get_bindings());
-                    commands.bind_resources(2, resources.get_bindings());
-                }
-            }
-
-            commands.draw_indexed(draw.index_count, draw.instance_count, draw.first_index, 0, draw.first_item);
+    void add_transparent_pass(
+        const FrameBuild& frame,
+        const DrawLists&  draws,
+        rdg::TextureRef   depth,
+        rdg::TextureRef   light
+    ) noexcept {
+        if (!draws.get_transparent().empty()) {
+            add_draw_pass(frame, "transparent", draws, DrawPass::Transparent, [&](rdg::PassBuilder& pass) {
+                pass.render_target(0, light, rhi::LoadOp::Load);
+                pass.depth_target(depth, rdg::DepthAccess::ReadOnly, rhi::LoadOp::Load);
+            });
         }
     }
 

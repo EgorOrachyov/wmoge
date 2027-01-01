@@ -11,13 +11,14 @@
 #include "vulkan_resources_internal.hpp"
 
 #include <wmoge/core/config.hpp>
+#include <wmoge/core/span.hpp>
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/string_view.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/rhi/backend/gpu_profiler.hpp>
 #include <wmoge/rhi/submission.hpp>
 
-#if WG_ENABLE_PROFILING
+#if WG_RHI_MEASURES_REGIONS
     #include <wmoge/core/containers/array.hpp>
 
     #include <array>
@@ -25,7 +26,7 @@
 
 namespace wmoge::rhi_vulkan {
 
-#if WG_ENABLE_PROFILING
+#if WG_RHI_MEASURES_REGIONS
     /** @brief Writes and reads the timestamps of the shared profiler. */
     class VulkanGpuProfiler {
     public:
@@ -48,6 +49,8 @@ namespace wmoge::rhi_vulkan {
 
         /** @brief Announce the regions of a submitted command buffer in execution order. */
         void submit(rhi::QueueType queue, const RegionList& regions) noexcept { m_profiler.submit(queue, regions); }
+
+        [[nodiscard]] Span<const rhi::RegionTime> get_times() const noexcept { return m_profiler.get_times(); }
 
     private:
         static constexpr u32 MAX_TIMESTAMPS = rhi::backend::GpuProfiler::MAX_TIMESTAMPS;
@@ -76,6 +79,7 @@ namespace wmoge::rhi_vulkan {
         void begin_region(VkCommandBuffer, rhi::QueueType, RegionList&, StringView) noexcept {}
         void end_region(VkCommandBuffer, RegionList&) noexcept {}
         void submit(rhi::QueueType, const RegionList&) noexcept {}
+        [[nodiscard]] Span<const rhi::RegionTime> get_times() const noexcept { return {}; }
     };
 #endif
 

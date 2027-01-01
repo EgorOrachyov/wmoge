@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/engine/shaders/material_forward_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/material_gbuffer_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/material_transparent_vs_ps.generated.hpp>
 #include <wmoge/material_tools/material_graph.hpp>
 #include <wmoge/material_tools/material_types.hpp>
@@ -111,6 +112,7 @@ namespace wmoge::material_tools {
         private:
             [[nodiscard]] std::vector<TemplatePass> get_passes(const MaterialSource& material) const {
                 namespace forward     = shaders::material_forward_vs_ps;
+                namespace gbuffer     = shaders::material_gbuffer_vs_ps;
                 namespace transparent = shaders::material_transparent_vs_ps;
 
                 std::vector<TemplatePass> passes;
@@ -122,6 +124,17 @@ namespace wmoge::material_tools {
                         .pass   = "forward",
                         .option_index =
                             forward::get_forward_variant({.shading = static_cast<forward::Shading>(material.shading)}),
+                    });
+                }
+
+                if (!is_transparent && m_passes.has(MaterialPass::GBuffer)) {
+                    passes.push_back({
+                        .shader       = "material_gbuffer_vs_ps",
+                        .pass         = "gbuffer",
+                        .option_index = gbuffer::get_gbuffer_variant({
+                            .shading   = static_cast<gbuffer::Shading>(material.shading),
+                            .is_cutout = material.blend == BlendMode::Cutout,
+                        }),
                     });
                 }
 

@@ -6,18 +6,21 @@
 
 #include <wmoge/rhi/backend/gpu_profiler.hpp>
 
-#if WG_ENABLE_PROFILING
+#if WG_RHI_MEASURES_REGIONS
 
     #include <wmoge/core/assert.hpp>
     #include <wmoge/core/profile.hpp>
     #include <wmoge/core/try.hpp>
 
-    #include <tracy/TracyC.h>
+    #if WG_ENABLE_PROFILING
+        #include <tracy/TracyC.h>
+    #endif
 
     #include <algorithm>
 
 namespace wmoge::rhi::backend {
 
+    #if WG_ENABLE_PROFILING
     namespace {
 
         [[nodiscard]] u8 to_tracy(GpuApi api) noexcept {
@@ -36,6 +39,7 @@ namespace wmoge::rhi::backend {
         }
 
     } // namespace
+    #endif
 
     Status GpuProfiler::initialize(u32 frames_in_flight) noexcept {
         WG_VERIFY(frames_in_flight <= MAX_FRAMES, "Too many frames in flight to measure");
@@ -47,10 +51,14 @@ namespace wmoge::rhi::backend {
             m_events.emplace_back();
         }
 
-        return StatusCode::Ok;
+        return m_times.try_reserve(MAX_TIMES, WG_ALLOC_META("gpu times"));
     }
 
     void GpuProfiler::add_queue(const GpuProfilerQueueDesc& desc) noexcept {
+        Queue& queue      = m_queues[static_cast<usize>(desc.queue)];
+        queue.period      = desc.period;
+        queue.is_measured = true;
+    #if WG_ENABLE_PROFILING
         const auto context = static_cast<u8>(::tracy::GetGpuCtxCounter().fetch_add(1, std::memory_order_relaxed));
         ___tracy_emit_gpu_new_context_serial({
             .gpuTime = static_cast<i64>(desc.time),
@@ -64,7 +72,8 @@ namespace wmoge::rhi::backend {
             .name    = desc.name.data(),
             .len     = static_cast<u16>(desc.name.size()),
         });
-        m_queues[static_cast<usize>(desc.queue)] = {.context = context, .is_measured = true};
+        queue.context = context;
+    #endif
     }
 
     u32 GpuProfiler::begin_frame(u32 frame_slot) noexcept {
@@ -73,6 +82,41 @@ namespace wmoge::rhi::backend {
     }
 
     void GpuProfiler::publish(Span<const GpuTimestamp> timestamps) noexcept {
+        update_times(timestamps);
+        publish_to_tracy(timestamps);
+    }
+
+    void GpuProfiler::update_times(Span<const GpuTimestamp> timestamps) noexcept {
+        m_times.clear();
+        const u32 first = m_slot * MAX_TIMESTAMPS;
+        u64       starts[MAX_TIMES];
+        for (u32 i = 0; i + 1 < timestamps.size() && !m_times.full(); i += 2) {
+            const Event& event = m_events[first + i];
+            if (!event.was_submitted || timestamps[i].is_available == 0 || timestamps[i + 1].is_available == 0) {
+                continue;
+            }
+
+            // Command buffers are recorded in any order, so place each region by its start. Most are in order already.
+            usize position = m_times.size();
+            m_times.push_back({});
+            while (position > 0 && starts[position - 1] > timestamps[i].time) {
+                starts[position]  = starts[position - 1];
+                m_times[position] = m_times[position - 1];
+                --position;
+            }
+
+            const f32 period  = m_queues[static_cast<usize>(event.queue)].period;
+            starts[position]  = timestamps[i].time;
+            m_times[position] = {
+                .name         = event.name,
+                .depth        = event.depth,
+                .milliseconds = static_cast<f32>(timestamps[i + 1].time - timestamps[i].time) * period * 1e-6f,
+            };
+        }
+    }
+
+    void GpuProfiler::publish_to_tracy([[maybe_unused]] Span<const GpuTimestamp> timestamps) const noexcept {
+    #if WG_ENABLE_PROFILING
         const u64 connection = get_connection();
         const u32 first      = m_slot * MAX_TIMESTAMPS;
         for (u32 i = 0; i < timestamps.size(); ++i) {
@@ -85,6 +129,7 @@ namespace wmoge::rhi::backend {
                 });
             }
         }
+    #endif
     }
 
     u32 GpuProfiler::begin_region(QueueType queue, RegionList& regions, StringView name) noexcept {
@@ -106,11 +151,14 @@ namespace wmoge::rhi::backend {
         const u32 event = m_slot * MAX_TIMESTAMPS + index;
         for (u32 i = event; i < event + 2; ++i) {
             m_events[i].name.clear();
-            m_events[i].context    = state.context;
-            m_events[i].connection = 0;
+            m_events[i].context       = state.context;
+            m_events[i].connection    = 0;
+            m_events[i].was_submitted = false;
         }
 
         m_events[event].name.assign(name.empty() ? StringView("unnamed") : name.substr(0, 63));
+        m_events[event].queue = queue;
+        m_events[event].depth = static_cast<u8>(regions.m_open.size());
         regions.m_open.push_back(event + 1);
         return append(regions, event);
     }
@@ -130,7 +178,12 @@ namespace wmoge::rhi::backend {
         return append(regions, event);
     }
 
-    void GpuProfiler::submit(QueueType queue, const RegionList& regions) noexcept {
+    void GpuProfiler::submit([[maybe_unused]] QueueType queue, const RegionList& regions) noexcept {
+        for (u32 index = regions.m_first; index != NO_TIMESTAMP; index = m_events[index].next) {
+            m_events[index].was_submitted = true;
+        }
+
+    #if WG_ENABLE_PROFILING
         const u64 connection = get_connection();
         if (connection == 0) {
             return;
@@ -159,6 +212,7 @@ namespace wmoge::rhi::backend {
             );
             ___tracy_emit_gpu_zone_begin_alloc_serial({.srcloc = location, .queryId = query, .context = context});
         }
+    #endif
     }
 
     u32 GpuProfiler::append(RegionList& regions, u32 event) noexcept {

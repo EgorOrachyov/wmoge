@@ -8,7 +8,7 @@
 
 #if WG_ENABLE_NON_RETAIL
 
-    #include <wmoge/engine/shaders/debug_ui.generated.hpp>
+    #include <wmoge/engine/shaders/debug_ui_vs_ps.generated.hpp>
 
     #include <cstring>
 
@@ -22,7 +22,7 @@ namespace wmoge {
         rhi::GraphicsPipelineHandle pipeline,
         const debug_ui::DebugMenu&  menu
     ) noexcept {
-        namespace shader = shaders::debug_ui;
+        namespace shader = shaders::debug_ui_vs_ps;
 
         const Span<const debug_ui::DebugQuad> quads = menu.get_quads();
         if (quads.empty()) {

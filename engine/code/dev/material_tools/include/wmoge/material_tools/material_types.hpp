@@ -18,7 +18,8 @@ namespace wmoge::material_tools {
 
     struct MaterialToolsDesc {
         /** @brief Passes whose shaders are compiled if the blend mode of a material uses them. */
-        render::MaterialPasses passes = render::MaterialPass::Forward | render::MaterialPass::Transparent;
+        render::MaterialPasses passes =
+            render::MaterialPass::GBuffer | render::MaterialPass::Forward | render::MaterialPass::Transparent;
 
         std::filesystem::path engine{}; ///< Folder with the engine shaders. Empty selects the one of this build.
         std::filesystem::path dxc{};    ///< Library or folder of the compiler. Empty searches the Vulkan SDK.

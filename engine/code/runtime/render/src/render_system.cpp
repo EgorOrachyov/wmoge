@@ -6,6 +6,7 @@
 
 #include "log_internal.hpp"
 #include "pipelines_internal.hpp"
+#include "renderers/renderer_deferred_internal.hpp"
 #include "renderers/renderer_preview_internal.hpp"
 #include "system_state_internal.hpp"
 
@@ -14,7 +15,6 @@
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/scene_update_cs.generated.hpp>
-#include <wmoge/engine/shaders/tonemap_cs.generated.hpp>
 #include <wmoge/render/render_system.hpp>
 
 #include <algorithm>
@@ -75,6 +75,7 @@ namespace wmoge::render {
               device(gpu),
               settings(desc.settings),
               passes(desc.passes),
+              pipeline_cache(gpu),
               geometry(memory, gpu),
               textures(memory, gpu, uploader),
               materials(memory, gpu),
@@ -84,7 +85,7 @@ namespace wmoge::render {
               instance_loader(materials),
               streaming(*this),
 #if WG_ENABLE_NON_RETAIL
-              debug_ui(*this),
+              debug_ui_pass(*this),
 #endif
               scenes(memory),
               renderers(memory) {
@@ -102,14 +103,6 @@ namespace wmoge::render {
             materials.shutdown();
             textures.shutdown();
             geometry.shutdown();
-
-            destroy_pipeline(device, pipelines.upload.copy);
-            destroy_pipeline(device, pipelines.upload.transforms);
-            destroy_pipeline(device, pipelines.tonemap);
-            for (usize i = 0; i < 2; ++i) {
-                destroy_pipeline(device, pipelines.depth_opaque[i]);
-                destroy_pipeline(device, pipelines.depth_cutout[i]);
-            }
         }
 
         Status RenderSystemState::initialize(Span<const byte> shaders) noexcept {
@@ -129,6 +122,7 @@ namespace wmoge::render {
             }
 
             m_library = library.value();
+            pipeline_cache.set_library(*m_library);
             return create_pipelines();
         }
 
@@ -136,32 +130,15 @@ namespace wmoge::render {
             namespace update_shader = shaders::scene_update_cs;
             namespace depth_shader  = shaders::depth_vs_ps;
 
-            const auto create = [&](const shader::PassId& pass, rhi::ComputePipelineHandle& out_pipeline) -> Status {
-                const auto pipeline = create_compute_pipeline(device, *m_library, pass);
-                WG_TRY(pipeline.status());
-                out_pipeline = pipeline.value();
-                return StatusCode::Ok;
-            };
-            WG_TRY(create(update_shader::COPY_PASS, pipelines.upload.copy));
-            WG_TRY(create(update_shader::TRANSFORMS_PASS, pipelines.upload.transforms));
-            WG_TRY(create(shaders::tonemap_cs::TONEMAP_PASS, pipelines.tonemap));
+            WG_TRY(pipeline_cache.get(update_shader::COPY_PASS, pipelines.upload.copy));
+            WG_TRY(pipeline_cache.get(update_shader::TRANSFORMS_PASS, pipelines.upload.transforms));
+            for (usize i = 0; i < 2; ++i) {
+                const PipelineUse use{.state = i == 0 ? "one_sided" : "two_sided", .depth_format = DEPTH_FORMAT};
+                WG_TRY(pipeline_cache.get(depth_shader::OPAQUE_PASS, use, pipelines.depth_opaque[i]));
+                WG_TRY(pipeline_cache.get(depth_shader::CUTOUT_PASS, use, pipelines.depth_cutout[i]));
+            }
 
-            const auto create_depth = [&](const shader::PassId& pass, rhi::GraphicsPipelineHandle* out) -> Status {
-                for (usize i = 0; i < 2; ++i) {
-                    const auto pipeline = create_graphics_pipeline(
-                        device,
-                        *m_library,
-                        pass,
-                        {.state = i == 0 ? "one_sided" : "two_sided", .depth_format = DEPTH_FORMAT}
-                    );
-                    WG_TRY(pipeline.status());
-                    out[i] = pipeline.value();
-                }
-
-                return StatusCode::Ok;
-            };
-            WG_TRY(create_depth(depth_shader::OPAQUE_PASS, pipelines.depth_opaque));
-            return create_depth(depth_shader::CUTOUT_PASS, pipelines.depth_cutout);
+            return StatusCode::Ok;
         }
 
     } // namespace detail
@@ -196,6 +173,7 @@ namespace wmoge::render {
         Status status = m_state->initialize(desc.shaders);
         if (status) {
             status = add_renderer_type("preview"_sid, &create_renderer_preview);
+            status = status ? add_renderer_type("deferred"_sid, &create_renderer_deferred) : status;
         }
 
         if (!status) {
@@ -276,8 +254,12 @@ namespace wmoge::render {
     }
 
 #if WG_ENABLE_NON_RETAIL
+    DebugViewDesc& RenderSystem::get_debug_view() noexcept {
+        return m_state->debug.view;
+    }
+
     Status RenderSystem::render_debug_ui(const DebugUiContext& context) noexcept {
-        return m_state->debug_ui.add(context);
+        return m_state->debug_ui_pass.add(context);
     }
 #endif
 

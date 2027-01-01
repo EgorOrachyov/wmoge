@@ -13,7 +13,9 @@
 #include "assets/streaming_internal.hpp"
 #include "assets/texture_loader_internal.hpp"
 #include "assets/textures_internal.hpp"
-#include "passes/debug_ui_pass_internal.hpp"
+#include "debug/debug_state_internal.hpp"
+#include "debug/debug_ui_pass_internal.hpp"
+#include "pipelines_internal.hpp"
 #include "scene/scene_state_internal.hpp"
 
 #include <wmoge/core/containers/fixed_array.hpp>
@@ -26,7 +28,6 @@ namespace wmoge::render::detail {
         UploadPipelines             upload;
         rhi::GraphicsPipelineHandle depth_opaque[2]; ///< One-sided, then two-sided.
         rhi::GraphicsPipelineHandle depth_cutout[2];
-        rhi::ComputePipelineHandle  tonemap;
     };
 
     /** @brief Everything behind RenderSystem. Scenes, renderers and effects share it. */
@@ -71,6 +72,7 @@ namespace wmoge::render::detail {
         rhi::Device&           device;
         RendererSettings       settings;
         MaterialPasses         passes;
+        PipelineCache          pipeline_cache;
         Geometry               geometry;
         Textures               textures;
         Materials              materials;
@@ -81,7 +83,8 @@ namespace wmoge::render::detail {
         MaterialInstanceLoader instance_loader;
         Streaming              streaming;
 #if WG_ENABLE_NON_RETAIL
-        DebugUiPass debug_ui;
+        DebugUiPass debug_ui_pass;
+        DebugState  debug;
 #endif
 
         BoundedPool<SceneEntry*, RenderScene> scenes;
@@ -98,5 +101,23 @@ namespace wmoge::render::detail {
     private:
         Optional<shader::ShaderLibrary> m_library;
     };
+
+    /** @brief Create a renderer with the constructor and `initialize` that all engine renderers have. */
+    template<typename T>
+    Result<Renderer*> make_renderer(RenderSystem& system, Allocator& allocator, const RendererDesc& desc) noexcept {
+        void* const storage = allocator.try_allocate(sizeof(T), alignof(T), WG_ALLOC_META("renderer"));
+        if (storage == nullptr) {
+            return StatusCode::OutOfMemory;
+        }
+
+        auto* const renderer = std::construct_at(static_cast<T*>(storage), allocator, system.get_state());
+        if (const Status status = renderer->initialize(desc.target); !status) {
+            std::destroy_at(renderer);
+            allocator.deallocate(renderer);
+            return status;
+        }
+
+        return static_cast<Renderer*>(renderer);
+    }
 
 } // namespace wmoge::render::detail

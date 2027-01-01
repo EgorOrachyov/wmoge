@@ -20,7 +20,6 @@ namespace wmoge::render::detail {
     public:
         explicit DebugUiPass(RenderSystemState& system) noexcept
             : m_system(system) {}
-        ~DebugUiPass();
 
         DebugUiPass(const DebugUiPass&)            = delete;
         DebugUiPass& operator=(const DebugUiPass&) = delete;

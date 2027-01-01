@@ -38,6 +38,7 @@ namespace wmoge::render::detail {
     struct MaterialRecord {
         MaterialTraits              traits;
         const MaterialDesc*         desc = nullptr; ///< Names and defaults of a loaded asset.
+        rhi::GraphicsPipelineHandle gbuffer;        ///< Opaque and cutout materials.
         rhi::GraphicsPipelineHandle forward;        ///< Opaque and cutout materials.
         rhi::GraphicsPipelineHandle transparent;
         u32                         instance_count = 0;

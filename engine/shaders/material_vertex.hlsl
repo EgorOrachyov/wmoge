@@ -15,10 +15,7 @@ struct MaterialVaryings {
     nointerpolation uint material : MATERIAL;
 };
 
-MaterialVaryings material_vs(uint vertex : SV_VertexID, uint draw : SV_InstanceID) {
-    const DrawItem item   = draws[draw];
-    const Vertex   corner = get_vertex(item, vertex);
-
+MaterialVaryings make_material_varyings(DrawItem item, Vertex corner) {
     MaterialVaryings output;
     output.position       = get_clip_position(corner.position);
     output.world_position = corner.position;
@@ -29,6 +26,11 @@ MaterialVaryings material_vs(uint vertex : SV_VertexID, uint draw : SV_InstanceI
     output.instance       = item.instance;
     output.material       = item.material;
     return output;
+}
+
+MaterialVaryings material_vs(uint vertex : SV_VertexID, uint draw : SV_InstanceID) {
+    const DrawItem item = draws[draw];
+    return make_material_varyings(item, get_vertex(item, vertex));
 }
 
 SurfaceInput make_surface_input(MaterialVaryings varyings, bool is_front) {

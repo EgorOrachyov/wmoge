@@ -44,7 +44,7 @@ namespace wmoge::render {
     WG_ENGINE_API void register_frame_renderer(di::ServiceRegistry& registry, const FrameRendererDesc& desc);
 
 #if WG_ENABLE_NON_RETAIL
-    /** @brief Add the panel "GPU" to the debug menu. Requires the frame renderer. */
+    /** @brief Add the panels of "Render" to the debug menu. Requires the frame renderer. */
     WG_ENGINE_API void register_debug_ui(di::ServiceRegistry& registry);
 #endif
 

@@ -1,0 +1,20 @@
+# Opaque and cutout materials of RendererDeferred.
+shader: material_gbuffer_vs_ps
+include: [scene.yaml]
+
+bindings:
+  set2:
+    draws: StructuredBuffer<DrawItem>
+
+options:
+  SHADING: [LIT, UNLIT]
+  IS_CUTOUT: bool
+
+passes:
+  gbuffer:
+    vertex: gbuffer_vs
+    pixel: gbuffer_ps
+    options: [SHADING, IS_CUTOUT]
+    states:
+      one_sided: { depth: write }
+      two_sided: { cull: none, depth: write }

@@ -48,6 +48,15 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Files can leave out the last elements of fixed arrays.** Otherwise, each `MeshRenderer` would have to list 8 materials. This applies to all schemas.
 - **`WorldLook` holds sky and post-process settings** until volumes and the sky component exist.
 
+### Deferred renderer (#137)
+
+- **All renderers share their pipelines** through a `PipelineCache` in `RenderSystem`. The design did not say who owns them.
+- **Debug views need three shaders**, because one shader file has one set of bindings: surfaces, textures, and geometry for overdraw and wireframe.
+- **Overdraw and wireframe ignore cutouts.** They draw leaves as full triangles, which is also closer to their real cost in the G-buffer.
+- **The texture viewer cannot show textures of whole numbers**, such as object numbers, and no single layers of arrays yet.
+- **Materials cook the G-buffer, depth, forward and transparent passes by default**, so a program can use both renderers. A game with only `RendererDeferred` can leave out `Forward` in `RenderSystemDesc::passes`.
+- **GPU times are also measured without Tracy** in Debug and Development, for the menu. This costs two timestamps per pass.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.
@@ -57,7 +66,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Mirrored instances** (negative scale) show their back faces, because the winding flips. Draw groups would need to separate them, or cooking could forbid negative scale.
 - **A graph that cannot be compiled loses its uploads**, because the scene regards the data as copied. This happens only if the device runs out of memory for temporary textures.
 - **Uploads share the frame memory of the device** (`DeviceDesc::frame_data_size`, 16 MB). A frame that moves all 131,072 objects needs about 7 MB for transforms alone. If the memory is full, new data waits, but draw lists fail and the image is missing. The memory should follow the render settings once `runtime` creates the device.
-- **The validation layer on the development machine is old** (1.3.224). It reports false errors about pipelines of different render passes and about textures in the bindless table, which the Vulkan device hides for old layers. Updating the Vulkan SDK removes the need.
+- **The validation layer on the development machine is old** (1.3.224). It reports false errors about pipelines of different render passes and about textures in the bindless table, which the Vulkan device hides for old layers. Mesh shaders stay off with it. Updating the Vulkan SDK removes the need.
 
 ## Not tested
 

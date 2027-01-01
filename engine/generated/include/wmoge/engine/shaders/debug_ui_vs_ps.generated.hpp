@@ -13,7 +13,7 @@
 #include <array>
 #include <cstddef>
 
-namespace wmoge::shaders::debug_ui {
+namespace wmoge::shaders::debug_ui_vs_ps {
 
     // Structs
 
@@ -56,12 +56,12 @@ namespace wmoge::shaders::debug_ui {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x7b00bc9fe99791b0;
+    inline constexpr u64 INTERFACE_HASH = 0x932f965a451516c;
 
     inline constexpr shader::PassId DEBUG_UI_PASS{
-        .shader         = "debug_ui",
+        .shader         = "debug_ui_vs_ps",
         .pass           = "debug_ui",
         .interface_hash = INTERFACE_HASH,
     };
 
-} // namespace wmoge::shaders::debug_ui
+} // namespace wmoge::shaders::debug_ui_vs_ps

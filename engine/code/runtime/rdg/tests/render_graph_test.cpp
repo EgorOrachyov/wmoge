@@ -164,6 +164,7 @@ namespace wmoge::rdg::test {
             }
             bool is_lost() const noexcept override { return m_target.is_lost(); }
             rhi::MemoryStats get_memory_stats() const noexcept override { return m_target.get_memory_stats(); }
+            Span<const rhi::RegionTime> get_region_times() const noexcept override { return {}; }
             rhi::DeviceStats get_stats() const noexcept override { return m_target.get_stats(); }
             Result<rhi::BufferHandle> create_buffer(const rhi::BufferDesc& desc) noexcept override {
                 ++created_count;

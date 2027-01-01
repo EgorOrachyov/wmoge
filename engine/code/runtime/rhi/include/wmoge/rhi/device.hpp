@@ -136,6 +136,12 @@ namespace wmoge::rhi {
         /** @brief Statistics of the last completed frame. Zero without WG_ENABLE_STATS. Any thread. */
         [[nodiscard]] virtual DeviceStats get_stats() const noexcept = 0;
 
+        /**
+         * @brief GPU times of the last completed frame in the order of their start. Valid until the next begin_frame.
+         * Empty in Shipping and without support for timestamps.
+         */
+        [[nodiscard]] virtual Span<const RegionTime> get_region_times() const noexcept = 0;
+
         [[nodiscard]] virtual Result<BufferHandle> create_buffer(const BufferDesc& desc) noexcept         = 0;
         [[nodiscard]] virtual Result<TextureHandle> create_texture(const TextureDesc& desc) noexcept      = 0;
         [[nodiscard]] virtual Result<TextureViewHandle> create_view(const TextureViewDesc& desc) noexcept = 0;

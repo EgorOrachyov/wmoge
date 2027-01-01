@@ -111,7 +111,7 @@ namespace wmoge::streaming {
         });
         WG_TRY(swapchain.status());
         m_swapchain = swapchain.value();
-        return m_renderer->open_window(m_swapchain, "preview"_sid);
+        return m_renderer->open_window(m_swapchain, "deferred"_sid);
     }
 
     void Viewer::close() noexcept {

@@ -13,7 +13,7 @@
 #include <array>
 #include <cstddef>
 
-namespace wmoge::shaders::debug_draw {
+namespace wmoge::shaders::debug_draw_vs_ps {
 
     // Structs
 
@@ -97,30 +97,30 @@ namespace wmoge::shaders::debug_draw {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x2bce151b4c832dd4;
+    inline constexpr u64 INTERFACE_HASH = 0x97eab21122960563;
 
     inline constexpr shader::PassId LINES_PASS{
-        .shader         = "debug_draw",
+        .shader         = "debug_draw_vs_ps",
         .pass           = "lines",
         .interface_hash = INTERFACE_HASH,
     };
 
     inline constexpr shader::PassId OUTLINES_PASS{
-        .shader         = "debug_draw",
+        .shader         = "debug_draw_vs_ps",
         .pass           = "outlines",
         .interface_hash = INTERFACE_HASH,
     };
 
     inline constexpr shader::PassId SURFACES_PASS{
-        .shader         = "debug_draw",
+        .shader         = "debug_draw_vs_ps",
         .pass           = "surfaces",
         .interface_hash = INTERFACE_HASH,
     };
 
     inline constexpr shader::PassId LETTERS_PASS{
-        .shader         = "debug_draw",
+        .shader         = "debug_draw_vs_ps",
         .pass           = "letters",
         .interface_hash = INTERFACE_HASH,
     };
 
-} // namespace wmoge::shaders::debug_draw
+} // namespace wmoge::shaders::debug_draw_vs_ps

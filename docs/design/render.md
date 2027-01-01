@@ -167,7 +167,7 @@ Scene → Visibility → G-buffer, decals → Lighting → Sky, fog → Transpar
 - The pixel shader compares with the depth of the scene to hide or dim. This depth has the render resolution and moves slightly with TAA, so a small tolerance avoids flicker.
 - Filled surfaces come first, then lines, then text. Text always faces the camera, has a fixed size in pixels and is centered above its position.
 - Without shapes, there is no pass. A failure is logged once and skips it.
-- It has its own shader, `engine/shaders/debug_draw.yaml` with `debug_draw.hlsl`. Text uses the [font of the debug UI](#shader).
+- It has its own shader, `engine/shaders/debug_draw_vs_ps.yaml` with `debug_draw_vs_ps.hlsl`. Text uses the [font of the debug UI](#shader).
 - The pass and the arrays in the packet do not exist in Shipping. The shader stays in the library.
 
 ## Debug UI
@@ -205,7 +205,7 @@ WG_TRY(render_system.render_debug_ui({graph, image, window_target, debug_menu.ge
 
 ### Shader
 
-The debug UI has its own shader, `engine/shaders/debug_ui.yaml` with `debug_ui.hlsl`. It shares no pass, option or pipeline with other shaders and can change without affecting them.
+The debug UI has its own shader, `engine/shaders/debug_ui_vs_ps.yaml` with `debug_ui_vs_ps.hlsl`. It shares no pass, option or pipeline with other shaders and can change without affecting them.
 
 ```yaml
 shader: debug_ui

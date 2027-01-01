@@ -1,0 +1,227 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include <wmoge/render/render_services.hpp>
+
+#if WG_ENABLE_NON_RETAIL
+
+    #include "../system_state_internal.hpp"
+
+    #include <wmoge/core/try.hpp>
+    #include <wmoge/debug_ui/debug_menu.hpp>
+    #include <wmoge/debug_ui/debug_ui_services.hpp>
+    #include <wmoge/di/service_registry.hpp>
+    #include <wmoge/render/frame_renderer.hpp>
+    #include <wmoge/rhi/device.hpp>
+    #include <wmoge/rhi/rhi_services.hpp>
+
+    #include <algorithm>
+
+namespace wmoge::render {
+
+    using namespace detail;
+
+    namespace {
+
+        [[nodiscard]] f64 to_mebibytes(u64 size) noexcept {
+            return static_cast<f64>(size) / (1024.0 * 1024.0);
+        }
+
+    } // namespace
+
+    /** @brief Shows what the renderer does and changes its debug state. */
+    class RenderDebugUi {
+    public:
+        RenderDebugUi(
+            debug_ui::DebugMenu& menu,
+            const rhi::Device&   device,
+            const FrameRenderer& renderer,
+            RenderSystem&        system
+        ) noexcept
+            : m_menu(menu),
+              m_device(device),
+              m_renderer(renderer),
+              m_system(system),
+              m_pages{
+                  {this, &RenderDebugUi::draw_overview},
+                  {this, &RenderDebugUi::draw_passes},
+                  {this, &RenderDebugUi::draw_scene},
+                  {this, &RenderDebugUi::draw_memory},
+                  {this, &RenderDebugUi::draw_image},
+                  {this, &RenderDebugUi::draw_views},
+                  {this, &RenderDebugUi::draw_tuning},
+              } {}
+
+        Status initialize() noexcept {
+            constexpr StringView NAMES[PAGE_COUNT] = {
+                "Render/Overview",
+                "Render/Passes",
+                "Render/Scene",
+                "Render/Memory",
+                "Render/Image",
+                "Render/Views",
+                "Render/Tuning",
+            };
+            for (usize i = 0; i < PAGE_COUNT; ++i) {
+                WG_TRY(m_menu.add_panel(NAMES[i], m_pages[i]));
+            }
+
+            return StatusCode::Ok;
+        }
+
+        void shutdown() noexcept {
+            for (Page& page : m_pages) {
+                m_menu.remove_panels(page);
+            }
+        }
+
+    private:
+        static constexpr usize PAGE_COUNT = 7;
+
+        struct Page {
+            RenderDebugUi* self                                               = nullptr;
+            void (RenderDebugUi::*draw)(debug_ui::DebugPanel& panel) noexcept = nullptr;
+
+            void draw_debug_panel(debug_ui::DebugPanel& panel) noexcept { (self->*draw)(panel); }
+        };
+
+        [[nodiscard]] f32 get_gpu_time() const noexcept {
+            f32 time = 0.0f;
+            for (const rhi::RegionTime& region : m_device.get_region_times()) {
+                time += region.depth == 0 ? region.milliseconds : 0.0f;
+            }
+
+            return time;
+        }
+
+        void draw_overview(debug_ui::DebugPanel& panel) noexcept {
+            const DebugState&            debug    = m_system.get_state().debug;
+            const rhi::CommandStats      commands = m_device.get_stats().commands;
+            const rdg::RenderGraphStats& graph    = m_renderer.get_stats().graph;
+            panel.value("GPU", "{:.2f} ms", get_gpu_time());
+            panel.value("Visible objects", debug.visible_instances);
+            panel.value("Draw commands", debug.draw_commands);
+            panel.value("Triangles", debug.triangles);
+            panel.heading("Recorded commands");
+            panel.value("Draws", commands.draws);
+            panel.value("Dispatches", commands.dispatches);
+            panel.value("Copies", commands.copies);
+            panel.value("Barriers", commands.barriers);
+            panel.heading("Render graph");
+            panel.value("Passes", "{}, {} removed", graph.pass_count, graph.removed_pass_count);
+            panel.value("Temporary textures", "{}, {} shared", graph.texture_count, graph.reused_texture_count);
+        }
+
+        void draw_passes(debug_ui::DebugPanel& panel) noexcept {
+            const Span<const rhi::RegionTime> times = m_device.get_region_times();
+            if (times.empty()) {
+                panel.text("This GPU cannot measure passes");
+            }
+
+            for (const rhi::RegionTime& region : times) {
+                FixedString<80> name;
+                name.assign(StringView("        ").substr(0, std::min(region.depth, 4u) * 2));
+                name.append(region.name);
+                panel.value(name, "{:.3f} ms", region.milliseconds);
+            }
+        }
+
+        void draw_scene(debug_ui::DebugPanel& panel) noexcept {
+            RenderSystemState& state = m_system.get_state();
+            panel.checkbox("Show bounds", state.debug.shows_bounds);
+            u32 number = 0;
+            state.scenes.for_each([&](SceneHandle, auto* entry) {
+                const SceneStats stats = entry->scene.get_stats();
+                char             title[32];
+                panel.heading(format_to(title, "Scene {}", ++number));
+                panel.value("Instances", "{} of {}", stats.instance_count, state.settings.max_instances);
+                panel.value("Waiting", stats.waiting_count);
+                panel.value("Draw groups", "{} of {}", stats.draw_group_count, state.settings.max_draw_groups);
+                panel.value("Uploaded", "{:.2f} MiB", to_mebibytes(stats.uploaded_bytes));
+            });
+        }
+
+        void draw_memory(debug_ui::DebugPanel& panel) noexcept {
+            const rhi::DeviceStats  device = m_device.get_stats();
+            const RenderSystemStats stats  = m_system.get_stats();
+            u64                     used   = 0;
+            for (const u64 size : device.memory.used) {
+                used += size;
+            }
+
+            panel.value("All", "{:.0f} of {:.0f} MiB", to_mebibytes(used), to_mebibytes(device.memory.budget));
+            panel.value(
+                "Geometry",
+                "{:.1f} of {} MiB",
+                to_mebibytes(stats.geometry_memory),
+                m_system.get_state().settings.geometry_memory_mb
+            );
+            panel.value("Temporary textures", "{:.0f} MiB", to_mebibytes(m_renderer.get_stats().graph.pool_memory));
+            panel.value("Data of one frame", "{:.2f} MiB", to_mebibytes(device.frame_data_used));
+            panel.heading("Assets");
+            panel.value("Meshes", stats.mesh_count);
+            panel.value("Textures", "{}, {} changing", stats.texture_count, stats.changing_textures);
+            panel.value("Materials", "{}, {} instances", stats.material_count, stats.material_instance_count);
+            panel.value("Waiting geometry", "{:.1f} MiB", to_mebibytes(stats.waiting_bytes));
+        }
+
+        void draw_image(debug_ui::DebugPanel& panel) noexcept {
+            DebugState& debug = m_system.get_state().debug;
+            panel.checkbox("Override the world", debug.overrides_image);
+            panel.slider("Exposure, EV100", debug.image.exposure.ev, -8.0f, 20.0f);
+        }
+
+        void draw_views(debug_ui::DebugPanel& panel) noexcept {
+            const auto&    textures = m_system.get_state().debug.textures;
+            DebugViewDesc& view     = m_system.get_debug_view();
+            panel.select("View", view.view);
+            panel.slider("Depth range, m", view.depth_range, 1.0f, 1000.0f);
+            panel.heading("Texture");
+            const auto* const current = std::ranges::find(textures, StringView(view.texture), &DebugTexture::name);
+            auto              index   = static_cast<u32>(current - textures.begin());
+            if (panel.select("Name", index, static_cast<u32>(textures.size()), [&](u32 i) {
+                    return textures[i].name;
+                })) {
+                view.texture.assign(textures[index].name);
+                view.view = DebugView::Texture;
+            }
+
+            panel.slider("Mip", view.mip, 0u, 15u);
+            panel.select("Channel", view.channel);
+            panel.slider("Black", view.minimum, -10.0f, 10.0f);
+            panel.slider("White", view.maximum, -10.0f, 10.0f);
+        }
+
+        void draw_tuning(debug_ui::DebugPanel& panel) noexcept { draw_view_tuning(panel); }
+
+    private:
+        debug_ui::DebugMenu& m_menu;
+        const rhi::Device&   m_device;
+        const FrameRenderer& m_renderer;
+        RenderSystem&        m_system;
+        Page                 m_pages[PAGE_COUNT];
+    };
+
+} // namespace wmoge::render
+
+template<>
+struct wmoge::di::ServiceTraits<wmoge::render::RenderDebugUi> {
+    static constexpr StringView NAME = "render.debug_ui";
+};
+
+namespace wmoge::render {
+
+    void register_debug_ui(di::ServiceRegistry& registry) {
+        registry.bind<RenderDebugUi>()
+            .to_self()
+            .with<debug_ui::DebugMenu, rhi::Device, FrameRenderer, RenderSystem>()
+            .lifecycle();
+        registry.require<RenderDebugUi>();
+    }
+
+} // namespace wmoge::render
+
+#endif

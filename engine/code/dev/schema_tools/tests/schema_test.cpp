@@ -124,6 +124,9 @@ namespace wmoge::schema {
             EXPECT_EQ(table.fields[2].minimum, "0.5");
             EXPECT_EQ(table.fields[2].maximum, "2");
             EXPECT_TRUE(table.fields[2].live);
+            EXPECT_EQ(table.fields[2].caption, "Render scale");
+            EXPECT_EQ(table.fields[2].unit, "x");
+            EXPECT_TRUE(quality.caption.empty());
             EXPECT_FALSE(quality.live);
             EXPECT_EQ(table.fields[3].capacity, 32u);
             EXPECT_FALSE(table.fields[3].user);
@@ -589,6 +592,7 @@ namespace wmoge::schema {
                   "struct A { x: string<32>; }",
                   "struct A { x: bool [user]; }",
                   "struct A { x: bool [live]; }",
+                  R"(struct A { x: bool [unit("m")]; })",
                   R"(struct A [settings("a")] { x: u32 [live]; })",
                   R"(struct A [settings("a")] { x: f32 [min(0), live]; })",
                   R"(struct A [settings("a")] { x: string<4> [live]; })",

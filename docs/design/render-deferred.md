@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Geometry](render-geometry.md) · [Lighting](render-lighting.md) · [Atmosphere](render-atmosphere.md) · [Post-processing](render-post.md) · [RDG](rdg.md) · [Shaders](shaders.md) · [Debug UI](debug-ui.md)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — Approved design. The G-buffer, lighting, transparent objects, tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
 
 This document covers the inside of `render`: folders, the pattern of an effect, all passes and shaders of `RendererDeferred`, and its debug tools.
 
@@ -37,6 +37,8 @@ struct AmbientOcclusionPass {
     rdg::TextureRef add(FrameBuild& frame, const GBuffer& gbuffer);    // Returns the result
 };
 ```
+
+`PipelineCache` belongs to `RenderSystem`. All renderers and effects with the same pass and formats share one pipeline.
 
 `FrameBuild` contains the graph, scene, view and settings. `RendererDeferred::render` connects all effects in one readable function:
 
@@ -87,7 +89,7 @@ File names end in the [stages they contain](shaders.md#shader-files).
 | Air | `sky_tables_cs`, `sky_cs`, `cloud_noise_cs`, `clouds_cs`, `cloud_shadow_cs`, `fog_cs`, `fog_apply_cs` |
 | Image | `taa_cs`, `depth_of_field_cs`, `motion_blur_cs`, `flares_cs`, `flares_vs_ps`, `exposure_cs`, `bloom_cs`, `color_lut_cs`, `tonemap_cs`, `screen_effect_cs`, `copy_vs_ps` |
 | Particles | `vfx_spawn_cs`, `vfx_update_cs`, `vfx_arguments_cs`, `vfx_sort_cs` |
-| Development | `debug_view_cs`, `debug_draw`, `debug_ui` |
+| Development | `debug_view_cs`, `debug_texture_cs`, `debug_geometry_vs_ps`, `debug_draw_vs_ps`, `debug_ui_vs_ps` |
 
 Shared includes hold the logic, so every renderer treats a surface in the same way:
 
@@ -142,7 +144,7 @@ Everything here is inside `#if WG_ENABLE_NON_RETAIL`. The service `RenderDebugUi
 | Culling | Occluders, instances, draw groups |
 | Image | Rejected TAA history, exposure histogram, focus |
 
-- **Normal shaders contain no debug code.** `debug_view_cs` reads the G-buffer and recalculates one part with the includes of `lighting_cs`. Overdraw and wireframe use the depth pipelines in a pass of their own.
+- **Normal shaders contain no debug code.** `debug_view_cs` reads the G-buffer and recalculates one part with the includes of `lighting_cs`. `debug_geometry_vs_ps` draws overdraw and wireframe in a pass of their own, without cutouts. `debug_texture_cs` shows textures.
 - **Texture viewer.** Effects offer textures by name, such as `shadow_atlas`. The panel selects one with mip, layer and brightness range. The view declares the read, so RDG keeps the texture until the end of the frame.
 
 ### Shapes

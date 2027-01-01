@@ -1,0 +1,58 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#pragma once
+
+#include "../debug/debug_draw_pass_internal.hpp"
+#include "../debug/debug_view_pass_internal.hpp"
+#include "../passes/gbuffer_pass_internal.hpp"
+#include "../passes/lighting_pass_internal.hpp"
+#include "../passes/output_passes_internal.hpp"
+
+#include <wmoge/render/render_system.hpp>
+#include <wmoge/render/renderer.hpp>
+
+namespace wmoge::render {
+
+    [[nodiscard]] Result<Renderer*>
+    create_renderer_deferred(RenderSystem& system, Allocator& allocator, const RendererDesc& desc);
+
+    /** @brief Renderer of the game and of scenes in the editor. Lights the surfaces of a G-buffer. */
+    class RendererDeferred final : public Renderer {
+    public:
+        static constexpr MaterialPasses PASSES =
+            MaterialPass::Depth | MaterialPass::GBuffer | MaterialPass::Transparent;
+
+        RendererDeferred(Allocator& allocator, detail::RenderSystemState& system) noexcept;
+        ~RendererDeferred() override;
+
+        Status initialize(const RenderTarget& target) noexcept;
+
+        Status render(const RenderContext& context) noexcept override;
+        Status set_target(const RenderTarget& target) noexcept override;
+        [[nodiscard]] MaterialPasses get_material_passes() const noexcept override { return PASSES; }
+
+    private:
+#if WG_ENABLE_NON_RETAIL
+        void update_debug_state(const detail::GBuffer& gbuffer, rdg::TextureRef light, rdg::TextureRef color) noexcept;
+#endif
+
+    private:
+        detail::RenderSystemState& m_system;
+        RenderTarget               m_target;
+        detail::ViewHistory        m_history;
+        detail::DrawLists          m_draws;
+        detail::GBufferPass        m_gbuffer;
+        detail::LightingPass       m_lighting;
+        detail::TonemapPass        m_tonemap;
+        detail::CopyPass           m_copy;
+#if WG_ENABLE_NON_RETAIL
+        detail::DebugViewPass m_debug_view;
+        detail::DebugDrawPass m_debug_draw;
+#endif
+    };
+
+} // namespace wmoge::render

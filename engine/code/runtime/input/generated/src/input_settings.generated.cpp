@@ -87,6 +87,7 @@ namespace wmoge::schema {
                 .offset  = 176,
                 .minimum = "0.05",
                 .maximum = "5.0",
+                .unit    = "s",
             },
             {
                 .name    = "double_tap_time",
@@ -94,6 +95,7 @@ namespace wmoge::schema {
                 .offset  = 180,
                 .minimum = "0.05",
                 .maximum = "2.0",
+                .unit    = "s",
             },
         };
 

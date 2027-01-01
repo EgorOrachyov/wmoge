@@ -32,7 +32,11 @@ namespace wmoge::render::detail {
     } // namespace
 
     SceneState::SceneState(Allocator& allocator, RenderSystemState& system) noexcept
-        : m_allocator(allocator),
+        :
+#if WG_ENABLE_NON_RETAIL
+          debug_shapes(allocator),
+#endif
+          m_allocator(allocator),
           m_system(system),
           m_handles(allocator),
           m_groups(allocator, system.geometry, system.materials),
@@ -42,7 +46,8 @@ namespace wmoge::render::detail {
           m_slots(allocator),
           m_waiting(allocator),
           m_removed(allocator),
-          m_moved(allocator) {}
+          m_moved(allocator) {
+    }
 
     SceneState::~SceneState() {
         for (u32 i = 0; i < m_index_count; ++i) {

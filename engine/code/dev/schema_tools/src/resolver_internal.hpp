@@ -161,9 +161,11 @@ namespace wmoge::schema_tools::detail {
     /** @brief Check the attributes of a field and its default against their limits. */
     inline bool has_valid_attributes(const Attributes& attrs, const Text& type, const Text& value) {
         const bool numeric = get_integer_size(type) || type == "f32" || type == "f64";
+        const bool has_unit =
+            numeric || type == "Vec2" || type == "Vec3" || type == "Vec4" || type == "Color" || type == "ColorSrgb8";
         for (const auto& [key, args] : attrs) {
             if (key == "was" || key == "category" || key == "name" || key == "unit") {
-                if (args.size() != 1 || !is_quoted(args[0]) || args[0].size() == 2 || (key == "unit" && !numeric)) {
+                if (args.size() != 1 || !is_quoted(args[0]) || args[0].size() == 2 || (key == "unit" && !has_unit)) {
                     return false;
                 }
             } else if (key == "min" || key == "max" || key == "step" || key == "range") {

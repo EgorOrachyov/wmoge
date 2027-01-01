@@ -37,7 +37,7 @@ flowchart LR
 
 A shader consists of two files in `shaders/`. `tonemap_vs_ps.yaml` declares its interface and `tonemap_vs_ps.hlsl` contains its code.
 
-**File names end in the stages they contain:** `_cs` for compute shaders, `_vs_ps` for vertex and pixel shaders. Includes have no ending. `debug_ui` and `debug_draw` are older and will be renamed.
+**File names end in the stages they contain:** `_cs` for compute shaders, `_vs_ps` for vertex and pixel shaders. Includes have no ending.
 
 ```yaml
 shader: tonemap_vs_ps

@@ -5,13 +5,12 @@
 // -----------------------------------------------------------------------------
 
 #include "../log_internal.hpp"
-#include "../pipelines_internal.hpp"
 #include "debug_draw_pass_internal.hpp"
 
 #if WG_ENABLE_NON_RETAIL
 
     #include <wmoge/core/try.hpp>
-    #include <wmoge/engine/shaders/debug_draw.generated.hpp>
+    #include <wmoge/engine/shaders/debug_draw_vs_ps.generated.hpp>
     #include <wmoge/math/projection.hpp>
 
     #include <algorithm>
@@ -22,13 +21,13 @@ namespace wmoge::render::detail {
 
     namespace {
 
-        namespace shader = shaders::debug_draw;
+        namespace shader = shaders::debug_draw_vs_ps;
         using debug_draw::ShapeKind;
 
         constexpr u32 LETTER_WIDTH  = 8;
         constexpr u32 LETTER_HEIGHT = 16;
 
-        // The shader creates the points of a kind, so these numbers must match debug_draw.hlsl.
+        // The shader creates the points of a kind, so these numbers must match debug_draw_vs_ps.hlsl.
         constexpr u32 CIRCLE_SIDES                                             = 32;
         constexpr u32 OUTLINE_LINES[static_cast<usize>(ShapeKind::Count)]      = {12, 96, 64, 68, 32};
         constexpr u32 SURFACE_RECTANGLES[static_cast<usize>(ShapeKind::Count)] = {12, 128, 64, 3 * CIRCLE_SIDES, 32};
@@ -74,16 +73,6 @@ namespace wmoge::render::detail {
 
     } // namespace
 
-    DebugDrawPass::~DebugDrawPass() {
-        destroy_pipelines();
-    }
-
-    void DebugDrawPass::destroy_pipelines() noexcept {
-        for (rhi::GraphicsPipelineHandle& pipeline : m_pipelines) {
-            destroy_pipeline(m_system.device, pipeline);
-        }
-    }
-
     Status DebugDrawPass::set_format(rhi::Format format) noexcept {
         if (format == m_format || m_system.get_library() == nullptr) {
             return StatusCode::Ok;
@@ -96,17 +85,11 @@ namespace wmoge::render::detail {
             shader::LINES_PASS,
             shader::LETTERS_PASS,
         };
-        destroy_pipelines();
         m_format = rhi::Format::Undefined;
         for (usize i = 0; i < PIPELINE_COUNT; ++i) {
-            const auto pipeline = create_graphics_pipeline(
-                m_system.device,
-                *m_system.get_library(),
-                passes[i],
-                {.state = {}, .color_formats = {&format, 1}}
+            WG_TRY(
+                m_system.pipeline_cache.get(passes[i], {.state = {}, .color_formats = {&format, 1}}, m_pipelines[i])
             );
-            WG_TRY(pipeline.status());
-            m_pipelines[i] = pipeline.value();
         }
 
         m_format = format;
@@ -116,7 +99,7 @@ namespace wmoge::render::detail {
     void DebugDrawPass::add(
         const FrameBuild&  frame,
         const Camera&      camera,
-        const FramePacket& packet,
+        const DebugShapes& shapes,
         rdg::TextureRef    depth,
         const Target&      target
     ) noexcept {
@@ -125,7 +108,7 @@ namespace wmoge::render::detail {
         }
 
         DrawList     list;
-        const Status status = make_draws(packet, list);
+        const Status status = make_draws(shapes, list);
         if (!status) {
             if (!m_has_failed) {
                 WG_LOG_ERROR(LOG_RENDER, "Cannot draw the debug shapes: {}", status);
@@ -173,11 +156,11 @@ namespace wmoge::render::detail {
         );
     }
 
-    Status DebugDrawPass::make_draws(const FramePacket& packet, DrawList& out_list) const noexcept {
-        WG_TRY(add_shapes(packet.get_debug_shapes(), Pipeline::Surfaces, out_list));
-        WG_TRY(add_shapes(packet.get_debug_shapes(), Pipeline::Outlines, out_list));
-        WG_TRY(add_lines(packet.get_debug_lines(), out_list));
-        return add_texts(packet.get_debug_texts(), out_list);
+    Status DebugDrawPass::make_draws(const DebugShapes& shapes, DrawList& out_list) const noexcept {
+        WG_TRY(add_shapes(shapes.shapes, Pipeline::Surfaces, out_list));
+        WG_TRY(add_shapes(shapes.shapes, Pipeline::Outlines, out_list));
+        WG_TRY(add_lines(shapes.lines, out_list));
+        return add_texts(shapes.texts, out_list);
     }
 
     Status DebugDrawPass::add_shapes(

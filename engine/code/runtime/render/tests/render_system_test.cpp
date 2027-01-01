@@ -442,6 +442,47 @@ namespace wmoge::render::test {
             run_frame();
         }
 
+        TEST_F(RenderSystemTest, DeferredRendererAddsItsPasses) {
+            const RenderTarget   target{.width = 64, .height = 32, .format = rhi::Format::Rgba8Unorm};
+            const RendererHandle renderer =
+                m_system->create_renderer({.implementation = "deferred"_sid, .target = target}).value();
+            static_cast<void>(add());
+            const PostProcessSettings post_process;
+            const auto                render = [&] {
+                const rdg::TextureRef image =
+                    m_graph->create_texture("image", {.format = target.format, .extent = {64, 32}});
+                ASSERT_TRUE(m_system->get_renderer(renderer).render({
+                    .graph        = *m_graph,
+                    .scene        = *m_scene,
+                    .target       = image,
+                    .camera       = {.world_from_camera = make_translation({0.0f, 0.0f, 5.0f})},
+                    .time         = {},
+                    .post_process = post_process,
+                }));
+                m_graph->add_pass(
+                    "keep",
+                    [&](rdg::PassBuilder& pass) {
+                        pass.read(image, rhi::ShaderStage::Pixel);
+                        pass.keep();
+                    },
+                    [](rdg::PassContext&) {}
+                );
+            };
+            run_frame(render);
+            run_frame(render);
+            const u64 allocations = memory::get_allocation_sequence();
+            run_frame(render);
+            EXPECT_EQ(memory::get_allocation_sequence(), allocations);
+
+            // G-buffer, lighting, tone mapping, copy and the reader of the image.
+            EXPECT_EQ(m_graph->get_stats().pass_count, 5u);
+#if WG_ENABLE_NON_RETAIL
+            m_system->get_debug_view().view = DebugView::BaseColor;
+            run_frame(render);
+            EXPECT_EQ(m_graph->get_stats().pass_count, 4u) << "Nothing uses the light";
+#endif
+        }
+
         TEST(MeshDataTest, PacksUnitVectors) {
             EXPECT_EQ(pack_normal({0.0f, 0.0f, 1.0f}), 0u);
             EXPECT_EQ(pack_normal({1.0f, 0.0f, 0.0f}), 0x0000'7FFFu);

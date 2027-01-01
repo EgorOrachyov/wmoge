@@ -1,12 +1,12 @@
 # Draws lines, shapes and text of the world over the finished image.
-shader: debug_draw
+shader: debug_draw_vs_ps
 
 structs:
   Line:
     start: float3
     color: uint                # sRGB with alpha, 8 bits each
     end: float3
-    style: uint                # See debug_draw.hlsl
+    style: uint                # See debug_draw_vs_ps.hlsl
 
   Shape:
     world_from_shape: float[12]   # Rows of a 3 x 4 matrix

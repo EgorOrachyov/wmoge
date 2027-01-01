@@ -1,0 +1,17 @@
+# Shows how often each pixel is drawn, or the triangles. Development only.
+shader: debug_geometry_vs_ps
+include: [scene.yaml]
+
+bindings:
+  set2:
+    draws: StructuredBuffer<DrawItem>
+
+passes:
+  overdraw:
+    vertex: debug_geometry_vs
+    pixel: overdraw_ps
+    state: { blend: additive }
+  wireframe:
+    vertex: debug_geometry_vs
+    pixel: wireframe_ps
+    state: { cull: none, fill: wireframe, depth: write }

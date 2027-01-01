@@ -9,6 +9,8 @@
 
 #include <wmoge/core/try.hpp>
 
+#include <algorithm>
+
 namespace wmoge::render::detail {
 
     namespace {
@@ -111,6 +113,73 @@ namespace wmoge::render::detail {
         ScopedShader shader(device);
         WG_TRY(shader.create(library.get_shader_desc(*variant.value(), rhi::ShaderStage::Compute)));
         return device.create_pipeline(rhi::ComputePipelineDesc{.name = pass.pass, .shader = shader.get()});
+    }
+
+    PipelineCache::~PipelineCache() {
+        for (ComputeEntry& entry : m_compute) {
+            destroy_pipeline(m_device, entry.pipeline);
+        }
+
+        for (GraphicsEntry& entry : m_graphics) {
+            destroy_pipeline(m_device, entry.pipeline);
+        }
+    }
+
+    Status PipelineCache::get(
+        const shader::PassId&       pass,
+        rhi::ComputePipelineHandle& out_pipeline,
+        u32                         option_index
+    ) noexcept {
+        if (m_library == nullptr) {
+            return StatusCode::Ok;
+        }
+
+        const Key key{.shader = pass.shader, .pass = pass.pass, .state = {}, .option_index = option_index};
+        for (const ComputeEntry& entry : m_compute) {
+            if (entry.key == key) {
+                out_pipeline = entry.pipeline;
+                return StatusCode::Ok;
+            }
+        }
+
+        WG_VERIFY(!m_compute.full(), "Too many engine pipelines");
+        const auto pipeline = create_compute_pipeline(m_device, *m_library, pass, option_index);
+        WG_TRY(pipeline.status());
+        m_compute.push_back({.key = key, .pipeline = pipeline.value()});
+        out_pipeline = pipeline.value();
+        return StatusCode::Ok;
+    }
+
+    Status PipelineCache::get(
+        const shader::PassId&        pass,
+        const PipelineUse&           use,
+        rhi::GraphicsPipelineHandle& out_pipeline
+    ) noexcept {
+        if (m_library == nullptr) {
+            return StatusCode::Ok;
+        }
+
+        Key key{
+            .shader       = pass.shader,
+            .pass         = pass.pass,
+            .state        = use.state,
+            .option_index = use.option_index,
+            .depth_format = use.depth_format,
+        };
+        std::ranges::copy(use.color_formats, key.color_formats);
+        for (const GraphicsEntry& entry : m_graphics) {
+            if (entry.key == key) {
+                out_pipeline = entry.pipeline;
+                return StatusCode::Ok;
+            }
+        }
+
+        WG_VERIFY(!m_graphics.full(), "Too many engine pipelines");
+        const auto pipeline = create_graphics_pipeline(m_device, *m_library, pass, use);
+        WG_TRY(pipeline.status());
+        m_graphics.push_back({.key = key, .pipeline = pipeline.value()});
+        out_pipeline = pipeline.value();
+        return StatusCode::Ok;
     }
 
 } // namespace wmoge::render::detail

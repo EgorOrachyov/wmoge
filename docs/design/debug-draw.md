@@ -2,7 +2,7 @@
 
 [Architecture](../architecture.md#runtime-layers) · [Debug UI](debug-ui.md) · [Simulation](simulation.md#collecting-for-rendering) · [Runtime](runtime.md#shared-data) · [Render](render.md#debug-draw) · [ECS](ecs.md)
 
-**Status** — The module and its use in `runtime` are implemented. Copying and drawing wait for `simulation` and `render`. See [decisions](#decisions).
+**Status** — Implemented. See [decisions](#decisions).
 
 ## Scope and dependencies
 

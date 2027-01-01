@@ -1,4 +1,4 @@
-#include "debug_ui.generated.hlsl"
+#include "debug_ui_vs_ps.generated.hlsl"
 #include "color.hlsl"
 #include "debug_font.hlsl"
 

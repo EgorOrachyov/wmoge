@@ -6,7 +6,7 @@
 
 #include "vulkan_gpu_profiler_internal.hpp"
 
-#if WG_ENABLE_PROFILING
+#if WG_RHI_MEASURES_REGIONS
 
     #include "vulkan_log_internal.hpp"
 
