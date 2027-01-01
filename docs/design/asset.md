@@ -55,7 +55,7 @@ import:
   importer: wmoge.texture
   source: sources/walls/brick.png
   settings:
-    compression: Bc7
+    use: Color
 ```
 
 | Section | Contents |
@@ -303,6 +303,7 @@ public:
 - Copying a handle or `AssetRef` retains nothing.
 - **A released asset is unloaded at the earliest two updates later**, because rendering [still draws the previous frame](runtime.md#shared-data).
 - Released assets stay cached. When the memory budget is exceeded, first unload those released longest ago, then remove levels finer than wanted. If that is not enough, refuse finer levels until memory is free.
+- A loader can have memory of its own, such as the geometry buffer. If it reports `OutOfCapacity`, unneeded data of the same loader is removed in the same order and the load continues. A level that still does not fit waits until something else is released.
 - Base parts of retained assets are never removed.
 - The budget counts CPU and GPU memory as reported by the loaders. If the base parts of retained assets alone exceed it, log a warning and continue until an allocator or the RHI refuses.
 

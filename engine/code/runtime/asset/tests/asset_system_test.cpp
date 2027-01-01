@@ -226,6 +226,44 @@ namespace wmoge::asset_test {
             EXPECT_EQ(get_item(1).parts.size(), 1u);
         }
 
+        TEST_F(AssetTest, MakesRoomInFullLoaders) {
+            for (u8 id = 1; id <= 3; ++id) {
+                add_item(id, {}, {make_bytes(100, 1), make_bytes(100, 2), make_bytes(100, 3)});
+            }
+
+            open();
+            m_items->max_levels = 3;
+            AssetGroup group(*m_system);
+            AssetGroup other(*m_system);
+            ASSERT_TRUE(group.add(find(1)));
+            ASSERT_TRUE(group.add(find(2)));
+            ASSERT_TRUE(other.add(find(3)));
+            ASSERT_TRUE(group.request());
+            ASSERT_TRUE(other.request());
+            ASSERT_EQ(wait(group), AssetState::Ready);
+            ASSERT_EQ(wait(other), AssetState::Ready);
+            m_system->set_wanted_level(find(1), 2);
+            ASSERT_TRUE(update_until([&] { return m_system->get_loaded_level(find(1)) == 2; }));
+            m_system->set_wanted_level(find(3), 1);
+            ASSERT_TRUE(update_until([&] { return m_system->get_loaded_level(find(3)) == 1; }));
+
+            // Nothing can go, so the level waits without an error.
+            m_system->set_wanted_level(find(2), 2);
+            ASSERT_TRUE(wait_idle());
+            EXPECT_EQ(m_system->get_loaded_level(find(2)), 0u);
+            EXPECT_EQ(m_system->get_state(find(2)), AssetState::Ready);
+
+            // Released objects go first, then levels that nobody wants.
+            other.release();
+            ASSERT_TRUE(update_until([&] { return m_system->get_loaded_level(find(2)) == 1; }));
+            ASSERT_TRUE(wait_idle());
+            EXPECT_EQ(get_state(3), AssetState::Unloaded);
+            EXPECT_EQ(m_system->get_loaded_level(find(2)), 1u);
+            m_system->set_wanted_level(find(1), 0);
+            ASSERT_TRUE(update_until([&] { return m_system->get_loaded_level(find(2)) == 2; }));
+            EXPECT_EQ(m_system->get_loaded_level(find(1)), 0u);
+        }
+
         TEST_F(AssetTest, ReportsTheChainOfFailures) {
             add_item(1, {2});
             add_item(2, {3, 4});

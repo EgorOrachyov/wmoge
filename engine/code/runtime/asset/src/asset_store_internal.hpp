@@ -34,7 +34,8 @@ namespace wmoge::asset::detail {
         Levels   = 3, ///< Ready assets that wait for a finer level.
         Released = 6, ///< Loaded assets without a user, longest released first.
         Excess   = 7, ///< Used assets with finer levels than wanted.
-        None     = 8,
+        Blocked  = 8, ///< Ready assets whose next level did not fit into the memory of its loader.
+        None     = 9,
     };
 
     enum class LoadStage : u8 {
@@ -103,6 +104,7 @@ namespace wmoge::asset::detail {
         bool              has_slots      = false; ///< Holds its own slot and those of its dependencies.
         bool              is_finished    = false; ///< The object exists, even if dependencies are missing.
         bool              level_failed   = false; ///< Stop trying to load finer levels.
+        bool              level_blocked  = false; ///< The next level waits until its loader has free memory.
     };
 
     struct GroupEntry {
@@ -206,6 +208,9 @@ namespace wmoge::asset::detail {
         // Memory
         [[nodiscard]] bool make_room(u64 size) noexcept;
         void check_budget() noexcept;
+        void trim_excess(u32 asset) noexcept;
+        [[nodiscard]] bool make_room_in(const AssetLoader& loader) noexcept;
+        void retry_blocked_levels() noexcept;
         void update_memory_size(AssetRecord& record) noexcept;
 
         // Background work
@@ -239,13 +244,14 @@ namespace wmoge::asset::detail {
         HashMap<HandleKey, u32, HandleKeyHash> m_assets_by_handle;
         io::CompletionQueue                    m_requests;
         jobs::CompletionQueue                  m_tasks;
-        std::array<List, 8>                    m_lists;
+        std::array<List, 9>                    m_lists;
         platform::Duration                     m_update_budget{};
         u64                                    m_memory_budget  = 0;
         u64                                    m_memory_size    = 0;
         u64                                    m_expected_size  = 0; ///< Parts of levels that are being loaded.
         u32                                    m_loaded_count   = 0;
         bool                                   m_is_over_budget = false;
+        bool                                   m_has_new_room   = false; ///< Blocked levels may fit now.
     };
 
 } // namespace wmoge::asset::detail

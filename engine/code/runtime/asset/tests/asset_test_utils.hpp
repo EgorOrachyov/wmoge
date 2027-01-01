@@ -45,8 +45,9 @@ namespace wmoge::asset_test {
     public:
         u32                value       = 0;
         const ItemDesc*    description = nullptr;
-        std::vector<Bytes> parts; ///< Base part and levels.
-        bool               is_loaded = false;
+        std::vector<Bytes> parts;           ///< Base part and levels.
+        u32                level_count = 0; ///< Finished levels above the base part.
+        bool               is_loaded   = false;
     };
 
 } // namespace wmoge::asset_test
@@ -130,12 +131,17 @@ namespace wmoge::asset_test {
                 return Status(StatusCode::Unsupported);
             }
 
+            if (load.level && count_levels() >= max_levels) {
+                return Status(StatusCode::OutOfCapacity);
+            }
+
             if (pending_steps) {
                 --pending_steps;
                 return LoadStep::Pending;
             }
 
-            item.is_loaded = true;
+            item.is_loaded   = true;
+            item.level_count = load.level;
             finished.push_back({item.value, load.level});
             return LoadStep::Done;
         }
@@ -153,6 +159,7 @@ namespace wmoge::asset_test {
             Item& item = m_items.get(to_handle<Item>(handle));
             EXPECT_GE(item.parts.size(), level + 1);
             item.parts.resize(level + 1);
+            item.level_count = std::min(item.level_count, level);
         }
 
         void unload(RawHandle handle) noexcept override {
@@ -166,6 +173,13 @@ namespace wmoge::asset_test {
             m_items.destroy(to_handle<Item>(handle));
         }
 
+        /** @brief Return the number of finished levels above the base parts. */
+        [[nodiscard]] usize count_levels() const {
+            usize count = 0;
+            m_items.for_each([&](Handle<Item>, const Item& item) { count += item.level_count; });
+            return count;
+        }
+
         std::vector<std::pair<u32, u32>> finished; ///< Values and levels in order.
         std::vector<u32>                 unloaded; ///< Values in order.
         std::atomic<bool>                is_blocking{false};
@@ -174,6 +188,7 @@ namespace wmoge::asset_test {
         u32                              failing_level = 0;
         u32                              failing_value = ~u32{0};
         u32                              pending_steps = 0;
+        usize                            max_levels    = ~usize{0}; ///< Levels of all items that have room.
 
     private:
         BoundedPool<Item> m_items;

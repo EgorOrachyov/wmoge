@@ -22,7 +22,10 @@ namespace wmoge::asset {
 
     class AssetSystem;
 
-    /** @brief One part to load. All memory is borrowed for the duration of the call, except the description. */
+    /**
+     * @brief One part to load. All memory is borrowed for the duration of the call, except the description.
+     * The part stays valid while `finish` is pending, until `trim` or `unload` stops the load.
+     */
     struct LoadContext {
         RawHandle         handle;
         AssetIndex        asset       = AssetIndex::Invalid;

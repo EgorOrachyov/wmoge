@@ -142,6 +142,7 @@ namespace wmoge::asset::detail {
         finish_loads();
         end_cancelled_loads();
         check_budget();
+        retry_blocked_levels();
         start_loads();
         submit_work();
     }
@@ -346,7 +347,9 @@ namespace wmoge::asset::detail {
         }
 
         if (record.state == AssetState::Ready) {
-            record.wanted_level = 0;
+            record.wanted_level  = 0;
+            record.level_blocked = false;
+            m_has_new_room       = true;
             link(asset, to_list(ListId::Released));
         } else {
             unload(asset);
@@ -427,6 +430,7 @@ namespace wmoge::asset::detail {
             record.wanted_level = 0;
             record.is_finished  = false;
             record.level_failed = false;
+            m_has_new_room      = true;
         }
 
         if (!record.load) {
@@ -454,9 +458,13 @@ namespace wmoge::asset::detail {
 
         unlink(asset);
         if (record.wanted_level < record.loaded_level) {
+            m_has_new_room = true;
             link(asset, to_list(ListId::Excess));
         } else if (record.wanted_level > record.loaded_level && !record.level_failed) {
-            link(asset, to_list(ListId::Levels, record.level_priority));
+            link(
+                asset,
+                record.level_blocked ? to_list(ListId::Blocked) : to_list(ListId::Levels, record.level_priority)
+            );
         }
     }
 
@@ -829,7 +837,8 @@ namespace wmoge::asset::detail {
                     publish(asset);
                 }
             } else {
-                if (!step) {
+                // A load without memory continues in the next update, if something else can go.
+                if (!step && (step.status() != StatusCode::OutOfCapacity || !make_room_in(*load.loader))) {
                     fail_load(load, step.status());
                 }
 
@@ -860,7 +869,9 @@ namespace wmoge::asset::detail {
 
     void AssetStore::fail_load(AssetLoad& load, Status status) noexcept {
         cancel_load(load);
-        if (load.level) {
+        if (load.level && status == StatusCode::OutOfCapacity) {
+            m_records[load.asset].level_blocked = true;
+        } else if (load.level) {
             WG_LOG_ERROR(
                 LOG_ASSET,
                 "Cannot load level {} of asset {}: {}",
@@ -945,17 +956,54 @@ namespace wmoge::asset::detail {
             if (released != NO_ASSET && !m_records[released].load) {
                 unload(released);
             } else if (excess != NO_ASSET) {
-                AssetRecord& record = m_records[excess];
-                record.loader->trim(record.handle, record.wanted_level);
-                record.loaded_level = record.wanted_level;
-                update_memory_size(record);
-                unlink(excess);
+                trim_excess(excess);
             } else {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /** @brief Remove the levels of an asset that nobody wants. */
+    void AssetStore::trim_excess(u32 asset) noexcept {
+        AssetRecord& record = m_records[asset];
+        record.loader->trim(record.handle, record.wanted_level);
+        record.loaded_level = record.wanted_level;
+        update_memory_size(record);
+        unlink(asset);
+    }
+
+    /** @brief Remove one unneeded object or level of a loader that ran out of memory. Return false if it has none. */
+    bool AssetStore::make_room_in(const AssetLoader& loader) noexcept {
+        for (u32 asset = m_lists[to_list(ListId::Released)].first; asset != NO_ASSET; asset = m_records[asset].next) {
+            if (m_records[asset].loader == &loader && !m_records[asset].load) {
+                unload(asset);
+                return true;
+            }
+        }
+
+        for (u32 asset = m_lists[to_list(ListId::Excess)].first; asset != NO_ASSET; asset = m_records[asset].next) {
+            if (m_records[asset].loader == &loader) {
+                trim_excess(asset);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void AssetStore::retry_blocked_levels() noexcept {
+        if (!m_has_new_room) {
+            return;
+        }
+
+        m_has_new_room = false;
+        while (m_lists[to_list(ListId::Blocked)].count) {
+            const u32 asset                = m_lists[to_list(ListId::Blocked)].first;
+            m_records[asset].level_blocked = false;
+            update_level_list(asset);
+        }
     }
 
     void AssetStore::check_budget() noexcept {
