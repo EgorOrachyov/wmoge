@@ -44,14 +44,26 @@ namespace wmoge::rhi_vulkan {
             }
         }
 
+        /**
+         * @brief Return whether an old layer compares a pipeline with one of an earlier render pass. The rules apply
+         * only to pipelines of the same pass.
+         */
+        [[nodiscard]] bool is_known_false_error(StringView id) noexcept {
+            return id == "VUID-vkCmdBindPipeline-pipeline-06195" || id == "VUID-vkCmdBindPipeline-pipeline-06196"
+                   || id == "VUID-vkCmdBindPipeline-pipeline-06197";
+        }
+
         /** @brief Log records are short, so long validation messages take several of them. */
         VkBool32 VKAPI_PTR log_message(
             VkDebugUtilsMessageSeverityFlagBitsEXT severity,
             VkDebugUtilsMessageTypeFlagsEXT,
             const VkDebugUtilsMessengerCallbackDataEXT* data,
-            void*
+            void*                                       has_old_layer
         ) {
             constexpr usize MAX_PART_SIZE = 480;
+            if (has_old_layer != nullptr && data->pMessageIdName && is_known_false_error(data->pMessageIdName)) {
+                return VK_FALSE;
+            }
 
             StringView text = data->pMessage ? data->pMessage : "";
             while (!text.empty()) {
@@ -349,7 +361,7 @@ namespace wmoge::rhi_vulkan {
                 VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
             .messageType     = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT,
             .pfnUserCallback = log_message,
-            .pUserData       = nullptr,
+            .pUserData       = m_allows_mesh_shaders ? nullptr : this, // Only old layers turn them off.
         };
         const bool listens = m_has_debug_utils && validates;
 
