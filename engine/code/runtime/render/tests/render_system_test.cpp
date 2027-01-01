@@ -474,12 +474,14 @@ namespace wmoge::render::test {
             run_frame(render);
             EXPECT_EQ(memory::get_allocation_sequence(), allocations);
 
-            // G-buffer, lighting, tone mapping, copy and the reader of the image.
-            EXPECT_EQ(m_graph->get_stats().pass_count, 5u);
+            // Occluders, depth pyramid, culling, the lists of draws, G-buffer, lighting, tone mapping, copy and the
+            // reader of the image. Other builds than Shipping read counters back.
+            constexpr u32 PASS_COUNT = WG_ENABLE_NON_RETAIL ? 18 : 17;
+            EXPECT_EQ(m_graph->get_stats().pass_count, PASS_COUNT);
 #if WG_ENABLE_NON_RETAIL
             m_system->get_debug_view().view = DebugView::BaseColor;
             run_frame(render);
-            EXPECT_EQ(m_graph->get_stats().pass_count, 4u) << "Nothing uses the light";
+            EXPECT_EQ(m_graph->get_stats().pass_count, PASS_COUNT - 1) << "Nothing uses the light";
 #endif
         }
 

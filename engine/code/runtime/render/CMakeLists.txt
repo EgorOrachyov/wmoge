@@ -41,6 +41,8 @@ wmoge_add_module(
         src/frame_renderer.cpp
         src/log.cpp
         src/log_internal.hpp
+        src/passes/depth_pyramid_pass.cpp
+        src/passes/depth_pyramid_pass_internal.hpp
         src/passes/draw_lists.cpp
         src/passes/draw_lists_internal.hpp
         src/passes/frame_build.cpp
@@ -56,6 +58,8 @@ wmoge_add_module(
         src/render_services.cpp
         src/render_system.cpp
         src/renderers/renderer.cpp
+        src/passes/visibility_pass.cpp
+        src/passes/visibility_pass_internal.hpp
         src/renderers/renderer_deferred.cpp
         src/renderers/renderer_deferred_internal.hpp
         src/renderers/renderer_preview.cpp

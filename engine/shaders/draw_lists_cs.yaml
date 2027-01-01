@@ -1,0 +1,40 @@
+# Turns the counts of visible instances into lists of instances and indirect draws without gaps.
+shader: draw_lists_cs
+include: [scene.yaml, culling.yaml]
+
+structs:
+  Params:
+    entry_count: uint             # Opaque groups times views
+    group_count: uint             # Opaque groups of one view
+    batch_count: uint             # Of one view
+    padding: uint
+
+constants: Params
+
+bindings:
+  set2:
+    meshes: StructuredBuffer<MeshEntry>
+    draw_sets: StructuredBuffer<uint>
+    draw_groups: StructuredBuffer<DrawGroup>
+    draw_order: StructuredBuffer<uint>              # Group at each position
+    visible: StructuredBuffer<VisibleInstance>
+    group_counts: RWStructuredBuffer<uint>
+    block_starts: RWStructuredBuffer<uint2>         # Items and commands before each block of groups
+    starts: RWStructuredBuffer<uint2>               # Items and commands before each group, then the sum
+    dispatch_arguments: RWStructuredBuffer<uint>
+    counters: RWStructuredBuffer<uint>
+    items: RWStructuredBuffer<DrawItem>
+    commands: RWStructuredBuffer<DrawIndexedCommand>
+    command_counts: RWStructuredBuffer<uint>        # By view and batch
+
+passes:
+  sum_blocks:
+    compute: sum_blocks_cs
+  sum_all:
+    compute: sum_all_cs
+  place:
+    compute: place_cs
+  write_commands:
+    compute: write_commands_cs
+  write_items:
+    compute: write_items_cs

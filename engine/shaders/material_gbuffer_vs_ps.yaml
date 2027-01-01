@@ -15,6 +15,7 @@ passes:
     vertex: gbuffer_vs
     pixel: gbuffer_ps
     options: [SHADING, IS_CUTOUT]
+    # Occluders have already written their depth.
     states:
-      one_sided: { depth: write }
-      two_sided: { cull: none, depth: write }
+      one_sided: { depth: { write: true, compare: greater_or_equal } }
+      two_sided: { cull: none, depth: { write: true, compare: greater_or_equal } }

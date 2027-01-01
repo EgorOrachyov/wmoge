@@ -37,13 +37,12 @@ namespace wmoge::render::detail {
 
         // Written by the last main renderer of the frame.
         FixedArray<DebugTexture, 64> textures;
-        u32                          visible_instances = 0;
-        u32                          draw_commands     = 0;
-        u64                          triangles         = 0;
+        VisibilityCounters           visibility;
     };
 
     /** @brief Show the tweakables of one effect. Each function is next to its tweakables. */
     void draw_view_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_visibility_tuning(debug_ui::DebugPanel& panel) noexcept;
 
 } // namespace wmoge::render::detail
 

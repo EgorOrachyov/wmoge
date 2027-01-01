@@ -1,0 +1,52 @@
+# Structs of all shaders that select what a view draws.
+shader: culling
+
+structs:
+  # Camera for which objects are selected. It differs from the drawn view while culling is frozen.
+  CullView:
+    planes: float4[6]             # Normal and distance. Inside is positive
+    view_from_world: float3x4
+    position: float3              # Meters
+    size_scale: float             # Part of the image height per radius at a distance of one meter
+    projection: float2            # Scale of x and y from view to clip space
+    near_distance: float          # Meters
+    padding: uint
+    resolution: float2            # Pixels
+    padding2: uint2
+
+  MeshEntry:
+    center: float3                # Bounds in the space of the mesh
+    radius: float
+    lod_count: uint               # Zero for unused entries
+    first_loaded_lod: uint
+    padding: uint2
+    screen_sizes: float[8]
+    submeshes: uint[8]            # Number of the first one, its count from bit 16
+    first_vertices: uint[8]
+    first_attributes: uint[8]
+    first_indices: uint[8]
+
+  # Draws are sorted by pipeline. Neighbors with the same pipeline form a batch.
+  DrawGroup:
+    mesh: uint
+    lod: uint
+    slot: uint
+    flags: uint                   # GROUP_ flags
+    first_index: uint             # Within the LOD
+    index_count: uint
+    position: uint                # In the sorted order. Only opaque groups have one
+    batch: uint
+    first_in_batch: uint          # Positions
+    end_of_batch: uint
+    padding: uint2
+
+  VisibleInstance:
+    instance: uint
+    lod: uint                     # The view is stored from bit 8
+
+  DrawIndexedCommand:
+    index_count: uint
+    instance_count: uint
+    first_index: uint
+    vertex_offset: int
+    first_instance: uint

@@ -1,0 +1,21 @@
+# Farthest and nearest depth of larger and larger areas. One pass writes four mips.
+shader: depth_pyramid_cs
+
+structs:
+  Params:
+    source_size: uint2
+    is_depth: uint                # The source is the depth of the view and not a mip
+
+constants: Params
+
+bindings:
+  set1:
+    source: Texture2D<float2>
+    mip0: { type: RWTexture2D<float2>, format: rg32f }
+    mip1: { type: RWTexture2D<float2>, format: rg32f }
+    mip2: { type: RWTexture2D<float2>, format: rg32f }
+    mip3: { type: RWTexture2D<float2>, format: rg32f }
+
+passes:
+  reduce:
+    compute: depth_pyramid_cs

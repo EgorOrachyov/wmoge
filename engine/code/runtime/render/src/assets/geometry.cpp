@@ -5,9 +5,11 @@
 // -----------------------------------------------------------------------------
 
 #include "../log_internal.hpp"
+#include "../scene/handle_table_internal.hpp"
 #include "geometry_internal.hpp"
 
 #include <wmoge/core/try.hpp>
+#include <wmoge/engine/shaders/culling.generated.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -75,6 +77,8 @@ namespace wmoge::render::detail {
 
     namespace {
 
+        using shaders::culling::MeshEntry;
+
         constexpr u32 BLOCK_SIZE     = GeometryLayout::BLOCK_SIZE;
         constexpr u32 RETIRED_FRAMES = 4; ///< More than any device keeps in flight.
 
@@ -119,11 +123,15 @@ namespace wmoge::render::detail {
           m_device(device),
           m_meshes(allocator),
           m_ranges{RangeAllocator(allocator), RangeAllocator(allocator), RangeAllocator(allocator)},
-          m_retired(allocator) {}
+          m_retired(allocator),
+          m_changed(allocator) {}
 
     Status Geometry::initialize(const RendererSettings& settings) noexcept {
         WG_TRY(m_meshes.try_reserve(settings.max_meshes, WG_ALLOC_META("render meshes")));
         WG_TRY(m_retired.try_reserve(settings.max_meshes, WG_ALLOC_META("render meshes")));
+
+        WG_TRY(m_changed.try_reserve(settings.max_meshes, WG_ALLOC_META("render meshes")));
+        WG_TRY(m_mesh_buffer.create(m_device, "meshes", u64{settings.max_meshes} * sizeof(MeshEntry)));
 
         const u64 memory = u64{settings.geometry_memory_mb} * 1024 * 1024;
         for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
@@ -160,6 +168,8 @@ namespace wmoge::render::detail {
         for (PersistentBuffer& buffer : m_buffers) {
             buffer.destroy(m_device);
         }
+
+        m_mesh_buffer.destroy(m_device);
     }
 
     Result<Handle<Mesh>> Geometry::create_mesh(const MeshData& data) noexcept {
@@ -245,6 +255,16 @@ namespace wmoge::render::detail {
         return handle;
     }
 
+    void Geometry::free_mesh(Handle<Mesh> mesh) noexcept {
+        // Another mesh can take the same entry, which must occur only once in the list.
+        if (m_meshes.get(mesh).is_changed) {
+            *std::ranges::find(m_changed, mesh) = m_changed.back();
+            m_changed.pop_back();
+        }
+
+        m_meshes.destroy(mesh);
+    }
+
     Status Geometry::open_mesh(Handle<Mesh> handle, const GeometryDesc& desc) noexcept {
         if (!is_valid_desc(desc)) {
             return StatusCode::InvalidArgument;
@@ -285,6 +305,7 @@ namespace wmoge::render::detail {
             first += mesh.lods[i].submesh_count;
         }
 
+        mark_changed(handle);
         return StatusCode::Ok;
     }
 
@@ -294,9 +315,12 @@ namespace wmoge::render::detail {
         trim_lods(handle, mesh.lod_count);
         m_allocator.deallocate(mesh.submeshes);
 
-        const asset::AssetIndex asset = mesh.asset;
-        mesh                          = {};
-        mesh.asset                    = asset;
+        const asset::AssetIndex asset      = mesh.asset;
+        const bool              is_changed = mesh.is_changed;
+        mesh                               = {};
+        mesh.asset                         = asset;
+        mesh.is_changed                    = is_changed;
+        mark_changed(handle);
     }
 
     Status Geometry::load_lod(Handle<Mesh> handle, u32 lod, Span<const byte> data) noexcept {
@@ -317,6 +341,16 @@ namespace wmoge::render::detail {
         mesh.first_loaded_lod = std::max(mesh.first_loaded_lod, first_lod);
         for (u32 i = 0; i < first_lod; ++i) {
             release_lod(mesh.lods[i]);
+        }
+
+        mark_changed(handle);
+    }
+
+    void Geometry::mark_changed(Handle<Mesh> handle) noexcept {
+        MeshRecord& mesh = m_meshes.get(handle);
+        if (!mesh.is_changed) {
+            mesh.is_changed = true;
+            m_changed.push_back(handle);
         }
     }
 
@@ -435,11 +469,17 @@ namespace wmoge::render::detail {
             m_buffers[i].import(graph, BUFFER_NAMES[i]);
         }
 
+        m_mesh_buffer.import(graph, "meshes");
         release_retired(frame);
-        if (m_first_upload == nullptr) {
-            return budget;
+        if (m_first_upload != nullptr) {
+            upload_data(graph, pipelines, budget);
         }
 
+        upload_table(graph, pipelines);
+        return budget;
+    }
+
+    void Geometry::upload_data(rdg::RenderGraph& graph, const UploadPipelines& pipelines, u64& budget) noexcept {
         // Decide first how many blocks fit, because each stream needs one piece of frame memory.
         u64 counts[GEOMETRY_STREAM_COUNT]{};
         u64 available = budget / BLOCK_SIZE;
@@ -455,7 +495,8 @@ namespace wmoge::render::detail {
         RecordUpload records[GEOMETRY_STREAM_COUNT];
         for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
             if (counts[i] > 0 && !records[i].initialize(m_device, static_cast<u32>(counts[i]), BLOCK_SIZE)) {
-                return 0; // The frame memory is full. Try again in the next frame.
+                budget = 0; // The frame memory is full. Try again in the next frame.
+                return;
             }
         }
 
@@ -480,7 +521,8 @@ namespace wmoge::render::detail {
             }
 
             mesh.first_loaded_lod = std::min(mesh.first_loaded_lod, upload.lod);
-            m_first_upload        = upload.next;
+            mark_changed(upload.mesh);
+            m_first_upload = upload.next;
             m_allocator.deallocate(&upload);
         }
 
@@ -493,7 +535,43 @@ namespace wmoge::render::detail {
                 .add_copy_pass(graph, "upload geometry", pipelines, {.buffer = m_buffers[i], .stride = BLOCK_SIZE});
         }
 
-        return available * BLOCK_SIZE;
+        budget = available * BLOCK_SIZE;
+    }
+
+    void Geometry::upload_table(rdg::RenderGraph& graph, const UploadPipelines& pipelines) noexcept {
+        RecordUpload records;
+        if (m_changed.empty() || !records.initialize(m_device, static_cast<u32>(m_changed.size()), sizeof(MeshEntry))) {
+            return;
+        }
+
+        for (const Handle<Mesh> handle : m_changed) {
+            MeshRecord& mesh = m_meshes.get(handle);
+            mesh.is_changed  = false;
+            MeshEntry entry{
+                .center           = mesh.sphere.center,
+                .radius           = mesh.sphere.radius,
+                .lod_count        = mesh.lod_count,
+                .first_loaded_lod = mesh.first_loaded_lod,
+            };
+            for (u32 i = 0; i < mesh.lod_count; ++i) {
+                const LodRecord& lod      = mesh.lods[i];
+                entry.screen_sizes[i]     = lod.screen_size;
+                entry.submeshes[i]        = lod.first_submesh | (lod.submesh_count << 16);
+                entry.first_vertices[i]   = lod.first_vertex;
+                entry.first_attributes[i] = lod.first_attribute;
+                entry.first_indices[i]    = lod.first_index;
+            }
+
+            records.add(get_index(handle), entry);
+        }
+
+        m_changed.clear();
+        records.add_copy_pass(
+            graph,
+            "upload mesh table",
+            pipelines,
+            {.buffer = m_mesh_buffer, .stride = sizeof(MeshEntry)}
+        );
     }
 
     u64 Geometry::get_used_memory() const noexcept {

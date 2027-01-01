@@ -22,8 +22,11 @@ namespace wmoge::render::detail {
         Handle<Mesh> mesh;
         u32          draw_set    = DrawGroups::NO_SET; ///< NO_SET for a free entry.
         u32          slot_count  = 0;
-        bool         is_waiting  = false; ///< Changed since its last upload.
-        bool         is_uploaded = false; ///< Can be drawn.
+        bool         is_waiting  = false;    ///< Changed since its last upload.
+        bool         is_uploaded = false;    ///< Can be drawn.
+        u32          transparent = NO_ENTRY; ///< Place in the list of transparent instances.
+
+        static constexpr u32 NO_ENTRY = 0xFFFF'FFFF;
     };
 
     /** @brief Contents of one RenderScene. */
@@ -76,6 +79,9 @@ namespace wmoge::render::detail {
             return m_slots.get(m_instances[index].first_slot, m_records[index].slot_count);
         }
 
+        /** @brief Instances with any transparent part. */
+        [[nodiscard]] Span<const u32> get_transparent_instances() const noexcept { return m_transparent.as_span(); }
+
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
@@ -113,6 +119,7 @@ namespace wmoge::render::detail {
         u32                             m_index_count    = 0; ///< One more than the highest index used so far.
         u32                             m_instance_count = 0;
 
+        Array<u32>       m_transparent;
         Array<u32>       m_waiting; ///< Instances to upload as a whole, in the order of their change.
         Array<u32>       m_removed; ///< Entries freed by this packet.
         Array<u32>       m_moved;   ///< Instances whose transform changed in this packet.

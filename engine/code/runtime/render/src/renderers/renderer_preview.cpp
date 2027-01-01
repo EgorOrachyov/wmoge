@@ -61,19 +61,19 @@ namespace wmoge::render {
             .view   = view,
             .extent = {.width = m_target.width, .height = m_target.height},
         };
-        WG_TRY(m_draws.update(frame));
+        WG_TRY(m_draws.update(frame, DrawLists::Selection::All));
 
         const rdg::TextureRef depth   = frame.create_image("depth", DEPTH_FORMAT);
         const rdg::TextureRef light   = frame.create_image("light", LIGHT_FORMAT);
         const Vec3            ambient = view.gpu.ambient_luminance * view.gpu.exposure;
-        add_draw_pass(frame, "depth", m_draws, DrawPass::Depth, [&](rdg::PassBuilder& pass) {
+        add_draw_pass(frame, "depth", m_draws.get_opaque(), DrawPass::Depth, [&](rdg::PassBuilder& pass) {
             pass.depth_target(depth, rdg::DepthAccess::ReadWrite, rhi::LoadOp::Clear);
         });
-        add_draw_pass(frame, "forward", m_draws, DrawPass::Forward, [&](rdg::PassBuilder& pass) {
+        add_draw_pass(frame, "forward", m_draws.get_opaque(), DrawPass::Forward, [&](rdg::PassBuilder& pass) {
             pass.render_target(0, light, rhi::LoadOp::Clear, {ambient.x, ambient.y, ambient.z, 1.0f});
             pass.depth_target(depth, rdg::DepthAccess::ReadOnly, rhi::LoadOp::Load);
         });
-        add_transparent_pass(frame, m_draws, depth, light);
+        add_transparent_pass(frame, m_draws.get_transparent(), depth, light);
         m_copy.add(frame.graph, m_tonemap.add(frame, light), context.target);
 #if WG_ENABLE_NON_RETAIL
         m_debug_draw.add(

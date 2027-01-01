@@ -24,6 +24,13 @@ float2 get_uv(float4 clip) {
     return float2(0.5, 0.5) + float2(0.5, -0.5) * clip.xy / clip.w;
 }
 
+// Same values as Deformation.
+static const uint DEFORMATION_STATIC = 0;
+
+uint get_deformation(Instance instance) {
+    return (instance.flags >> 8) & 0xF;
+}
+
 uint get_vertex_format(Instance instance) {
     return (instance.flags >> 12) & 0xF;
 }

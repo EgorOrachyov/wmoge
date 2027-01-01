@@ -1,0 +1,28 @@
+# Tests all instances against a view and counts the draws of the visible ones.
+shader: cull_cs
+include: [scene.yaml, culling.yaml]
+
+structs:
+  Params:
+    instance_count: uint
+    view: uint
+    group_count: uint             # Opaque groups of one view
+    max_items: uint
+
+constants: Params
+
+bindings:
+  set2:
+    cull_views: StructuredBuffer<CullView>
+    meshes: StructuredBuffer<MeshEntry>
+    draw_sets: StructuredBuffer<uint>
+    draw_groups: StructuredBuffer<DrawGroup>
+    pyramid: Texture2D<float2>                      # Farthest and nearest depth
+    group_counts: RWStructuredBuffer<uint>          # By view and position
+    visible: RWStructuredBuffer<VisibleInstance>
+    visibility: RWStructuredBuffer<uint>            # One bit per instance, for the occluders of the next frame
+    counters: RWStructuredBuffer<uint>
+
+passes:
+  cull:
+    compute: cull_cs

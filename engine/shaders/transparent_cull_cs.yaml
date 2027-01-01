@@ -1,0 +1,22 @@
+# Copies sorted draws of transparent objects and empties those that are hidden. The order stays the same.
+shader: transparent_cull_cs
+include: [scene.yaml, culling.yaml]
+
+structs:
+  Params:
+    count: uint
+
+constants: Params
+
+bindings:
+  set2:
+    cull_views: StructuredBuffer<CullView>
+    meshes: StructuredBuffer<MeshEntry>
+    items: StructuredBuffer<DrawItem>
+    source: StructuredBuffer<DrawIndexedCommand>
+    pyramid: Texture2D<float2>
+    commands: RWStructuredBuffer<DrawIndexedCommand>
+
+passes:
+  cull:
+    compute: transparent_cull_cs

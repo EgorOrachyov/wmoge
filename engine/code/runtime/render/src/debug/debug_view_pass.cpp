@@ -45,7 +45,7 @@ namespace wmoge::render::detail {
     rdg::TextureRef DebugViewPass::add(
         const FrameBuild& frame,
         const GBuffer&    gbuffer,
-        const DrawLists&  draws,
+        const ViewDraws&  draws,
         rdg::TextureRef   color
     ) const noexcept {
         const DebugView view = frame.system.debug.view.view;
@@ -155,7 +155,7 @@ namespace wmoge::render::detail {
 
     void DebugViewPass::add_geometry_view(
         const FrameBuild& frame,
-        const DrawLists&  draws,
+        const ViewDraws&  draws,
         rdg::TextureRef   output
     ) const noexcept {
         const bool            is_wireframe = frame.system.debug.view.view == DebugView::Wireframe;
@@ -169,21 +169,15 @@ namespace wmoge::render::detail {
                     pass.depth_target(depth, rdg::DepthAccess::ReadWrite, rhi::LoadOp::Clear);
                 }
 
+                draws.read(pass);
                 pass.read_index(frame.system.geometry.get_buffer(GeometryStream::Indices).ref);
                 frame.read_common_set(pass);
             },
             [&system = frame.system,
-             &draws,
+             draws,
              pipeline = is_wireframe ? m_wireframe : m_overdraw,
              common   = frame.get_common_set()](rdg::PassContext& context) {
-                record_draws(
-                    context.get_command_buffer(),
-                    system,
-                    draws.get_opaque(),
-                    pipeline,
-                    common,
-                    draws.get_items()
-                );
+                record_draws(context, system, draws, pipeline, common);
             }
         );
     }

@@ -98,13 +98,14 @@ namespace wmoge::render {
         }
 
         void draw_overview(debug_ui::DebugPanel& panel) noexcept {
-            const DebugState&            debug    = m_system.get_state().debug;
-            const rhi::CommandStats      commands = m_device.get_stats().commands;
-            const rdg::RenderGraphStats& graph    = m_renderer.get_stats().graph;
+            const VisibilityCounters&    visibility = m_system.get_visibility();
+            const rhi::CommandStats      commands   = m_device.get_stats().commands;
+            const rdg::RenderGraphStats& graph      = m_renderer.get_stats().graph;
             panel.value("GPU", "{:.2f} ms", get_gpu_time());
-            panel.value("Visible objects", debug.visible_instances);
-            panel.value("Draw commands", debug.draw_commands);
-            panel.value("Triangles", debug.triangles);
+            panel.value("Visible objects", visibility.visible_instances);
+            panel.value("Hidden objects", visibility.hidden_instances);
+            panel.value("Draw commands", visibility.draw_commands);
+            panel.value("Triangles", visibility.triangles);
             panel.heading("Recorded commands");
             panel.value("Draws", commands.draws);
             panel.value("Dispatches", commands.dispatches);
@@ -132,6 +133,8 @@ namespace wmoge::render {
         void draw_scene(debug_ui::DebugPanel& panel) noexcept {
             RenderSystemState& state = m_system.get_state();
             panel.checkbox("Show bounds", state.debug.shows_bounds);
+            panel.checkbox("Cull on the CPU", state.debug.view.culls_on_cpu);
+            panel.checkbox("Freeze culling", state.debug.view.is_culling_frozen);
             u32 number = 0;
             state.scenes.for_each([&](SceneHandle, auto* entry) {
                 const SceneStats stats = entry->scene.get_stats();
@@ -195,7 +198,10 @@ namespace wmoge::render {
             panel.slider("White", view.maximum, -10.0f, 10.0f);
         }
 
-        void draw_tuning(debug_ui::DebugPanel& panel) noexcept { draw_view_tuning(panel); }
+        void draw_tuning(debug_ui::DebugPanel& panel) noexcept {
+            draw_view_tuning(panel);
+            draw_visibility_tuning(panel);
+        }
 
     private:
         debug_ui::DebugMenu& m_menu;

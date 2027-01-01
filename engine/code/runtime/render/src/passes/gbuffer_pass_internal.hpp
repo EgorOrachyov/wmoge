@@ -36,7 +36,9 @@ namespace wmoge::render::detail {
 
     /** @brief Draws opaque and cutout objects with the pipelines of their materials. */
     struct GBufferPass {
-        [[nodiscard]] GBuffer add(const FrameBuild& frame, const DrawLists& draws) const noexcept;
+        /** @param occluder_depth Depth of some of the same objects, or null to start empty. */
+        [[nodiscard]] GBuffer
+        add(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef occluder_depth) const noexcept;
     };
 
 } // namespace wmoge::render::detail

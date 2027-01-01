@@ -19,9 +19,9 @@ namespace wmoge::render {
         return make_renderer<RendererDeferred>(system, allocator, desc);
     }
 
-    RendererDeferred::RendererDeferred(Allocator& allocator, RenderSystemState& system) noexcept
+    RendererDeferred::RendererDeferred([[maybe_unused]] Allocator& allocator, RenderSystemState& system) noexcept
         : m_system(system),
-          m_draws(allocator)
+          m_visibility(system)
 #if WG_ENABLE_NON_RETAIL
           ,
           m_debug_draw(system)
@@ -32,7 +32,7 @@ namespace wmoge::render {
     RendererDeferred::~RendererDeferred() = default;
 
     Status RendererDeferred::initialize(const RenderTarget& target) noexcept {
-        WG_TRY(m_draws.initialize(m_system.settings));
+        WG_TRY(m_visibility.initialize());
         WG_TRY(m_lighting.initialize(m_system.pipeline_cache));
         WG_TRY(m_tonemap.initialize(m_system.pipeline_cache));
 #if WG_ENABLE_NON_RETAIL
@@ -69,7 +69,8 @@ namespace wmoge::render {
         post_process = m_system.debug.overrides_image ? &m_system.debug.image : post_process;
 #endif
 
-        ViewState view;
+        const bool is_cut = !m_history.is_valid;
+        ViewState  view;
         WG_TRY(make_view(m_system, context, *post_process, m_target, m_history, view));
         const FrameBuild frame{
             .graph  = context.graph,
@@ -80,22 +81,24 @@ namespace wmoge::render {
         };
 
         // Visibility
-        WG_TRY(m_draws.update(frame));
+        VisibilityResult visible;
+        WG_TRY(m_visibility.add(frame, is_cut, visible));
 
         // Surfaces
-        const GBuffer gbuffer = m_gbuffer.add(frame, m_draws);
+        const GBuffer gbuffer = m_gbuffer.add(frame, visible.opaque, visible.depth);
 
         // Light
         const rdg::TextureRef light = m_lighting.add(frame, gbuffer);
 
         // Air
-        add_transparent_pass(frame, m_draws, gbuffer.depth, light);
+        const ViewDraws transparent = m_visibility.hide_transparent(frame, visible.transparent, gbuffer.depth);
+        add_transparent_pass(frame, transparent, gbuffer.depth, light);
 
         // Image
         rdg::TextureRef color = m_tonemap.add(frame, light);
 #if WG_ENABLE_NON_RETAIL
         update_debug_state(gbuffer, light, color);
-        color = m_debug_view.add(frame, gbuffer, m_draws, color);
+        color = m_debug_view.add(frame, gbuffer, visible.opaque, color);
 #endif
         m_copy.add(frame.graph, color, context.target);
 
@@ -127,12 +130,14 @@ namespace wmoge::render {
             {.name = "gbuffer light", .texture = gbuffer.light},
             {.name = "gbuffer motion", .texture = gbuffer.motion},
             {.name = "depth", .texture = gbuffer.depth},
+            {.name = "occluders", .texture = m_visibility.get_occluders(), .mip_count = DepthPyramidPass::MIP_COUNT},
         };
         debug.textures.clear();
-        debug.textures.append(Span<const DebugTexture>(textures));
-        debug.visible_instances = m_draws.get_visible_count();
-        debug.draw_commands     = static_cast<u32>(m_draws.get_opaque().size() + m_draws.get_transparent().size());
-        debug.triangles         = m_draws.count_triangles();
+        for (const DebugTexture& texture : textures) {
+            if (texture.texture) {
+                debug.textures.push_back(texture);
+            }
+        }
     }
 #endif
 

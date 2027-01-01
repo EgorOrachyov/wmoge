@@ -43,7 +43,15 @@ namespace wmoge::render::detail {
         return StatusCode::Ok;
     }
 
-    void DrawLists::report_full([[maybe_unused]] StringView setting) noexcept {
+    void DrawLists::report_full(bool is_full) noexcept {
+        if (is_full && !m_was_gpu_full) {
+            WG_LOG_WARNING(LOG_RENDER, "Some visible objects are missing. Raise render.max_visible_draws");
+        }
+
+        m_was_gpu_full = is_full;
+    }
+
+    void DrawLists::report_missing([[maybe_unused]] StringView setting) noexcept {
         if (!m_was_full && !m_is_full) {
             WG_LOG_WARNING(LOG_RENDER, "Some visible objects are missing. Raise render.{}", setting);
         }
@@ -51,48 +59,61 @@ namespace wmoge::render::detail {
         m_is_full = true;
     }
 
-    void DrawLists::find_visible(const FrameBuild& frame) noexcept {
-        SceneState&              scene   = frame.scene;
-        const DrawGroups&        groups  = scene.get_groups();
-        const Span<const Sphere> spheres = scene.get_spheres();
-        for (u32 i = 0; i < spheres.size(); ++i) {
-            const InstanceRecord& record = scene.get_record(i);
-            if (record.draw_set == DrawGroups::NO_SET || !record.is_uploaded
-                || (scene.get_instance(i).flags & VISIBLE_BIT) == 0
-                || !math::overlaps(frame.view.frustum, spheres[i])) {
-                continue;
+    void DrawLists::find_visible(const FrameBuild& frame, Selection selection) noexcept {
+        if (selection == Selection::All) {
+            const auto count = static_cast<u32>(frame.scene.get_spheres().size());
+            for (u32 i = 0; i < count && select(frame, i, selection); ++i) {
             }
-
-            const MeshRecord& mesh     = *frame.system.geometry.find(record.mesh);
-            const f32         distance = math::length(spheres[i].center - frame.view.position);
-            const f32         size     = spheres[i].radius * frame.view.size_scale / std::max(distance, 1e-3f);
-            const u32         lod      = std::max(select_lod(mesh, size), mesh.first_loaded_lod);
-            if (lod >= mesh.lod_count) {
-                continue; // Nothing is loaded yet.
-            }
-
-            const LodRecord& level      = mesh.lods[lod];
-            const u32        first      = groups.get_set(record.draw_set).first_group + level.first_submesh;
-            bool             has_opaque = false;
-            if (level.submesh_count > m_max_items - m_item_count) {
-                report_full("max_visible_draws");
-                break;
-            }
-
-            for (u32 group = first; group < first + level.submesh_count; ++group) {
-                if (frame.system.materials.get(groups.get_group(group).material).traits.is_transparent()) {
-                    add_transparent(frame, i, group, distance);
-                } else {
-                    ++m_counts[group];
-                    ++m_item_count;
-                    has_opaque = true;
+        } else {
+            for (const u32 instance : frame.scene.get_transparent_instances()) {
+                if (!select(frame, instance, selection)) {
+                    break;
                 }
             }
+        }
+    }
 
-            if (has_opaque) {
-                m_visible.push_back({.instance = i, .lod = lod});
+    bool DrawLists::select(const FrameBuild& frame, u32 instance, Selection selection) noexcept {
+        SceneState&           scene  = frame.scene;
+        const DrawGroups&     groups = scene.get_groups();
+        const Sphere&         sphere = scene.get_spheres()[instance];
+        const InstanceRecord& record = scene.get_record(instance);
+        if (record.draw_set == DrawGroups::NO_SET || !record.is_uploaded
+            || (scene.get_instance(instance).flags & VISIBLE_BIT) == 0 || !math::overlaps(frame.view.frustum, sphere)) {
+            return true;
+        }
+
+        const MeshRecord& mesh     = *frame.system.geometry.find(record.mesh);
+        const f32         distance = math::length(sphere.center - frame.view.position);
+        const f32         size     = sphere.radius * frame.view.size_scale / std::max(distance, 1e-3f);
+        const u32         lod      = std::max(select_lod(mesh, size), mesh.first_loaded_lod);
+        if (lod >= mesh.lod_count) {
+            return true; // Nothing is loaded yet.
+        }
+
+        const LodRecord& level      = mesh.lods[lod];
+        const u32        first      = groups.get_set(record.draw_set).first_group + level.first_submesh;
+        bool             has_opaque = false;
+        if (level.submesh_count > m_max_items - m_item_count) {
+            report_missing("max_visible_draws");
+            return false;
+        }
+
+        for (u32 group = first; group < first + level.submesh_count; ++group) {
+            if (frame.system.materials.get(groups.get_group(group).material).traits.is_transparent()) {
+                add_transparent(frame, instance, group, distance);
+            } else if (selection == Selection::All) {
+                ++m_counts[group];
+                ++m_item_count;
+                has_opaque = true;
             }
         }
+
+        if (has_opaque) {
+            m_visible.push_back({.instance = instance, .lod = lod});
+        }
+
+        return true;
     }
 
     void DrawLists::add_transparent(const FrameBuild& frame, u32 instance, u32 group, f32 distance) noexcept {
@@ -100,14 +121,14 @@ namespace wmoge::render::detail {
         const auto priority = static_cast<u64>(frame.scene.get_instance(instance).sort_priority + 128);
         const u64  key      = (priority << 32) | (0xFFFF'FFFFu - std::bit_cast<u32>(distance));
         if (m_sorted.try_push_back({.instance = instance, .group = group, .sort_key = key}) == nullptr) {
-            report_full("max_transparent_draws");
+            report_missing("max_transparent_draws");
             return;
         }
 
         ++m_item_count;
     }
 
-    Status DrawLists::update(const FrameBuild& frame) noexcept {
+    Status DrawLists::update(const FrameBuild& frame, Selection selection) noexcept {
         WG_PROFILE_SCOPE("DrawLists::update");
         SceneState&           scene         = frame.scene;
         DrawGroups&           groups        = scene.get_groups();
@@ -123,7 +144,7 @@ namespace wmoge::render::detail {
             m_counts[group] = 0;
         }
 
-        find_visible(frame);
+        find_visible(frame, selection);
         m_was_full = m_is_full;
         if (m_item_count == 0) {
             return StatusCode::Ok;
@@ -199,9 +220,21 @@ namespace wmoge::render::detail {
         return StatusCode::Ok;
     }
 
+    void ViewDraws::read(rdg::PassBuilder& pass) const {
+        if (item_buffer) {
+            pass.read(item_buffer, rhi::ShaderStage::Vertex);
+        }
+
+        for (const rdg::BufferRef buffer : {arguments, command_counts}) {
+            if (buffer) {
+                pass.read_indirect(buffer);
+            }
+        }
+    }
+
     u64 DrawLists::count_triangles() const noexcept {
         u64 count = 0;
-        for (const Span<const DrawCommand> draws : {get_opaque(), get_transparent()}) {
+        for (const Span<const DrawCommand> draws : {m_opaque.as_span(), m_transparent.as_span()}) {
             for (const DrawCommand& draw : draws) {
                 count += u64{draw.index_count} / 3 * draw.instance_count;
             }
@@ -212,29 +245,33 @@ namespace wmoge::render::detail {
 
     namespace {
 
-        /** @brief Record draws with a pipeline for each, chosen by `get_pipeline(const DrawCommand&)`. */
+        /** @brief Record draws with the pipeline that `get_pipeline(Handle<Material>)` returns. */
         template<typename Function>
         void record_all(
-            rhi::CommandBuffer&         commands,
+            rdg::PassContext&           context,
             const RenderSystemState&    system,
-            Span<const DrawCommand>     draws,
+            const ViewDraws&            draws,
             const shaders::scene::Set1& common,
-            const shader::BufferRange&  items,
             Function&&                  get_pipeline
         ) noexcept {
             // All material passes declare the same bindings, so both sets stay bound when the pipeline changes.
             static_assert(sizeof(shaders::depth_vs_ps::Set2) == sizeof(shader::BufferRange));
-            const shaders::depth_vs_ps::Set2 resources{.draws = items};
-            const rhi::BufferHandle          indices = system.geometry.get_buffer(GeometryStream::Indices).handle;
-            commands.bind_index_buffer(indices, 0, rhi::IndexFormat::Uint32);
-            rhi::GraphicsPipelineHandle bound;
-            for (const DrawCommand& draw : draws) {
-                const rhi::GraphicsPipelineHandle pipeline = get_pipeline(draw);
-                if (!pipeline) {
-                    continue; // The material does not support this pass.
-                }
+            shaders::depth_vs_ps::Set2 resources{.draws = draws.items};
+            if (draws.item_buffer) {
+                resources.draws = {.buffer = context.get_buffer(draws.item_buffer)};
+            }
 
-                if (pipeline != bound) {
+            rhi::CommandBuffer& commands = context.get_command_buffer();
+            commands.bind_index_buffer(
+                system.geometry.get_buffer(GeometryStream::Indices).handle,
+                0,
+                rhi::IndexFormat::Uint32
+            );
+
+            rhi::GraphicsPipelineHandle bound;
+            const auto                  bind = [&](Handle<Material> material) {
+                const rhi::GraphicsPipelineHandle pipeline = get_pipeline(material);
+                if (pipeline && pipeline != bound) {
                     const bool is_first = !bound;
                     commands.bind_pipeline(pipeline);
                     bound = pipeline;
@@ -244,22 +281,60 @@ namespace wmoge::render::detail {
                     }
                 }
 
-                commands.draw_indexed(draw.index_count, draw.instance_count, draw.first_index, 0, draw.first_item);
+                return static_cast<bool>(pipeline); // Otherwise, the material does not support this pass.
+            };
+
+            constexpr u64           STRIDE = sizeof(rhi::DrawIndexedArguments);
+            const rhi::BufferHandle arguments =
+                draws.arguments ? context.get_buffer(draws.arguments) : rhi::BufferHandle();
+            for (usize i = 0; i < draws.batches.size(); ++i) {
+                const DrawBatch& batch = draws.batches[i];
+                if (bind(batch.material)) {
+                    commands.draw_indexed_indirect({
+                        .arguments    = arguments,
+                        .offset       = batch.first * STRIDE,
+                        .draw_count   = batch.count,
+                        .count        = context.get_buffer(draws.command_counts),
+                        .count_offset = i * sizeof(u32),
+                    });
+                }
+            }
+
+            for (usize i = 0; i < draws.commands.size();) {
+                const DrawCommand& draw  = draws.commands[i];
+                usize              count = 1;
+                if (!arguments) {
+                    if (bind(draw.material)) {
+                        commands
+                            .draw_indexed(draw.index_count, draw.instance_count, draw.first_index, 0, draw.first_item);
+                    }
+                } else {
+                    while (i + count < draws.commands.size() && draws.commands[i + count].material == draw.material) {
+                        ++count;
+                    }
+
+                    if (bind(draw.material)) {
+                        commands.draw_indexed_indirect(
+                            {.arguments = arguments, .offset = i * STRIDE, .draw_count = static_cast<u32>(count)}
+                        );
+                    }
+                }
+
+                i += count;
             }
         }
 
     } // namespace
 
     void record_draws(
-        rhi::CommandBuffer&         commands,
+        rdg::PassContext&           context,
         const RenderSystemState&    system,
-        Span<const DrawCommand>     draws,
+        const ViewDraws&            draws,
         DrawPass                    pass,
-        const shaders::scene::Set1& common,
-        const shader::BufferRange&  items
+        const shaders::scene::Set1& common
     ) noexcept {
-        record_all(commands, system, draws, common, items, [&](const DrawCommand& draw) {
-            const MaterialRecord& material = system.materials.get(draw.material);
+        record_all(context, system, draws, common, [&](Handle<Material> handle) {
+            const MaterialRecord& material = system.materials.get(handle);
             switch (pass) {
                 case DrawPass::GBuffer:
                     return material.gbuffer;
@@ -278,23 +353,22 @@ namespace wmoge::render::detail {
     }
 
     void record_draws(
-        rhi::CommandBuffer&         commands,
+        rdg::PassContext&           context,
         const RenderSystemState&    system,
-        Span<const DrawCommand>     draws,
+        const ViewDraws&            draws,
         rhi::GraphicsPipelineHandle pipeline,
-        const shaders::scene::Set1& common,
-        const shader::BufferRange&  items
+        const shaders::scene::Set1& common
     ) noexcept {
-        record_all(commands, system, draws, common, items, [&](const DrawCommand&) { return pipeline; });
+        record_all(context, system, draws, common, [&](Handle<Material>) { return pipeline; });
     }
 
     void add_transparent_pass(
         const FrameBuild& frame,
-        const DrawLists&  draws,
+        const ViewDraws&  draws,
         rdg::TextureRef   depth,
         rdg::TextureRef   light
     ) noexcept {
-        if (!draws.get_transparent().empty()) {
+        if (!draws.is_empty()) {
             add_draw_pass(frame, "transparent", draws, DrawPass::Transparent, [&](rdg::PassBuilder& pass) {
                 pass.render_target(0, light, rhi::LoadOp::Load);
                 pass.depth_target(depth, rdg::DepthAccess::ReadOnly, rhi::LoadOp::Load);

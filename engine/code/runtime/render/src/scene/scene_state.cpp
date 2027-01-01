@@ -44,6 +44,7 @@ namespace wmoge::render::detail {
           m_records(allocator),
           m_spheres(allocator),
           m_slots(allocator),
+          m_transparent(allocator),
           m_waiting(allocator),
           m_removed(allocator),
           m_moved(allocator) {
@@ -56,6 +57,7 @@ namespace wmoge::render::detail {
             }
         }
 
+        m_groups.destroy_buffers(m_system.device);
         m_instance_buffer.destroy(m_system.device);
         m_slot_buffer.destroy(m_system.device);
         m_allocator.deallocate(m_packet_memory.data);
@@ -65,10 +67,11 @@ namespace wmoge::render::detail {
         const RendererSettings& settings = m_system.settings;
         const u32               count    = settings.max_instances;
         WG_TRY(m_handles.initialize(count));
-        WG_TRY(m_groups.initialize(settings));
+        WG_TRY(m_groups.initialize(m_system.device, settings));
         WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_records.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_spheres.try_reserve(count, WG_ALLOC_META("render instances")));
+        WG_TRY(m_transparent.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_waiting.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_removed.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_moved.try_reserve(count, WG_ALLOC_META("render instances")));
@@ -125,6 +128,13 @@ namespace wmoge::render::detail {
             m_system.materials.remove_user(m_slots[instance.first_slot + i]);
         }
 
+        if (record.transparent != InstanceRecord::NO_ENTRY) {
+            const u32 last                    = m_transparent.back();
+            m_transparent[record.transparent] = last;
+            m_records[last].transparent       = record.transparent;
+            m_transparent.pop_back();
+        }
+
         m_slots.free(instance.first_slot, record.slot_count);
         m_groups.release(record.draw_set);
         --m_system.geometry.get(record.mesh).instance_count;
@@ -179,7 +189,12 @@ namespace wmoge::render::detail {
         record.draw_set        = set.value();
         record.slot_count      = add.material_count;
         record.is_uploaded     = false;
-        m_instances[index]     = {
+        if (m_groups.get_set(set.value()).has_transparent) {
+            record.transparent = static_cast<u32>(m_transparent.size());
+            m_transparent.push_back(index);
+        }
+
+        m_instances[index] = {
             .world_from_local          = add.transform,
             .previous_world_from_local = add.transform,
             .custom                    = add.custom,
@@ -272,7 +287,13 @@ namespace wmoge::render::detail {
         // Whole instances follow the transforms, because they contain the same new values.
         upload_removals(graph);
         upload_transforms(graph);
-        upload_instances(graph);
+
+        // New instances must find their groups.
+        if (const Optional<u64> bytes = m_groups.upload(graph, m_system.pipelines.upload)) {
+            m_uploaded_bytes += *bytes;
+            m_system.upload_budget -= std::min(*bytes, m_system.upload_budget);
+            upload_instances(graph);
+        }
     }
 
     void SceneState::upload_removals(rdg::RenderGraph& graph) noexcept {

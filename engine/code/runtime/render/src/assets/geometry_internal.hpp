@@ -51,6 +51,8 @@ namespace wmoge::render::detail {
         LodRecord    lods[MeshData::MAX_LODS];
         SubmeshData* submeshes = nullptr;
 
+        bool is_changed = false; ///< Since the last upload of its table entry.
+
         asset::AssetIndex asset      = asset::AssetIndex::Invalid; ///< Invalid for meshes made by code.
         u32               wanted_lod = MeshData::MAX_LODS;         ///< Finest one that any instance needed recently.
     };
@@ -104,7 +106,7 @@ namespace wmoge::render::detail {
 
         /** @brief Reserve an empty mesh. Return null if there are too many. */
         [[nodiscard]] Handle<Mesh> reserve_mesh() noexcept;
-        void free_mesh(Handle<Mesh> mesh) noexcept { m_meshes.destroy(mesh); }
+        void free_mesh(Handle<Mesh> mesh) noexcept;
 
         /** @brief Describe an empty mesh without loading any LOD. */
         Status open_mesh(Handle<Mesh> mesh, const GeometryDesc& desc) noexcept;
@@ -139,6 +141,9 @@ namespace wmoge::render::detail {
             return m_buffers[static_cast<usize>(stream)];
         }
 
+        /** @brief Table of `MeshEntry` for culling on the GPU. */
+        [[nodiscard]] const PersistentBuffer& get_mesh_buffer() const noexcept { return m_mesh_buffer; }
+
         [[nodiscard]] u32 get_mesh_count() const noexcept { return static_cast<u32>(m_meshes.size()); }
         [[nodiscard]] u64 get_used_memory() const noexcept;
         [[nodiscard]] u64 get_waiting_bytes() const noexcept { return m_waiting_bytes; }
@@ -164,13 +169,20 @@ namespace wmoge::render::detail {
         void discard_uploads(Handle<Mesh> mesh, u32 end_lod) noexcept;
         void release_retired(u32 frame) noexcept;
 
+        /** @brief Note a change of anything that the mesh table contains. */
+        void mark_changed(Handle<Mesh> mesh) noexcept;
+        void upload_data(rdg::RenderGraph& graph, const UploadPipelines& pipelines, u64& budget) noexcept;
+        void upload_table(rdg::RenderGraph& graph, const UploadPipelines& pipelines) noexcept;
+
     private:
         Allocator&                    m_allocator;
         rhi::Device&                  m_device;
         BoundedPool<MeshRecord, Mesh> m_meshes;
         PersistentBuffer              m_buffers[GEOMETRY_STREAM_COUNT];
         RangeAllocator                m_ranges[GEOMETRY_STREAM_COUNT];
+        PersistentBuffer              m_mesh_buffer;
         Array<RetiredLod>             m_retired; ///< In the order of removal.
+        Array<Handle<Mesh>>           m_changed; ///< Meshes whose table entry is old.
         GeometryUpload*               m_first_upload  = nullptr;
         GeometryUpload*               m_last_upload   = nullptr;
         u64                           m_waiting_bytes = 0;

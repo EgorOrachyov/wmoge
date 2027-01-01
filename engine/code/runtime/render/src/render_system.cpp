@@ -258,6 +258,10 @@ namespace wmoge::render {
         return m_state->debug.view;
     }
 
+    const VisibilityCounters& RenderSystem::get_visibility() const noexcept {
+        return m_state->debug.visibility;
+    }
+
     Status RenderSystem::render_debug_ui(const DebugUiContext& context) noexcept {
         return m_state->debug_ui_pass.add(context);
     }

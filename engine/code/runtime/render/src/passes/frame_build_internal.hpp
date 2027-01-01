@@ -40,6 +40,10 @@ namespace wmoge::render::detail {
         const ViewState&   view;
         rhi::Extent3D      extent; ///< Pixels of all images before the output.
 
+        [[nodiscard]] FrameBuild with_view(const ViewState& other) const noexcept {
+            return {.graph = graph, .system = system, .scene = scene, .view = other, .extent = extent};
+        }
+
         /** @brief Create a temporary texture with one pixel for each pixel of the view. */
         [[nodiscard]] rdg::TextureRef create_image(rdg::GraphName name, rhi::Format format) const noexcept;
 

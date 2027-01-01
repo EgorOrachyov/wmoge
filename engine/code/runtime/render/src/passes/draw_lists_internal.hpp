@@ -19,6 +19,24 @@ namespace wmoge::render::detail {
         u32              instance_count = 0;
     };
 
+    /** @brief Draws of a view from the CPU, or from buffers that the GPU has written. */
+    struct ViewDraws {
+        // From the CPU. With `arguments`, these only name the materials of the entries.
+        Span<const DrawCommand> commands;
+        shader::BufferRange     items; ///< `DrawItem` of all commands.
+
+        // From the GPU. Each batch has its own number of commands.
+        Span<const DrawBatch> batches;
+        rdg::BufferRef        item_buffer;
+        rdg::BufferRef        arguments;
+        rdg::BufferRef        command_counts;
+
+        [[nodiscard]] bool is_empty() const noexcept { return commands.empty() && batches.empty(); }
+
+        /** @brief Declare the reads of a pass that records these draws. */
+        void read(rdg::PassBuilder& pass) const;
+    };
+
     /** @brief Visible instances of one view, selected on the CPU. Reference for culling on the GPU. */
     class DrawLists {
     public:
@@ -26,17 +44,26 @@ namespace wmoge::render::detail {
 
         Status initialize(const RendererSettings& settings) noexcept;
 
+        enum class Selection : u8 {
+            All,
+            Transparent, ///< The GPU selects the others.
+        };
+
         /** @brief Select the instances that the view can see. The results are valid until the next call. */
-        Status update(const FrameBuild& frame) noexcept;
+        Status update(const FrameBuild& frame, Selection selection) noexcept;
 
         /** @brief Opaque and cutout draws, sorted by pipeline. */
-        [[nodiscard]] Span<const DrawCommand> get_opaque() const noexcept { return m_opaque.as_span(); }
+        [[nodiscard]] ViewDraws get_opaque() const noexcept {
+            return {.commands = m_opaque.as_span(), .items = m_items};
+        }
 
         /** @brief Transparent draws from back to front. */
-        [[nodiscard]] Span<const DrawCommand> get_transparent() const noexcept { return m_transparent.as_span(); }
+        [[nodiscard]] ViewDraws get_transparent() const noexcept {
+            return {.commands = m_transparent.as_span(), .items = m_items};
+        }
 
-        /** @brief Items of all draws as `DrawItem`. */
-        [[nodiscard]] const shader::BufferRange& get_items() const noexcept { return m_items; }
+        /** @brief Tell whether the list of visible draws on the GPU was full. */
+        void report_full(bool is_full) noexcept;
 
         [[nodiscard]] u32 get_visible_count() const noexcept { return static_cast<u32>(m_visible.size()); }
         [[nodiscard]] u64 count_triangles() const noexcept;
@@ -53,9 +80,12 @@ namespace wmoge::render::detail {
             u64 sort_key = 0;
         };
 
-        void find_visible(const FrameBuild& frame) noexcept;
+        void find_visible(const FrameBuild& frame, Selection selection) noexcept;
+
+        /** @brief Return false if the list is full. */
+        bool select(const FrameBuild& frame, u32 instance, Selection selection) noexcept;
         void add_transparent(const FrameBuild& frame, u32 instance, u32 group, f32 distance) noexcept;
-        void report_full(StringView setting) noexcept;
+        void report_missing(StringView setting) noexcept;
 
     private:
         Array<VisibleInstance> m_visible;
@@ -64,10 +94,11 @@ namespace wmoge::render::detail {
         Array<DrawCommand>     m_opaque;
         Array<DrawCommand>     m_transparent;
         shader::BufferRange    m_items;
-        u32                    m_max_items  = 0;
-        u32                    m_item_count = 0;
-        bool                   m_was_full   = false; ///< Report a full list once until it has space again.
-        bool                   m_is_full    = false;
+        u32                    m_max_items    = 0;
+        u32                    m_item_count   = 0;
+        bool                   m_was_full     = false; ///< Report a full list once until it has space again.
+        bool                   m_is_full      = false;
+        bool                   m_was_gpu_full = false;
     };
 
     enum class DrawPass : u8 {
@@ -77,24 +108,22 @@ namespace wmoge::render::detail {
         Transparent,
     };
 
-    /** @brief Record draws with the pipelines of one pass. Bind nothing else in between. */
+    /** @brief Record draws with the pipelines of one pass. The pass declares them with `ViewDraws::read`. */
     void record_draws(
-        rhi::CommandBuffer&         commands,
+        rdg::PassContext&           context,
         const RenderSystemState&    system,
-        Span<const DrawCommand>     draws,
+        const ViewDraws&            draws,
         DrawPass                    pass,
-        const shaders::scene::Set1& common,
-        const shader::BufferRange&  items
+        const shaders::scene::Set1& common
     ) noexcept;
 
     /** @brief Record all draws with one pipeline that declares the bindings of a material pass. */
     void record_draws(
-        rhi::CommandBuffer&         commands,
+        rdg::PassContext&           context,
         const RenderSystemState&    system,
-        Span<const DrawCommand>     draws,
+        const ViewDraws&            draws,
         rhi::GraphicsPipelineHandle pipeline,
-        const shaders::scene::Set1& common,
-        const shader::BufferRange&  items
+        const shaders::scene::Set1& common
     ) noexcept;
 
     /** @brief Add a pass that draws a view. The function declares the targets. */
@@ -102,7 +131,7 @@ namespace wmoge::render::detail {
     void add_draw_pass(
         const FrameBuild& frame,
         rdg::GraphName    name,
-        const DrawLists&  draws,
+        const ViewDraws&  draws,
         DrawPass          draw_pass,
         Function&&        declare_targets
     ) noexcept {
@@ -110,19 +139,12 @@ namespace wmoge::render::detail {
             name,
             [&](rdg::PassBuilder& pass) {
                 declare_targets(pass);
+                draws.read(pass);
                 pass.read_index(frame.system.geometry.get_buffer(GeometryStream::Indices).ref);
                 frame.read_common_set(pass);
             },
-            [&system = frame.system, &draws, draw_pass, common = frame.get_common_set()](rdg::PassContext& context) {
-                const bool is_transparent = draw_pass == DrawPass::Transparent;
-                record_draws(
-                    context.get_command_buffer(),
-                    system,
-                    is_transparent ? draws.get_transparent() : draws.get_opaque(),
-                    draw_pass,
-                    common,
-                    draws.get_items()
-                );
+            [&system = frame.system, draws, draw_pass, common = frame.get_common_set()](rdg::PassContext& context) {
+                record_draws(context, system, draws, draw_pass, common);
             }
         );
     }
@@ -130,7 +152,7 @@ namespace wmoge::render::detail {
     /** @brief Blend transparent objects over the light. Adds no pass if there are none. */
     void add_transparent_pass(
         const FrameBuild& frame,
-        const DrawLists&  draws,
+        const ViewDraws&  draws,
         rdg::TextureRef   depth,
         rdg::TextureRef   light
     ) noexcept;

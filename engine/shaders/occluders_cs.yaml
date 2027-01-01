@@ -1,0 +1,27 @@
+# Selects large opaque objects that were visible in the last frame. Their depth hides others.
+shader: occluders_cs
+include: [scene.yaml, culling.yaml]
+
+structs:
+  Params:
+    instance_count: uint
+    max_draws: uint               # Per pipeline
+    min_size: float               # Radius as a part of the image height
+    uses_history: uint            # Zero after a cut, when all large objects qualify
+
+constants: Params
+
+bindings:
+  set2:
+    cull_views: StructuredBuffer<CullView>
+    meshes: StructuredBuffer<MeshEntry>
+    draw_sets: StructuredBuffer<uint>
+    draw_groups: StructuredBuffer<DrawGroup>
+    visibility: StructuredBuffer<uint>              # One bit per instance
+    items: RWStructuredBuffer<DrawItem>
+    commands: RWStructuredBuffer<DrawIndexedCommand> # One-sided, then two-sided
+    counts: RWStructuredBuffer<uint>
+
+passes:
+  select:
+    compute: occluders_cs

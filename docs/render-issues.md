@@ -57,6 +57,23 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Materials cook the G-buffer, depth, forward and transparent passes by default**, so a program can use both renderers. A game with only `RendererDeferred` can leave out `Forward` in `RenderSystemDesc::passes`.
 - **GPU times are also measured without Tracy** in Debug and Development, for the menu. This costs two timestamps per pass.
 
+### Culling on the GPU (#138)
+
+- **Transparent objects are culled and sorted in `render_build`**, not in `render_prepare`, because only the renderer knows its camera. Only objects with transparent parts are visited.
+- **Commands keep their order**, which needs a second sum over the groups. Taking the next free place is simpler, but surfaces at equal depth would flicker.
+- **Small tables are uploaded as a whole** when a new combination of mesh and materials appears, because its groups move all others in the sorted order. 5,000 groups need about 260 KB.
+- **Occluders are at least 5% of the image height in radius**, at most 4,096 submeshes for each of the two pipelines. The value is a tweakable and needs tuning with real scenes.
+- **Bounds are spheres.** Long objects such as walls hide well, but are hidden late themselves. Boxes need 12 more bytes per mesh and a longer test.
+- **Culling on the CPU stays as a debug switch** and does not exist in Shipping. `RendererPreview` always uses it.
+- Measured on an RTX 3060 at 1024 × 1024 in Development, in a town of houses with small objects between them:
+
+| Instances | Path | CPU | GPU | Drawn triangles |
+| --- | --- | --- | --- | --- |
+| 10,000 | GPU culling | 0.01 ms | 0.57 ms | 0.4 million |
+| 10,000 | CPU, without occluders | 0.22 ms | 3.1 ms | 11.6 million |
+| 100,000 | GPU culling | 0.01 ms | 2.1 ms | 4.4 million |
+| 100,000 | CPU, without occluders | 3.0 ms | 27.6 ms | 115 million |
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

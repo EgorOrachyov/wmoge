@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [RHI](rhi.md#binding) · [Assets](asset.md)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — Approved design. Static meshes, uploads, draw groups and culling on the GPU are implemented. See [decisions](#decisions).
 
 This document covers meshes, the scene on the GPU, uploads, culling and drawing.
 
@@ -86,7 +86,7 @@ All data stays on the GPU and only changes are uploaded.
 | Shared by all scenes | Contents |
 | --- | --- |
 | Geometry | One large buffer each for positions, attributes, skin weights and 32-bit indices |
-| Mesh table | On the CPU, and on the GPU once it [culls](#culling). Bounds, LODs, submeshes and `first_loaded_lod` |
+| Mesh table | On the CPU and the GPU. Bounds, LODs, submeshes and `first_loaded_lod` |
 | Material table | One fixed-size entry per [material instance](render-materials.md#instances) |
 
 | Per scene | Contents |
@@ -164,7 +164,7 @@ flowchart LR
 | One counter per pipeline | The number of commands that the indirect draw executes |
 | One shared list of instances, `max_visible_draws` | Where each group starts |
 
-`draw_lists_cs` builds them in three steps: **count** visible instances per group, **sum** the counts to find where each group starts, then **write** list and commands. One run handles the camera and all shadow tiles that change.
+`cull_cs` **counts** visible instances per group. `draw_lists_cs` then **sums** the counts to find where each group starts, and **writes** list and commands. Commands keep the same order in every frame, so surfaces at equal depth do not flicker. One run handles the camera and all shadow tiles that change.
 
 If the list is full, the remaining objects are skipped and a warning names the setting.
 
@@ -193,7 +193,7 @@ All opaque passes of a view share the resulting lists. Lists and commands are te
 
 ### Transparent objects
 
-They need drawing from back to front, which the CPU prepares in `render_prepare`:
+They need drawing from back to front, which the CPU prepares while the renderer adds its passes:
 
 1. Test position and radius against the view and choose the LOD. Transparent instances have their own list.
 2. Sort by `sort_priority`, then by distance from far to near. Each particle emitter counts as one object.

@@ -14,7 +14,8 @@ namespace wmoge::render::detail {
         }
     }
 
-    GBuffer GBufferPass::add(const FrameBuild& frame, const DrawLists& draws) const noexcept {
+    GBuffer
+    GBufferPass::add(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef occluder_depth) const noexcept {
         const GBuffer gbuffer{
             .color   = frame.create_image("gbuffer color", GBuffer::COLOR_FORMATS[0]),
             .normal  = frame.create_image("gbuffer normal", GBuffer::COLOR_FORMATS[1]),
@@ -22,7 +23,7 @@ namespace wmoge::render::detail {
             .motion  = frame.create_image("gbuffer motion", GBuffer::COLOR_FORMATS[3]),
             .light   = frame.create_image("gbuffer light", GBuffer::COLOR_FORMATS[4]),
             .object  = frame.create_image("gbuffer object", GBuffer::COLOR_FORMATS[5]),
-            .depth   = frame.create_image("depth", DEPTH_FORMAT),
+            .depth   = occluder_depth ? occluder_depth : frame.create_image("depth", DEPTH_FORMAT),
         };
         add_draw_pass(frame, "gbuffer", draws, DrawPass::GBuffer, [&](rdg::PassBuilder& pass) {
             // Passes ignore pixels without depth, but effects filter motion and light across edges.
@@ -32,7 +33,11 @@ namespace wmoge::render::detail {
             pass.render_target(3, gbuffer.motion, rhi::LoadOp::Clear);
             pass.render_target(4, gbuffer.light, rhi::LoadOp::Clear);
             pass.render_target(5, gbuffer.object, rhi::LoadOp::Clear);
-            pass.depth_target(gbuffer.depth, rdg::DepthAccess::ReadWrite, rhi::LoadOp::Clear);
+            pass.depth_target(
+                gbuffer.depth,
+                rdg::DepthAccess::ReadWrite,
+                occluder_depth ? rhi::LoadOp::Load : rhi::LoadOp::Clear
+            );
         });
         return gbuffer;
     }

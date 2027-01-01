@@ -11,6 +11,7 @@
 #include "../passes/gbuffer_pass_internal.hpp"
 #include "../passes/lighting_pass_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
+#include "../passes/visibility_pass_internal.hpp"
 
 #include <wmoge/render/render_system.hpp>
 #include <wmoge/render/renderer.hpp>
@@ -44,7 +45,7 @@ namespace wmoge::render {
         detail::RenderSystemState& m_system;
         RenderTarget               m_target;
         detail::ViewHistory        m_history;
-        detail::DrawLists          m_draws;
+        detail::VisibilityPass     m_visibility;
         detail::GBufferPass        m_gbuffer;
         detail::LightingPass       m_lighting;
         detail::TonemapPass        m_tonemap;

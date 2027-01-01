@@ -24,13 +24,13 @@ namespace wmoge::render::detail {
         [[nodiscard]] rdg::TextureRef
         add(const FrameBuild& frame,
             const GBuffer&    gbuffer,
-            const DrawLists&  draws,
+            const ViewDraws&  draws,
             rdg::TextureRef   color) const noexcept;
 
     private:
         void add_surface_view(const FrameBuild& frame, const GBuffer& gbuffer, rdg::TextureRef output) const noexcept;
         void add_texture_view(const FrameBuild& frame, rdg::TextureRef output) const noexcept;
-        void add_geometry_view(const FrameBuild& frame, const DrawLists& draws, rdg::TextureRef output) const noexcept;
+        void add_geometry_view(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef output) const noexcept;
 
     private:
         rhi::ComputePipelineHandle  m_surface;

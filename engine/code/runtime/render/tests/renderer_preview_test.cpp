@@ -106,6 +106,17 @@ namespace wmoge::render::test {
             EXPECT_GT(center.g, 20);
             EXPECT_GT(center.b, 20);
 
+            // The priority comes before the distance. The last green one covers the red one in front of it.
+            const auto green_cover = create_unlit(Color(0.0f, 4.0f, 0.0f, 0.9f), BlendMode::Transparent);
+            ASSERT_TRUE(m_scene->get_write_packet().get_writer().add_instance({
+                .mesh          = m_quad,
+                .materials     = {&green_cover, 1},
+                .transform     = make_translation({0.0f, 0.0f, 0.5f}),
+                .sort_priority = 1,
+            }));
+            const auto covered = render(m_renderer).get(CENTER, CENTER);
+            EXPECT_GT(covered.g, covered.r);
+
             // Nothing behind an opaque object shines through.
             add(m_quad, create_unlit(GREEN), make_translation({0.0f, 0.0f, 2.0f}));
             EXPECT_LT(render(m_renderer).get(CENTER, CENTER).r, 10);

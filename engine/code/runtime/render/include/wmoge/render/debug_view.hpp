@@ -28,6 +28,7 @@ namespace wmoge::render {
         Emission,
         ShadingModel,
         Instance,
+        DrawSet, ///< Objects that share their draws have the same color.
         Motion,
         Depth,
         DirectLight,
@@ -50,6 +51,7 @@ namespace wmoge::render {
             "Emission",
             "Shading model",
             "Instance",
+            "Draw set",
             "Motion",
             "Depth",
             "Direct light",
@@ -76,6 +78,14 @@ namespace wmoge::render {
         return channel < DebugChannel::Count ? NAMES[static_cast<usize>(channel)] : StringView("?");
     }
 
+    /** @brief What the last main renderer selected. The numbers of the GPU arrive a few frames later. */
+    struct VisibilityCounters {
+        u32 visible_instances = 0;
+        u32 hidden_instances  = 0; ///< In the view but behind others.
+        u32 draw_commands     = 0;
+        u64 triangles         = 0;
+    };
+
     struct DebugViewDesc {
         DebugView       view        = DebugView::None;
         f32             depth_range = 50.0f; ///< Meters. White in the view of the depth.
@@ -84,6 +94,9 @@ namespace wmoge::render {
         DebugChannel    channel = DebugChannel::Color;
         f32             minimum = 0.0f; ///< Shown as black.
         f32             maximum = 1.0f; ///< Shown as white.
+
+        bool culls_on_cpu      = false; ///< Reference for culling on the GPU. Hides nothing behind other objects.
+        bool is_culling_frozen = false; ///< Keep the view for culling while the camera moves on.
     };
 
 } // namespace wmoge::render

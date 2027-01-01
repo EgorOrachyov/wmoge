@@ -14,10 +14,11 @@ static const uint VIEW_OCCLUSION     = 6;
 static const uint VIEW_EMISSION      = 7;
 static const uint VIEW_SHADING_MODEL = 8;
 static const uint VIEW_INSTANCE      = 9;
-static const uint VIEW_MOTION        = 10;
-static const uint VIEW_DEPTH         = 11;
-static const uint VIEW_DIRECT        = 12;
-static const uint VIEW_INDIRECT      = 13;
+static const uint VIEW_DRAW_SET      = 10;
+static const uint VIEW_MOTION        = 11;
+static const uint VIEW_DEPTH         = 12;
+static const uint VIEW_DIRECT        = 13;
+static const uint VIEW_INDIRECT      = 14;
 
 // Different colors for neighboring numbers.
 float3 get_number_color(uint number) {
@@ -53,6 +54,8 @@ float3 get_view_color(uint2 pixel, float pixel_depth) {
             return get_number_color(get_object_shading(object));
         case VIEW_INSTANCE:
             return get_number_color(get_object_instance(object));
+        case VIEW_DRAW_SET:
+            return get_number_color(instances[get_object_instance(object)].draw_set);
         case VIEW_MOTION:
             // Gray stands still. Full red or green means eight pixels.
             return float3(0.5 + gbuffer_motion[pixel].xy * view.resolution / 16.0, 0.5);

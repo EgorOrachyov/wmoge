@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Geometry](render-geometry.md) · [Lighting](render-lighting.md) · [Atmosphere](render-atmosphere.md) · [Post-processing](render-post.md) · [RDG](rdg.md) · [Shaders](shaders.md) · [Debug UI](debug-ui.md)
 
-**Status** — Approved design. The G-buffer, lighting, transparent objects, tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
+**Status** — Approved design. Visibility, the G-buffer, lighting, transparent objects, tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
 
 This document covers the inside of `render`: folders, the pattern of an effect, all passes and shaders of `RendererDeferred`, and its debug tools.
 
@@ -81,7 +81,7 @@ File names end in the [stages they contain](shaders.md#shader-files).
 | Area | Files |
 | --- | --- |
 | Scene | `scene_update_cs`, `skinning_cs`, `light_groups_cs` |
-| Visibility | `cull_cs`, `draw_lists_cs`, `depth_pyramid_cs`, `transparent_cull_cs` |
+| Visibility | `occluders_cs`, `cull_cs`, `draw_lists_cs`, `depth_pyramid_cs`, `transparent_cull_cs` |
 | Geometry | `depth_vs_ps`, `shadow_vs_ps`, `shadow_clear_vs_ps`, `picking_vs_ps` |
 | Material templates | `material_gbuffer_vs_ps`, `material_forward_vs_ps`, `material_transparent_vs_ps` |
 | Surfaces | `decals_vs_ps`, `fake_lights_vs_ps` |
@@ -96,6 +96,7 @@ Shared includes hold the logic, so every renderer treats a surface in the same w
 | Include | Contents |
 | --- | --- |
 | `scene`, `view`, `cells` | GPU structs and access functions |
+| `culling` | Tables of meshes and draw groups, tests against a view |
 | [`deformation`](render-geometry.md#deformation) | **The only place that calculates vertex positions** |
 | `surface`, `gbuffer` | `Surface`, packing and unpacking |
 | `brdf`, `lights`, `shadows`, `probes` | Light calculation |
