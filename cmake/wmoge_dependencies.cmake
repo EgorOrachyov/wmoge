@@ -65,6 +65,8 @@ include(cmake/dependencies/glfw.cmake)
 include(cmake/dependencies/vulkan.cmake)
 include(cmake/dependencies/rapidyaml.cmake)
 include(cmake/dependencies/dxc.cmake)
+include(cmake/dependencies/assimp.cmake)
+include(cmake/dependencies/compressonator.cmake)
 
 if(_wmoge_profile_configs)
     include(cmake/dependencies/tracy.cmake)
