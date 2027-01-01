@@ -14,6 +14,24 @@
 
 namespace wmoge::simulation {
 
+    /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
+    struct LightSource {
+        ::wmoge::simulation::LightType type = ::wmoge::simulation::LightType::Point;
+        /// Black without a value, so always state it.
+        ::wmoge::Color color{};
+        /// Lux for directional lights, lumens for others.
+        ::wmoge::f32 intensity = 1000.0f;
+        ::wmoge::f32 range     = 10.0f;
+        /// Angles between the axis and the borders of a spot light. Full strength inside, nothing outside.
+        ::wmoge::f32 inner_angle = 0.4f;
+        ::wmoge::f32 outer_angle = 0.6f;
+        /// Larger sources have larger highlights.
+        ::wmoge::f32 source_radius = 0.02f;
+        /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
+        ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> pattern{};
+        bool                                                      cast_shadows = false;
+    };
+
     /// Object made of a mesh.
     struct MeshRendererSource {
         ::wmoge::schema::AssetRefSource<::wmoge::render::Mesh> mesh{};
@@ -41,7 +59,7 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::simulation::LightType>() noexcept;
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::Light>() noexcept;
+    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept;
@@ -149,19 +167,26 @@ namespace wmoge::schema_tools {
             .element = &value_f32,
         };
 
+        inline constexpr ValueDescription value_ref_wmoge_render_Texture{
+            .kind       = ValueKind::Asset,
+            .name       = "ref<wmoge.render.Texture>",
+            .size       = sizeof(::wmoge::schema::AssetRefSource<::wmoge::render::Texture>),
+            .asset_type = "wmoge.render.Texture",
+        };
+
         inline constexpr MemberDescription members_Light[] = {
             {
                 .name         = "type",
                 .type         = &value_wmoge_simulation_LightType,
                 .initial      = "Point",
-                .offset       = offsetof(::wmoge::simulation::Light, type),
-                .cooked_field = 6,
+                .offset       = offsetof(::wmoge::simulation::LightSource, type),
+                .cooked_field = 7,
             },
             {
                 .name          = "color",
                 .type          = &value_Color,
                 .documentation = " Black without a value, so always state it.\n",
-                .offset        = offsetof(::wmoge::simulation::Light, color),
+                .offset        = offsetof(::wmoge::simulation::LightSource, color),
                 .cooked_field  = 0,
             },
             {
@@ -170,7 +195,7 @@ namespace wmoge::schema_tools {
                 .initial       = "1000",
                 .attributes    = "min(0)",
                 .documentation = " Lux for directional lights, lumens for others.\n",
-                .offset        = offsetof(::wmoge::simulation::Light, intensity),
+                .offset        = offsetof(::wmoge::simulation::LightSource, intensity),
                 .cooked_field  = 1,
             },
             {
@@ -178,7 +203,7 @@ namespace wmoge::schema_tools {
                 .type         = &value_f32,
                 .initial      = "10",
                 .attributes   = "min(0.01), unit(\"m\")",
-                .offset       = offsetof(::wmoge::simulation::Light, range),
+                .offset       = offsetof(::wmoge::simulation::LightSource, range),
                 .cooked_field = 2,
             },
             {
@@ -187,7 +212,7 @@ namespace wmoge::schema_tools {
                 .initial       = "0.4",
                 .attributes    = "range(0, 1.5), unit(\"rad\")",
                 .documentation = " Angles between the axis and the borders of a spot light. Full strength inside, nothing outside.\n",
-                .offset        = offsetof(::wmoge::simulation::Light, inner_angle),
+                .offset        = offsetof(::wmoge::simulation::LightSource, inner_angle),
                 .cooked_field  = 3,
             },
             {
@@ -195,7 +220,7 @@ namespace wmoge::schema_tools {
                 .type         = &value_f32,
                 .initial      = "0.6",
                 .attributes   = "range(0.01, 1.5), unit(\"rad\")",
-                .offset       = offsetof(::wmoge::simulation::Light, outer_angle),
+                .offset       = offsetof(::wmoge::simulation::LightSource, outer_angle),
                 .cooked_field = 4,
             },
             {
@@ -204,15 +229,23 @@ namespace wmoge::schema_tools {
                 .initial       = "0.02",
                 .attributes    = "min(0), unit(\"m\")",
                 .documentation = " Larger sources have larger highlights.\n",
-                .offset        = offsetof(::wmoge::simulation::Light, source_radius),
+                .offset        = offsetof(::wmoge::simulation::LightSource, source_radius),
                 .cooked_field  = 5,
+            },
+            {
+                .name                = "pattern",
+                .type                = &value_ref_wmoge_render_Texture,
+                .documentation       = " Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.\n",
+                .offset              = offsetof(::wmoge::simulation::LightSource, pattern),
+                .cooked_field        = 6,
+                .contains_asset_refs = true,
             },
             {
                 .name         = "cast_shadows",
                 .type         = &value_bool,
                 .initial      = "false",
-                .offset       = offsetof(::wmoge::simulation::Light, cast_shadows),
-                .cooked_field = 7,
+                .offset       = offsetof(::wmoge::simulation::LightSource, cast_shadows),
+                .cooked_field = 8,
             },
         };
 
@@ -309,12 +342,13 @@ namespace wmoge::schema_tools {
                 .cooked  = &schema::type_of<::wmoge::simulation::LightType>,
             },
             {
-                .name          = "wmoge.simulation.Light",
-                .kind          = "component",
-                .documentation = " Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.\n",
-                .members       = members_Light,
-                .object        = &object_ops<::wmoge::simulation::Light>,
-                .cooked        = &schema::type_of<::wmoge::simulation::Light>,
+                .name                = "wmoge.simulation.Light",
+                .kind                = "component",
+                .documentation       = " Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.\n",
+                .members             = members_Light,
+                .contains_asset_refs = true,
+                .object              = &object_ops<::wmoge::simulation::LightSource>,
+                .cooked              = &schema::type_of<::wmoge::simulation::Light>,
             },
             {
                 .name                = "wmoge.simulation.MeshRenderer",
@@ -350,7 +384,7 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::Light>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
         return generated::simulation::components::descriptions[4];
     }
 

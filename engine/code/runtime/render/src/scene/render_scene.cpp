@@ -52,8 +52,12 @@ namespace wmoge::render {
         for_each_change(&PacketWriter::m_customs, [&](const auto& change) { m_state.set_custom(change); });
         for_each_change(&PacketWriter::m_flags, [&](const auto& change) { m_state.set_flags(change); });
 
+        for_each_change(&PacketWriter::m_removed_lights, [&](const auto& change) { m_state.remove_light(change); });
+        for_each_change(&PacketWriter::m_lights, [&](const auto& change) { m_state.set_light(change); });
+
         // Objects added and removed in the same packet did not exist before.
         for_each_change(&PacketWriter::m_removed, [&](const auto& change) { m_state.remove_new_instance(change); });
+        for_each_change(&PacketWriter::m_removed_lights, [&](const auto& change) { m_state.remove_new_light(change); });
         for_each_change(&PacketWriter::m_parameters, [&](const auto& change) { m_state.set_parameter(change); });
         for_each_change(&PacketWriter::m_textures, [&](const auto& change) { m_state.set_texture(change); });
         m_state.upload(graph);

@@ -61,7 +61,7 @@ namespace wmoge::shaders::transparent_cull_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x1b3d01f52874ca13;
+    inline constexpr u64 INTERFACE_HASH = 0xbf6fb48bfc1f4b5;
 
     inline constexpr shader::PassId CULL_PASS{
         .shader         = "transparent_cull_cs",

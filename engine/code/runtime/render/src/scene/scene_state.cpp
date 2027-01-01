@@ -22,6 +22,9 @@ namespace wmoge::render::detail {
         constexpr u32 DEFORMATION_SHIFT   = 8;
         constexpr u32 VERTEX_FORMAT_SHIFT = 12;
         constexpr u32 FLAGS_MASK          = 0xFF;
+        constexpr u32 STATIC_BIT          = static_cast<u32>(InstanceFlag::Static);
+        constexpr u32 SHADOW_BITS =
+            static_cast<u32>(InstanceFlag::Visible) | static_cast<u32>(InstanceFlag::CastShadow);
 
         // Simulation fills one packet while rendering reads the other.
         constexpr usize PACKET_COUNT = 2;
@@ -40,6 +43,7 @@ namespace wmoge::render::detail {
           m_system(system),
           m_handles(allocator),
           m_groups(allocator, system.geometry, system.materials),
+          m_lights(allocator),
           m_instances(allocator),
           m_records(allocator),
           m_spheres(allocator),
@@ -57,6 +61,7 @@ namespace wmoge::render::detail {
             }
         }
 
+        m_lights.destroy(m_system.device);
         m_groups.destroy_buffers(m_system.device);
         m_instance_buffer.destroy(m_system.device);
         m_slot_buffer.destroy(m_system.device);
@@ -66,7 +71,9 @@ namespace wmoge::render::detail {
     Status SceneState::initialize() noexcept {
         const RendererSettings& settings = m_system.settings;
         const u32               count    = settings.max_instances;
-        WG_TRY(m_handles.initialize(count));
+        WG_TRY(m_handles.instances.initialize(count));
+        WG_TRY(m_handles.lights.initialize(settings.max_lights));
+        WG_TRY(m_lights.initialize(settings));
         WG_TRY(m_groups.initialize(m_system.device, settings));
         WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_records.try_reserve(count, WG_ALLOC_META("render instances")));
@@ -107,17 +114,17 @@ namespace wmoge::render::detail {
         if (is_alive(handle)) {
             clear_instance(get_index(handle));
             m_removed.push_back(get_index(handle));
-            m_handles.release(handle);
+            m_handles.instances.release(handle);
         }
     }
 
     void SceneState::remove_new_instance(InstanceHandle handle) noexcept {
-        if (m_handles.is_valid(handle)) {
+        if (m_handles.instances.is_valid(handle)) {
             remove_instance(handle);
         }
 
-        if (m_handles.is_valid(handle)) {
-            m_handles.release(handle);
+        if (m_handles.instances.is_valid(handle)) {
+            m_handles.instances.release(handle);
         }
     }
 
@@ -133,6 +140,10 @@ namespace wmoge::render::detail {
             m_transparent[record.transparent] = last;
             m_records[last].transparent       = record.transparent;
             m_transparent.pop_back();
+        }
+
+        if (record.is_uploaded) {
+            change_shadow(m_spheres[index], instance.flags);
         }
 
         m_slots.free(instance.first_slot, record.slot_count);
@@ -189,6 +200,7 @@ namespace wmoge::render::detail {
         record.draw_set        = set.value();
         record.slot_count      = add.material_count;
         record.is_uploaded     = false;
+        record.has_new_shadow  = true;
         if (m_groups.get_set(set.value()).has_transparent) {
             record.transparent = static_cast<u32>(m_transparent.size());
             m_transparent.push_back(index);
@@ -221,8 +233,14 @@ namespace wmoge::render::detail {
         if (is_alive(change.handle)) {
             const u32 index = get_index(change.handle);
             u32&      flags = m_instances[index].flags;
+            const u32 old   = flags;
             flags           = (flags & ~FLAGS_MASK) | change.flags.bits();
             mark_waiting(index);
+            if (((flags ^ old) & (SHADOW_BITS | STATIC_BIT)) != 0) {
+                // The old shadow ends when the new flags are uploaded, usually in this frame.
+                change_shadow(m_spheres[index], old);
+                m_records[index].has_new_shadow = true;
+            }
         }
     }
 
@@ -232,6 +250,7 @@ namespace wmoge::render::detail {
         }
 
         const u32    index    = get_index(change.handle);
+        const Sphere old      = m_spheres[index];
         GpuInstance& instance = m_instances[index];
         const bool   is_first = instance.moved_frame != m_system.frame;
         WG_ASSERT(is_first, "An instance moved twice in one packet");
@@ -248,6 +267,39 @@ namespace wmoge::render::detail {
         instance.world_from_local = change.transform;
         instance.moved_frame      = m_system.frame;
         update_sphere(index);
+        if (is_uploaded) {
+            change_shadow(old, instance.flags);
+            change_shadow(m_spheres[index], instance.flags);
+        }
+    }
+
+    void SceneState::change_shadow(const Sphere& bounds, u32 flags) noexcept {
+        if ((flags & SHADOW_BITS) == SHADOW_BITS) {
+            m_lights.change_object(bounds, (flags & STATIC_BIT) != 0);
+        }
+    }
+
+    void SceneState::set_light(const LightChange& change) noexcept {
+        if (m_handles.lights.is_valid(change.handle)) {
+            m_lights.set(get_index(change.handle), change.desc);
+        }
+    }
+
+    void SceneState::remove_light(LightHandle handle) noexcept {
+        if (m_lights.is_alive(get_index(handle))) {
+            m_lights.remove(get_index(handle));
+            m_handles.lights.release(handle);
+        }
+    }
+
+    void SceneState::remove_new_light(LightHandle handle) noexcept {
+        if (m_handles.lights.is_valid(handle)) {
+            remove_light(handle);
+        }
+
+        if (m_handles.lights.is_valid(handle)) {
+            m_handles.lights.release(handle);
+        }
     }
 
     void SceneState::set_parameter(const MaterialParameterChange& change) noexcept {
@@ -391,6 +443,10 @@ namespace wmoge::render::detail {
 
             record.is_waiting  = false;
             record.is_uploaded = true;
+            if (record.has_new_shadow) {
+                record.has_new_shadow = false;
+                change_shadow(m_spheres[index], instance.flags);
+            }
         }
 
         std::move(m_waiting.begin() + count, m_waiting.end(), m_waiting.begin());
@@ -419,6 +475,7 @@ namespace wmoge::render::detail {
     SceneStats SceneState::get_stats() const noexcept {
         return {
             .instance_count   = m_instance_count,
+            .light_count      = m_lights.get_count(),
             .waiting_count    = static_cast<u32>(m_waiting.size()),
             .draw_set_count   = m_groups.get_set_count(),
             .draw_group_count = m_groups.get_group_count(),

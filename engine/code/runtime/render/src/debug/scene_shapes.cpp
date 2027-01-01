@@ -26,11 +26,35 @@ namespace wmoge::render::detail {
             }
         }
 
+        /** @brief Red lights lost their shadow or do not shine, yellow ones wait for their shadow. */
+        void draw_lights(const FrameBuild& frame, const debug_draw::DebugDraw& draw) noexcept {
+            const SceneLights&            lights  = frame.scene.get_lights();
+            const Span<const LightRecord> records = lights.get_lights();
+            for (u32 i = 0; i < records.size(); ++i) {
+                const LightDesc& desc = records[i].desc;
+                if (!records[i].is_alive || !math::overlaps(frame.view.frustum, get_light_bounds(desc))) {
+                    continue;
+                }
+
+                const ShadowState           state = lights.get_shadows().get_state(i);
+                const debug_draw::DrawStyle style{
+                    .color = state == ShadowState::NoSpace   ? ColorSrgb8{255, 70, 60, 255}
+                             : state == ShadowState::Waiting ? ColorSrgb8{255, 220, 60, 255}
+                                                             : ColorSrgb8{230, 230, 230, 255},
+                };
+                if (desc.type == LightType::Point) {
+                    draw.sphere(desc.position, desc.range, style);
+                } else {
+                    draw.cone(desc.position, desc.direction, desc.range, 2.0f * desc.outer_angle, style);
+                }
+            }
+        }
+
     } // namespace
 
     DebugShapes update_scene_shapes(const FrameBuild& frame) noexcept {
         const DebugState& debug = frame.system.debug;
-        if (!debug.shows_bounds) {
+        if (!debug.shows_bounds && !debug.shows_lights) {
             return {};
         }
 
@@ -46,7 +70,14 @@ namespace wmoge::render::detail {
         }
 
         draw.begin_frame(0.0);
-        draw_bounds(frame, draw);
+        if (debug.shows_bounds) {
+            draw_bounds(frame, draw);
+        }
+
+        if (debug.shows_lights) {
+            draw_lights(frame, draw);
+        }
+
         return {.lines = draw.get_lines(), .shapes = draw.get_shapes(), .texts = draw.get_texts()};
     }
 

@@ -56,7 +56,7 @@ frame:
 | `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
 | `Camera` | Field of view and near distance. There is no far distance, because [depth is infinite](render.md) | M08 |
 | `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals | M08 |
-| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). Patterns, light groups, baking and fog follow with their effect | M08 |
+| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). Light groups, baking and fog follow with their effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
 | `Decal`, `FakeLight`, `Flare`, `FogVolume`, `ReflectionProbe` | Fields of the matching [render](render-lighting.md) descriptor | M08, with the effect |
 

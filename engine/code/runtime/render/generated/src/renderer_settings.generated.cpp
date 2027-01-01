@@ -24,28 +24,42 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 24, .size = 4, .alignment = 4},
             // max_material_instances: u32
             {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
-            // geometry_memory_mb: u32
+            // max_lights: u32
             {.kind = Kind::Value, .offset = 32, .size = 4, .alignment = 4},
-            // upload_mb_per_frame: u32
+            // shadow_atlas_size: u32
             {.kind = Kind::Value, .offset = 36, .size = 4, .alignment = 4},
-            // packet_memory_mb: u32
+            // max_shadow_tiles_per_frame: u32
             {.kind = Kind::Value, .offset = 40, .size = 4, .alignment = 4},
-            // render_scale: f32
+            // geometry_memory_mb: u32
             {.kind = Kind::Value, .offset = 44, .size = 4, .alignment = 4},
+            // upload_mb_per_frame: u32
+            {.kind = Kind::Value, .offset = 48, .size = 4, .alignment = 4},
+            // packet_memory_mb: u32
+            {.kind = Kind::Value, .offset = 52, .size = 4, .alignment = 4},
+            // render_scale: f32
+            {.kind = Kind::Value, .offset = 56, .size = 4, .alignment = 4},
             // ambient_occlusion: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 48,
+                .offset    = 60,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.Quality"),
+            },
+            // shadow_quality: wmoge.render.Quality
+            {
+                .kind      = Kind::Value,
+                .offset    = 61,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
             // film_grain: bool
-            {.kind = Kind::Value, .offset = 49, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 62, .size = 1, .alignment = 1},
             // texture_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 50,
+                .offset    = 63,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
@@ -53,6 +67,12 @@ namespace wmoge::schema {
         };
 
         constexpr EnumValue values_RendererSettings_ambient_occlusion[] = {
+            {.name = "Low", .value = "0"},
+            {.name = "Medium", .value = "1"},
+            {.name = "High", .value = "2"},
+        };
+
+        constexpr EnumValue values_RendererSettings_shadow_quality[] = {
             {.name = "Low", .value = "0"},
             {.name = "Medium", .value = "1"},
             {.name = "High", .value = "2"},
@@ -122,30 +142,51 @@ namespace wmoge::schema {
                 .maximum = "1048576",
             },
             {
-                .name    = "geometry_memory_mb",
+                .name    = "max_lights",
                 .type    = "u32",
                 .offset  = 32,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "shadow_atlas_size",
+                .type    = "u32",
+                .offset  = 36,
+                .minimum = "1024",
+                .maximum = "16384",
+            },
+            {
+                .name    = "max_shadow_tiles_per_frame",
+                .type    = "u32",
+                .offset  = 40,
+                .minimum = "1",
+                .maximum = "64",
+            },
+            {
+                .name    = "geometry_memory_mb",
+                .type    = "u32",
+                .offset  = 44,
                 .minimum = "1",
                 .maximum = "4096",
             },
             {
                 .name    = "upload_mb_per_frame",
                 .type    = "u32",
-                .offset  = 36,
+                .offset  = 48,
                 .minimum = "1",
                 .maximum = "256",
             },
             {
                 .name    = "packet_memory_mb",
                 .type    = "u32",
-                .offset  = 40,
+                .offset  = 52,
                 .minimum = "1",
                 .maximum = "1024",
             },
             {
                 .name    = "render_scale",
                 .type    = "f32",
-                .offset  = 44,
+                .offset  = 56,
                 .minimum = "0.5",
                 .maximum = "2",
                 .user    = true,
@@ -154,22 +195,30 @@ namespace wmoge::schema {
             {
                 .name   = "ambient_occlusion",
                 .type   = "u8",
-                .offset = 48,
+                .offset = 60,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_ambient_occlusion,
             },
             {
+                .name   = "shadow_quality",
+                .type   = "u8",
+                .offset = 61,
+                .user   = true,
+                .live   = true,
+                .values = values_RendererSettings_shadow_quality,
+            },
+            {
                 .name   = "film_grain",
                 .type   = "bool",
-                .offset = 49,
+                .offset = 62,
                 .user   = true,
                 .live   = true,
             },
             {
                 .name   = "texture_quality",
                 .type   = "u8",
-                .offset = 50,
+                .offset = 63,
                 .user   = true,
                 .values = values_RendererSettings_texture_quality,
             },
@@ -192,8 +241,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0x5a6cd29475d50f83,
-                .size      = 52,
+                .layout    = 0xdf6c6a22c1a45e02,
+                .size      = 64,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,
                 .settings  = &settings_RendererSettings,

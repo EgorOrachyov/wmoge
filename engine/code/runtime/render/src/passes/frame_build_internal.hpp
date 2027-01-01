@@ -24,6 +24,17 @@ namespace wmoge::render::detail {
         f32                  size_scale = 1.0f; ///< Part of the image height per radius at a distance of one meter.
         shader::BufferRange  buffer;            ///< Contains `gpu`.
         rdg::BufferRef       buffer_ref;        ///< Null for a buffer in frame memory.
+        shader::BufferRange  no_lights;         ///< `LightInfo` for passes without lights.
+    };
+
+    /** @brief Lights and shadows that the common binding set contains. Missing ones get placeholders. */
+    struct LightInputs {
+        shader::BufferRange info;
+        shader::BufferRange lights;
+        shader::BufferRange tiles;
+        PersistentBuffer    cells;
+        ShadowTexture       atlas;
+        ShadowTexture       cascades;
     };
 
     /** @brief Inputs of all effects while a renderer adds its passes. */
@@ -34,6 +45,7 @@ namespace wmoge::render::detail {
         const ViewState&   view;
         rhi::Extent3D      extent;        ///< Pixels of the rendered scene.
         rhi::Extent3D      output_extent; ///< Pixels of the target.
+        LightInputs        lights;        ///< Empty in passes before the shadows.
 
         [[nodiscard]] Vec2 get_output_size() const noexcept {
             return {static_cast<f32>(output_extent.width), static_cast<f32>(output_extent.height)};
@@ -47,6 +59,7 @@ namespace wmoge::render::detail {
                 .view          = other,
                 .extent        = extent,
                 .output_extent = output_extent,
+                .lights        = lights,
             };
         }
 

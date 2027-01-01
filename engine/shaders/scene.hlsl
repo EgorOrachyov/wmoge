@@ -4,7 +4,13 @@
 #include "scene.generated.hlsl"
 
 static const uint INSTANCE_VISIBLE        = 1 << 0;
+static const uint INSTANCE_CAST_SHADOW    = 1 << 1;
+static const uint INSTANCE_STATIC         = 1 << 2;
 static const uint INSTANCE_RECEIVE_DECALS = 1 << 3;
+
+static const uint LIGHT_SPOT        = 1 << 0;
+static const uint LIGHT_HAS_SHADOW  = 1 << 1;
+static const uint LIGHT_HAS_PATTERN = 1 << 2;
 
 static const uint VERTEX_FORMAT_STATIC_COLOR_UV2 = 1;
 

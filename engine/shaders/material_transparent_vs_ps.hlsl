@@ -18,7 +18,7 @@ TransparentOutput transparent_ps(MaterialVaryings varyings, bool is_front : SV_I
 #if SHADING == SHADING_UNLIT
     const float3 luminance = surface.base_color + surface.emission;
 #else
-    const float3 luminance = light_surface(surface, varyings.world_position) + surface.emission;
+    const float3 luminance = light_surface(surface, varyings.world_position, varyings.position.xy) + surface.emission;
 #endif
 
     TransparentOutput output;

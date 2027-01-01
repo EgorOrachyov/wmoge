@@ -1,0 +1,310 @@
+// -----------------------------------------------------------------------------
+// WMOGE - Write My Own Game Engine
+// Copyright (c) 2026 Egor Orachyov
+// SPDX-License-Identifier: MIT
+// -----------------------------------------------------------------------------
+
+#include "view_cells_pass_internal.hpp"
+
+#include "../log_internal.hpp"
+#include "../quality_internal.hpp"
+
+#include <wmoge/core/profile.hpp>
+#include <wmoge/core/try.hpp>
+#include <wmoge/debug_ui/debug_panel.hpp>
+#include <wmoge/debug_ui/tweakable.hpp>
+#include <wmoge/engine/shaders/view_cells_cs.generated.hpp>
+#include <wmoge/math/intersection.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
+namespace wmoge::render::detail {
+
+    namespace {
+
+        WG_TWEAKABLE(bool, ARE_LIGHTS_ENABLED, true);
+        WG_TWEAKABLE(f32, SHADOW_BIAS, 1.5f, 0.0f, 10.0f);     ///< Texels.
+        WG_TWEAKABLE(f32, SHADOW_SOFTNESS, 1.5f, 0.0f, 10.0f); ///< Radius of the filter in texels.
+
+        using GpuLight = shaders::scene::Light;
+        using shaders::scene::LightInfo;
+        using shaders::scene::ShadowTile;
+
+        // Also in cells.hlsl and scene.hlsl.
+        constexpr Vec3u CELL_COUNT        = {32, 18, 32};
+        constexpr u32   CELL_WORDS        = MAX_VISIBLE_LIGHTS / 32;
+        constexpr u32   CELL_GROUP_SIZE   = 4;
+        constexpr u32   LIGHT_SPOT        = 1 << 0;
+        constexpr u32   LIGHT_HAS_SHADOW  = 1 << 1;
+        constexpr u32   LIGHT_HAS_PATTERN = 1 << 2;
+
+        /** @brief Return the light in candela. A cone shines as strongly as a lamp that sends all its light forward. */
+        [[nodiscard]] Vec3 get_intensity(const LightDesc& desc) noexcept {
+            const f32 angle = desc.type == LightType::Point ? 4.0f * std::numbers::pi_v<f32> : std::numbers::pi_v<f32>;
+            return Vec3(desc.color.r, desc.color.g, desc.color.b) * (desc.intensity / angle);
+        }
+
+        [[nodiscard]] GpuLight to_gpu_light(const LightDesc& desc, const Textures& textures) noexcept {
+            GpuLight light{};
+            light.position      = desc.position;
+            light.range         = desc.range;
+            light.intensity     = get_intensity(desc);
+            light.source_radius = desc.source_radius;
+            if (desc.type == LightType::Spot) {
+                const LightAxes axes  = get_light_axes(desc.direction, desc.up);
+                const f32       outer = std::cos(desc.outer_angle);
+                const f32       inner = std::cos(std::min(desc.inner_angle, desc.outer_angle));
+                light.direction       = desc.direction;
+                light.right           = axes.right;
+                light.up              = axes.up;
+                light.cone_scale      = 1.0f / std::max(inner - outer, 1e-3f);
+                light.cone_offset     = -outer * light.cone_scale;
+                light.pattern_scale   = 1.0f / std::tan(desc.outer_angle);
+                light.flags           = LIGHT_SPOT;
+                if (desc.pattern) {
+                    light.flags |= LIGHT_HAS_PATTERN;
+                    light.pattern = textures.get_shader_index(desc.pattern, TextureUse::Color)
+                                    | (textures.get_sampler_index(TextureFilter::Linear, TextureWrap::Clamp) << 16);
+                }
+            }
+
+            return light;
+        }
+
+    } // namespace
+
+#if WG_ENABLE_NON_RETAIL
+    void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept {
+        panel.tweakable(ARE_LIGHTS_ENABLED);
+        panel.tweakable(SHADOW_BIAS);
+        panel.tweakable(SHADOW_SOFTNESS);
+    }
+#endif
+
+    ViewCellsPass::~ViewCellsPass() {
+        m_cells.destroy(m_system.device);
+    }
+
+    Status ViewCellsPass::initialize() noexcept {
+        WG_TRY(m_system.pipeline_cache.get(shaders::view_cells_cs::LIGHTS_PASS, m_pipeline));
+        const u64 count = u64{CELL_COUNT.x} * CELL_COUNT.y * CELL_COUNT.z * CELL_WORDS;
+        return m_cells.create(m_system.device, "view cells", count * sizeof(u32));
+    }
+
+    void ViewCellsPass::select_lights(const FrameBuild& frame) noexcept {
+        WG_PROFILE_SCOPE("ViewCellsPass::select_lights");
+        m_lights.clear();
+#if WG_ENABLE_NON_RETAIL
+        m_system.debug.lights = {.lights = frame.scene.get_lights().get_count()};
+#endif
+        if (!ARE_LIGHTS_ENABLED) {
+            return;
+        }
+
+        // The smallest light is at the front while the list is full.
+        const auto is_larger = [](const VisibleLight& a, const VisibleLight& b) {
+            return a.size != b.size ? a.size > b.size : a.light < b.light;
+        };
+        const Span<const LightRecord> records = frame.scene.get_lights().get_lights();
+        u32                           found   = 0;
+        for (u32 i = 0; i < records.size(); ++i) {
+            const LightDesc& desc = records[i].desc;
+            if (!records[i].is_alive || desc.intensity <= 0.0f) {
+                continue;
+            }
+
+            const Sphere bounds = get_light_bounds(desc);
+            if (!math::overlaps(frame.view.frustum, bounds)) {
+                continue;
+            }
+
+            // Inside its range, a light fills the view.
+            const f32          distance = math::length(bounds.center - frame.view.position);
+            const VisibleLight light{
+                .light = i,
+                .size  = bounds.radius * frame.view.size_scale / std::max(distance, bounds.radius * 0.5f),
+            };
+            if (++found <= MAX_VISIBLE_LIGHTS) {
+                m_lights.push_back(light);
+                if (found == MAX_VISIBLE_LIGHTS) {
+                    std::ranges::make_heap(m_lights, is_larger);
+                }
+            } else if (is_larger(light, m_lights.front())) {
+                std::ranges::pop_heap(m_lights, is_larger);
+                m_lights.back() = light;
+                std::ranges::push_heap(m_lights, is_larger);
+            }
+        }
+
+        std::ranges::sort(m_lights, is_larger);
+        const bool has_dropped = found > MAX_VISIBLE_LIGHTS;
+        if (has_dropped && !m_has_dropped) {
+            WG_LOG_WARNING(
+                LOG_RENDER,
+                "{} lights are visible. Only the {} largest on screen shine",
+                found,
+                MAX_VISIBLE_LIGHTS
+            );
+        }
+
+        m_has_dropped = has_dropped;
+#if WG_ENABLE_NON_RETAIL
+        m_system.debug.lights.visible = static_cast<u32>(m_lights.size());
+        m_system.debug.lights.dropped = found - static_cast<u32>(m_lights.size());
+#endif
+    }
+
+    Status ViewCellsPass::copy_lights(
+        const FrameBuild& frame,
+        const ShadowPass& shadows,
+        bool              uses_taa,
+        LightInputs&      out
+    ) noexcept {
+        rhi::Device&                                 device   = m_system.device;
+        const SceneLights&                           scene    = frame.scene.get_lights();
+        const ShadowCache&                           cache    = scene.get_shadows();
+        const Span<const ShadowPass::Cascade>        cascades = shadows.get_cascades();
+        FixedArray<VisibleLight, MAX_VISIBLE_LIGHTS> shining;
+        usize                                        tile_count = cascades.size();
+        const auto                                   get_state  = [&](u32 light) {
+            return ShadowPass::are_enabled() ? cache.get_state(light) : ShadowState::None;
+        };
+        for (const VisibleLight& visible : m_lights) {
+            const ShadowState state = get_state(visible.light);
+            if (state != ShadowState::Waiting) {
+                shining.push_back(visible);
+                tile_count += state == ShadowState::Ready ? cache.get_tiles(visible.light).size() : 0;
+            }
+        }
+
+        const auto allocate = [&](usize size, shader::BufferRange& range, void*& data) -> Status {
+            const auto memory = device.allocate_frame_data(size);
+            WG_TRY(memory.status());
+            data  = memory.value().data.data();
+            range = {.buffer = memory.value().buffer, .offset = memory.value().offset, .size = size};
+            return StatusCode::Ok;
+        };
+        const auto write = [](void* data, usize index, const auto& value) {
+            std::memcpy(static_cast<byte*>(data) + index * sizeof(value), &value, sizeof(value));
+        };
+
+        // The memory of the GPU is slow to read, so entries are written once and in order.
+        void* light_data = nullptr;
+        void* tile_data  = nullptr;
+        if (!shining.empty()) {
+            WG_TRY(allocate(shining.size() * sizeof(GpuLight), out.lights, light_data));
+        }
+
+        if (tile_count > 0) {
+            WG_TRY(allocate(tile_count * sizeof(ShadowTile), out.tiles, tile_data));
+        }
+
+        u32 tile = 0;
+        for (const ShadowPass::Cascade& cascade : cascades) {
+            write(tile_data, tile++, make_shadow_tile(cascade.view, cascade.tile, ShadowPass::CASCADES_SIZE));
+        }
+
+        for (usize i = 0; i < shining.size(); ++i) {
+            const u32          index  = shining[i].light;
+            const LightRecord& record = scene.get_lights()[index];
+            GpuLight           light  = to_gpu_light(record.desc, m_system.textures);
+            if (get_state(index) == ShadowState::Ready) {
+                light.flags |= LIGHT_HAS_SHADOW;
+                light.first_tile                  = tile;
+                const Span<const AtlasTile> tiles = cache.get_tiles(index);
+                for (u32 side = 0; side < tiles.size(); ++side) {
+                    const ShadowView view = make_light_view(record.drawn, side, tiles[side].size);
+                    write(tile_data, tile++, make_shadow_tile(view, tiles[side], scene.get_atlas_size()));
+                }
+            }
+
+            write(light_data, i, light);
+        }
+
+        const LightInfo info{
+            .light_count   = static_cast<u32>(shining.size()),
+            .cascade_count = static_cast<u32>(cascades.size()),
+            .sample_count  = get_shadow_sample_count(m_system.live_settings.shadow_quality),
+            .noise_frame   = uses_taa ? m_system.frame : 0,
+            .softness      = SHADOW_SOFTNESS,
+            .bias          = SHADOW_BIAS + SHADOW_SOFTNESS,
+            .atlas_size    = static_cast<f32>(scene.get_atlas_size()),
+            .cascades_size = static_cast<f32>(ShadowPass::CASCADES_SIZE),
+        };
+        const auto info_range = copy_to_frame(device, info);
+        WG_TRY(info_range.status());
+        out.info        = info_range.value();
+        m_shining_count = info.light_count;
+        if (!cache.get_users().empty()) {
+            out.atlas = scene.final_atlas;
+        }
+
+        if (!cascades.empty()) {
+            out.cascades = shadows.get_cascade_texture();
+        }
+
+#if WG_ENABLE_NON_RETAIL
+        LightCounters& counters = m_system.debug.lights;
+        for (const VisibleLight& visible : m_lights) {
+            const ShadowState state = get_state(visible.light);
+            counters.with_shadow += state == ShadowState::Ready ? 1 : 0;
+            counters.waiting += state == ShadowState::Waiting ? 1 : 0;
+            counters.without_space += state == ShadowState::NoSpace ? 1 : 0;
+        }
+
+        for (const ShadowUpdate& update : cache.get_updates()) {
+            counters.updated_tiles += static_cast<u32>(cache.get_tiles(update.light).size());
+            ++counters.updated_lights;
+        }
+
+        for (const u32 user : cache.get_users()) {
+            for (const AtlasTile& used : cache.get_tiles(user)) {
+                ++counters.tiles;
+                counters.used_space += std::pow(static_cast<f32>(used.size) / info.atlas_size, 2.0f);
+            }
+        }
+#endif
+        return StatusCode::Ok;
+    }
+
+    Result<LightInputs> ViewCellsPass::add(const FrameBuild& frame, const ShadowPass& shadows, bool uses_taa) noexcept {
+        LightInputs inputs;
+        WG_TRY(copy_lights(frame, shadows, uses_taa, inputs));
+        if (m_shining_count > 0) {
+            m_cells.import(frame.graph, "view cells");
+
+            // The pass itself reads the lights, but not the cells.
+            FrameBuild cells_frame = frame;
+            cells_frame.lights     = {.info = inputs.info, .lights = inputs.lights};
+            add_cells_pass(cells_frame);
+            inputs.cells = m_cells;
+        }
+
+        return inputs;
+    }
+
+    void ViewCellsPass::add_cells_pass(const FrameBuild& frame) const noexcept {
+        frame.graph.add_pass(
+            "view cells",
+            [&](rdg::PassBuilder& pass) {
+                pass.write(m_cells.ref, rhi::ShaderStage::Compute);
+                frame.read_common_set(pass, rhi::ShaderStage::Compute);
+            },
+            [pipeline = m_pipeline,
+             cells    = m_cells.handle,
+             common   = frame.get_common_set()](rdg::PassContext& context) {
+                const shaders::view_cells_cs::Set2 resources{.cells = {.buffer = cells}};
+                constexpr Vec3u                    GROUPS = {
+                    (CELL_COUNT.x + CELL_GROUP_SIZE - 1) / CELL_GROUP_SIZE,
+                    (CELL_COUNT.y + CELL_GROUP_SIZE - 1) / CELL_GROUP_SIZE,
+                    (CELL_COUNT.z + CELL_GROUP_SIZE - 1) / CELL_GROUP_SIZE,
+                };
+                run_shader(context, pipeline, GROUPS, &common, resources);
+            }
+        );
+    }
+
+} // namespace wmoge::render::detail

@@ -47,9 +47,51 @@ struct Material {
     uint textures[16];
 };
 
+struct Light {
+    float3 position;
+    float range;
+    float3 intensity;
+    float source_radius;
+    float3 direction;
+    uint flags;
+    float3 right;
+    float cone_scale;
+    float3 up;
+    float cone_offset;
+    uint first_tile;
+    uint pattern;
+    float pattern_scale;
+    uint padding;
+};
+
+struct ShadowTile {
+    row_major float4x4 clip_from_world;
+    float2 offset;
+    float scale;
+    float texel_size;
+};
+
+struct LightInfo {
+    uint light_count;
+    uint cascade_count;
+    uint sample_count;
+    uint noise_frame;
+    float softness;
+    float bias;
+    float atlas_size;
+    float cascades_size;
+};
+
 [[vk::binding(0, 1)]] StructuredBuffer<View> views;
 [[vk::binding(1, 1)]] ByteAddressBuffer positions;
 [[vk::binding(2, 1)]] ByteAddressBuffer attributes;
 [[vk::binding(3, 1)]] StructuredBuffer<Instance> instances;
 [[vk::binding(4, 1)]] StructuredBuffer<uint> material_slots;
 [[vk::binding(5, 1)]] StructuredBuffer<Material> materials;
+[[vk::binding(6, 1)]] StructuredBuffer<LightInfo> light_info;
+[[vk::binding(7, 1)]] StructuredBuffer<Light> lights;
+[[vk::binding(8, 1)]] StructuredBuffer<uint> view_cells;
+[[vk::binding(9, 1)]] StructuredBuffer<ShadowTile> shadow_tiles;
+[[vk::binding(10, 1)]] Texture2D<float> shadow_atlas;
+[[vk::binding(11, 1)]] Texture2D<float> shadow_cascades;
+[[vk::binding(12, 1)]] SamplerState shadow_sampler;

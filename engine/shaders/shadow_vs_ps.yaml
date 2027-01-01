@@ -1,0 +1,27 @@
+# Depth of opaque and cutout geometry as seen from a light.
+shader: shadow_vs_ps
+include: [scene.yaml]
+
+structs:
+  Params:
+    view: uint                    # In shadow_views
+
+constants: Params
+
+bindings:
+  set2:
+    draws: StructuredBuffer<DrawItem>
+    shadow_views: StructuredBuffer<float4x4>
+
+passes:
+  opaque:
+    vertex: shadow_vs
+    states:
+      one_sided: { depth: write }
+      two_sided: { cull: none, depth: write }
+  cutout:
+    vertex: shadow_cutout_vs
+    pixel: shadow_cutout_ps
+    states:
+      one_sided: { depth: write }
+      two_sided: { cull: none, depth: write }

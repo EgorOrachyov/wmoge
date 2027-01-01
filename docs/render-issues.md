@@ -92,6 +92,20 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Ambient occlusion does not change `RendererPreview`** and is weak at very low resolutions, where a corner has only a few pixels.
 - Measured on an RTX 3060 at 1024 × 1024 in Development: TAA 0.21 ms, ambient occlusion 0.35 ms, bloom 0.13 ms, exposure 0.04 ms, tone mapping 0.06 ms.
 
+### View cells and shadows (#139)
+
+- **Scenes do not tell the renderer what is `static`.** The scene compiler uses the mark and drops it, so every object of a world counts as moving. Shadows are right and still cached, but a moving object draws all objects around the light again instead of only itself. A tag component for static entities would solve it, which changes the [world design](design/world.md). Please decide.
+- **A full atlas makes all tiles smaller** before any light loses its shadow. The design only named the second step.
+- **The cascades are four parts of one texture**, not an array. RDG cannot draw into single layers, and one pass is enough this way.
+- **Lights, tiles and updates are chosen in `render_build`**, not in `render_prepare`, because only the renderer knows its camera.
+- **`LightDesc::up` is new.** Without it, the rotation of a pattern is unknown.
+- **A loaded finer LOD does not draw cached shadows again.** The difference is small, and the next change fixes it.
+- **Shadows are compared in the shader** after a gather, not by a comparison sampler. Scenes without shadows then need no extra texture. It costs a little more per sample.
+- **Shadow quality sets 2, 4 or 8 samples**, each with four texels. Bias, softness and the shadow distance of 150 m are tweakables and need tuning with real scenes.
+- **Shadow maps use 32 bits.** 16 bits would halve the 192 MB, but need a larger bias.
+- **Lists for culling have room for all shadow tiles** of a frame, about 20 MB.
+- Measured on an RTX 3060 at 1024 × 1024 in Development, with 300 static boxes and 200 small lights of which 162 are visible: view cells 0.07 ms, lighting 0.42 ms. With 12 more large lights with shadows: lighting 0.66 ms, no shadow pass while nothing moves, 0.1 ms with a moving object. Four cascades take 0.09 ms, the sun 0.1 ms in lighting. The CPU needs about 0.03 ms.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

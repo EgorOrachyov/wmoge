@@ -116,7 +116,8 @@ namespace wmoge::render::test {
                 }
 
                 m_scene->get_write_packet().set_sun(
-                    {.direction = math::normalize(Vec3(-0.6f, -0.7f, -0.8f)), .intensity = 4.0f}
+                    {.direction = math::normalize(Vec3(-0.6f, -0.7f, -0.8f)), .intensity = 4.0f, .casts_shadow = false}
+                    // Its samples change in every frame.
                 );
                 m_scene->get_write_packet().set_environment(
                     {.ambient_color = {0.6f, 0.8f, 1.0f}, .ambient_intensity = 0.7f}

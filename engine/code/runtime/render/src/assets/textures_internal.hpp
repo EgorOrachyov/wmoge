@@ -95,6 +95,15 @@ namespace wmoge::render::detail {
                 [static_cast<usize>(TextureFilter::Linear) * WRAP_COUNT + static_cast<usize>(TextureWrap::Clamp)];
         }
 
+        [[nodiscard]] rhi::SamplerHandle get_nearest_clamp() const noexcept {
+            return m_samplers
+                [static_cast<usize>(TextureFilter::Nearest) * WRAP_COUNT + static_cast<usize>(TextureWrap::Clamp)];
+        }
+
+        [[nodiscard]] rhi::TextureViewHandle get_black_view() const noexcept {
+            return m_device.get_default_view(m_black);
+        }
+
         /** @brief Neutral inputs of passes in the current graph, one pixel large. */
         [[nodiscard]] rdg::TextureRef get_white() const noexcept { return m_white_ref; }
         [[nodiscard]] rdg::TextureRef get_black() const noexcept { return m_black_ref; }

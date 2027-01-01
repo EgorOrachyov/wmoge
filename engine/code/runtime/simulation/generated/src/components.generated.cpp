@@ -39,16 +39,24 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
             // source_radius: f32
             {.kind = Kind::Value, .offset = 32, .size = 4, .alignment = 4},
+            // pattern: ref<wmoge.render.Texture>
+            {
+                .kind      = Kind::Asset,
+                .offset    = 36,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Texture"),
+            },
             // type: wmoge.simulation.LightType
             {
                 .kind      = Kind::Value,
-                .offset    = 36,
+                .offset    = 44,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.simulation.LightType"),
             },
             // cast_shadows: bool
-            {.kind = Kind::Value, .offset = 37, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 45, .size = 1, .alignment = 1},
         };
 
         constexpr Field element_MeshRenderer_materials[] = {
@@ -117,8 +125,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.Light"),
-                .layout    = 0x47aada6c93df8761,
-                .size      = 40,
+                .layout    = 0xa188215bdc6ab7cc,
+                .size      = 48,
                 .alignment = 4,
                 .fields    = fields_Light,
             },

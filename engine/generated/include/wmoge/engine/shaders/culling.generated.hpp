@@ -24,7 +24,7 @@ namespace wmoge::shaders::culling {
         f32 size_scale = 0;
         ::wmoge::Vec2 projection;
         f32 near_distance = 0;
-        u32 padding = 0;
+        u32 flags = 0;
         ::wmoge::Vec2 resolution;
         ::wmoge::Vec2u padding2;
     };
@@ -36,7 +36,7 @@ namespace wmoge::shaders::culling {
     static_assert(offsetof(CullView, size_scale) == 156);
     static_assert(offsetof(CullView, projection) == 160);
     static_assert(offsetof(CullView, near_distance) == 168);
-    static_assert(offsetof(CullView, padding) == 172);
+    static_assert(offsetof(CullView, flags) == 172);
     static_assert(offsetof(CullView, resolution) == 176);
     static_assert(offsetof(CullView, padding2) == 184);
 

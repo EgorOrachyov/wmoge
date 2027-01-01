@@ -2,7 +2,8 @@
 shader: culling
 
 structs:
-  # Camera for which objects are selected. It differs from the drawn view while culling is frozen.
+  # Camera or shadow for which objects are selected. The first one is always the camera.
+  # It differs from the drawn view while culling is frozen.
   CullView:
     planes: float4[6]             # Normal and distance. Inside is positive
     view_from_world: float3x4
@@ -10,7 +11,7 @@ structs:
     size_scale: float             # Part of the image height per radius at a distance of one meter
     projection: float2            # Scale of x and y from view to clip space
     near_distance: float          # Meters
-    padding: uint
+    flags: uint                   # VIEW_ flags
     resolution: float2            # Pixels
     padding2: uint2
 

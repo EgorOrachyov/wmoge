@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Geometry](render-geometry.md) · [Lighting](render-lighting.md) · [Atmosphere](render-atmosphere.md) · [Post-processing](render-post.md) · [RDG](rdg.md) · [Shaders](shaders.md) · [Debug UI](debug-ui.md)
 
-**Status** — Approved design. Visibility, the G-buffer, lighting, transparent objects, [image effects](render-post.md) up to tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
+**Status** — Approved design. Visibility, the G-buffer, view cells, shadows, lighting, transparent objects, [image effects](render-post.md) up to tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
 
 This document covers the inside of `render`: folders, the pattern of an effect, all passes and shaders of `RendererDeferred`, and its debug tools.
 
@@ -147,7 +147,7 @@ Everything here is inside `#if WG_ENABLE_NON_RETAIL`. The service `RenderDebugUi
 | Image | Rejected TAA history, exposure histogram, focus |
 
 - **Normal shaders contain no debug code.** `debug_view_cs` reads the G-buffer and recalculates one part with the includes of `lighting_cs`. `debug_geometry_vs_ps` draws overdraw and wireframe in a pass of their own, without cutouts. `debug_texture_cs` shows textures.
-- **Texture viewer.** Effects offer textures by name, such as `shadow_atlas`. The panel selects one with mip, layer and brightness range. The view declares the read, so RDG keeps the texture until the end of the frame.
+- **Texture viewer.** Effects offer textures by name, such as `shadow atlas`. The panel selects one with mip, layer and brightness range. The view declares the read, so RDG keeps the texture until the end of the frame.
 
 ### Shapes
 

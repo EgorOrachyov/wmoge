@@ -15,6 +15,7 @@
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/scene_update_cs.generated.hpp>
+#include <wmoge/engine/shaders/shadow_vs_ps.generated.hpp>
 #include <wmoge/render/render_system.hpp>
 
 #include <algorithm>
@@ -130,6 +131,7 @@ namespace wmoge::render {
         Status RenderSystemState::create_pipelines() noexcept {
             namespace update_shader = shaders::scene_update_cs;
             namespace depth_shader  = shaders::depth_vs_ps;
+            namespace shadow_shader = shaders::shadow_vs_ps;
 
             WG_TRY(pipeline_cache.get(update_shader::COPY_PASS, pipelines.upload.copy));
             WG_TRY(pipeline_cache.get(update_shader::TRANSFORMS_PASS, pipelines.upload.transforms));
@@ -137,6 +139,8 @@ namespace wmoge::render {
                 const PipelineUse use{.state = i == 0 ? "one_sided" : "two_sided", .depth_format = DEPTH_FORMAT};
                 WG_TRY(pipeline_cache.get(depth_shader::OPAQUE_PASS, use, pipelines.depth_opaque[i]));
                 WG_TRY(pipeline_cache.get(depth_shader::CUTOUT_PASS, use, pipelines.depth_cutout[i]));
+                WG_TRY(pipeline_cache.get(shadow_shader::OPAQUE_PASS, use, pipelines.shadow_opaque[i]));
+                WG_TRY(pipeline_cache.get(shadow_shader::CUTOUT_PASS, use, pipelines.shadow_cutout[i]));
             }
 
             return StatusCode::Ok;
@@ -261,6 +265,10 @@ namespace wmoge::render {
 
     const VisibilityCounters& RenderSystem::get_visibility() const noexcept {
         return m_state->debug.visibility;
+    }
+
+    const LightCounters& RenderSystem::get_light_counters() const noexcept {
+        return m_state->debug.lights;
     }
 
     Status RenderSystem::render_debug_ui(const DebugUiContext& context) noexcept {

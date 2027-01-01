@@ -8,6 +8,7 @@
 
 #include "draw_groups_internal.hpp"
 #include "handle_table_internal.hpp"
+#include "scene_lights_internal.hpp"
 #include "slot_allocator_internal.hpp"
 
 #include <wmoge/debug_draw/debug_draw.hpp>
@@ -20,11 +21,12 @@ namespace wmoge::render::detail {
     /** @brief Data of an instance that only the CPU needs. */
     struct InstanceRecord {
         Handle<Mesh> mesh;
-        u32          draw_set    = DrawGroups::NO_SET; ///< NO_SET for a free entry.
-        u32          slot_count  = 0;
-        bool         is_waiting  = false;    ///< Changed since its last upload.
-        bool         is_uploaded = false;    ///< Can be drawn.
-        u32          transparent = NO_ENTRY; ///< Place in the list of transparent instances.
+        u32          draw_set       = DrawGroups::NO_SET; ///< NO_SET for a free entry.
+        u32          slot_count     = 0;
+        bool         is_waiting     = false;    ///< Changed since its last upload.
+        bool         is_uploaded    = false;    ///< Can be drawn.
+        bool         has_new_shadow = false;    ///< The next upload changes shadows.
+        u32          transparent    = NO_ENTRY; ///< Place in the list of transparent instances.
 
         static constexpr u32 NO_ENTRY = 0xFFFF'FFFF;
     };
@@ -40,7 +42,7 @@ namespace wmoge::render::detail {
 
         Status initialize() noexcept;
 
-        [[nodiscard]] HandleTable& get_handles() noexcept { return m_handles; }
+        [[nodiscard]] SceneHandles& get_handles() noexcept { return m_handles; }
         [[nodiscard]] MemoryBlock get_packet_memory(u32 index) const noexcept;
 
         void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
@@ -54,6 +56,10 @@ namespace wmoge::render::detail {
         void add_instance(const InstanceAdd& instance) noexcept;
         void set_custom(const CustomChange& change) noexcept;
         void set_flags(const FlagsChange& change) noexcept;
+        /** @brief Add a light or replace its values. */
+        void set_light(const LightChange& change) noexcept;
+        void remove_light(LightHandle handle) noexcept;
+        void remove_new_light(LightHandle handle) noexcept;
         void set_parameter(const MaterialParameterChange& change) noexcept;
         void set_texture(const MaterialTextureChange& change) noexcept;
 
@@ -82,6 +88,8 @@ namespace wmoge::render::detail {
         /** @brief Instances with any transparent part. */
         [[nodiscard]] Span<const u32> get_transparent_instances() const noexcept { return m_transparent.as_span(); }
 
+        [[nodiscard]] SceneLights& get_lights() noexcept { return m_lights; }
+        [[nodiscard]] const SceneLights& get_lights() const noexcept { return m_lights; }
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
@@ -98,6 +106,9 @@ namespace wmoge::render::detail {
         void clear_instance(u32 index) noexcept;
         void mark_waiting(u32 index) noexcept;
         void update_sphere(u32 index) noexcept;
+
+        /** @brief Report that an object with these flags looks different inside the bounds. */
+        void change_shadow(const Sphere& bounds, u32 flags) noexcept;
         [[nodiscard]] bool is_alive(InstanceHandle handle) const noexcept;
 
         void upload_removals(rdg::RenderGraph& graph) noexcept;
@@ -107,9 +118,10 @@ namespace wmoge::render::detail {
     private:
         Allocator&         m_allocator;
         RenderSystemState& m_system;
-        HandleTable        m_handles;
+        SceneHandles       m_handles;
         MemoryBlock        m_packet_memory;
         DrawGroups         m_groups;
+        SceneLights        m_lights;
 
         // Entries are selected by the index of the handle.
         Array<shaders::scene::Instance> m_instances; ///< Copy of the table on the GPU.

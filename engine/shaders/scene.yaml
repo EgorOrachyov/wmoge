@@ -45,6 +45,41 @@ structs:
     parameters: float[64]
     textures: uint[16]            # Texture in the low 16 bits, sampler in the high 16 bits
 
+  # Point or spot light that is visible in the view.
+  Light:
+    position: float3              # Meters
+    range: float                  # Meters
+    intensity: float3             # Candela
+    source_radius: float          # Meters
+    direction: float3             # In which a spot light shines
+    flags: uint                   # LIGHT_ flags
+    right: float3                 # Axes of the pattern
+    cone_scale: float             # Turn the cosine of the angle into a strength
+    up: float3
+    cone_offset: float
+    first_tile: uint              # In shadow_tiles
+    pattern: uint                 # Texture in the low 16 bits, sampler in the high 16 bits
+    pattern_scale: float          # One divided by the tangent of the outer angle
+    padding: uint
+
+  # Shadow map of a spot light, of one side of a point light or of one cascade.
+  ShadowTile:
+    clip_from_world: float4x4
+    offset: float2                # Corner in parts of the whole texture
+    scale: float                  # Size in parts of the whole texture
+    texel_size: float             # Meters. At a distance of one meter, except for cascades
+
+  # Everything that the shadows and view cells need to know once.
+  LightInfo:
+    light_count: uint
+    cascade_count: uint           # Cascades are the first entries of shadow_tiles
+    sample_count: uint            # Per shadow
+    noise_frame: uint             # Changes the samples in every frame with TAA
+    softness: float               # Radius of the filter in texels
+    bias: float                   # Distance that a surface moves toward the light, in texels
+    atlas_size: float             # Texels
+    cascades_size: float          # Texels
+
 bindings:
   set1:
     views: StructuredBuffer<View>
@@ -53,3 +88,10 @@ bindings:
     instances: StructuredBuffer<Instance>
     material_slots: StructuredBuffer<uint>
     materials: StructuredBuffer<Material>
+    light_info: StructuredBuffer<LightInfo>
+    lights: StructuredBuffer<Light>
+    view_cells: StructuredBuffer<uint>      # CELL_WORDS for each cell
+    shadow_tiles: StructuredBuffer<ShadowTile>
+    shadow_atlas: Texture2D<float>          # Point and spot lights
+    shadow_cascades: Texture2D<float>
+    shadow_sampler: SamplerState

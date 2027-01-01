@@ -6,7 +6,7 @@ enum Quality : u8 { Low, Medium, High }
 struct RendererSettings [settings("render")] {
     /// Mesh instances of one scene. The G-buffer stores 17 bits.
     max_instances: u32 = 131072 [range(1, 131072)];
-    /// Instances times submeshes of one view.
+    /// Instances times submeshes of the camera and all shadows of one frame.
     max_visible_draws: u32 = 262144 [range(1, 4194304)];
     /// Different combinations of mesh LOD, submesh and material in one scene.
     max_draw_groups: u32 = 16384 [range(1, 1048576)];
@@ -16,6 +16,12 @@ struct RendererSettings [settings("render")] {
     max_textures: u32 = 8192 [range(1, 65000)];
     max_materials: u32 = 1024 [range(1, 65535)];
     max_material_instances: u32 = 16384 [range(1, 1048576)];
+    /// Point and spot lights of one scene. At most 256 are visible at once.
+    max_lights: u32 = 4096 [range(1, 65535)];
+    /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
+    shadow_atlas_size: u32 = 4096 [range(1024, 16384)];
+    /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.
+    max_shadow_tiles_per_frame: u32 = 16 [range(1, 64)];
     geometry_memory_mb: u32 = 512 [range(1, 4096)];
     /// Geometry and instances copied in one frame. Transforms are not limited.
     upload_mb_per_frame: u32 = 8 [range(1, 256)];
@@ -24,6 +30,7 @@ struct RendererSettings [settings("render")] {
     /// Pixels of the scene for each pixel of the target in both directions.
     render_scale: f32 = 1.0 [range(0.5, 2), user, live];
     ambient_occlusion: Quality = High [user, live];
+    shadow_quality: Quality = High [user, live];
     film_grain: bool = true [user, live];
     /// Each step below High halves the size of the textures.
     texture_quality: Quality = High [user];

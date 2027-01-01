@@ -268,7 +268,7 @@ struct RendererSettings [settings("render")] {
     upload_mb_per_frame:    u32 = 8;
     packet_memory_mb:       u32 = 16;                     // For each of the two packets of a scene
     render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
-    shadow_quality:         Quality = High [user];
+    shadow_quality:         Quality = High [user, live];
     ambient_occlusion:      Quality = High [user, live];
     reflection_quality:     Quality = High [user];
     fog_quality:            Quality = High [user];

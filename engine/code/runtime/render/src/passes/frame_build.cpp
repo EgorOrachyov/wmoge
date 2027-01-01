@@ -39,13 +39,26 @@ namespace wmoge::render::detail {
 #endif
 
     shaders::scene::Set1 FrameBuild::get_common_set() const noexcept {
+        // Without any light, shaders read only `light_info`.
+        const shader::BufferRange unused = {.buffer = system.materials.get_buffer().handle};
+        const auto get_range   = [&](const shader::BufferRange& range) { return range.buffer ? range : unused; };
+        const auto get_texture = [&](const ShadowTexture& texture) {
+            return texture.texture ? system.device.get_default_view(texture.texture) : system.textures.get_black_view();
+        };
         return {
-            .views          = view.buffer,
-            .positions      = {.buffer = system.geometry.get_buffer(GeometryStream::Positions).handle},
-            .attributes     = {.buffer = system.geometry.get_buffer(GeometryStream::Attributes).handle},
-            .instances      = {.buffer = scene.get_instance_buffer().handle},
-            .material_slots = {.buffer = scene.get_slot_buffer().handle},
-            .materials      = {.buffer = system.materials.get_buffer().handle},
+            .views           = view.buffer,
+            .positions       = {.buffer = system.geometry.get_buffer(GeometryStream::Positions).handle},
+            .attributes      = {.buffer = system.geometry.get_buffer(GeometryStream::Attributes).handle},
+            .instances       = {.buffer = scene.get_instance_buffer().handle},
+            .material_slots  = {.buffer = scene.get_slot_buffer().handle},
+            .materials       = {.buffer = system.materials.get_buffer().handle},
+            .light_info      = lights.info.buffer ? lights.info : view.no_lights,
+            .lights          = get_range(lights.lights),
+            .view_cells      = get_range({.buffer = lights.cells.handle}),
+            .shadow_tiles    = get_range(lights.tiles),
+            .shadow_atlas    = get_texture(lights.atlas),
+            .shadow_cascades = get_texture(lights.cascades),
+            .shadow_sampler  = system.textures.get_nearest_clamp(),
         };
     }
 
@@ -61,6 +74,14 @@ namespace wmoge::render::detail {
         pass.read(system.materials.get_buffer().ref, stages);
         if (view.buffer_ref) {
             pass.read(view.buffer_ref, stages);
+        }
+
+        if (lights.cells.handle) {
+            pass.read(lights.cells.ref, stages);
+        }
+
+        for (const ShadowTexture* const texture : {&lights.atlas, &lights.cascades}) {
+            pass.read(texture->texture ? texture->ref : system.textures.get_black(), stages);
         }
     }
 
@@ -198,7 +219,10 @@ namespace wmoge::render::detail {
 
         const auto buffer = copy_to_frame(system.device, out_view.gpu);
         WG_TRY(buffer.status());
-        out_view.buffer = buffer.value();
+        out_view.buffer      = buffer.value();
+        const auto no_lights = copy_to_frame(system.device, shaders::scene::LightInfo{});
+        WG_TRY(no_lights.status());
+        out_view.no_lights = no_lights.value();
         if (is_automatic || history.has_state_exposure) {
             history.exposure_state.import(context.graph, "exposure");
         }

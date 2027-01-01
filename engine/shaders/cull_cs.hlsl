@@ -2,6 +2,12 @@
 
 #include "culling.hlsl"
 
+bool is_in_shadow(CullView view, Instance instance) {
+    const bool is_static = (instance.flags & INSTANCE_STATIC) != 0;
+    const uint unwanted  = is_static ? VIEW_ONLY_MOVING : VIEW_ONLY_STATIC;
+    return (instance.flags & INSTANCE_CAST_SHADOW) != 0 && (view.flags & unwanted) == 0;
+}
+
 [numthreads(64, 1, 1)]
 void cull_cs(uint index : SV_DispatchThreadID) {
     if (index >= constants.instance_count) {
@@ -13,10 +19,16 @@ void cull_cs(uint index : SV_DispatchThreadID) {
         return;
     }
 
-    const CullView  view   = cull_views[constants.view];
+    const bool     is_shadow = constants.view > 0;
+    const CullView view      = cull_views[constants.view];
+    if (is_shadow && !is_in_shadow(view, instance)) {
+        return;
+    }
+
+    // Shadows use the detail that the camera sees.
     const MeshEntry mesh   = meshes[instance.mesh];
     const float4    sphere = get_world_sphere(instance, mesh);
-    const uint      lod    = select_lod(mesh, get_screen_size(view, sphere));
+    const uint      lod    = select_lod(mesh, get_screen_size(cull_views[0], sphere));
     if (lod >= mesh.lod_count || !is_in_view(view, sphere)) {
         return;
     }
@@ -34,12 +46,14 @@ void cull_cs(uint index : SV_DispatchThreadID) {
         return;
     }
 
-    if (is_hidden(view, sphere, pyramid)) {
-        InterlockedAdd(counters[COUNTER_HIDDEN], 1);
-        return;
-    }
+    if (!is_shadow) {
+        if (is_hidden(view, sphere, pyramid)) {
+            InterlockedAdd(counters[COUNTER_HIDDEN], 1);
+            return;
+        }
 
-    InterlockedOr(visibility[index / 32], 1u << (index % 32));
+        InterlockedOr(visibility[index / 32], 1u << (index % 32));
+    }
 
     uint used;
     InterlockedAdd(counters[COUNTER_ITEMS], item_count, used);
@@ -49,7 +63,8 @@ void cull_cs(uint index : SV_DispatchThreadID) {
     }
 
     uint place;
-    InterlockedAdd(counters[COUNTER_VISIBLE], 1, place);
+    InterlockedAdd(counters[COUNTER_ENTRIES], 1, place);
+    InterlockedAdd(counters[COUNTER_VISIBLE], is_shadow ? 0 : 1);
     VisibleInstance entry;
     entry.instance = index;
     entry.lod      = lod | (constants.view << 8);

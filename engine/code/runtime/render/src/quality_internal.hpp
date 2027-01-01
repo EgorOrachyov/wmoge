@@ -17,6 +17,9 @@ namespace wmoge::render::detail {
         u32 step_count  = 0; ///< Samples on each side of a slice.
     };
 
+    /** @brief Return the number of rotated samples for each shadow of a pixel. */
+    [[nodiscard]] u32 get_shadow_sample_count(Quality quality) noexcept;
+
     [[nodiscard]] AmbientOcclusionQuality get_ambient_occlusion_quality(Quality quality) noexcept;
 
 } // namespace wmoge::render::detail

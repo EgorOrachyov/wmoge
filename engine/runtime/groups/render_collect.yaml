@@ -6,6 +6,7 @@ systems:
   - collect_transforms
   - collect_draw_transforms
   - collect_meshes
+  - collect_removed_lights
   - collect_lights
   - collect_camera
   - collect_debug_draw

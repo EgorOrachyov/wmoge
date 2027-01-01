@@ -19,11 +19,36 @@ static const uint VIEW_MOTION        = 11;
 static const uint VIEW_DEPTH         = 12;
 static const uint VIEW_DIRECT        = 13;
 static const uint VIEW_INDIRECT      = 14;
+static const uint VIEW_CASCADES      = 15;
+static const uint VIEW_LIGHT_COUNT   = 16;
 
 // Different colors for neighboring numbers.
 float3 get_number_color(uint number) {
     const uint hash = (number + 1) * 2654435761;
     return float3((hash >> 24) & 0xFF, (hash >> 16) & 0xFF, (hash >> 8) & 0xFF) / 255.0;
+}
+
+// Brightness of a surface that faces the camera, so colors over it keep the shape of the scene.
+float get_shape(float3 normal, float3 to_viewer) {
+    return 0.3 + 0.7 * saturate(dot(normal, to_viewer));
+}
+
+uint count_lights(float2 pixel, float3 position) {
+    uint count = 0;
+    if (light_info[0].light_count > 0) {
+        const uint first_word = get_first_cell_word(get_cell(pixel, position));
+        for (uint word = 0; word < CELL_WORDS; ++word) {
+            count += countbits(view_cells[first_word + word]);
+        }
+    }
+
+    return count;
+}
+
+// Black for zero, then from blue over green to red for 16.
+float3 get_heat_color(uint count) {
+    const float heat = saturate(float(count) / 16.0);
+    return count == 0 ? 0.0 : saturate(float3(heat * 2.0 - 1.0, 1.0 - abs(heat * 2.0 - 1.0), 1.0 - heat * 2.0));
 }
 
 float3 get_view_color(uint2 pixel, float pixel_depth) {
@@ -63,12 +88,20 @@ float3 get_view_color(uint2 pixel, float pixel_depth) {
             return linear_to_srgb((view.near_distance / pixel_depth / constants.depth_range).xxx);
         case VIEW_DIRECT:
             return is_lit ? linear_to_srgb(
-                                light_directly(surface, make_surface_brdf(surface), to_viewer) * view.exposure)
+                                light_directly(surface, make_surface_brdf(surface), to_viewer, position, float2(pixel) + 0.5) * view.exposure)
                           : 0.0;
         case VIEW_INDIRECT:
             return is_lit ? linear_to_srgb(
                                 light_indirectly(surface, make_surface_brdf(surface), to_viewer) * view.exposure)
                           : 0.0;
+        case VIEW_CASCADES: {
+            float3     place;
+            const uint cascade = find_cascade(position, place);
+            const bool is_used = cascade < light_info[0].cascade_count;
+            return (is_used ? get_number_color(cascade) : 1.0) * get_shape(surface.normal, to_viewer);
+        }
+        case VIEW_LIGHT_COUNT:
+            return get_heat_color(count_lights(float2(pixel) + 0.5, position)) * get_shape(surface.normal, to_viewer);
         default:
             return 0.0;
     }

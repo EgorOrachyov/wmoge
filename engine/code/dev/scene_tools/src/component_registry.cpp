@@ -26,7 +26,7 @@ namespace wmoge::scene_tools {
 
     bool ComponentRegistry::add_engine_components(serialization_tools::Diagnostics& diagnostics) {
         return add<simulation::Camera>(diagnostics) && add<simulation::Lifetime>(diagnostics)
-               && add<simulation::Light>(diagnostics) && add<simulation::MeshRendererSource>(diagnostics);
+               && add<simulation::LightSource>(diagnostics) && add<simulation::MeshRendererSource>(diagnostics);
     }
 
     const schema_tools::Description* ComponentRegistry::find(StringView name) const noexcept {

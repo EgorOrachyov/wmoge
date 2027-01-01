@@ -178,6 +178,7 @@ namespace wmoge::simulation {
                     {.name = "collect_transforms"},
                     {.name = "collect_draw_transforms"},
                     {.name = "collect_meshes"},
+                    {.name = "collect_removed_lights"},
                     {.name = "collect_lights"},
                     {.name = "collect_camera"},
                     {.name = "collect_debug_draw"},
@@ -365,6 +366,52 @@ namespace wmoge::simulation {
             run_frame();
             run_frame();
             m_system->destroy_mesh(m_mesh);
+        }
+
+        TEST_F(RenderingTest, LightsAreSentWhenTheyChange) {
+            const auto add_light = [&](LightType type, f32 intensity) {
+                const Entity entity = m_world->create();
+                m_world->add(entity, world::Transform{.value = {.translation = {1, 2, 3}}});
+                Light light;
+                light.type         = type;
+                light.color        = {1.0f, 0.5f, 0.25f};
+                light.intensity    = intensity;
+                light.cast_shadows = true;
+                m_world->add(entity, light);
+                return entity;
+            };
+            const Entity sun    = add_light(LightType::Directional, 3.0f);
+            const Entity spot   = add_light(LightType::Spot, 800.0f);
+            const Entity point  = add_light(LightType::Point, 500.0f);
+            const auto   get_at = [&](Entity entity) -> const RenderLight& {
+                return *m_world->find<RenderLight>(entity);
+            };
+            run_frame();
+            EXPECT_FALSE(get_at(sun).handle);
+            ASSERT_TRUE(get_at(spot).handle);
+            ASSERT_TRUE(get_at(point).handle);
+            EXPECT_EQ(get_at(spot).desc.type, render::LightType::Spot);
+            EXPECT_EQ(get_at(spot).desc.position, Vec3(1, 2, 3));
+            EXPECT_TRUE(get_at(spot).desc.flags.has(render::LightFlag::CastShadow));
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().light_count, 2u);
+            EXPECT_EQ(get_collected_size(), 0u) << "Nothing has changed";
+
+            const render::LightHandle handle                         = get_at(spot).handle;
+            m_world->edit<world::Transform>(spot)->value.translation = {4, 2, 3};
+            run_frame();
+            EXPECT_GT(get_collected_size(), 0u);
+            EXPECT_EQ(get_at(spot).handle, handle);
+            EXPECT_EQ(get_at(spot).desc.position, Vec3(4, 2, 3));
+
+            // Another type, a removed component and a destroyed entity.
+            m_world->edit<Light>(spot)->type = LightType::Directional;
+            m_world->destroy(point);
+            run_frame();
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().light_count, 0u);
+            EXPECT_FALSE(get_at(spot).handle);
+            EXPECT_EQ(m_sink.text, "");
         }
 
         TEST_F(RenderingTest, DrawnPositionsReplaceExactOnes) {

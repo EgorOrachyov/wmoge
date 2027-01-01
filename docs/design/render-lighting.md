@@ -105,6 +105,7 @@ This takes 56 bytes per cell, about 1 MB at any resolution. **All shaders use th
 struct LightDesc {
     LightType       type;                      // Directional, Point, Spot
     Vec3            position, direction;
+    Vec3            up;                        // Toward the top of the pattern
     Color           color;
     f32             intensity;                 // Lux for directional lights, otherwise lumens
     f32             range;                     // Meters
@@ -160,7 +161,7 @@ struct FakeLightDesc {
 | Spot | Selected lights | 1 |
 | Point | Few lights | 6 |
 
-Most lights cast no shadow. **Cascades have their own texture array** of 4 × 2048 × 2048, about 64 MB, and take no space from the atlases. **Two atlases of 4096 × 4096 with the same layout** serve spot and point lights. They live across frames, are [imported](rdg.md#resources-across-frames) into the graph and take about 128 MB.
+Most lights cast no shadow. **Cascades have their own texture** with four parts of 2048 × 2048, about 64 MB, and take no space from the atlases. **Two atlases of 4096 × 4096 with the same layout** serve spot and point lights. They belong to the scene, are created with its first shadow, are [imported](rdg.md#resources-across-frames) into the graph and take about 128 MB.
 
 | Atlas | Contents |
 | --- | --- |
@@ -175,9 +176,10 @@ Most lights cast no shadow. **Cascades have their own texture array** of 4 × 20
 | The light itself moves | Draw everything into the final atlas |
 
 - **Three passes serve all tiles:** draw static, copy, draw moving. [Culling](render-geometry.md#culling) handles the tiles together with the camera.
-- **Tiles** have 128 to 2048 pixels per side, chosen from the size of the light on screen. The size changes only after a clear difference, because each change draws the tile again.
+- **Tiles** have 128 to 2048 pixels per side, chosen from the size of the light on screen. The size changes only after a clear difference, because each change draws the tile again. A light takes at most a quarter of the atlas.
+- **A full atlas first makes all tiles smaller.** Only if the smallest size does not help, the least important lights lose their shadows and shine without them. Lights outside the view give up their tiles first.
 - **Budget.** `max_shadow_tiles_per_frame` limits updates. Moving lights come first, then lights without a tile, then the largest on screen.
-- A new light stays dark until its first tile is ready. It would shine through walls otherwise. If the atlas is full, the least important lights lose their shadows.
+- A new light stays dark until its first tile is ready. It would shine through walls otherwise.
 - **Cascades.** The two near ones are drawn every frame, the far ones alternate. They are not cached, because they move with the camera.
 - Filter with a few rotated samples, which TAA smooths. Contact shadows and shadows that soften with distance follow later.
 - The CPU does not know that a light is hidden behind a wall, so lights of the next room use tiles too. A test on the GPU can follow.

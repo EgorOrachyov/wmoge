@@ -14,7 +14,9 @@
 #include "../passes/gbuffer_pass_internal.hpp"
 #include "../passes/lighting_pass_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
+#include "../passes/shadow_pass_internal.hpp"
 #include "../passes/taa_pass_internal.hpp"
+#include "../passes/view_cells_pass_internal.hpp"
 #include "../passes/visibility_pass_internal.hpp"
 
 #include <wmoge/render/render_system.hpp>
@@ -44,6 +46,8 @@ namespace wmoge::render {
         detail::RenderSystemState&   m_system;
         RenderTarget                 m_target;
         detail::ViewHistory          m_history;
+        detail::ViewCellsPass        m_view_cells;
+        detail::ShadowPass           m_shadows;
         detail::VisibilityPass       m_visibility;
         detail::GBufferPass          m_gbuffer;
         detail::AmbientOcclusionPass m_occlusion;

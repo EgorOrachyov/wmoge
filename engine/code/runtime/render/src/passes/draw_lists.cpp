@@ -10,6 +10,7 @@
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/shadow_vs_ps.generated.hpp>
 #include <wmoge/math/intersection.hpp>
 
 #include <algorithm>
@@ -245,22 +246,19 @@ namespace wmoge::render::detail {
 
     namespace {
 
-        /** @brief Record draws with the pipeline that `get_pipeline(Handle<Material>)` returns. */
-        template<typename Function>
+        /**
+         * @brief Record draws with the pipeline that `get_pipeline(Handle<Material>)` returns. Before the first draw,
+         * `bind_shared(CommandBuffer&)` binds what all pipelines share. `bind_each` runs for each pipeline.
+         */
+        template<typename Function, typename Bind, typename... BindEach>
         void record_all(
-            rdg::PassContext&           context,
-            const RenderSystemState&    system,
-            const ViewDraws&            draws,
-            const shaders::scene::Set1& common,
-            Function&&                  get_pipeline
+            rdg::PassContext&        context,
+            const RenderSystemState& system,
+            const ViewDraws&         draws,
+            Function&&               get_pipeline,
+            Bind&&                   bind_shared,
+            BindEach&&... bind_each
         ) noexcept {
-            // All material passes declare the same bindings, so both sets stay bound when the pipeline changes.
-            static_assert(sizeof(shaders::depth_vs_ps::Set2) == sizeof(shader::BufferRange));
-            shaders::depth_vs_ps::Set2 resources{.draws = draws.items};
-            if (draws.item_buffer) {
-                resources.draws = {.buffer = context.get_buffer(draws.item_buffer)};
-            }
-
             rhi::CommandBuffer& commands = context.get_command_buffer();
             commands.bind_index_buffer(
                 system.geometry.get_buffer(GeometryStream::Indices).handle,
@@ -276,9 +274,10 @@ namespace wmoge::render::detail {
                     commands.bind_pipeline(pipeline);
                     bound = pipeline;
                     if (is_first) {
-                        commands.bind_resources(1, common.get_bindings());
-                        commands.bind_resources(2, resources.get_bindings());
+                        bind_shared(commands);
                     }
+
+                    (bind_each(commands), ...);
                 }
 
                 return static_cast<bool>(pipeline); // Otherwise, the material does not support this pass.
@@ -292,10 +291,10 @@ namespace wmoge::render::detail {
                 if (bind(batch.material)) {
                     commands.draw_indexed_indirect({
                         .arguments    = arguments,
-                        .offset       = batch.first * STRIDE,
+                        .offset       = (draws.first_command + batch.first) * STRIDE,
                         .draw_count   = batch.count,
                         .count        = context.get_buffer(draws.command_counts),
-                        .count_offset = i * sizeof(u32),
+                        .count_offset = (draws.first_count + i) * sizeof(u32),
                     });
                 }
             }
@@ -324,6 +323,34 @@ namespace wmoge::render::detail {
             }
         }
 
+        [[nodiscard]] shader::BufferRange get_items(rdg::PassContext& context, const ViewDraws& draws) noexcept {
+            return draws.item_buffer ? shader::BufferRange{.buffer = context.get_buffer(draws.item_buffer)}
+                                     : draws.items;
+        }
+
+        /** @brief All material passes declare the same bindings, so both sets stay bound when the pipeline changes. */
+        void bind_material_sets(
+            rhi::CommandBuffer&         commands,
+            rdg::PassContext&           context,
+            const ViewDraws&            draws,
+            const shaders::scene::Set1& common
+        ) noexcept {
+            static_assert(sizeof(shaders::depth_vs_ps::Set2) == sizeof(shader::BufferRange));
+            const shaders::depth_vs_ps::Set2 resources{.draws = get_items(context, draws)};
+            commands.bind_resources(1, common.get_bindings());
+            commands.bind_resources(2, resources.get_bindings());
+        }
+
+        /** @brief Choose a pipeline that draws only depth. */
+        [[nodiscard]] rhi::GraphicsPipelineHandle get_depth_pipeline(
+            const MaterialRecord& material,
+            const rhi::GraphicsPipelineHandle (&opaque)[2],
+            const rhi::GraphicsPipelineHandle (&cutout)[2]
+        ) noexcept {
+            const auto& pipelines = material.traits.blend == BlendMode::Cutout ? cutout : opaque;
+            return pipelines[material.traits.two_sided ? 1 : 0];
+        }
+
     } // namespace
 
     void record_draws(
@@ -333,7 +360,7 @@ namespace wmoge::render::detail {
         DrawPass                    pass,
         const shaders::scene::Set1& common
     ) noexcept {
-        record_all(context, system, draws, common, [&](Handle<Material> handle) {
+        const auto get_pipeline = [&](Handle<Material> handle) {
             const MaterialRecord& material = system.materials.get(handle);
             switch (pass) {
                 case DrawPass::GBuffer:
@@ -346,9 +373,10 @@ namespace wmoge::render::detail {
                     break;
             }
 
-            const bool  is_cutout = material.traits.blend == BlendMode::Cutout;
-            const auto& pipelines = is_cutout ? system.pipelines.depth_cutout : system.pipelines.depth_opaque;
-            return pipelines[material.traits.two_sided ? 1 : 0];
+            return get_depth_pipeline(material, system.pipelines.depth_opaque, system.pipelines.depth_cutout);
+        };
+        record_all(context, system, draws, get_pipeline, [&](rhi::CommandBuffer& commands) {
+            bind_material_sets(commands, context, draws, common);
         });
     }
 
@@ -359,7 +387,40 @@ namespace wmoge::render::detail {
         rhi::GraphicsPipelineHandle pipeline,
         const shaders::scene::Set1& common
     ) noexcept {
-        record_all(context, system, draws, common, [&](Handle<Material>) { return pipeline; });
+        const auto get_pipeline = [&](Handle<Material>) { return pipeline; };
+        record_all(context, system, draws, get_pipeline, [&](rhi::CommandBuffer& commands) {
+            bind_material_sets(commands, context, draws, common);
+        });
+    }
+
+    void record_shadow_draws(
+        rdg::PassContext&           context,
+        const RenderSystemState&    system,
+        const ViewDraws&            draws,
+        const shader::BufferRange&  views,
+        u32                         view,
+        const shaders::scene::Set1& common
+    ) noexcept {
+        namespace shadow_shader = shaders::shadow_vs_ps;
+        const auto get_pipeline = [&](Handle<Material> handle) {
+            const MaterialRecord& material = system.materials.get(handle);
+            return get_depth_pipeline(material, system.pipelines.shadow_opaque, system.pipelines.shadow_cutout);
+        };
+
+        // Binding a pipeline drops the constants, so each one gets them again.
+        const shadow_shader::Set2   resources{.draws = get_items(context, draws), .shadow_views = views};
+        const shadow_shader::Params params{.view = view};
+        record_all(
+            context,
+            system,
+            draws,
+            get_pipeline,
+            [&](rhi::CommandBuffer& commands) {
+                commands.bind_resources(1, common.get_bindings());
+                commands.bind_resources(2, resources.get_bindings());
+            },
+            [&](rhi::CommandBuffer& commands) { commands.set_root_constants(params); }
+        );
     }
 
     rdg::TextureRef add_transparent_pass(

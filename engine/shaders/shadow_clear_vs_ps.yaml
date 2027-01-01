@@ -1,0 +1,7 @@
+# Removes the depth of one tile. Clearing a target would empty all tiles.
+shader: shadow_clear_vs_ps
+
+passes:
+  clear:
+    vertex: shadow_clear_vs
+    state: { cull: none, depth: { write: true, compare: always } }

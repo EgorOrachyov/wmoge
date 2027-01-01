@@ -59,8 +59,14 @@ wmoge_add_module(
         src/passes/lighting_pass_internal.hpp
         src/passes/output_passes.cpp
         src/passes/output_passes_internal.hpp
+        src/passes/shadow_pass.cpp
+        src/passes/shadow_pass_internal.hpp
+        src/passes/shadow_views.cpp
+        src/passes/shadow_views_internal.hpp
         src/passes/taa_pass.cpp
         src/passes/taa_pass_internal.hpp
+        src/passes/view_cells_pass.cpp
+        src/passes/view_cells_pass_internal.hpp
         src/passes/view_history.cpp
         src/passes/view_history_internal.hpp
         src/passes/visibility_pass.cpp
@@ -83,8 +89,12 @@ wmoge_add_module(
         src/scene/record_upload.cpp
         src/scene/record_upload_internal.hpp
         src/scene/render_scene.cpp
+        src/scene/scene_lights.cpp
+        src/scene/scene_lights_internal.hpp
         src/scene/scene_state.cpp
         src/scene/scene_state_internal.hpp
+        src/scene/shadow_cache.cpp
+        src/scene/shadow_cache_internal.hpp
         src/scene/slot_allocator_internal.hpp
         src/system_state_internal.hpp
     PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
@@ -97,7 +107,14 @@ wmoge_add_module(
 target_include_directories(wmoge_module_render PRIVATE "${wmoge_SOURCE_DIR}/engine/generated/include")
 
 if(WG_BUILD_TESTS)
-    add_executable(wmoge_render_tests tests/render_system_test.cpp)
+    add_executable(wmoge_render_tests
+        tests/render_system_test.cpp
+        tests/shadow_cache_test.cpp
+        # These parts are internal and not exported from the shared engine.
+        src/passes/shadow_views.cpp
+        src/scene/scene_lights.cpp
+        src/scene/shadow_cache.cpp)
+    target_include_directories(wmoge_render_tests PRIVATE "${wmoge_SOURCE_DIR}/engine/generated/include")
     target_link_libraries(wmoge_render_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
     add_test(NAME wmoge_render_tests COMMAND wmoge_render_tests)
 endif()

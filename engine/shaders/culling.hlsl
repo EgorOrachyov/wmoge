@@ -7,13 +7,18 @@ static const uint GROUP_TRANSPARENT = 1 << 0;
 static const uint GROUP_CUTOUT      = 1 << 1;
 static const uint GROUP_TWO_SIDED   = 1 << 2;
 
-// Same order as VisibilityCounter.
+// Shadows can contain only a part of the objects. Also in visibility_pass_internal.hpp.
+static const uint VIEW_ONLY_STATIC = 1 << 0;
+static const uint VIEW_ONLY_MOVING = 1 << 1;
+
+// Same order as VisibilityCounter. All but the items and entries count only the camera.
 static const uint COUNTER_VISIBLE   = 0;
 static const uint COUNTER_HIDDEN    = 1;
 static const uint COUNTER_ITEMS     = 2;
 static const uint COUNTER_SKIPPED   = 3;
 static const uint COUNTER_COMMANDS  = 4;
 static const uint COUNTER_TRIANGLES = 5;
+static const uint COUNTER_ENTRIES   = 6;
 
 // World bounds of an instance: center and radius.
 float4 get_world_sphere(Instance instance, MeshEntry mesh) {

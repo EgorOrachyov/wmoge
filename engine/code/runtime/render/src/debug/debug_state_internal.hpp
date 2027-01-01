@@ -35,14 +35,18 @@ namespace wmoge::render::detail {
         bool                overrides_image = false;
         PostProcessSettings image; ///< Used instead of the settings of the world.
         bool                shows_bounds = false;
+        bool                shows_lights = false;
 
         // Written by the last main renderer of the frame.
         FixedArray<DebugTexture, 64> textures;
         VisibilityCounters           visibility;
+        LightCounters                lights;
     };
 
     /** @brief Show the tweakables of one effect. Each function is next to its tweakables. */
     void draw_view_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_shadow_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_visibility_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_taa_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_exposure_tuning(debug_ui::DebugPanel& panel) noexcept;

@@ -24,7 +24,7 @@ void lighting_cs(uint2 pixel : SV_DispatchThreadID) {
             unpack_surface(gbuffer_color[pixel], gbuffer_normal[pixel], gbuffer_surface[pixel], object);
         const float2 uv   = (float2(pixel) + 0.5) * view.pixel_size;
         surface.occlusion = min(surface.occlusion, ambient_occlusion.SampleLevel(linear_clamp, uv, 0));
-        light += light_surface(surface, get_world_position(uv, pixel_depth)) * view.exposure;
+        light += light_surface(surface, get_world_position(uv, pixel_depth), float2(pixel) + 0.5) * view.exposure;
     }
 
     output[pixel] = float4(light, 1.0);

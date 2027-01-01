@@ -52,6 +52,7 @@ namespace wmoge::render::detail {
             Skipped,
             Commands,
             Triangles,
+            Entries, ///< Of the camera and all shadows.
             Count,
         };
 
@@ -74,6 +75,23 @@ namespace wmoge::render::detail {
             static_assert(sizeof(result.planes) == sizeof(view.frustum));
             std::memcpy(result.planes, &view.frustum, sizeof(view.frustum));
             return result;
+        }
+
+        [[nodiscard]] CullView to_cull_view(const ShadowView& view) noexcept {
+            constexpr u32 ONLY_STATIC = 1 << 0; ///< The flags are also in culling.hlsl.
+            constexpr u32 ONLY_MOVING = 1 << 1;
+            CullView      result{};
+            std::memcpy(result.planes, &view.frustum, sizeof(view.frustum));
+            result.flags = view.objects == ShadowObjects::Static   ? ONLY_STATIC
+                           : view.objects == ShadowObjects::Moving ? ONLY_MOVING
+                                                                   : 0;
+            return result;
+        }
+
+        /** @brief Return the largest number of views in one frame. */
+        [[nodiscard]] u32 get_max_views(const RendererSettings& settings) noexcept {
+            constexpr u32 CAMERA_AND_CASCADES = 5;
+            return CAMERA_AND_CASCADES + 2 * std::max(settings.max_shadow_tiles_per_frame, ShadowCache::MAX_SIDES);
         }
 
         void add_clear_pass(rdg::RenderGraph& graph, std::initializer_list<rdg::BufferRef> buffers) noexcept {
@@ -146,7 +164,12 @@ namespace wmoge::render::detail {
         return StatusCode::Ok;
     }
 
-    Status VisibilityPass::add(const FrameBuild& main_frame, bool is_cut, VisibilityResult& out_result) noexcept {
+    Status VisibilityPass::add(
+        const FrameBuild&      main_frame,
+        bool                   is_cut,
+        Span<const ShadowView> shadows,
+        VisibilityResult&      out_result
+    ) noexcept {
         WG_PROFILE_SCOPE("VisibilityPass::add");
         m_visibility.import(main_frame.graph, "visibility");
         m_occluder_pyramid       = {};
@@ -161,32 +184,33 @@ namespace wmoge::render::detail {
 
             const auto buffer = copy_to_frame(m_system.device, std::as_bytes(Span(&m_frozen_view.gpu, 1)));
             WG_TRY(buffer.status());
-            m_frozen_view.buffer = buffer.value();
-            view                 = &m_frozen_view;
-            is_main              = false;
+            m_frozen_view.buffer    = buffer.value();
+            m_frozen_view.no_lights = main_frame.view.no_lights;
+            view                    = &m_frozen_view;
+            is_main                 = false;
         }
 
-        m_is_frozen = debug.is_culling_frozen;
-        if (debug.culls_on_cpu) {
-            const FrameBuild frame = main_frame.with_view(*view);
-            WG_TRY(m_lists.update(frame, DrawLists::Selection::All));
-            m_is_valid                = false;
-            m_system.debug.visibility = {
-                .visible_instances = m_lists.get_visible_count(),
-                .draw_commands     = static_cast<u32>(m_lists.get_opaque().commands.size()),
-                .triangles         = m_lists.count_triangles(),
-            };
-            out_result = {.opaque = m_lists.get_opaque(), .transparent = m_lists.get_transparent(), .depth = {}};
-            return StatusCode::Ok;
-        }
+        m_is_frozen             = debug.is_culling_frozen;
+        const bool culls_on_cpu = debug.culls_on_cpu;
+#else
+        constexpr bool culls_on_cpu = false;
 #endif
 
         const FrameBuild frame = main_frame.with_view(*view);
-        WG_TRY(m_lists.update(frame, DrawLists::Selection::Transparent));
-        const CullView cull_view   = to_cull_view(*view);
-        const auto     view_buffer = copy_to_frame(m_system.device, std::as_bytes(Span(&cull_view, 1)));
-        WG_TRY(view_buffer.status());
-        m_cull_view = view_buffer.value();
+        WG_TRY(m_lists.update(frame, culls_on_cpu ? DrawLists::Selection::All : DrawLists::Selection::Transparent));
+        const auto view_count = static_cast<u32>(shadows.size()) + 1;
+        WG_ASSERT(view_count <= get_max_views(m_system.settings));
+        const auto memory = m_system.device.allocate_frame_data(view_count * sizeof(CullView));
+        WG_TRY(memory.status());
+        m_cull_views = {
+            .buffer = memory.value().buffer,
+            .offset = memory.value().offset,
+            .size   = memory.value().data.size(),
+        };
+        for (u32 i = 0; i < view_count; ++i) {
+            const CullView cull_view = i == 0 ? to_cull_view(*view) : to_cull_view(shadows[i - 1]);
+            std::memcpy(memory.value().data.data() + i * sizeof(CullView), &cull_view, sizeof(CullView));
+        }
 
         const rdg::TextureRef depth = add_occluders(frame, is_cut || !m_is_valid);
         m_occluder_pyramid          = m_pyramid.add(frame, "occluder pyramid", depth);
@@ -206,9 +230,11 @@ namespace wmoge::render::detail {
         const auto              create   = [&](rdg::GraphName name, u64 count, u64 stride) {
             return frame.graph.create_buffer(name, {.size = count * stride});
         };
-        const u64   max_entries = settings.max_draw_groups;
+        const u64   max_views   = get_max_views(settings);
+        const u64   max_entries = max_views * settings.max_draw_groups;
         const Lists lists{
-            .entry_count        = static_cast<u32>(groups.get_opaque_groups().size()),
+            .view_count         = view_count,
+            .group_count        = static_cast<u32>(groups.get_opaque_groups().size()),
             .batch_count        = static_cast<u32>(batches.size()),
             .group_counts       = create("group counts", max_entries, sizeof(u32)),
             .visible            = create("visible instances", settings.max_visible_draws, sizeof(VisibleInstance)),
@@ -218,21 +244,39 @@ namespace wmoge::render::detail {
             .dispatch_arguments = create("dispatch arguments", 1, sizeof(rhi::DispatchArguments)),
             .items              = create("draw items", settings.max_visible_draws, sizeof(DrawItem)),
             .commands           = create("draw commands", max_entries, sizeof(DrawIndexedCommand)),
-            .command_counts     = create("draw command counts", settings.max_materials, sizeof(u32)),
+            .command_counts     = create("draw command counts", max_views * settings.max_materials, sizeof(u32)),
         };
         add_culling(frame, m_occluder_pyramid, lists);
         add_list_passes(frame, lists);
-#if WG_ENABLE_NON_RETAIL
-        add_readback(frame, lists);
-#endif
-        out_result.opaque = {
+        out_result.group_count = lists.group_count;
+        out_result.lists       = {
             .batches        = batches,
             .item_buffer    = lists.items,
             .arguments      = lists.commands,
             .command_counts = lists.command_counts,
         };
+        out_result.opaque = out_result.lists;
+#if WG_ENABLE_NON_RETAIL
+        add_readback(frame, lists);
+        if (culls_on_cpu) {
+            use_cpu_lists(out_result);
+        }
+#endif
         return StatusCode::Ok;
     }
+
+#if WG_ENABLE_NON_RETAIL
+    void VisibilityPass::use_cpu_lists(VisibilityResult& result) noexcept {
+        result.opaque             = m_lists.get_opaque();
+        result.depth              = {};
+        m_occluder_pyramid        = {};
+        m_system.debug.visibility = {
+            .visible_instances = m_lists.get_visible_count(),
+            .draw_commands     = static_cast<u32>(m_lists.get_opaque().commands.size()),
+            .triangles         = m_lists.count_triangles(),
+        };
+    }
+#endif
 
     rdg::TextureRef VisibilityPass::add_occluders(const FrameBuild& frame, bool is_cut) const noexcept {
         const Geometry&            geometry       = m_system.geometry;
@@ -278,7 +322,7 @@ namespace wmoge::render::detail {
                 rdg::PassContext& context
             ) {
                 const occluder_shader::Set2 resources{
-                    .cull_views  = m_cull_view,
+                    .cull_views  = m_cull_views,
                     .meshes      = {.buffer = geometry.get_mesh_buffer().handle},
                     .draw_sets   = {.buffer = groups.sets.handle},
                     .draw_groups = {.buffer = groups.groups.handle},
@@ -349,7 +393,7 @@ namespace wmoge::render::detail {
         const cull_shader::Params  params{
             .instance_count = static_cast<u32>(frame.scene.get_spheres().size()),
             .view           = 0,
-            .group_count    = lists.entry_count,
+            .group_count    = lists.group_count,
             .max_items      = m_system.settings.max_visible_draws,
         };
         frame.graph.add_pass(
@@ -372,7 +416,7 @@ namespace wmoge::render::detail {
                 rdg::PassContext& context
             ) {
                 const cull_shader::Set2 resources{
-                    .cull_views   = m_cull_view,
+                    .cull_views   = m_cull_views,
                     .meshes       = {.buffer = geometry.get_mesh_buffer().handle},
                     .draw_sets    = {.buffer = groups.sets.handle},
                     .draw_groups  = {.buffer = groups.groups.handle},
@@ -387,8 +431,12 @@ namespace wmoge::render::detail {
                     command_buffer.bind_pipeline(m_cull);
                     command_buffer.bind_resources(1, common.get_bindings());
                     command_buffer.bind_resources(2, resources.get_bindings());
-                    command_buffer.set_root_constants(params);
-                    command_buffer.dispatch(get_group_count(params.instance_count, GROUP_SIZE));
+                    for (u32 i = 0; i < lists.view_count; ++i) {
+                        cull_shader::Params view_params = params;
+                        view_params.view                = i;
+                        command_buffer.set_root_constants(view_params);
+                        command_buffer.dispatch(get_group_count(params.instance_count, GROUP_SIZE));
+                    }
                 }
             }
         );
@@ -398,8 +446,8 @@ namespace wmoge::render::detail {
         const Geometry&            geometry = m_system.geometry;
         const DrawGroups::Buffers& groups   = frame.scene.get_groups().get_buffers();
         const list_shader::Params  params{
-            .entry_count = lists.entry_count,
-            .group_count = lists.entry_count,
+            .entry_count = lists.view_count * lists.group_count,
+            .group_count = lists.group_count,
             .batch_count = lists.batch_count,
         };
 
@@ -468,11 +516,11 @@ namespace wmoge::render::detail {
                 }
             );
         };
-        const u32 block_count = get_group_count(lists.entry_count, BLOCK_SIZE);
+        const u32 block_count = get_group_count(params.entry_count, BLOCK_SIZE);
         add_step("sum blocks", m_sum_blocks, block_count);
         add_step("sum all", m_sum_all, 1);
         add_step("place groups", m_place, block_count);
-        add_step("write commands", m_write_commands, get_group_count(lists.entry_count, GROUP_SIZE));
+        add_step("write commands", m_write_commands, get_group_count(params.entry_count, GROUP_SIZE));
         add_step("write items", m_write_items, 0);
     }
 
@@ -533,7 +581,7 @@ namespace wmoge::render::detail {
                 rdg::PassContext& context
             ) {
                 const transparent_shader::Set2 resources{
-                    .cull_views = m_cull_view,
+                    .cull_views = m_cull_views,
                     .meshes     = {.buffer = geometry.get_mesh_buffer().handle},
                     .items      = items,
                     .source     = source,

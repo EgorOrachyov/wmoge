@@ -8,6 +8,11 @@
 
 namespace wmoge::render::detail {
 
+    u32 get_shadow_sample_count(Quality quality) noexcept {
+        constexpr u32 COUNTS[] = {2, 4, 8};
+        return COUNTS[static_cast<usize>(quality)];
+    }
+
     AmbientOcclusionQuality get_ambient_occlusion_quality(Quality quality) noexcept {
         switch (quality) {
             case Quality::Low:

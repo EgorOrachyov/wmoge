@@ -25,6 +25,7 @@ namespace wmoge::render::detail {
      * @brief Handles of one kind of scene object, kept apart from the data that rendering reads.
      * Simulation reserves them. Rendering releases them after the removal was applied.
      */
+    template<typename T>
     class HandleTable {
     public:
         explicit HandleTable(Allocator& allocator) noexcept
@@ -35,17 +36,17 @@ namespace wmoge::render::detail {
         }
 
         /** @brief Return null if no slot is free. */
-        [[nodiscard]] InstanceHandle reserve() noexcept {
+        [[nodiscard]] Handle<T> reserve() noexcept {
             const std::lock_guard lock(m_mutex);
             return m_slots.try_emplace();
         }
 
-        void release(InstanceHandle handle) noexcept {
+        void release(Handle<T> handle) noexcept {
             const std::lock_guard lock(m_mutex);
             m_slots.destroy(handle);
         }
 
-        [[nodiscard]] bool is_valid(InstanceHandle handle) const noexcept {
+        [[nodiscard]] bool is_valid(Handle<T> handle) const noexcept {
             const std::lock_guard lock(m_mutex);
             return m_slots.is_valid(handle);
         }
@@ -53,8 +54,18 @@ namespace wmoge::render::detail {
     private:
         struct Slot {};
 
-        mutable std::mutex          m_mutex;
-        BoundedPool<Slot, Instance> m_slots;
+        mutable std::mutex   m_mutex;
+        BoundedPool<Slot, T> m_slots;
+    };
+
+    /** @brief Handles of all objects of one scene. */
+    struct SceneHandles {
+        explicit SceneHandles(Allocator& allocator) noexcept
+            : instances(allocator),
+              lights(allocator) {}
+
+        HandleTable<Instance> instances;
+        HandleTable<Light>    lights;
     };
 
 } // namespace wmoge::render::detail

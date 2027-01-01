@@ -33,6 +33,8 @@ namespace wmoge::render {
         Depth,
         DirectLight,
         IndirectLight,
+        ShadowCascades,  ///< Each cascade has its own color.
+        LightsPerCell,   ///< From blue for one light to red for many.
         RejectedHistory, ///< Red where TAA does not use the last image.
         Histogram,       ///< Brightness of the image, if the exposure is automatic.
         Overdraw,        ///< Pixels that are drawn often are bright.
@@ -43,10 +45,10 @@ namespace wmoge::render {
 
     [[nodiscard]] constexpr StringView to_string(DebugView view) noexcept {
         constexpr StringView NAMES[] = {
-            "Off",       "Base color",   "Normal",         "Roughness",        "Metallic",  "Specular",
-            "Occlusion", "Emission",     "Shading model",  "Instance",         "Draw set",  "Motion",
-            "Depth",     "Direct light", "Indirect light", "Rejected history", "Histogram", "Overdraw",
-            "Wireframe", "Texture",
+            "Off",       "Base color",   "Normal",         "Roughness",       "Metallic",        "Specular",
+            "Occlusion", "Emission",     "Shading model",  "Instance",        "Draw set",        "Motion",
+            "Depth",     "Direct light", "Indirect light", "Shadow cascades", "Lights per cell", "Rejected history",
+            "Histogram", "Overdraw",     "Wireframe",      "Texture",
         };
         static_assert(sizeof(NAMES) / sizeof(StringView) == static_cast<usize>(DebugView::Count));
         return view < DebugView::Count ? NAMES[static_cast<usize>(view)] : StringView("?");
@@ -72,6 +74,20 @@ namespace wmoge::render {
         u32 hidden_instances  = 0; ///< In the view but behind others.
         u32 draw_commands     = 0;
         u64 triangles         = 0;
+    };
+
+    /** @brief Point and spot lights in the last frame of the last main renderer. */
+    struct LightCounters {
+        u32 lights         = 0; ///< In the scene.
+        u32 visible        = 0;
+        u32 dropped        = 0; ///< In the view, but too many.
+        u32 with_shadow    = 0;
+        u32 waiting        = 0; ///< Dark until their shadow is drawn.
+        u32 without_space  = 0; ///< Shine without their shadow, because the atlas is full.
+        u32 updated_lights = 0; ///< Shadows drawn in this frame.
+        u32 updated_tiles  = 0;
+        u32 tiles          = 0;
+        f32 used_space     = 0.0f; ///< Part of the atlas.
     };
 
     struct DebugViewDesc {

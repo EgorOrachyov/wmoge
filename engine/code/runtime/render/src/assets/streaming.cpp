@@ -30,6 +30,10 @@ namespace wmoge::render::detail {
             return;
         }
 
+        if (m_next_instance == 0) {
+            check_patterns(scene, view);
+        }
+
         const u32 count = static_cast<u32>(scene.get_spheres().size());
         const u32 end   = std::min(m_next_instance + count / ROUND_FRAMES + 1, count);
         for (u32 i = m_next_instance; i < end; ++i) {
@@ -38,6 +42,22 @@ namespace wmoge::render::detail {
 
         m_is_complete   = end == count;
         m_next_instance = m_is_complete ? 0 : end;
+    }
+
+    void Streaming::check_patterns(const SceneState& scene, const StreamingView& view) noexcept {
+        for (const LightRecord& light : scene.get_lights().get_lights()) {
+            TextureRecord* const texture =
+                light.is_alive && light.desc.pattern ? m_system.textures.find(light.desc.pattern) : nullptr;
+            if (texture == nullptr) {
+                continue;
+            }
+
+            // Within its range, the beam fills the view.
+            const Sphere bounds   = get_light_bounds(light.desc);
+            const f32    distance = math::length(bounds.center - view.camera.world_from_camera.get_translation());
+            const f32    size     = std::min(bounds.radius / std::max(distance, 1e-3f), 1.0f);
+            texture->wanted_scale = std::max(texture->wanted_scale, size * static_cast<f32>(view.height));
+        }
     }
 
     void Streaming::check_instance(const SceneState& scene, u32 index, const StreamingView& view) noexcept {

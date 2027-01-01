@@ -29,7 +29,7 @@ namespace wmoge::render {
 
     namespace detail {
 
-        class HandleTable;
+        struct SceneHandles;
 
         /** @brief Bump allocator that several threads share. */
         class PacketMemory {
@@ -134,6 +134,12 @@ namespace wmoge::render {
             InstanceFlags  flags;
         };
 
+        /** @brief New values of a light, which appears with the first ones. */
+        struct LightChange {
+            LightHandle handle;
+            LightDesc   desc;
+        };
+
         struct MaterialParameterChange {
             Handle<MaterialInstance> material;
             StringId                 name;
@@ -171,6 +177,15 @@ namespace wmoge::render {
         WG_ENGINE_API Status set_custom(InstanceHandle instance, const Vec4& custom) noexcept;
         WG_ENGINE_API Status set_flags(InstanceHandle instance, InstanceFlags flags) noexcept;
 
+        /** @brief Reserve a light at once. It shines when the packet is applied. The pattern must be loaded. */
+        [[nodiscard]] WG_ENGINE_API Result<LightHandle> add_light(const LightDesc& desc) noexcept;
+
+        /** @brief Remove a light and end its handle. Never use the handle in later calls. */
+        WG_ENGINE_API Status remove_light(LightHandle light) noexcept;
+
+        /** @brief Replace all values of a light, at most once per packet. */
+        WG_ENGINE_API Status set_light(LightHandle light, const LightDesc& desc) noexcept;
+
         /**
          * @brief Change a parameter for everything that uses a material instance. Parameters with fewer numbers ignore
          * the others. The last change of a packet wins if they come from the same writer.
@@ -192,13 +207,15 @@ namespace wmoge::render {
         Status push(detail::PacketList<T>& list, const T& value) noexcept;
 
     private:
-        detail::PacketMemory*                               m_memory    = nullptr;
-        detail::HandleTable*                                m_instances = nullptr;
+        detail::PacketMemory*                               m_memory  = nullptr;
+        detail::SceneHandles*                               m_handles = nullptr;
         detail::PacketList<detail::InstanceAdd>             m_added;
         detail::PacketList<InstanceHandle>                  m_removed;
         detail::PacketList<detail::TransformChange>         m_transforms;
         detail::PacketList<detail::CustomChange>            m_customs;
         detail::PacketList<detail::FlagsChange>             m_flags;
+        detail::PacketList<LightHandle>                     m_removed_lights;
+        detail::PacketList<detail::LightChange>             m_lights;
         detail::PacketList<detail::MaterialParameterChange> m_parameters;
         detail::PacketList<detail::MaterialTextureChange>   m_textures;
         [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.
@@ -262,7 +279,7 @@ namespace wmoge::render {
     private:
         friend class RenderScene;
 
-        void initialize(MemoryBlock storage, detail::HandleTable& instances) noexcept;
+        void initialize(MemoryBlock storage, detail::SceneHandles& handles) noexcept;
         void clear() noexcept;
 
 #if WG_ENABLE_NON_RETAIL

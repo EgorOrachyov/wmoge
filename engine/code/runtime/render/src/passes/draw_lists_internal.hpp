@@ -30,6 +30,8 @@ namespace wmoge::render::detail {
         rdg::BufferRef        item_buffer;
         rdg::BufferRef        arguments;
         rdg::BufferRef        command_counts;
+        u32                   first_command = 0; ///< Of this view.
+        u32                   first_count   = 0;
 
         [[nodiscard]] bool is_empty() const noexcept { return commands.empty() && batches.empty(); }
 
@@ -123,6 +125,16 @@ namespace wmoge::render::detail {
         const RenderSystemState&    system,
         const ViewDraws&            draws,
         rhi::GraphicsPipelineHandle pipeline,
+        const shaders::scene::Set1& common
+    ) noexcept;
+
+    /** @brief Record draws into a shadow. `view` selects one of the matrices in `views`. */
+    void record_shadow_draws(
+        rdg::PassContext&           context,
+        const RenderSystemState&    system,
+        const ViewDraws&            draws,
+        const shader::BufferRange&  views,
+        u32                         view,
         const shaders::scene::Set1& common
     ) noexcept;
 

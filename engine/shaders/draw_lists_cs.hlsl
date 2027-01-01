@@ -28,8 +28,7 @@ void sum_all_cs() {
     }
 
     starts[constants.entry_count] = sum;
-    counters[COUNTER_COMMANDS]    = sum.y;
-    dispatch_arguments[0]         = (counters[COUNTER_VISIBLE] + 63) / 64;
+    dispatch_arguments[0]         = (counters[COUNTER_ENTRIES] + 63) / 64;
     dispatch_arguments[1]         = 1;
     dispatch_arguments[2]         = 1;
 }
@@ -75,13 +74,16 @@ void write_commands_cs(uint entry : SV_DispatchThreadID) {
     command.vertex_offset  = 0;
     command.first_instance = start.x;
     commands[first + start.y - starts[first].y] = command;
-    InterlockedAdd(counters[COUNTER_TRIANGLES], instance_count * (group.index_count / 3));
+    if (view == 0) {
+        InterlockedAdd(counters[COUNTER_COMMANDS], 1);
+        InterlockedAdd(counters[COUNTER_TRIANGLES], instance_count * (group.index_count / 3));
+    }
 }
 
 // Write one visible instance into the lists of its groups.
 [numthreads(64, 1, 1)]
 void write_items_cs(uint index : SV_DispatchThreadID) {
-    if (index >= counters[COUNTER_VISIBLE]) {
+    if (index >= counters[COUNTER_ENTRIES]) {
         return;
     }
 

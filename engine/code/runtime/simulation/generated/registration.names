@@ -13,6 +13,7 @@ wmoge.simulation.Light.color
 wmoge.simulation.Light.inner_angle
 wmoge.simulation.Light.intensity
 wmoge.simulation.Light.outer_angle
+wmoge.simulation.Light.pattern
 wmoge.simulation.Light.range
 wmoge.simulation.Light.source_radius
 wmoge.simulation.Light.type

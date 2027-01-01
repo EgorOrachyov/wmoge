@@ -27,7 +27,7 @@ namespace wmoge::render {
     struct RendererSettings {
         /// Mesh instances of one scene. The G-buffer stores 17 bits.
         ::wmoge::u32 max_instances = 131072;
-        /// Instances times submeshes of one view.
+        /// Instances times submeshes of the camera and all shadows of one frame.
         ::wmoge::u32 max_visible_draws = 262144;
         /// Different combinations of mesh LOD, submesh and material in one scene.
         ::wmoge::u32 max_draw_groups = 16384;
@@ -37,7 +37,13 @@ namespace wmoge::render {
         ::wmoge::u32 max_textures           = 8192;
         ::wmoge::u32 max_materials          = 1024;
         ::wmoge::u32 max_material_instances = 16384;
-        ::wmoge::u32 geometry_memory_mb     = 512;
+        /// Point and spot lights of one scene. At most 256 are visible at once.
+        ::wmoge::u32 max_lights = 4096;
+        /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
+        ::wmoge::u32 shadow_atlas_size = 4096;
+        /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.
+        ::wmoge::u32 max_shadow_tiles_per_frame = 16;
+        ::wmoge::u32 geometry_memory_mb         = 512;
         /// Geometry and instances copied in one frame. Transforms are not limited.
         ::wmoge::u32 upload_mb_per_frame = 8;
         /// Changes of one scene collected for one frame.
@@ -45,13 +51,13 @@ namespace wmoge::render {
         /// Pixels of the scene for each pixel of the target in both directions.
         ::wmoge::f32             render_scale      = 1.0f;
         ::wmoge::render::Quality ambient_occlusion = ::wmoge::render::Quality::High;
+        ::wmoge::render::Quality shadow_quality    = ::wmoge::render::Quality::High;
         bool                     film_grain        = true;
         /// Each step below High halves the size of the textures.
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
-        ::wmoge::byte            _padding[1]{};
     };
 
-    static_assert(sizeof(RendererSettings) == 52);
+    static_assert(sizeof(RendererSettings) == 64);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -62,13 +68,17 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, max_textures) == 20);
     static_assert(offsetof(RendererSettings, max_materials) == 24);
     static_assert(offsetof(RendererSettings, max_material_instances) == 28);
-    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 32);
-    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 36);
-    static_assert(offsetof(RendererSettings, packet_memory_mb) == 40);
-    static_assert(offsetof(RendererSettings, render_scale) == 44);
-    static_assert(offsetof(RendererSettings, ambient_occlusion) == 48);
-    static_assert(offsetof(RendererSettings, film_grain) == 49);
-    static_assert(offsetof(RendererSettings, texture_quality) == 50);
+    static_assert(offsetof(RendererSettings, max_lights) == 32);
+    static_assert(offsetof(RendererSettings, shadow_atlas_size) == 36);
+    static_assert(offsetof(RendererSettings, max_shadow_tiles_per_frame) == 40);
+    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 44);
+    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 48);
+    static_assert(offsetof(RendererSettings, packet_memory_mb) == 52);
+    static_assert(offsetof(RendererSettings, render_scale) == 56);
+    static_assert(offsetof(RendererSettings, ambient_occlusion) == 60);
+    static_assert(offsetof(RendererSettings, shadow_quality) == 61);
+    static_assert(offsetof(RendererSettings, film_grain) == 62);
+    static_assert(offsetof(RendererSettings, texture_quality) == 63);
 
 } // namespace wmoge::render
 
@@ -76,7 +86,7 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[15];
+        extern const Field fields_RendererSettings[19];
         extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings

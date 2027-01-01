@@ -142,9 +142,12 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/occluders_cs.yaml
     shaders/scene.yaml
     shaders/scene_update_cs.yaml
+    shaders/shadow_clear_vs_ps.yaml
+    shaders/shadow_vs_ps.yaml
     shaders/taa_cs.yaml
     shaders/tonemap_cs.yaml
-    shaders/transparent_cull_cs.yaml)
+    shaders/transparent_cull_cs.yaml
+    shaders/view_cells_cs.yaml)
 add_subdirectory(plugins/graphics/rhi_vulkan)
 if(WG_BUILD_TESTS)
     add_subdirectory(engine/code/runtime/plugin/tests)

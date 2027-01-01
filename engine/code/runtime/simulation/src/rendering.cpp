@@ -26,6 +26,7 @@ namespace wmoge::simulation {
         constinit LogCategory LOG_RENDERING{.name = "simulation"};
 
         constexpr Vec3 FORWARD = {0.0f, 0.0f, -1.0f};
+        constexpr Vec3 UP      = {0.0f, 1.0f, 0.0f};
 
         /** @brief What collect_camera remembers between frames. */
         struct CameraHistory {
@@ -176,12 +177,47 @@ namespace wmoge::simulation {
             });
         }
 
+        void collect_removed_lights(
+            ecs::Context&                                                     context,
+            ecs::Query<ecs::Removed<RenderLight>, ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each_removed<RenderLight>([&](ecs::Entity, const RenderLight& light) {
+                if (light.handle) {
+                    static_cast<void>(writer.remove_light(light.handle));
+                }
+            });
+        }
+
+        [[nodiscard]] render::LightDesc to_light(const Light& light, const wmoge::Transform& placement) noexcept {
+            return {
+                .type          = light.type == LightType::Spot ? render::LightType::Spot : render::LightType::Point,
+                .position      = placement.translation,
+                .direction     = math::rotate(placement.rotation, FORWARD),
+                .up            = math::rotate(placement.rotation, UP),
+                .color         = light.color,
+                .intensity     = light.intensity,
+                .range         = light.range,
+                .inner_angle   = light.inner_angle,
+                .outer_angle   = light.outer_angle,
+                .source_radius = light.source_radius,
+                .pattern       = light.pattern.handle(),
+                .flags = light.cast_shadows ? render::LightFlags(render::LightFlag::CastShadow) : render::LightFlags(),
+            };
+        }
+
         void collect_lights(
-            ecs::Context&,
+            ecs::Context& context,
             ecs::Query<
                 ecs::Read<Light>,
                 ecs::Read<world::Transform>,
                 ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Write<RenderLight>,
                 ecs::ReadWorld<WorldScene>> query
         ) {
             render::RenderScene* const scene = query.read_data<WorldScene>().scene;
@@ -190,14 +226,37 @@ namespace wmoge::simulation {
             }
 
             render::DirectionalLight sun;
-            query.each([&](const Light& light, const world::Transform& transform, const DrawTransform* drawn) {
-                if (light.type == LightType::Directional && light.intensity > sun.intensity) {
-                    const Quat& rotation = drawn ? drawn->value.rotation : transform.value.rotation;
-                    sun                  = {
-                        .direction = math::rotate(rotation, FORWARD),
-                        .color     = light.color,
-                        .intensity = light.intensity,
-                    };
+            render::PacketWriter&    writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const Light&            light,
+                           const world::Transform& transform,
+                           const DrawTransform*    drawn,
+                           RenderLight&            sent) {
+                const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
+                if (light.type == LightType::Directional) {
+                    if (sent.handle) {
+                        static_cast<void>(writer.remove_light(sent.handle));
+                        sent = {};
+                    }
+
+                    if (light.intensity > sun.intensity) {
+                        sun = {
+                            .direction    = math::rotate(placement.rotation, FORWARD),
+                            .color        = light.color,
+                            .intensity    = light.intensity,
+                            .casts_shadow = light.cast_shadows,
+                        };
+                    }
+
+                    return;
+                }
+
+                const render::LightDesc desc = to_light(light, placement);
+                if (!sent.handle) {
+                    if (const auto added = writer.add_light(desc)) {
+                        sent = {.handle = added.value(), .desc = desc};
+                    }
+                } else if (desc != sent.desc && writer.set_light(sent.handle, desc)) {
+                    sent.desc = desc;
                 }
             });
             scene->get_write_packet().set_sun(sun);
@@ -276,7 +335,8 @@ namespace wmoge::simulation {
 
     void detail::register_rendering(ecs::Registry& registry) noexcept {
         registry.add_component<Camera>();
-        registry.add_component<Light>();
+        registry.add_component<RenderLight>({.track_removal = true});
+        registry.add_component<Light>({.companions = {ecs::component<RenderLight>()}});
         registry.add_component<RenderInstance>({.track_removal = true});
         registry.add_component<MeshRenderer>({.track_changes = true, .companions = {ecs::component<RenderInstance>()}});
         registry.add_world_data<WorldScene>();
@@ -287,6 +347,7 @@ namespace wmoge::simulation {
         registry.add("collect_transforms"_sid, &collect_transforms<world::Transform, ecs::Without<DrawTransform>>);
         registry.add("collect_draw_transforms"_sid, &collect_transforms<DrawTransform>);
         registry.add("collect_meshes"_sid, &collect_meshes);
+        registry.add("collect_removed_lights"_sid, &collect_removed_lights, {.parallel = ecs::Parallel::Single});
         registry.add("collect_lights"_sid, &collect_lights, {.parallel = ecs::Parallel::Single});
         registry.add("collect_camera"_sid, &collect_camera, {.parallel = ecs::Parallel::Single});
         registry.add("collect_debug_draw"_sid, &collect_debug_draw, {.parallel = ecs::Parallel::Single});

@@ -25,8 +25,10 @@ namespace wmoge::render {
     class Texture;
 
     struct Instance;
+    struct Light;
 
     using InstanceHandle = Handle<Instance>; ///< Mesh instance of one scene.
+    using LightHandle    = Handle<Light>;    ///< Point or spot light of one scene.
     using RendererHandle = Handle<Renderer>;
     using SceneHandle    = Handle<RenderScene>;
 
@@ -88,9 +90,39 @@ namespace wmoge::render {
 
     /** @brief The sun or moon. */
     struct DirectionalLight {
-        Vec3  direction = {0.0f, -1.0f, 0.0f}; ///< Unit vector in which the light travels.
-        Color color     = {1.0f, 1.0f, 1.0f};
-        f32   intensity = 0.0f; ///< Lux on a surface that faces the light.
+        Vec3  direction    = {0.0f, -1.0f, 0.0f}; ///< Unit vector in which the light travels.
+        Color color        = {1.0f, 1.0f, 1.0f};
+        f32   intensity    = 0.0f; ///< Lux on a surface that faces the light.
+        bool  casts_shadow = true;
+    };
+
+    enum class LightType : u8 {
+        Point,
+        Spot,
+    };
+
+    enum class LightFlag : u8 {
+        CastShadow = 1 << 0,
+    };
+
+    using LightFlags = Flags<LightFlag>;
+
+    /** @brief Light with a place in the scene. */
+    struct LightDesc {
+        LightType       type = LightType::Point;
+        Vec3            position;
+        Vec3            direction     = {0.0f, 0.0f, -1.0f}; ///< Unit vector in which a spot light shines.
+        Vec3            up            = {0.0f, 1.0f, 0.0f};  ///< Toward the top of the pattern.
+        Color           color         = {1.0f, 1.0f, 1.0f};
+        f32             intensity     = 0.0f;  ///< Lumens.
+        f32             range         = 10.0f; ///< Meters. Nothing beyond it is lit.
+        f32             inner_angle   = 0.4f;  ///< Radians between the axis and the border of the full strength.
+        f32             outer_angle   = 0.6f;  ///< Radians between the axis and the end of the light.
+        f32             source_radius = 0.0f;  ///< Meters. Larger sources have larger highlights.
+        Handle<Texture> pattern;               ///< Optional shape of the beam, spot lights only.
+        LightFlags      flags;
+
+        friend bool operator==(const LightDesc&, const LightDesc&) noexcept = default;
     };
 
     /** @brief Light and air of the whole world. */

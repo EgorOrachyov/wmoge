@@ -8,7 +8,7 @@ struct CullView {
     float size_scale;
     float2 projection;
     float near_distance;
-    uint padding;
+    uint flags;
     float2 resolution;
     uint2 padding2;
 };

@@ -1,0 +1,11 @@
+# Finds the lights that reach each cell of the view.
+shader: view_cells_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    cells: RWStructuredBuffer<uint>
+
+passes:
+  lights:
+    compute: view_cells_cs

@@ -46,7 +46,7 @@ namespace wmoge::shaders::material_forward_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x1bbcfda80ac79135;
+    inline constexpr u64 INTERFACE_HASH = 0x3bc81315ca8d9f25;
 
     inline constexpr shader::PassId FORWARD_PASS{
         .shader         = "material_forward_vs_ps",

@@ -49,6 +49,7 @@ namespace wmoge::render {
                   {this, &RenderDebugUi::draw_overview},
                   {this, &RenderDebugUi::draw_passes},
                   {this, &RenderDebugUi::draw_scene},
+                  {this, &RenderDebugUi::draw_shadows},
                   {this, &RenderDebugUi::draw_memory},
                   {this, &RenderDebugUi::draw_image},
                   {this, &RenderDebugUi::draw_views},
@@ -60,6 +61,7 @@ namespace wmoge::render {
                 "Render/Overview",
                 "Render/Passes",
                 "Render/Scene",
+                "Render/Shadows",
                 "Render/Memory",
                 "Render/Image",
                 "Render/Views",
@@ -79,7 +81,7 @@ namespace wmoge::render {
         }
 
     private:
-        static constexpr usize PAGE_COUNT = 7;
+        static constexpr usize PAGE_COUNT = 8;
 
         struct Page {
             RenderDebugUi* self                                               = nullptr;
@@ -145,6 +147,30 @@ namespace wmoge::render {
                 panel.value("Draw groups", "{} of {}", stats.draw_group_count, state.settings.max_draw_groups);
                 panel.value("Uploaded", "{:.2f} MiB", to_mebibytes(stats.uploaded_bytes));
             });
+        }
+
+        void draw_shadows(debug_ui::DebugPanel& panel) noexcept {
+            RenderSystemState&   state    = m_system.get_state();
+            const LightCounters& counters = m_system.get_light_counters();
+            panel.checkbox("Show lights", state.debug.shows_lights);
+            panel.heading("Point and spot lights");
+            panel.value("In the scene", "{} of {}", counters.lights, state.settings.max_lights);
+            panel.value("Visible", "{} of {}", counters.visible, MAX_VISIBLE_LIGHTS);
+            panel.value("Dropped", counters.dropped);
+            panel.heading("Shadow atlas");
+            panel.value("Lights with shadow", counters.with_shadow);
+            panel.value("Waiting", counters.waiting);
+            panel.value("Without space", counters.without_space);
+            panel.value("Used space", "{:.0f} %, {} tiles", counters.used_space * 100.0f, counters.tiles);
+            panel.value(
+                "Drawn tiles",
+                "{} of {}",
+                counters.updated_tiles,
+                std::max(state.settings.max_shadow_tiles_per_frame, ShadowCache::MAX_SIDES)
+            );
+            panel.heading("Tuning");
+            draw_shadow_tuning(panel);
+            draw_light_tuning(panel);
         }
 
         void draw_memory(debug_ui::DebugPanel& panel) noexcept {

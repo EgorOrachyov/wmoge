@@ -105,6 +105,73 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(Material, parameters) == 0);
     static_assert(offsetof(Material, textures) == 256);
 
+    struct Light {
+        ::wmoge::Vec3 position;
+        f32 range = 0;
+        ::wmoge::Vec3 intensity;
+        f32 source_radius = 0;
+        ::wmoge::Vec3 direction;
+        u32 flags = 0;
+        ::wmoge::Vec3 right;
+        f32 cone_scale = 0;
+        ::wmoge::Vec3 up;
+        f32 cone_offset = 0;
+        u32 first_tile = 0;
+        u32 pattern = 0;
+        f32 pattern_scale = 0;
+        u32 padding = 0;
+    };
+
+    static_assert(sizeof(Light) == 96);
+    static_assert(offsetof(Light, position) == 0);
+    static_assert(offsetof(Light, range) == 12);
+    static_assert(offsetof(Light, intensity) == 16);
+    static_assert(offsetof(Light, source_radius) == 28);
+    static_assert(offsetof(Light, direction) == 32);
+    static_assert(offsetof(Light, flags) == 44);
+    static_assert(offsetof(Light, right) == 48);
+    static_assert(offsetof(Light, cone_scale) == 60);
+    static_assert(offsetof(Light, up) == 64);
+    static_assert(offsetof(Light, cone_offset) == 76);
+    static_assert(offsetof(Light, first_tile) == 80);
+    static_assert(offsetof(Light, pattern) == 84);
+    static_assert(offsetof(Light, pattern_scale) == 88);
+    static_assert(offsetof(Light, padding) == 92);
+
+    struct ShadowTile {
+        ::wmoge::Mat4 clip_from_world;
+        ::wmoge::Vec2 offset;
+        f32 scale = 0;
+        f32 texel_size = 0;
+    };
+
+    static_assert(sizeof(ShadowTile) == 80);
+    static_assert(offsetof(ShadowTile, clip_from_world) == 0);
+    static_assert(offsetof(ShadowTile, offset) == 64);
+    static_assert(offsetof(ShadowTile, scale) == 72);
+    static_assert(offsetof(ShadowTile, texel_size) == 76);
+
+    struct LightInfo {
+        u32 light_count = 0;
+        u32 cascade_count = 0;
+        u32 sample_count = 0;
+        u32 noise_frame = 0;
+        f32 softness = 0;
+        f32 bias = 0;
+        f32 atlas_size = 0;
+        f32 cascades_size = 0;
+    };
+
+    static_assert(sizeof(LightInfo) == 32);
+    static_assert(offsetof(LightInfo, light_count) == 0);
+    static_assert(offsetof(LightInfo, cascade_count) == 4);
+    static_assert(offsetof(LightInfo, sample_count) == 8);
+    static_assert(offsetof(LightInfo, noise_frame) == 12);
+    static_assert(offsetof(LightInfo, softness) == 16);
+    static_assert(offsetof(LightInfo, bias) == 20);
+    static_assert(offsetof(LightInfo, atlas_size) == 24);
+    static_assert(offsetof(LightInfo, cascades_size) == 28);
+
     // Binding sets
 
     /** @brief Bindings for CommandBuffer::bind_resources(1, ...). */
@@ -115,14 +182,28 @@ namespace wmoge::shaders::scene {
         shader::BufferRange instances;
         shader::BufferRange material_slots;
         shader::BufferRange materials;
+        shader::BufferRange light_info;
+        shader::BufferRange lights;
+        shader::BufferRange view_cells;
+        shader::BufferRange shadow_tiles;
+        rhi::TextureViewHandle shadow_atlas;
+        rhi::TextureViewHandle shadow_cascades;
+        rhi::SamplerHandle shadow_sampler;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 6> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 13> get_bindings() const noexcept {
             WG_ASSERT(views.buffer, "Set the binding 'views'");
             WG_ASSERT(positions.buffer, "Set the binding 'positions'");
             WG_ASSERT(attributes.buffer, "Set the binding 'attributes'");
             WG_ASSERT(instances.buffer, "Set the binding 'instances'");
             WG_ASSERT(material_slots.buffer, "Set the binding 'material_slots'");
             WG_ASSERT(materials.buffer, "Set the binding 'materials'");
+            WG_ASSERT(light_info.buffer, "Set the binding 'light_info'");
+            WG_ASSERT(lights.buffer, "Set the binding 'lights'");
+            WG_ASSERT(view_cells.buffer, "Set the binding 'view_cells'");
+            WG_ASSERT(shadow_tiles.buffer, "Set the binding 'shadow_tiles'");
+            WG_ASSERT(shadow_atlas, "Set the binding 'shadow_atlas'");
+            WG_ASSERT(shadow_cascades, "Set the binding 'shadow_cascades'");
+            WG_ASSERT(shadow_sampler, "Set the binding 'shadow_sampler'");
             return {{
                 rhi::make_buffer_binding(0, views.buffer, views.offset, views.size),
                 rhi::make_buffer_binding(1, positions.buffer, positions.offset, positions.size),
@@ -130,6 +211,13 @@ namespace wmoge::shaders::scene {
                 rhi::make_buffer_binding(3, instances.buffer, instances.offset, instances.size),
                 rhi::make_buffer_binding(4, material_slots.buffer, material_slots.offset, material_slots.size),
                 rhi::make_buffer_binding(5, materials.buffer, materials.offset, materials.size),
+                rhi::make_buffer_binding(6, light_info.buffer, light_info.offset, light_info.size),
+                rhi::make_buffer_binding(7, lights.buffer, lights.offset, lights.size),
+                rhi::make_buffer_binding(8, view_cells.buffer, view_cells.offset, view_cells.size),
+                rhi::make_buffer_binding(9, shadow_tiles.buffer, shadow_tiles.offset, shadow_tiles.size),
+                rhi::make_texture_binding(10, shadow_atlas),
+                rhi::make_texture_binding(11, shadow_cascades),
+                rhi::make_sampler_binding(12, shadow_sampler),
             }};
         }
     };

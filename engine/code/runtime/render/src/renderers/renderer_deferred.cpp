@@ -50,6 +50,8 @@ namespace wmoge::render {
     RendererDeferred::RendererDeferred([[maybe_unused]] Allocator& allocator, RenderSystemState& system) noexcept
         : m_system(system),
           m_history(system.device),
+          m_view_cells(system),
+          m_shadows(system),
           m_visibility(system),
           m_tonemap(system.device)
 #if WG_ENABLE_NON_RETAIL
@@ -64,6 +66,8 @@ namespace wmoge::render {
     Status RendererDeferred::initialize(const RenderTarget& target) noexcept {
         PipelineCache& pipelines = m_system.pipeline_cache;
         WG_TRY(m_history.initialize());
+        WG_TRY(m_view_cells.initialize());
+        WG_TRY(m_shadows.initialize());
         WG_TRY(m_visibility.initialize());
         WG_TRY(m_occlusion.initialize(pipelines));
         WG_TRY(m_lighting.initialize(pipelines));
@@ -124,23 +128,31 @@ namespace wmoge::render {
             m_history,
             view
         ));
-        const FrameBuild frame{
+        FrameBuild frame{
             .graph         = context.graph,
             .system        = m_system,
             .scene         = context.scene.get_state(),
             .view          = view,
             .extent        = extent,
             .output_extent = output_extent,
+            .lights        = {},
         };
 
         // Visibility
         VisibilityResult visible;
-        WG_TRY(m_visibility.add(frame, is_cut, visible));
+        m_view_cells.select_lights(frame);
+        WG_TRY(m_shadows.prepare(frame, m_view_cells.get_lights(), is_cut));
+        WG_TRY(m_visibility.add(frame, is_cut, m_shadows.get_views(), visible));
 
         // Surfaces
         const GBuffer gbuffer = m_gbuffer.add(frame, visible.opaque, visible.depth);
 
         // Light
+        WG_TRY(m_shadows.add(frame, visible));
+        const auto lights = m_view_cells.add(frame, m_shadows, uses_taa);
+        WG_TRY(lights.status());
+        frame.lights = lights.value();
+
         const rdg::TextureRef occlusion = m_occlusion.add(frame, gbuffer, post_process->ambient_occlusion, uses_taa);
         const rdg::TextureRef light     = m_lighting.add(frame, gbuffer, occlusion);
 
@@ -170,6 +182,8 @@ namespace wmoge::render {
         const DebugTexture textures[] = {
             {.name = "light", .texture = light},
             {.name = "color", .texture = color},
+            {.name = "shadow atlas", .texture = frame.lights.atlas.ref},
+            {.name = "shadow cascades", .texture = frame.lights.cascades.ref},
             {.name = "gbuffer light", .texture = gbuffer.light},
             {.name = "gbuffer motion", .texture = gbuffer.motion},
             {.name = "depth", .texture = gbuffer.depth},

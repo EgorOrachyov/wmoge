@@ -161,6 +161,7 @@ namespace wmoge::render {
         /** @brief Image that main renderers show instead of the normal one. Change it between frames. */
         [[nodiscard]] WG_ENGINE_API DebugViewDesc& get_debug_view() noexcept;
         [[nodiscard]] WG_ENGINE_API const VisibilityCounters& get_visibility() const noexcept;
+        [[nodiscard]] WG_ENGINE_API const LightCounters& get_light_counters() const noexcept;
 
         /** @brief Add a pass that draws the debug UI over a finished image. Without quads, there is none. */
         WG_ENGINE_API Status render_debug_ui(const DebugUiContext& context) noexcept;

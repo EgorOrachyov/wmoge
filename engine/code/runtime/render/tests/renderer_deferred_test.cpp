@@ -92,7 +92,8 @@ namespace wmoge::render::test {
                 create_material({.blend = BlendMode::Transparent}, {.base_color = {0.2f, 0.9f, 0.3f, 0.5f}}),
                 place({-1.0f, -1.0f, 1.0f}, 0.4f));
             m_scene->get_write_packet().set_sun(
-                {.direction = math::normalize(Vec3(-0.5f, -1.0f, -0.7f)), .intensity = 4.0f}
+                {.direction = math::normalize(Vec3(-0.5f, -1.0f, -0.7f)), .intensity = 4.0f, .casts_shadow = false}
+                // The preview has no shadows.
             );
             m_scene->get_write_packet().set_environment(
                 {.ambient_color = {0.5f, 0.7f, 1.0f}, .ambient_intensity = 0.3f}

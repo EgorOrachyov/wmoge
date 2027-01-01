@@ -2,6 +2,7 @@ namespace wmoge.simulation;
 
 import <render/material.wgschema>;
 import <render/mesh.wgschema>;
+import <render/texture.wgschema>;
 
 /// Destroys the entity after some time.
 component Lifetime {
@@ -50,5 +51,7 @@ component Light {
     outer_angle:   f32 = 0.6 [unit("rad"), range(0.01, 1.5)];
     /// Larger sources have larger highlights.
     source_radius: f32 = 0.02 [unit("m"), min(0)];
+    /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
+    pattern:       ref<wmoge.render.Texture>;
     cast_shadows:  bool = false;
 }

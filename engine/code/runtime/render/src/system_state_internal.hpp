@@ -28,6 +28,8 @@ namespace wmoge::render::detail {
         UploadPipelines             upload;
         rhi::GraphicsPipelineHandle depth_opaque[2]; ///< One-sided, then two-sided.
         rhi::GraphicsPipelineHandle depth_cutout[2];
+        rhi::GraphicsPipelineHandle shadow_opaque[2];
+        rhi::GraphicsPipelineHandle shadow_cutout[2];
     };
 
     /** @brief Everything behind RenderSystem. Scenes, renderers and effects share it. */

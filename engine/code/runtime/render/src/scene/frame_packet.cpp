@@ -50,7 +50,7 @@ namespace wmoge::render {
         }
 
         std::memcpy(materials, desc.materials.data(), bytes);
-        const InstanceHandle handle = m_instances->reserve();
+        const InstanceHandle handle = m_handles->instances.reserve();
         if (!handle) {
             WG_LOG_ERROR(LOG_RENDER, "The scene is full. Raise render.max_instances");
             return StatusCode::OutOfCapacity;
@@ -71,7 +71,7 @@ namespace wmoge::render {
             }
         );
         if (!status) {
-            m_instances->release(handle);
+            m_handles->instances.release(handle);
             return status;
         }
 
@@ -79,23 +79,53 @@ namespace wmoge::render {
     }
 
     Status PacketWriter::remove_instance(InstanceHandle instance) noexcept {
-        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        WG_ASSERT(m_handles->instances.is_valid(instance), "The instance was already removed");
         return push(m_removed, instance);
     }
 
     Status PacketWriter::set_transform(InstanceHandle instance, const Affine3& transform) noexcept {
-        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        WG_ASSERT(m_handles->instances.is_valid(instance), "The instance was already removed");
         return push(m_transforms, {.handle = instance, .transform = transform});
     }
 
     Status PacketWriter::set_custom(InstanceHandle instance, const Vec4& custom) noexcept {
-        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        WG_ASSERT(m_handles->instances.is_valid(instance), "The instance was already removed");
         return push(m_customs, {.handle = instance, .custom = custom});
     }
 
     Status PacketWriter::set_flags(InstanceHandle instance, InstanceFlags flags) noexcept {
-        WG_ASSERT(m_instances->is_valid(instance), "The instance was already removed");
+        WG_ASSERT(m_handles->instances.is_valid(instance), "The instance was already removed");
         return push(m_flags, {.handle = instance, .flags = flags});
+    }
+
+    Result<LightHandle> PacketWriter::add_light(const LightDesc& desc) noexcept {
+        const LightHandle handle = m_handles->lights.reserve();
+        if (!handle) {
+            WG_LOG_ERROR(LOG_RENDER, "The scene has too many lights. Raise render.max_lights");
+            return StatusCode::OutOfCapacity;
+        }
+
+        if (const Status status = set_light(handle, desc); !status) {
+            m_handles->lights.release(handle);
+            return status;
+        }
+
+        return handle;
+    }
+
+    Status PacketWriter::remove_light(LightHandle light) noexcept {
+        WG_ASSERT(m_handles->lights.is_valid(light), "The light was already removed");
+        return push(m_removed_lights, light);
+    }
+
+    Status PacketWriter::set_light(LightHandle light, const LightDesc& desc) noexcept {
+        WG_ASSERT(m_handles->lights.is_valid(light), "The light was already removed");
+        WG_ASSERT(desc.range > 0.0f && desc.intensity >= 0.0f, "A light needs a range and no negative intensity");
+        WG_ASSERT(
+            desc.type != LightType::Spot || (desc.outer_angle > 0.0f && desc.outer_angle < 1.55f),
+            "The angle of a spot light must be less than 90 degrees"
+        );
+        return push(m_lights, {.handle = light, .desc = desc});
     }
 
     Status
@@ -117,15 +147,17 @@ namespace wmoge::render {
         m_transforms.clear();
         m_customs.clear();
         m_flags.clear();
+        m_removed_lights.clear();
+        m_lights.clear();
         m_parameters.clear();
         m_textures.clear();
     }
 
-    void FramePacket::initialize(MemoryBlock storage, detail::HandleTable& instances) noexcept {
+    void FramePacket::initialize(MemoryBlock storage, detail::SceneHandles& handles) noexcept {
         m_memory.reset(storage);
         for (PacketWriter& writer : m_writers) {
-            writer.m_memory    = &m_memory;
-            writer.m_instances = &instances;
+            writer.m_memory  = &m_memory;
+            writer.m_handles = &handles;
         }
     }
 

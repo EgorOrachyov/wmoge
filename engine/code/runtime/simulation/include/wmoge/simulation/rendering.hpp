@@ -48,4 +48,12 @@ namespace wmoge::simulation {
         u64                    assets = 0; ///< Hash of the mesh and the materials in use.
     };
 
+    /** @brief Point or spot light in the render scene, a companion of Light. */
+    struct RenderLight {
+        static constexpr StringView NAME = "wmoge.simulation.RenderLight";
+
+        render::LightHandle handle; ///< Null for directional lights.
+        render::LightDesc   desc;   ///< Last values that were sent.
+    };
+
 } // namespace wmoge::simulation

@@ -15,6 +15,7 @@ namespace wmoge::render {
 
     class MaterialInstance;
     class Mesh;
+    class Texture;
 
 } // namespace wmoge::render
 
@@ -94,13 +95,15 @@ namespace wmoge::simulation {
         ::wmoge::f32 inner_angle = 0.4f;
         ::wmoge::f32 outer_angle = 0.6f;
         /// Larger sources have larger highlights.
-        ::wmoge::f32                   source_radius = 0.02f;
-        ::wmoge::simulation::LightType type          = ::wmoge::simulation::LightType::Point;
-        bool                           cast_shadows  = false;
-        ::wmoge::byte                  _padding[2]{};
+        ::wmoge::f32 source_radius = 0.02f;
+        /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
+        ::wmoge::schema::AssetRef<::wmoge::render::Texture> pattern{};
+        ::wmoge::simulation::LightType                      type         = ::wmoge::simulation::LightType::Point;
+        bool                                                cast_shadows = false;
+        ::wmoge::byte                                       _padding[2]{};
     };
 
-    static_assert(sizeof(Light) == 40);
+    static_assert(sizeof(Light) == 48);
     static_assert(alignof(Light) == 4);
     static_assert(std::is_trivially_copyable_v<Light>);
     static_assert(offsetof(Light, color) == 0);
@@ -109,8 +112,9 @@ namespace wmoge::simulation {
     static_assert(offsetof(Light, inner_angle) == 24);
     static_assert(offsetof(Light, outer_angle) == 28);
     static_assert(offsetof(Light, source_radius) == 32);
-    static_assert(offsetof(Light, type) == 36);
-    static_assert(offsetof(Light, cast_shadows) == 37);
+    static_assert(offsetof(Light, pattern) == 36);
+    static_assert(offsetof(Light, type) == 44);
+    static_assert(offsetof(Light, cast_shadows) == 45);
 
     /// Object made of a mesh.
     struct MeshRenderer {
@@ -144,7 +148,7 @@ namespace wmoge::schema {
         extern const Field fields_Camera[2];
         extern const Field fields_DrawTransform[3];
         extern const Field fields_Lifetime[1];
-        extern const Field fields_Light[8];
+        extern const Field fields_Light[9];
         extern const Field fields_MeshRenderer[5];
         extern const Type  types[6];
 

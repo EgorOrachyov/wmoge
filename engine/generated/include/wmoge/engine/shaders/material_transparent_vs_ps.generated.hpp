@@ -46,7 +46,7 @@ namespace wmoge::shaders::material_transparent_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x6bda81974f5e5565;
+    inline constexpr u64 INTERFACE_HASH = 0x84b495e19d14242a;
 
     inline constexpr shader::PassId TRANSPARENT_PASS{
         .shader         = "material_transparent_vs_ps",
