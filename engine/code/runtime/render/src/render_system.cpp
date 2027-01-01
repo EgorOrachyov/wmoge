@@ -9,6 +9,7 @@
 #include "renderers/renderer_preview_internal.hpp"
 #include "system_state_internal.hpp"
 
+#include <wmoge/asset/loader_registry.hpp>
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
@@ -26,9 +27,12 @@ namespace wmoge::render {
         constexpr u32 MAX_SCENES    = 16;
         constexpr u32 MAX_RENDERERS = 64;
 
-        [[nodiscard]] shaders::scene::Material to_gpu_values(const EngineMaterialValues& values) noexcept {
-            shaders::scene::Material result;
-            const f32                parameters[] = {
+        [[nodiscard]] detail::MaterialValues to_material_values(const EngineMaterialValues& values) noexcept {
+            constexpr usize CUTOUT_TEXTURE   = 15;
+            constexpr usize CUTOUT_PARAMETER = 63;
+
+            detail::MaterialValues result;
+            const f32              parameters[] = {
                 values.base_color.r,
                 values.base_color.g,
                 values.base_color.b,
@@ -39,9 +43,24 @@ namespace wmoge::render {
                 values.roughness,
                 values.metallic,
                 values.specular,
+                values.normal_strength,
             };
-            std::ranges::copy(parameters, result.parameters);
-            result.parameters[63] = values.cutout_value;
+            std::ranges::copy(parameters, result.gpu.parameters);
+            result.gpu.parameters[CUTOUT_PARAMETER] = values.cutout_value;
+
+            const auto get_texture = [&](Handle<Texture> texture, TextureUse use) {
+                return detail::MaterialTexture{
+                    .texture = texture,
+                    .use     = use,
+                    .filter  = values.filter,
+                    .wrap    = values.wrap,
+                };
+            };
+            result.textures[0]              = get_texture(values.base_color_texture, TextureUse::Color);
+            result.textures[1]              = get_texture(values.normal_texture, TextureUse::Normal);
+            result.textures[2]              = get_texture(values.surface_texture, TextureUse::Mask);
+            result.textures[3]              = get_texture(values.emission_texture, TextureUse::Color);
+            result.textures[CUTOUT_TEXTURE] = result.textures[0];
             return result;
         }
 
@@ -49,13 +68,22 @@ namespace wmoge::render {
 
     namespace detail {
 
-        RenderSystemState::RenderSystemState(Allocator& memory, rhi::Device& gpu, const RenderSystemDesc& desc) noexcept
+        RenderSystemState::RenderSystemState(
+            Allocator&              memory,
+            rhi::Device&            gpu,
+            rhi::Uploader&          uploader,
+            const RenderSystemDesc& desc
+        ) noexcept
             : allocator(memory),
               device(gpu),
               settings(desc.settings),
               passes(desc.passes),
               geometry(memory, gpu),
+              textures(memory, gpu, uploader),
               materials(memory, gpu),
+              mesh_loader(geometry),
+              texture_loader(textures),
+              streaming(*this),
               scenes(memory),
               renderers(memory) {}
 
@@ -69,6 +97,7 @@ namespace wmoge::render {
                 allocator.deallocate(entry);
             });
             materials.shutdown();
+            textures.shutdown();
             geometry.shutdown();
 
             destroy_pipeline(device, pipelines.upload.copy);
@@ -84,6 +113,7 @@ namespace wmoge::render {
             WG_TRY(scenes.try_reserve(MAX_SCENES, WG_ALLOC_META("render scenes")));
             WG_TRY(renderers.try_reserve(MAX_RENDERERS, WG_ALLOC_META("renderers")));
             WG_TRY(geometry.initialize(settings));
+            WG_TRY(textures.initialize(settings));
             WG_TRY(materials.initialize(settings));
             if (shaders.empty() && device.get_caps().adapter_type == rhi::AdapterType::Null) {
                 return StatusCode::Ok;
@@ -133,9 +163,10 @@ namespace wmoge::render {
 
     } // namespace detail
 
-    RenderSystem::RenderSystem(Allocator& allocator, rhi::Device& device) noexcept
+    RenderSystem::RenderSystem(Allocator& allocator, rhi::Device& device, rhi::Uploader& uploader) noexcept
         : m_allocator(allocator),
-          m_device(device) {}
+          m_device(device),
+          m_uploader(uploader) {}
 
     RenderSystem::~RenderSystem() {
         shutdown();
@@ -152,7 +183,13 @@ namespace wmoge::render {
             return StatusCode::OutOfMemory;
         }
 
-        m_state = std::construct_at(static_cast<detail::RenderSystemState*>(storage), m_allocator, m_device, desc);
+        m_state = std::construct_at(
+            static_cast<detail::RenderSystemState*>(storage),
+            m_allocator,
+            m_device,
+            m_uploader,
+            desc
+        );
         Status status = m_state->initialize(desc.shaders);
         if (status) {
             status = add_renderer_type("preview"_sid, &create_renderer_preview);
@@ -179,9 +216,19 @@ namespace wmoge::render {
         const u64                      budget = u64{state.settings.upload_mb_per_frame} * 1024 * 1024;
         const detail::UploadPipelines& upload = state.pipelines.upload;
         ++state.frame;
-        state.upload_budget  = state.geometry.update(graph, upload, budget, state.frame);
-        state.uploaded_bytes = budget - state.upload_budget + state.materials.update(graph, upload);
+        state.upload_budget = state.geometry.update(graph, upload, budget, state.frame);
+        state.textures.update(graph, state.frame);
+        state.uploaded_bytes = budget - state.upload_budget + state.materials.update(graph, upload, state.textures);
         return StatusCode::Ok;
+    }
+
+    Status RenderSystem::add_loaders(asset::LoaderRegistry& loaders) noexcept {
+        WG_TRY(loaders.add<Mesh>(m_state->mesh_loader));
+        return loaders.add<Texture>(m_state->texture_loader);
+    }
+
+    void RenderSystem::update_streaming(asset::AssetSystem& assets, const StreamingView& view) noexcept {
+        m_state->streaming.update(assets, get_scene(view.scene).get_state(), view);
     }
 
     Result<SceneHandle> RenderSystem::create_scene() noexcept {
@@ -272,6 +319,14 @@ namespace wmoge::render {
         m_state->geometry.destroy_mesh(mesh);
     }
 
+    Result<Handle<Texture>> RenderSystem::create_texture(const TextureData& data) noexcept {
+        return m_state->textures.create_texture(data);
+    }
+
+    void RenderSystem::destroy_texture(Handle<Texture> texture) noexcept {
+        m_state->textures.destroy_texture(texture);
+    }
+
     Result<Handle<Material>> RenderSystem::create_engine_material(const EngineMaterialDesc& desc) noexcept {
         return m_state->materials.create_material(
             {.blend = desc.blend, .shading = desc.shading, .two_sided = desc.two_sided},
@@ -286,12 +341,12 @@ namespace wmoge::render {
 
     Result<Handle<MaterialInstance>>
     RenderSystem::create_engine_instance(Handle<Material> material, const EngineMaterialValues& values) noexcept {
-        return m_state->materials.create_instance(material, to_gpu_values(values));
+        return m_state->materials.create_instance(material, to_material_values(values));
     }
 
     void
     RenderSystem::set_engine_values(Handle<MaterialInstance> instance, const EngineMaterialValues& values) noexcept {
-        m_state->materials.set_values(instance, to_gpu_values(values));
+        m_state->materials.set_values(instance, to_material_values(values));
     }
 
     void RenderSystem::destroy_material_instance(Handle<MaterialInstance> instance) noexcept {
@@ -301,6 +356,8 @@ namespace wmoge::render {
     RenderSystemStats RenderSystem::get_stats() const noexcept {
         return {
             .mesh_count              = m_state->geometry.get_mesh_count(),
+            .texture_count           = m_state->textures.get_texture_count(),
+            .changing_textures       = m_state->textures.get_change_count(),
             .material_count          = m_state->materials.get_material_count(),
             .material_instance_count = m_state->materials.get_instance_count(),
             .geometry_memory         = m_state->geometry.get_used_memory(),

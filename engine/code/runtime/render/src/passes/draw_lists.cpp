@@ -23,16 +23,6 @@ namespace wmoge::render::detail {
 
         constexpr u32 VISIBLE_BIT = static_cast<u32>(InstanceFlag::Visible);
 
-        /** @brief Choose the coarsest LOD that is meant for the size on the screen and already loaded. */
-        [[nodiscard]] u32 select_lod(const MeshRecord& mesh, f32 screen_size) noexcept {
-            u32 lod = 0;
-            while (lod + 1 < mesh.lod_count && screen_size < mesh.lods[lod + 1].screen_size) {
-                ++lod;
-            }
-
-            return std::max(lod, mesh.first_loaded_lod);
-        }
-
     } // namespace
 
     DrawLists::DrawLists(Allocator& allocator) noexcept
@@ -76,14 +66,14 @@ namespace wmoge::render::detail {
             const MeshRecord& mesh     = *frame.system.geometry.find(record.mesh);
             const f32         distance = math::length(spheres[i].center - frame.view.position);
             const f32         size     = spheres[i].radius * frame.view.size_scale / std::max(distance, 1e-3f);
-            const u32         lod      = select_lod(mesh, size);
+            const u32         lod      = std::max(select_lod(mesh, size), mesh.first_loaded_lod);
             if (lod >= mesh.lod_count) {
                 continue; // Nothing is loaded yet.
             }
 
-            const MeshLod& level      = mesh.lods[lod];
-            const u32      first      = groups.get_set(record.draw_set).first_group + level.first_submesh;
-            bool           has_opaque = false;
+            const LodRecord& level      = mesh.lods[lod];
+            const u32        first      = groups.get_set(record.draw_set).first_group + level.first_submesh;
+            bool             has_opaque = false;
             if (level.submesh_count > m_max_items - m_item_count) {
                 report_full("max_visible_draws");
                 break;
@@ -148,13 +138,17 @@ namespace wmoge::render::detail {
         };
         auto* const items     = reinterpret_cast<DrawItem*>(memory.value().data.data());
         const auto  make_item = [&](u32 instance, const DrawGroup& group) -> DrawItem {
-            const MeshLod& lod = frame.system.geometry.find(group.mesh)->lods[group.lod];
+            const LodRecord& lod = frame.system.geometry.find(group.mesh)->lods[group.lod];
             return {
                 .instance        = instance,
                 .material        = scene.get_slot(scene.get_instance(instance).first_slot + group.slot),
                 .first_vertex    = lod.first_vertex,
                 .first_attribute = lod.first_attribute,
             };
+        };
+
+        const auto get_first_index = [&](const DrawGroup& group) {
+            return frame.system.geometry.find(group.mesh)->lods[group.lod].first_index + group.first_index;
         };
 
         // Turn the counts into the start of each group, then place every instance.
@@ -166,7 +160,7 @@ namespace wmoge::render::detail {
                 const DrawGroup& entry = groups.get_group(group);
                 m_opaque.push_back({
                     .material       = entry.material,
-                    .first_index    = entry.first_index,
+                    .first_index    = get_first_index(entry),
                     .index_count    = entry.index_count,
                     .first_item     = position,
                     .instance_count = count,
@@ -177,7 +171,7 @@ namespace wmoge::render::detail {
 
         for (const VisibleInstance& visible : m_visible) {
             const InstanceRecord& record = scene.get_record(visible.instance);
-            const MeshLod&        lod    = frame.system.geometry.find(record.mesh)->lods[visible.lod];
+            const LodRecord&      lod    = frame.system.geometry.find(record.mesh)->lods[visible.lod];
             const u32             first  = groups.get_set(record.draw_set).first_group + lod.first_submesh;
             for (u32 group = first; group < first + lod.submesh_count; ++group) {
                 const DrawGroup& entry = groups.get_group(group);
@@ -195,7 +189,7 @@ namespace wmoge::render::detail {
             items[position]        = make_item(draw.instance, entry);
             m_transparent.push_back({
                 .material       = entry.material,
-                .first_index    = entry.first_index,
+                .first_index    = get_first_index(entry),
                 .index_count    = entry.index_count,
                 .first_item     = position++,
                 .instance_count = 1,

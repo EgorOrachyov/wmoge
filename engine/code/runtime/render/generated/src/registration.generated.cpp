@@ -2,6 +2,7 @@
 #include <wmoge/render/material.generated.hpp>
 #include <wmoge/render/mesh.generated.hpp>
 #include <wmoge/render/renderer_settings.generated.hpp>
+#include <wmoge/render/texture.generated.hpp>
 
 namespace wmoge::schema {
 
@@ -10,6 +11,7 @@ namespace wmoge::schema {
             generated::render::material::types,
             generated::render::mesh::types,
             generated::render::renderer_settings::types,
+            generated::render::texture::types,
         };
         return registry.add_module(tables);
     }

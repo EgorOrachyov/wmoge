@@ -36,7 +36,12 @@ Run `bin/wmoge_sample_windows` to open three windows and print their events. Clo
 
 Run `bin/wmoge_sample_triangle` to draw a triangle with the Vulkan backend. Build the target `wmoge_shaders` first. In Debug and Development, F1 opens the [debug UI](design/debug-ui.md#input). Move the camera with WASD, Q, E and the mouse, or with the sticks and triggers of a gamepad. Shift or pressing the left stick is faster. Escape, Start or closing the window exits.
 
-Run `bin/wmoge_sample_render` to draw a field of spheres with the [renderer](design/render.md). Some of them move, disappear and return in every frame. It also needs `wmoge_shaders`. A number as the argument ends it after as many frames.
+Run `bin/wmoge_sample_render` to draw a field of spheres with the [renderer](design/render.md). Some of them move, disappear and return in every frame. It also needs `wmoge_shaders`. `--frames` ends it after as many frames. With `--project samples/render` it cooks and adds an imported model that gains detail when the camera comes closer. `--package FOLDER` takes the model from a package:
+
+```sh
+wmoge_asset_tool package samples/render game.wgroots package
+wmoge_sample_render --package package
+```
 
 `wmoge_render_image_tests` renders small images on the real GPU, checks their pixels and fails on any validation message. Without a suitable GPU or compiled engine shaders, it skips itself. It saves its images if the working directory contains a folder `test_images`.
 

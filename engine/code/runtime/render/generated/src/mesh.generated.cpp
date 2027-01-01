@@ -5,12 +5,119 @@ namespace wmoge::schema {
 
     namespace generated::render::mesh {
 
+        extern constexpr Field fields_MeshBounds[] = {
+            // min: Vec3
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+            // max: Vec3
+            {.kind = Kind::Value, .offset = 12, .size = 12, .alignment = 4},
+        };
+
+        extern constexpr Field fields_SubMesh[] = {
+            // first_index: u32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // index_count: u32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+            // slot: u32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // uv_density: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+        };
+
+        constexpr Field element_MeshLod_submeshes[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 16,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.SubMesh"),
+                .children  = fields_SubMesh,
+            },
+        };
+
+        extern constexpr Field fields_MeshLod[] = {
+            // screen_size: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // vertex_count: u32
+            {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
+            // index_count: u32
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
+            // submeshes: array<wmoge.render.SubMesh>
+            {.kind = Kind::Array, .offset = 12, .size = 8, .alignment = 4, .children = element_MeshLod_submeshes},
+        };
+
+        constexpr Field element_Mesh_slots[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
+        };
+
+        constexpr Field element_Mesh_lods[] = {
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 20,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.MeshLod"),
+                .children  = fields_MeshLod,
+            },
+        };
+
+        extern constexpr Field fields_Mesh[] = {
+            // bounds: wmoge.render.MeshBounds
+            {
+                .kind      = Kind::Record,
+                .offset    = 0,
+                .size      = 24,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.MeshBounds"),
+                .children  = fields_MeshBounds,
+            },
+            // slots: array<string_id>
+            {.kind = Kind::Array, .offset = 24, .size = 8, .alignment = 4, .children = element_Mesh_slots},
+            // lods: array<wmoge.render.MeshLod>
+            {.kind = Kind::Array, .offset = 32, .size = 8, .alignment = 4, .children = element_Mesh_lods},
+            // format: wmoge.render.VertexFormat
+            {
+                .kind      = Kind::Value,
+                .offset    = 40,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.VertexFormat"),
+            },
+        };
+
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.render.VertexFormat"),
-                .layout    = 0x935f20b01642545e,
+                .layout    = 0xaf2fc4d28d39097e,
                 .size      = 1,
                 .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.MeshBounds"),
+                .layout    = 0x236da4c5879abe76,
+                .size      = 24,
+                .alignment = 4,
+                .fields    = fields_MeshBounds,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.SubMesh"),
+                .layout    = 0xe396ce834ebb6f8c,
+                .size      = 16,
+                .alignment = 4,
+                .fields    = fields_SubMesh,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.MeshLod"),
+                .layout    = 0x2dffcf65e9f921fb,
+                .size      = 20,
+                .alignment = 4,
+                .fields    = fields_MeshLod,
+            },
+            {
+                .id        = StringId::from_string("wmoge.render.Mesh"),
+                .layout    = 0x38349eb4ea582f17,
+                .size      = 44,
+                .alignment = 4,
+                .fields    = fields_Mesh,
             },
         };
 
@@ -19,6 +126,26 @@ namespace wmoge::schema {
     template<>
     const Type& type_of<::wmoge::render::VertexFormat>() noexcept {
         return generated::render::mesh::types[0];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MeshBounds>() noexcept {
+        return generated::render::mesh::types[1];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::SubMesh>() noexcept {
+        return generated::render::mesh::types[2];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MeshLod>() noexcept {
+        return generated::render::mesh::types[3];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::MeshDesc>() noexcept {
+        return generated::render::mesh::types[4];
     }
 
 } // namespace wmoge::schema

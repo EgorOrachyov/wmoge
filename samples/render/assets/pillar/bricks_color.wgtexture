@@ -1,0 +1,6 @@
+type: wmoge.render.Texture
+id: b4a5cff0-5ad9-41f0-b26e-98d1b6c668d9
+version: 1
+import:
+  importer: wmoge.texture
+  source: sources/pillar/bricks_color.png

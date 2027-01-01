@@ -1,0 +1,7 @@
+type: wmoge.render.Mesh
+id: 2d6bc870-cc2e-4762-ae2f-a9d1443a55f6
+version: 1
+import:
+  importer: wmoge.mesh
+  source: sources/pillar/pillar.glb
+  part: pillar

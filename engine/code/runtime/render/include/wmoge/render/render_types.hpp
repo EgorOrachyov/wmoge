@@ -22,6 +22,7 @@ namespace wmoge::render {
     class Mesh;
     class Renderer;
     class RenderScene;
+    class Texture;
 
     struct Instance;
 

@@ -29,7 +29,7 @@ namespace wmoge {
 
 namespace wmoge::render {
 
-    /** @brief Register the render system. Requires `rhi::Device` and an allocator. */
+    /** @brief Register the render system. Requires `rhi::Device`, `rhi::Uploader` and an allocator. */
     WG_ENGINE_API void register_services(di::ServiceRegistry& registry, const RenderSystemDesc& desc);
 
 } // namespace wmoge::render

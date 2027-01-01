@@ -13,16 +13,91 @@
 
 namespace wmoge::render {
 
+    class Mesh;
+
     /// Data stored for each vertex in addition to position, normal, tangent and UV.
     enum class VertexFormat : ::wmoge::u8 {
         Static = 0,
         /// Color and a second UV set.
         StaticColorUv2 = 1,
+        /// Wind weights.
+        Foliage = 2,
+        /// Four bones.
+        Skinned4    = 3,
+        Skinned4Uv2 = 4,
+        /// Eight bones.
+        Skinned8    = 5,
+        Skinned8Uv2 = 6,
+        Cloth       = 7,
     };
 
     static_assert(sizeof(VertexFormat) == 1);
     static_assert(alignof(VertexFormat) == 1);
     static_assert(std::is_trivially_copyable_v<VertexFormat>);
+
+    struct MeshBounds {
+        ::wmoge::Vec3 min{};
+        ::wmoge::Vec3 max{};
+    };
+
+    static_assert(sizeof(MeshBounds) == 24);
+    static_assert(alignof(MeshBounds) == 4);
+    static_assert(std::is_trivially_copyable_v<MeshBounds>);
+    static_assert(offsetof(MeshBounds, min) == 0);
+    static_assert(offsetof(MeshBounds, max) == 12);
+
+    /// Part of a LOD that uses one material slot.
+    struct SubMesh {
+        /// Within the LOD.
+        ::wmoge::u32 first_index{};
+        ::wmoge::u32 index_count{};
+        ::wmoge::u32 slot{};
+        /// Average change of the UV per meter on the surface. Selects mips.
+        ::wmoge::f32 uv_density{};
+    };
+
+    static_assert(sizeof(SubMesh) == 16);
+    static_assert(alignof(SubMesh) == 4);
+    static_assert(std::is_trivially_copyable_v<SubMesh>);
+    static_assert(offsetof(SubMesh, first_index) == 0);
+    static_assert(offsetof(SubMesh, index_count) == 4);
+    static_assert(offsetof(SubMesh, slot) == 8);
+    static_assert(offsetof(SubMesh, uv_density) == 12);
+
+    struct MeshLod {
+        /// Use this LOD below this part of the image height.
+        ::wmoge::f32                                           screen_size{};
+        ::wmoge::u32                                           vertex_count{};
+        ::wmoge::u32                                           index_count{};
+        ::wmoge::schema::CookedArray<::wmoge::render::SubMesh> submeshes{};
+    };
+
+    static_assert(sizeof(MeshLod) == 20);
+    static_assert(alignof(MeshLod) == 4);
+    static_assert(std::is_trivially_copyable_v<MeshLod>);
+    static_assert(offsetof(MeshLod, screen_size) == 0);
+    static_assert(offsetof(MeshLod, vertex_count) == 4);
+    static_assert(offsetof(MeshLod, index_count) == 8);
+    static_assert(offsetof(MeshLod, submeshes) == 12);
+
+    /// Geometry. The base part holds the coarsest LOD, each level adds the next finer one.
+    struct MeshDesc {
+        ::wmoge::render::MeshBounds bounds{};
+        /// Names of the material slots.
+        ::wmoge::schema::CookedArray<::wmoge::StringId> slots{};
+        /// From fine to coarse.
+        ::wmoge::schema::CookedArray<::wmoge::render::MeshLod> lods{};
+        ::wmoge::render::VertexFormat                          format = ::wmoge::render::VertexFormat::Static;
+        ::wmoge::byte                                          _padding[3]{};
+    };
+
+    static_assert(sizeof(MeshDesc) == 44);
+    static_assert(alignof(MeshDesc) == 4);
+    static_assert(std::is_trivially_copyable_v<MeshDesc>);
+    static_assert(offsetof(MeshDesc, bounds) == 0);
+    static_assert(offsetof(MeshDesc, slots) == 24);
+    static_assert(offsetof(MeshDesc, lods) == 32);
+    static_assert(offsetof(MeshDesc, format) == 40);
 
 } // namespace wmoge::render
 
@@ -30,12 +105,35 @@ namespace wmoge::schema {
 
     namespace generated::render::mesh {
 
-        extern const Type types[1];
+        extern const Field fields_MeshBounds[2];
+        extern const Field fields_SubMesh[4];
+        extern const Field fields_MeshLod[4];
+        extern const Field fields_Mesh[4];
+        extern const Type  types[5];
 
     } // namespace generated::render::mesh
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::VertexFormat>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MeshBounds>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::SubMesh>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MeshLod>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MeshDesc>() noexcept;
+
+    template<>
+    struct AssetTraits<::wmoge::render::Mesh> {
+        using Desc = ::wmoge::render::MeshDesc;
+
+        static constexpr StringId TYPE = StringId::from_string("wmoge.render.Mesh");
+    };
 
     [[nodiscard]] WG_SCHEMA_EXPORT Status register_render(TypeRegistry& registry) noexcept;
 

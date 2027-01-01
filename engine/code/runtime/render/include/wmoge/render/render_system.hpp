@@ -20,7 +20,14 @@
 #include <wmoge/render/render_types.hpp>
 #include <wmoge/render/renderer.hpp>
 #include <wmoge/render/renderer_settings.generated.hpp>
+#include <wmoge/render/texture_data.hpp>
 #include <wmoge/rhi/device.hpp>
+#include <wmoge/rhi/uploader.hpp>
+
+namespace wmoge::asset {
+    class AssetSystem;
+    class LoaderRegistry;
+} // namespace wmoge::asset
 
 namespace wmoge::render {
 
@@ -39,16 +46,27 @@ namespace wmoge::render {
 
     /** @brief Values of one instance of the engine material. */
     struct EngineMaterialValues {
-        Color base_color   = {1.0f, 1.0f, 1.0f, 1.0f}; ///< Alpha is the opacity.
-        f32   roughness    = 0.5f;
-        f32   metallic     = 0.0f;
-        f32   specular     = 0.5f;
-        Color emission     = {0.0f, 0.0f, 0.0f}; ///< Nits.
-        f32   cutout_value = 0.5f;
+        Color base_color      = {1.0f, 1.0f, 1.0f, 1.0f}; ///< Alpha is the opacity.
+        f32   roughness       = 0.5f;
+        f32   metallic        = 0.0f;
+        f32   specular        = 0.5f;
+        Color emission        = {0.0f, 0.0f, 0.0f}; ///< Nits.
+        f32   cutout_value    = 0.5f;
+        f32   normal_strength = 1.0f;
+
+        // Textures are multiplied with the values above. Null has no effect.
+        Handle<Texture> base_color_texture; ///< Alpha is the opacity.
+        Handle<Texture> normal_texture;     ///< Green points up, as in glTF.
+        Handle<Texture> surface_texture;    ///< Occlusion, roughness and metallic in red, green and blue, as in glTF.
+        Handle<Texture> emission_texture;
+        TextureFilter   filter = TextureFilter::Linear;
+        TextureWrap     wrap   = TextureWrap::Repeat;
     };
 
     struct RenderSystemStats {
         u32 mesh_count              = 0;
+        u32 texture_count           = 0;
+        u32 changing_textures       = 0; ///< Loading, or between two numbers of mips.
         u32 material_count          = 0;
         u32 material_instance_count = 0;
         u64 geometry_memory         = 0; ///< Bytes in use.
@@ -56,17 +74,25 @@ namespace wmoge::render {
         u64 uploaded_bytes          = 0; ///< In the last frame, without scenes.
     };
 
+    /** @brief Main view, for which meshes and textures load their details. */
+    struct StreamingView {
+        SceneHandle scene;
+        Camera      camera;
+        u32         height = 0; ///< Pixels.
+    };
+
     /**
      * @brief Owns everything that all scenes and renderers share: geometry, materials and pipelines.
      *
-     * A frame calls begin_frame, applies the packets of all scenes, then renders.
+     * A frame calls begin_frame, applies the packets of all scenes, then renders. The uploader has to be flushed once
+     * per frame and published before the command buffers of the graph.
      *
      * @par Thread safety
      * Use from one thread at a time. Writers of packets are the exception.
      */
     class RenderSystem {
     public:
-        WG_ENGINE_API RenderSystem(Allocator& allocator, rhi::Device& device) noexcept;
+        WG_ENGINE_API RenderSystem(Allocator& allocator, rhi::Device& device, rhi::Uploader& uploader) noexcept;
         WG_ENGINE_API ~RenderSystem();
 
         RenderSystem(const RenderSystem&)            = delete;
@@ -80,6 +106,12 @@ namespace wmoge::render {
 
         /** @brief Upload shared data. Call it once per graph before scenes and renderers use it. */
         WG_ENGINE_API Status begin_frame(rdg::RenderGraph& graph) noexcept;
+
+        /** @brief Let assets of the types Mesh and Texture load. Unload them all before the shutdown. */
+        WG_ENGINE_API Status add_loaders(asset::LoaderRegistry& loaders) noexcept;
+
+        /** @brief Check a part of the instances and state which levels of their assets are worth loading. */
+        WG_ENGINE_API void update_streaming(asset::AssetSystem& assets, const StreamingView& view) noexcept;
 
         [[nodiscard]] WG_ENGINE_API Result<SceneHandle> create_scene() noexcept;
         WG_ENGINE_API void destroy_scene(SceneHandle scene) noexcept;
@@ -96,6 +128,12 @@ namespace wmoge::render {
 
         /** @brief Remove a mesh after the removal of all its instances was applied. */
         WG_ENGINE_API void destroy_mesh(Handle<Mesh> mesh) noexcept;
+
+        /** @brief Copy a texture. Materials can use it at once and show it when its upload has finished. */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<Texture>> create_texture(const TextureData& data) noexcept;
+
+        /** @brief Remove a texture after all materials that use it. */
+        WG_ENGINE_API void destroy_texture(Handle<Texture> texture) noexcept;
 
         /** @brief Create the pipelines of a material. This takes long, so never do it during a game. */
         [[nodiscard]] WG_ENGINE_API Result<Handle<Material>>
@@ -118,6 +156,7 @@ namespace wmoge::render {
     private:
         Allocator&                 m_allocator;
         rhi::Device&               m_device;
+        rhi::Uploader&             m_uploader;
         detail::RenderSystemState* m_state = nullptr;
     };
 

@@ -8,13 +8,22 @@ wmoge_add_module(
         include/wmoge/render/render_system.hpp
         include/wmoge/render/render_types.hpp
         include/wmoge/render/renderer.hpp
+        include/wmoge/render/texture_data.hpp
     PRIVATE_SOURCES
         src/assets/geometry.cpp
         src/assets/geometry_internal.hpp
         src/assets/materials.cpp
         src/assets/materials_internal.hpp
         src/assets/range_allocator.cpp
+        src/assets/mesh_loader.cpp
+        src/assets/mesh_loader_internal.hpp
         src/assets/range_allocator_internal.hpp
+        src/assets/streaming.cpp
+        src/assets/streaming_internal.hpp
+        src/assets/texture_loader.cpp
+        src/assets/texture_loader_internal.hpp
+        src/assets/textures.cpp
+        src/assets/textures_internal.hpp
         src/log.cpp
         src/log_internal.hpp
         src/passes/draw_lists.cpp
@@ -39,9 +48,10 @@ wmoge_add_module(
         src/scene/scene_state_internal.hpp
         src/scene/slot_allocator_internal.hpp
         src/system_state_internal.hpp
-    PUBLIC_DEPS core di math rdg rhi schema
+    PUBLIC_DEPS asset core di math rdg rhi schema
     PRIVATE_DEPS shader
     SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/renderer_settings.wgschema
+        schemas/texture.wgschema
 )
 
 # Layouts of the engine shaders.

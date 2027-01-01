@@ -12,10 +12,44 @@
     #include <string>
     #include <vector>
 
+namespace wmoge::render {
+
+    struct MeshLodSource {
+        /// Use this LOD below this part of the image height.
+        ::wmoge::f32                          screen_size{};
+        ::wmoge::u32                          vertex_count{};
+        ::wmoge::u32                          index_count{};
+        std::vector<::wmoge::render::SubMesh> submeshes{};
+    };
+
+    /// Geometry. The base part holds the coarsest LOD, each level adds the next finer one.
+    struct MeshSource {
+        ::wmoge::render::VertexFormat format = ::wmoge::render::VertexFormat::Static;
+        ::wmoge::render::MeshBounds   bounds{};
+        /// Names of the material slots.
+        std::vector<std::string> slots{};
+        /// From fine to coarse.
+        std::vector<::wmoge::render::MeshLodSource> lods{};
+    };
+
+} // namespace wmoge::render
+
 namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::render::VertexFormat>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MeshBounds>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::SubMesh>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MeshLodSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MeshSource>() noexcept;
 
     namespace generated::render::mesh {
 
@@ -37,6 +71,219 @@ namespace wmoge::schema_tools {
                 .initial       = "1",
                 .documentation = " Color and a second UV set.\n",
             },
+            {
+                .name          = "Foliage",
+                .type          = &value_u8,
+                .initial       = "2",
+                .documentation = " Wind weights.\n",
+            },
+            {
+                .name          = "Skinned4",
+                .type          = &value_u8,
+                .initial       = "3",
+                .documentation = " Four bones.\n",
+            },
+            {
+                .name    = "Skinned4Uv2",
+                .type    = &value_u8,
+                .initial = "4",
+            },
+            {
+                .name          = "Skinned8",
+                .type          = &value_u8,
+                .initial       = "5",
+                .documentation = " Eight bones.\n",
+            },
+            {
+                .name    = "Skinned8Uv2",
+                .type    = &value_u8,
+                .initial = "6",
+            },
+            {
+                .name    = "Cloth",
+                .type    = &value_u8,
+                .initial = "7",
+            },
+        };
+
+        inline constexpr ValueDescription value_f32{
+            .kind = ValueKind::Float,
+            .name = "f32",
+            .size = sizeof(::wmoge::f32),
+        };
+
+        inline constexpr ValueDescription value_Vec3{
+            .kind    = ValueKind::Math,
+            .name    = "Vec3",
+            .size    = sizeof(::wmoge::Vec3),
+            .count   = 3,
+            .element = &value_f32,
+        };
+
+        inline constexpr MemberDescription members_MeshBounds[] = {
+            {
+                .name         = "min",
+                .type         = &value_Vec3,
+                .offset       = offsetof(::wmoge::render::MeshBounds, min),
+                .cooked_field = 0,
+            },
+            {
+                .name         = "max",
+                .type         = &value_Vec3,
+                .offset       = offsetof(::wmoge::render::MeshBounds, max),
+                .cooked_field = 1,
+            },
+        };
+
+        inline constexpr ValueDescription value_u32{
+            .kind = ValueKind::Unsigned,
+            .name = "u32",
+            .size = sizeof(::wmoge::u32),
+        };
+
+        inline constexpr MemberDescription members_SubMesh[] = {
+            {
+                .name          = "first_index",
+                .type          = &value_u32,
+                .documentation = " Within the LOD.\n",
+                .offset        = offsetof(::wmoge::render::SubMesh, first_index),
+                .cooked_field  = 0,
+            },
+            {
+                .name         = "index_count",
+                .type         = &value_u32,
+                .offset       = offsetof(::wmoge::render::SubMesh, index_count),
+                .cooked_field = 1,
+            },
+            {
+                .name         = "slot",
+                .type         = &value_u32,
+                .offset       = offsetof(::wmoge::render::SubMesh, slot),
+                .cooked_field = 2,
+            },
+            {
+                .name          = "uv_density",
+                .type          = &value_f32,
+                .documentation = " Average change of the UV per meter on the surface. Selects mips.\n",
+                .offset        = offsetof(::wmoge::render::SubMesh, uv_density),
+                .cooked_field  = 3,
+            },
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_SubMesh{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.SubMesh",
+            .size   = sizeof(::wmoge::render::SubMesh),
+            .target = &description_of<::wmoge::render::SubMesh>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_render_SubMesh{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.render.SubMesh>",
+            .size    = sizeof(std::vector<::wmoge::render::SubMesh>),
+            .element = &value_wmoge_render_SubMesh,
+            .array   = &array_ops<::wmoge::render::SubMesh>,
+        };
+
+        inline constexpr MemberDescription members_MeshLod[] = {
+            {
+                .name          = "screen_size",
+                .type          = &value_f32,
+                .documentation = " Use this LOD below this part of the image height.\n",
+                .offset        = offsetof(::wmoge::render::MeshLodSource, screen_size),
+                .cooked_field  = 0,
+            },
+            {
+                .name         = "vertex_count",
+                .type         = &value_u32,
+                .offset       = offsetof(::wmoge::render::MeshLodSource, vertex_count),
+                .cooked_field = 1,
+            },
+            {
+                .name         = "index_count",
+                .type         = &value_u32,
+                .offset       = offsetof(::wmoge::render::MeshLodSource, index_count),
+                .cooked_field = 2,
+            },
+            {
+                .name         = "submeshes",
+                .type         = &value_array_wmoge_render_SubMesh,
+                .offset       = offsetof(::wmoge::render::MeshLodSource, submeshes),
+                .cooked_field = 3,
+            },
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_VertexFormat{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.VertexFormat",
+            .size   = sizeof(::wmoge::render::VertexFormat),
+            .target = &description_of<::wmoge::render::VertexFormat>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_MeshBounds{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.MeshBounds",
+            .size   = sizeof(::wmoge::render::MeshBounds),
+            .target = &description_of<::wmoge::render::MeshBounds>,
+        };
+
+        inline constexpr ValueDescription value_string_id{
+            .kind = ValueKind::StringId,
+            .name = "string_id",
+            .size = sizeof(std::string),
+        };
+
+        inline constexpr ValueDescription value_array_string_id{
+            .kind    = ValueKind::Array,
+            .name    = "array<string_id>",
+            .size    = sizeof(std::vector<std::string>),
+            .element = &value_string_id,
+            .array   = &array_ops<std::string>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_MeshLod{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.MeshLod",
+            .size   = sizeof(::wmoge::render::MeshLodSource),
+            .target = &description_of<::wmoge::render::MeshLodSource>,
+        };
+
+        inline constexpr ValueDescription value_array_wmoge_render_MeshLod{
+            .kind    = ValueKind::Array,
+            .name    = "array<wmoge.render.MeshLod>",
+            .size    = sizeof(std::vector<::wmoge::render::MeshLodSource>),
+            .element = &value_wmoge_render_MeshLod,
+            .array   = &array_ops<::wmoge::render::MeshLodSource>,
+        };
+
+        inline constexpr MemberDescription members_Mesh[] = {
+            {
+                .name         = "format",
+                .type         = &value_wmoge_render_VertexFormat,
+                .initial      = "Static",
+                .offset       = offsetof(::wmoge::render::MeshSource, format),
+                .cooked_field = 3,
+            },
+            {
+                .name         = "bounds",
+                .type         = &value_wmoge_render_MeshBounds,
+                .offset       = offsetof(::wmoge::render::MeshSource, bounds),
+                .cooked_field = 0,
+            },
+            {
+                .name          = "slots",
+                .type          = &value_array_string_id,
+                .documentation = " Names of the material slots.\n",
+                .offset        = offsetof(::wmoge::render::MeshSource, slots),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "lods",
+                .type          = &value_array_wmoge_render_MeshLod,
+                .documentation = " From fine to coarse.\n",
+                .offset        = offsetof(::wmoge::render::MeshSource, lods),
+                .cooked_field  = 2,
+            },
         };
 
         inline constexpr Description descriptions[] = {
@@ -47,6 +294,36 @@ namespace wmoge::schema_tools {
                 .members       = members_VertexFormat,
                 .cooked        = &schema::type_of<::wmoge::render::VertexFormat>,
             },
+            {
+                .name    = "wmoge.render.MeshBounds",
+                .kind    = "struct",
+                .members = members_MeshBounds,
+                .object  = &object_ops<::wmoge::render::MeshBounds>,
+                .cooked  = &schema::type_of<::wmoge::render::MeshBounds>,
+            },
+            {
+                .name          = "wmoge.render.SubMesh",
+                .kind          = "struct",
+                .documentation = " Part of a LOD that uses one material slot.\n",
+                .members       = members_SubMesh,
+                .object        = &object_ops<::wmoge::render::SubMesh>,
+                .cooked        = &schema::type_of<::wmoge::render::SubMesh>,
+            },
+            {
+                .name    = "wmoge.render.MeshLod",
+                .kind    = "struct",
+                .members = members_MeshLod,
+                .object  = &object_ops<::wmoge::render::MeshLodSource>,
+                .cooked  = &schema::type_of<::wmoge::render::MeshLod>,
+            },
+            {
+                .name          = "wmoge.render.Mesh",
+                .kind          = "asset",
+                .documentation = " Geometry. The base part holds the coarsest LOD, each level adds the next finer one.\n",
+                .members       = members_Mesh,
+                .object        = &object_ops<::wmoge::render::MeshSource>,
+                .cooked        = &schema::type_of<::wmoge::render::MeshDesc>,
+            },
         };
 
     } // namespace generated::render::mesh
@@ -54,6 +331,26 @@ namespace wmoge::schema_tools {
     template<>
     inline const Description& description_of<::wmoge::render::VertexFormat>() noexcept {
         return generated::render::mesh::descriptions[0];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MeshBounds>() noexcept {
+        return generated::render::mesh::descriptions[1];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::SubMesh>() noexcept {
+        return generated::render::mesh::descriptions[2];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MeshLodSource>() noexcept {
+        return generated::render::mesh::descriptions[3];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::MeshSource>() noexcept {
+        return generated::render::mesh::descriptions[4];
     }
 
 } // namespace wmoge::schema_tools

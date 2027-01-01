@@ -76,13 +76,19 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Shipping" AND NOT CMAKE_CROSSCOMPILING AND NOT
         serialization serialization_tools)
     wmoge_allow_dependencies(scene_tools asset asset_tools cooking core ddc io jobs math reflection schema schema_tools
         serialization serialization_tools world)
+    foreach(_module mesh_tools texture_tools)
+        wmoge_allow_dependencies(${_module} asset asset_tools cooking core ddc io jobs math reflection render rhi schema
+            schema_tools serialization serialization_tools)
+    endforeach()
     add_subdirectory(engine/code/dev/asset_tools)
     add_subdirectory(engine/code/dev/ddc)
     add_subdirectory(engine/code/dev/cooking)
     add_subdirectory(engine/code/dev/scene_tools)
+    add_subdirectory(engine/code/dev/mesh_tools)
+    add_subdirectory(engine/code/dev/texture_tools)
     add_subdirectory(tools/asset_tool)
     _wmoge_exclude_from_shipping(wmoge_module_asset_tools wmoge_module_ddc wmoge_module_cooking
-        wmoge_module_scene_tools wmoge_exe_asset_tool)
+        wmoge_module_scene_tools wmoge_module_mesh_tools wmoge_module_texture_tools wmoge_exe_asset_tool)
 endif()
 wmoge_resolve_modules()
 
@@ -152,10 +158,7 @@ if(WG_BUILD_SAMPLES)
     wmoge_link_plugins(wmoge_exe_sample_triangle rhi_vulkan)
     wmoge_add_shaders(triangle DIRECTORY samples/triangle DECLARATIONS shaders/triangle.yaml)
 
-    add_executable(wmoge_exe_sample_render samples/render/main.cpp)
-    set_target_properties(wmoge_exe_sample_render PROPERTIES OUTPUT_NAME wmoge_sample_render)
-    target_link_libraries(wmoge_exe_sample_render PRIVATE wmoge_compiler)
-    wmoge_link_plugins(wmoge_exe_sample_render rhi_vulkan)
+    add_subdirectory(samples/render)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

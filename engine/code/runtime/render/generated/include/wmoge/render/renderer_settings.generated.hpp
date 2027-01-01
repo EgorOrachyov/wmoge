@@ -13,6 +13,16 @@
 
 namespace wmoge::render {
 
+    enum class Quality : ::wmoge::u8 {
+        Low    = 0,
+        Medium = 1,
+        High   = 2,
+    };
+
+    static_assert(sizeof(Quality) == 1);
+    static_assert(alignof(Quality) == 1);
+    static_assert(std::is_trivially_copyable_v<Quality>);
+
     /// Limits of the renderer. They never grow while the program runs.
     struct RendererSettings {
         /// Mesh instances of one scene. The G-buffer stores 17 bits.
@@ -24,6 +34,7 @@ namespace wmoge::render {
         /// Visible transparent submeshes of one view.
         ::wmoge::u32 max_transparent_draws  = 4096;
         ::wmoge::u32 max_meshes             = 8192;
+        ::wmoge::u32 max_textures           = 8192;
         ::wmoge::u32 max_materials          = 1024;
         ::wmoge::u32 max_material_instances = 16384;
         ::wmoge::u32 geometry_memory_mb     = 512;
@@ -31,9 +42,12 @@ namespace wmoge::render {
         ::wmoge::u32 upload_mb_per_frame = 8;
         /// Changes of one scene collected for one frame.
         ::wmoge::u32 packet_memory_mb = 16;
+        /// Each step below High halves the size of the textures.
+        ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
+        ::wmoge::byte            _padding[3]{};
     };
 
-    static_assert(sizeof(RendererSettings) == 40);
+    static_assert(sizeof(RendererSettings) == 48);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -41,11 +55,13 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, max_draw_groups) == 8);
     static_assert(offsetof(RendererSettings, max_transparent_draws) == 12);
     static_assert(offsetof(RendererSettings, max_meshes) == 16);
-    static_assert(offsetof(RendererSettings, max_materials) == 20);
-    static_assert(offsetof(RendererSettings, max_material_instances) == 24);
-    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 28);
-    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 32);
-    static_assert(offsetof(RendererSettings, packet_memory_mb) == 36);
+    static_assert(offsetof(RendererSettings, max_textures) == 20);
+    static_assert(offsetof(RendererSettings, max_materials) == 24);
+    static_assert(offsetof(RendererSettings, max_material_instances) == 28);
+    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 32);
+    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 36);
+    static_assert(offsetof(RendererSettings, packet_memory_mb) == 40);
+    static_assert(offsetof(RendererSettings, texture_quality) == 44);
 
 } // namespace wmoge::render
 
@@ -53,10 +69,13 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[10];
-        extern const Type  types[1];
+        extern const Field fields_RendererSettings[12];
+        extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Quality>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::RendererSettings>() noexcept;

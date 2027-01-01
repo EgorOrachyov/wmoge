@@ -21,7 +21,7 @@ namespace wmoge::render::detail {
         Handle<Material> material;
         u32              lod         = 0;
         u32              slot        = 0;
-        u32              first_index = 0;
+        u32              first_index = 0; ///< Within the LOD, whose place in memory can change.
         u32              index_count = 0;
     };
 

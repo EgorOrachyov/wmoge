@@ -1,0 +1,26 @@
+namespace wmoge.mesh_tools;
+
+/// Data that a mesh keeps for each vertex besides position, normal, tangent and UV.
+enum VertexData : u8 {
+    /// Keep what the source contains.
+    Auto,
+    /// Keep nothing else.
+    Static,
+    /// Color and a second UV set.
+    StaticColorUv2,
+}
+
+/// Axis of the source toward which the model looks. Up is always Y, files with another axis are turned first.
+enum FrontAxis : u8 { PositiveZ, NegativeZ, PositiveX, NegativeX }
+
+/// Import settings of a mesh.
+struct MeshImport {
+    /// Applied after the units of the file are converted to meters.
+    scale:         f32 = 1 [range(0.0001, 10000)];
+    front:         FrontAxis = PositiveZ;
+    vertex_data:   VertexData = Auto;
+    /// Keep the pivot of the object instead of the origin of the file.
+    object_pivot:  bool = false;
+    /// Each LOD is used below this part of the size of the previous one.
+    lod_reduction: f32 = 0.5 [range(0.01, 1)];
+}

@@ -32,7 +32,7 @@ Letting the GPU report the mips it used is more precise but costs time in the G-
 | Texture | Create a larger texture, upload the new mips, copy the others on the GPU, then update the material entries that use it | The same with a smaller texture |
 | Mesh | Reserve a geometry range, [upload](render-geometry.md#uploads), then lower `first_loaded_lod` | Raise `first_loaded_lod`, then free the range |
 
-Old data is freed after the GPU has finished with it. A texture briefly exists twice, so limit the changes per frame.
+Old data is freed after the GPU has finished with it. A texture briefly exists twice, so limit the changes per frame. If the [geometry memory](render.md#settings) is full, finer LODs [wait until others are released](asset.md#lifetime-and-memory).
 
 ## LOD groups
 

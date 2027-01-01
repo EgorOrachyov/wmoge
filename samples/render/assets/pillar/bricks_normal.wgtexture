@@ -1,0 +1,8 @@
+type: wmoge.render.Texture
+id: 05b66eaa-6085-4658-a32b-130cefa53650
+version: 1
+import:
+  importer: wmoge.texture
+  source: sources/pillar/bricks_normal.png
+  settings:
+    use: Normal

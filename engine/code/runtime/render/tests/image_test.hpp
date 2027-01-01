@@ -69,13 +69,19 @@ namespace wmoge::render::test {
         /** @brief Apply the written packet and render one frame. */
         [[nodiscard]] Image render(RendererHandle renderer);
 
+        /** @brief Record commands that run before those of the next graph. */
+        [[nodiscard]] rhi::CommandBuffer& begin_commands();
+        Status submit_commands();
+
         SystemAllocator                   m_allocator;
         CountingSink                      m_sink;
         di::ServiceRegistry               m_registry{m_allocator};
         di::ServiceContainer              m_container{m_allocator};
         di::ServiceLifecycle              m_lifecycle{m_allocator};
         std::vector<u64>                  m_library;
-        rhi::Device*                      m_device = nullptr;
+        rhi::Device*                      m_device   = nullptr;
+        rhi::Uploader*                    m_uploader = nullptr;
+        rhi::CommandBuffer*               m_commands = nullptr;
         std::unique_ptr<RenderSystem>     m_system;
         std::unique_ptr<rdg::RenderGraph> m_graph;
         SceneHandle                       m_scene_handle;

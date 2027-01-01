@@ -18,29 +18,119 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
             // max_meshes: u32
             {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
-            // max_materials: u32
+            // max_textures: u32
             {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
-            // max_material_instances: u32
+            // max_materials: u32
             {.kind = Kind::Value, .offset = 24, .size = 4, .alignment = 4},
-            // geometry_memory_mb: u32
+            // max_material_instances: u32
             {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
-            // upload_mb_per_frame: u32
+            // geometry_memory_mb: u32
             {.kind = Kind::Value, .offset = 32, .size = 4, .alignment = 4},
-            // packet_memory_mb: u32
+            // upload_mb_per_frame: u32
             {.kind = Kind::Value, .offset = 36, .size = 4, .alignment = 4},
+            // packet_memory_mb: u32
+            {.kind = Kind::Value, .offset = 40, .size = 4, .alignment = 4},
+            // texture_quality: wmoge.render.Quality
+            {
+                .kind      = Kind::Value,
+                .offset    = 44,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.Quality"),
+            },
+        };
+
+        constexpr EnumValue values_RendererSettings_texture_quality[] = {
+            {.name = "Low", .value = "0"},
+            {.name = "Medium", .value = "1"},
+            {.name = "High", .value = "2"},
         };
 
         constexpr Setting options_RendererSettings[] = {
-            {.name = "max_instances", .type = "u32", .offset = 0, .minimum = "1", .maximum = "131072"},
-            {.name = "max_visible_draws", .type = "u32", .offset = 4, .minimum = "1", .maximum = "4194304"},
-            {.name = "max_draw_groups", .type = "u32", .offset = 8, .minimum = "1", .maximum = "1048576"},
-            {.name = "max_transparent_draws", .type = "u32", .offset = 12, .minimum = "1", .maximum = "1048576"},
-            {.name = "max_meshes", .type = "u32", .offset = 16, .minimum = "1", .maximum = "65535"},
-            {.name = "max_materials", .type = "u32", .offset = 20, .minimum = "1", .maximum = "65535"},
-            {.name = "max_material_instances", .type = "u32", .offset = 24, .minimum = "1", .maximum = "1048576"},
-            {.name = "geometry_memory_mb", .type = "u32", .offset = 28, .minimum = "1", .maximum = "4096"},
-            {.name = "upload_mb_per_frame", .type = "u32", .offset = 32, .minimum = "1", .maximum = "256"},
-            {.name = "packet_memory_mb", .type = "u32", .offset = 36, .minimum = "1", .maximum = "1024"},
+            {
+                .name    = "max_instances",
+                .type    = "u32",
+                .offset  = 0,
+                .minimum = "1",
+                .maximum = "131072",
+            },
+            {
+                .name    = "max_visible_draws",
+                .type    = "u32",
+                .offset  = 4,
+                .minimum = "1",
+                .maximum = "4194304",
+            },
+            {
+                .name    = "max_draw_groups",
+                .type    = "u32",
+                .offset  = 8,
+                .minimum = "1",
+                .maximum = "1048576",
+            },
+            {
+                .name    = "max_transparent_draws",
+                .type    = "u32",
+                .offset  = 12,
+                .minimum = "1",
+                .maximum = "1048576",
+            },
+            {
+                .name    = "max_meshes",
+                .type    = "u32",
+                .offset  = 16,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "max_textures",
+                .type    = "u32",
+                .offset  = 20,
+                .minimum = "1",
+                .maximum = "65000",
+            },
+            {
+                .name    = "max_materials",
+                .type    = "u32",
+                .offset  = 24,
+                .minimum = "1",
+                .maximum = "65535",
+            },
+            {
+                .name    = "max_material_instances",
+                .type    = "u32",
+                .offset  = 28,
+                .minimum = "1",
+                .maximum = "1048576",
+            },
+            {
+                .name    = "geometry_memory_mb",
+                .type    = "u32",
+                .offset  = 32,
+                .minimum = "1",
+                .maximum = "4096",
+            },
+            {
+                .name    = "upload_mb_per_frame",
+                .type    = "u32",
+                .offset  = 36,
+                .minimum = "1",
+                .maximum = "256",
+            },
+            {
+                .name    = "packet_memory_mb",
+                .type    = "u32",
+                .offset  = 40,
+                .minimum = "1",
+                .maximum = "1024",
+            },
+            {
+                .name   = "texture_quality",
+                .type   = "u8",
+                .offset = 44,
+                .user   = true,
+                .values = values_RendererSettings_texture_quality,
+            },
         };
 
         constexpr SettingsTable settings_RendererSettings{
@@ -53,9 +143,15 @@ namespace wmoge::schema {
 
         extern constexpr Type types[] = {
             {
+                .id        = StringId::from_string("wmoge.render.Quality"),
+                .layout    = 0x60631683af602963,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0x29531c1721869ddd,
-                .size      = 40,
+                .layout    = 0x8c3f79270abba610,
+                .size      = 48,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,
                 .settings  = &settings_RendererSettings,
@@ -65,8 +161,13 @@ namespace wmoge::schema {
     } // namespace generated::render::renderer_settings
 
     template<>
-    const Type& type_of<::wmoge::render::RendererSettings>() noexcept {
+    const Type& type_of<::wmoge::render::Quality>() noexcept {
         return generated::render::renderer_settings::types[0];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::RendererSettings>() noexcept {
+        return generated::render::renderer_settings::types[1];
     }
 
 } // namespace wmoge::schema

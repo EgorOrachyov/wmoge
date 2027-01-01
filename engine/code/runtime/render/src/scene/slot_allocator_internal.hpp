@@ -60,6 +60,9 @@ namespace wmoge::render::detail {
         void free(u32 block, u32 count) noexcept { push(block, get_class(count)); }
 
         [[nodiscard]] u32& operator[](u32 entry) noexcept { return m_entries[entry]; }
+        [[nodiscard]] Span<const u32> get(u32 block, u32 count) const noexcept {
+            return m_entries.as_span().subspan(block, count);
+        }
 
     private:
         [[nodiscard]] static u32 get_class(u32 count) noexcept { return static_cast<u32>(std::bit_width(count - 1)); }

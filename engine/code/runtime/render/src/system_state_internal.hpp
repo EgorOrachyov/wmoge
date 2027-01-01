@@ -8,6 +8,10 @@
 
 #include "assets/geometry_internal.hpp"
 #include "assets/materials_internal.hpp"
+#include "assets/mesh_loader_internal.hpp"
+#include "assets/streaming_internal.hpp"
+#include "assets/texture_loader_internal.hpp"
+#include "assets/textures_internal.hpp"
 #include "scene/scene_state_internal.hpp"
 
 #include <wmoge/core/containers/fixed_array.hpp>
@@ -26,7 +30,12 @@ namespace wmoge::render::detail {
     /** @brief Everything behind RenderSystem. Scenes, renderers and effects share it. */
     class RenderSystemState {
     public:
-        RenderSystemState(Allocator& allocator, rhi::Device& device, const RenderSystemDesc& desc) noexcept;
+        RenderSystemState(
+            Allocator&              allocator,
+            rhi::Device&            device,
+            rhi::Uploader&          uploader,
+            const RenderSystemDesc& desc
+        ) noexcept;
         ~RenderSystemState();
 
         RenderSystemState(const RenderSystemState&)            = delete;
@@ -61,8 +70,12 @@ namespace wmoge::render::detail {
         RendererSettings settings;
         MaterialPasses   passes;
         Geometry         geometry;
+        Textures         textures;
         Materials        materials;
         EnginePipelines  pipelines;
+        MeshLoader       mesh_loader;
+        TextureLoader    texture_loader;
+        Streaming        streaming;
 
         BoundedPool<SceneEntry*, RenderScene> scenes;
         BoundedPool<RendererEntry, Renderer>  renderers;

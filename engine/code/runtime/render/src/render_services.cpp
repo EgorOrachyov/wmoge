@@ -13,7 +13,7 @@
 namespace wmoge::render {
 
     void register_services(di::ServiceRegistry& registry, const RenderSystemDesc& desc) {
-        registry.bind<RenderSystem>().to_self().with<Allocator, rhi::Device>().lifecycle(desc);
+        registry.bind<RenderSystem>().to_self().with<Allocator, rhi::Device, rhi::Uploader>().lifecycle(desc);
     }
 
 } // namespace wmoge::render

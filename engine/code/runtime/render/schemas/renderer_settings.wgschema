@@ -1,5 +1,7 @@
 namespace wmoge.render;
 
+enum Quality : u8 { Low, Medium, High }
+
 /// Limits of the renderer. They never grow while the program runs.
 struct RendererSettings [settings("render")] {
     /// Mesh instances of one scene. The G-buffer stores 17 bits.
@@ -11,6 +13,7 @@ struct RendererSettings [settings("render")] {
     /// Visible transparent submeshes of one view.
     max_transparent_draws: u32 = 4096 [range(1, 1048576)];
     max_meshes: u32 = 8192 [range(1, 65535)];
+    max_textures: u32 = 8192 [range(1, 65000)];
     max_materials: u32 = 1024 [range(1, 65535)];
     max_material_instances: u32 = 16384 [range(1, 1048576)];
     geometry_memory_mb: u32 = 512 [range(1, 4096)];
@@ -18,4 +21,6 @@ struct RendererSettings [settings("render")] {
     upload_mb_per_frame: u32 = 8 [range(1, 256)];
     /// Changes of one scene collected for one frame.
     packet_memory_mb: u32 = 16 [range(1, 1024)];
+    /// Each step below High halves the size of the textures.
+    texture_quality: Quality = High [user];
 }

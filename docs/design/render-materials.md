@@ -95,20 +95,23 @@ Each renderer lists its passes. Cooking compiles only those needed by the render
 enum TextureUse : u8 { Color, Normal, Mask, Hdr }
 
 asset Texture {
-    width:  u32;
-    height: u32;
-    depth:  u32 = 1;
-    layers: u32 = 1;
-    mips:   u32;
-    format: TextureFormat;
-    use:    TextureUse = Color;
-    cube:   bool = false;
+    width:    u32;
+    height:   u32;
+    depth:    u32 = 1;
+    layers:   u32 = 1;
+    mips:     u32;
+    base_mip: u32;           // Largest mip of the base part
+    format:   TextureFormat;
+    use:      TextureUse = Color;
+    cube:     bool = false;
 }
 ```
 
-- `TextureUse` in the import settings selects compression and color space, for example BC7 with sRGB for colors and BC5 for normal maps.
-- The smallest mips form the base part. Larger ones are [streamed](render-lod.md#streaming).
-- Samplers come from a small fixed set of filter and wrap modes.
+- `TextureUse` in the import settings selects compression and color space: BC7 with sRGB for colors, BC5 for normal maps, BC7 for masks and BC6H for HDR. `uncompressed` keeps all values for small images with sharp edges.
+- The base part holds all mips up to 64 pixels. Larger ones are [streamed](render-lod.md#streaming), one per level. A compressed texture can only start at a mip made of whole blocks of four pixels, so cooking rounds the size and may enlarge the base part.
+- **Mips average light, not stored numbers.** Colors are converted to linear light and weighted with their opacity. Normals are normalized again.
+- Samplers come from a small fixed set of filter and wrap modes, `TextureFilter` and `TextureWrap`. Materials choose them, not textures.
+- PNG, TGA and HDR files can be imported. Normal maps are expected with green pointing up, as in glTF. `flip_green` converts others.
 
 ## Tools
 

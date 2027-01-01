@@ -1,0 +1,8 @@
+type: wmoge.render.Texture
+id: ad486e17-23b7-4e0a-8615-bcadbcf244f9
+version: 1
+import:
+  importer: wmoge.texture
+  source: sources/pillar/bricks_surface.png
+  settings:
+    use: Mask

@@ -13,12 +13,21 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Each draw set owns its groups.** Two sets that share a mesh but differ in one material do not share the other groups. This creates a few more commands and keeps adding and removing simple.
 - **Cutout needs texture slot 15 and parameter 63** of the material table, because depth passes run no material graph. Graphs can use 15 textures and 63 numbers.
 
+### Meshes and textures (#122)
+
+- **Own readers for PNG, TGA and HDR**, about 600 lines with their own decompression. No image library is approved. I recommend approving `stb_image`, which would also add JPEG and interlaced PNG.
+- **Tangents come from Assimp, not from MikkTSpace.** Normal maps baked in Blender or Substance can show faint seams at UV borders. Approving the small `mikktspace.c` would remove them.
+- **Skin weights are dropped with a warning** until [skinned meshes](design/render-geometry.md#deformation) are implemented. Cube maps and texture arrays cannot be imported yet. The loader supports them.
+- **Submeshes have no bounds of their own**, unlike in the first design. Culling works per instance, so nothing would use them.
+- **One part has at most 32 MB**, because it must fit into the upload memory. A compressed texture of 8192 pixels is 64 MB, so cooking limits textures to 4096 pixels by default. Uncompressed ones reach the limit at 2896 pixels.
+- **Default quality of BC7**: two kinds of blocks instead of eight. A texture of 2048 pixels takes about 6 s on one core. `quality: 0.5` uses all kinds, takes about 57 s and gains about 1 dB in PSNR.
+
 ## Known problems
 
 - **Mirrored instances** (negative scale) show their back faces, because the winding flips. Draw groups would need to separate them, or cooking could forbid negative scale.
 - **A graph that cannot be compiled loses its uploads**, because the scene regards the data as copied. This happens only if the device runs out of memory for temporary textures.
 - **Uploads share the frame memory of the device** (`DeviceDesc::frame_data_size`, 16 MB). A frame that moves all 131,072 objects needs about 7 MB for transforms alone. If the memory is full, new data waits, but draw lists fail and the image is missing. The memory should follow the render settings once `runtime` creates the device.
-- **The validation layer on the development machine is old** (1.3.224). It reports three false errors about pipelines of different render passes, which the Vulkan device hides for layers before 1.3.226. Updating the Vulkan SDK removes the need.
+- **The validation layer on the development machine is old** (1.3.224). It reports false errors about pipelines of different render passes and about textures in the bindless table, which the Vulkan device hides for old layers. Updating the Vulkan SDK removes the need.
 
 ## Not tested
 

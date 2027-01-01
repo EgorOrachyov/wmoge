@@ -67,6 +67,12 @@ namespace wmoge::render::detail {
         }
 
         [[nodiscard]] u32 get_slot(u32 entry) noexcept { return m_slots[entry]; }
+
+        /** @brief Return the indices of the material instances, one per slot of the mesh. */
+        [[nodiscard]] Span<const u32> get_material_slots(u32 index) const noexcept {
+            return m_slots.get(m_instances[index].first_slot, m_records[index].slot_count);
+        }
+
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }

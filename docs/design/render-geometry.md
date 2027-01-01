@@ -17,16 +17,17 @@ enum VertexFormat : u8 {
 }
 
 asset Mesh {
-    format:       VertexFormat = Static;
-    vertex_count: u32;
-    bounds:       Aabb;
-    slots:        array<string_id>;              // Material slot names
-    lods:         array<MeshLod>;                // Fine to coarse
+    format: VertexFormat = Static;
+    bounds: MeshBounds;
+    slots:  array<string_id>;                    // Material slot names
+    lods:   array<MeshLod>;                      // Fine to coarse
 }
 
 struct MeshLod {
-    screen_size: f32;                            // Used below this size
-    submeshes:   array<SubMesh>;
+    screen_size:  f32;                           // Used below this part of the image height
+    vertex_count: u32;
+    index_count:  u32;
+    submeshes:    array<SubMesh>;
 }
 
 struct SubMesh {
@@ -34,7 +35,6 @@ struct SubMesh {
     index_count: u32;
     slot:        u32;
     uv_density:  f32;                            // For mip selection
-    bounds:      Aabb;
 }
 ```
 
@@ -43,6 +43,14 @@ struct SubMesh {
 - **The mesh does not store how it is deformed**, only which data it contains. A mesh with skin weights can be drawn as static without any bones.
 - Vertices and indices are [parts](asset.md#cooked-data) outside the schema. The coarsest LOD is the base part, and finer LODs are levels.
 - Positions, other attributes and skin weights are separate streams, so depth passes read only positions.
+- Each LOD has its own vertices, because a level must be usable without finer ones.
+
+**Import.** `mesh_tools` reads glTF, FBX and OBJ files. Each object becomes one mesh.
+
+- Objects named `rock_LOD0`, `rock_LOD1` and so on are the LODs of `rock`. `lod_reduction` sets the size on screen at which each takes over.
+- The result uses [engine axes and units](math.md#conventions). `front` names the direction in which the source looks, by default +Z as in glTF. Transforms of the file are applied to the vertices.
+- `vertex_data: Auto` picks the smallest format that holds the colors and UV sets of the source. Cooking reports data that the format drops.
+- **Files that refer to others are rejected**, such as `.gltf` with a separate `.bin`, because changes of such files would go unnoticed. Use `.glb`.
 
 ## Deformation
 

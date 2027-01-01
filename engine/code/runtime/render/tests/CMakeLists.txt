@@ -5,3 +5,15 @@ target_compile_definitions(wmoge_render_image_tests PRIVATE
 target_link_libraries(wmoge_render_image_tests PRIVATE wmoge_compiler wmoge::deps::gtest_main)
 wmoge_link_plugins(wmoge_render_image_tests rhi_vulkan)
 add_test(NAME wmoge_render_image_tests COMMAND wmoge_render_image_tests)
+
+# Cooked meshes and textures on a device without a GPU.
+if(TARGET wmoge::mesh_tools)
+    add_executable(wmoge_render_asset_tests asset_loading_test.cpp)
+    target_link_libraries(wmoge_render_asset_tests PRIVATE
+        wmoge::engine wmoge::mesh_tools wmoge::texture_tools wmoge::cooking wmoge::asset_tools wmoge::ddc
+        wmoge::serialization_tools wmoge::reflection wmoge::schema_tools wmoge_compiler wmoge::deps::gtest_main)
+    add_test(NAME wmoge_render_asset_tests COMMAND wmoge_render_asset_tests)
+    if(_multi)
+        set_tests_properties(wmoge_render_asset_tests PROPERTIES DISABLED "$<CONFIG:Shipping>")
+    endif()
+endif()

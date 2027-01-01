@@ -4,6 +4,13 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include "content.hpp"
+
+#include <wmoge/asset/asset_group.hpp>
+#include <wmoge/asset/asset_services.hpp>
+#include <wmoge/asset/asset_system.hpp>
+#include <wmoge/asset/loader_registry.hpp>
+#include <wmoge/asset/package_source.hpp>
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/core/memory/system_allocator.hpp>
@@ -12,7 +19,11 @@
 #include <wmoge/di/service_container.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
 #include <wmoge/di/service_registry.hpp>
+#include <wmoge/io/async_io.hpp>
 #include <wmoge/io/file_system.hpp>
+#include <wmoge/io/io_services.hpp>
+#include <wmoge/jobs/job_system.hpp>
+#include <wmoge/jobs/jobs_services.hpp>
 #include <wmoge/math/quat.hpp>
 #include <wmoge/math/transform.hpp>
 #include <wmoge/platform/crash_handler.hpp>
@@ -25,10 +36,15 @@
 #include <wmoge/rhi/device.hpp>
 #include <wmoge/rhi/rhi_services.hpp>
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
+#include <wmoge/schema/schema.hpp>
+#include <wmoge/schema/schema_services.hpp>
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <string>
 
 namespace {
 
@@ -43,6 +59,13 @@ namespace {
             std::printf("[log] %.*s\n", static_cast<int>(message.text.size()), message.text.data());
             std::fflush(stdout);
         }
+    };
+
+    /** @brief Command line. */
+    struct Options {
+        std::string project; ///< Folder whose assets are cooked.
+        std::string package; ///< Folder with a package, which is used instead.
+        u32         max_frames = 0;
     };
 
     constexpr u32 GRID_SIZE = 48; ///< Objects along one side of the field.
@@ -226,14 +249,88 @@ namespace {
         Array<InstanceHandle>    m_objects;
     };
 
+    /** @brief Imported pillars around the center. They gain and lose detail with the distance to the camera. */
+    class Pillars {
+    public:
+        explicit Pillars(asset::AssetSystem& assets) noexcept
+            : m_assets(assets),
+              m_group(assets) {}
+
+        Status request() noexcept {
+            for (const StringId name : {"pillar"_sid, "bricks_color"_sid, "bricks_normal"_sid, "bricks_surface"_sid}) {
+                WG_TRY(m_group.add(name));
+            }
+
+            return m_group.request();
+        }
+
+        /** @brief Place the pillars once everything is loaded. */
+        Status update(RenderSystem& system, PacketWriter& writer) noexcept {
+            if (m_is_placed || m_group.get_state() == asset::AssetState::Loading) {
+                return StatusCode::Ok;
+            }
+
+            WG_TRY(m_group.get_failure());
+            const auto material = system.create_engine_material({});
+            WG_TRY(material.status());
+            const auto instance = system.create_engine_instance(
+                material.value(),
+                {
+                    .roughness          = 1.0f,
+                    .base_color_texture = find<Texture>("bricks_color"_sid),
+                    .normal_texture     = find<Texture>("bricks_normal"_sid),
+                    .surface_texture    = find<Texture>("bricks_surface"_sid),
+                }
+            );
+            WG_TRY(instance.status());
+            for (const Vec2 place : {Vec2(-4.0f, -4.0f), Vec2(4.0f, -4.0f), Vec2(-4.0f, 4.0f), Vec2(4.0f, 4.0f)}) {
+                const auto pillar = writer.add_instance({
+                    .mesh      = find<Mesh>("pillar"_sid),
+                    .materials = {&instance.value(), 1},
+                    .transform = math::to_affine({.translation = {place.x, -0.5f, place.y}}),
+                });
+                WG_TRY(pillar.status());
+            }
+
+            m_is_placed = true;
+            return StatusCode::Ok;
+        }
+
+        void report() const noexcept {
+            if (m_is_placed) {
+                WG_LOG_INFO(
+                    LOG_SAMPLE,
+                    "Loaded levels: pillar {} of {}, bricks {} of {}",
+                    m_assets.get_loaded_level(m_assets.find("pillar"_sid)),
+                    m_assets.get_level_count(m_assets.find("pillar"_sid)),
+                    m_assets.get_loaded_level(m_assets.find("bricks_color"_sid)),
+                    m_assets.get_level_count(m_assets.find("bricks_color"_sid))
+                );
+            }
+        }
+
+    private:
+        template<typename T>
+        [[nodiscard]] Handle<T> find(StringId name) const noexcept {
+            return m_assets.get_handle<T>(m_assets.find(name));
+        }
+
+    private:
+        asset::AssetSystem& m_assets;
+        asset::AssetGroup   m_group;
+        bool                m_is_placed = false;
+    };
+
     /** @brief Shows the field in one window. */
     class RenderSample {
     public:
-        RenderSample(Allocator& allocator, const di::ServiceContainer& services) noexcept
+        RenderSample(Allocator& allocator, const di::ServiceContainer& services, asset::AssetSystem* assets) noexcept
             : m_allocator(allocator),
               m_window_system(services.get<platform::WindowSystem>()),
               m_device(services.get<rhi::Device>()),
+              m_uploader(services.get<rhi::Uploader>()),
               m_system(services.get<RenderSystem>()),
+              m_assets(assets),
               m_graph(allocator, m_device),
               m_field(allocator) {}
 
@@ -264,14 +361,16 @@ namespace {
             m_renderer       = renderer.value();
             const auto scene = m_system.create_scene();
             WG_TRY(scene.status());
-            m_scene = &m_system.get_scene(scene.value());
+            m_scene_handle = scene.value();
+            m_scene        = &m_system.get_scene(m_scene_handle);
             m_scene->get_write_packet().set_sun(
                 {.direction = math::normalize(Vec3(0.4f, -1.0f, -0.6f)), .intensity = 80'000.0f}
             );
             m_scene->get_write_packet().set_environment(
                 {.ambient_color = {0.6f, 0.75f, 1.0f}, .ambient_intensity = 4'000.0f}
             );
-            return m_field.initialize(m_system, m_allocator);
+            WG_TRY(m_field.initialize(m_system, m_allocator));
+            return m_assets != nullptr ? m_pillars.emplace(*m_assets).request() : Status();
         }
 
         /** @brief Return the first failure, or Ok when the user leaves or after the number of frames. */
@@ -293,8 +392,15 @@ namespace {
                 const platform::TimePoint now = platform::Clock::now();
                 m_seconds                     = platform::to_seconds(now - start);
                 ++m_frame;
-                m_work_start = now;
-                WG_TRY(m_field.update(m_scene->get_write_packet().get_writer(), m_seconds, m_frame));
+                m_work_start         = now;
+                PacketWriter& writer = m_scene->get_write_packet().get_writer();
+                WG_TRY(m_field.update(writer, m_seconds, m_frame));
+                if (m_pillars) {
+                    m_assets->update();
+                    m_system.update_streaming(*m_assets, {m_scene_handle, get_camera(), get_target().height});
+                    WG_TRY(m_pillars->update(m_system, writer));
+                }
+
                 m_scene->swap_packets();
                 WG_TRY(run_frame());
 
@@ -310,6 +416,10 @@ namespace {
                         stats.draw_group_count,
                         stats.uploaded_bytes
                     );
+                    if (m_pillars) {
+                        m_pillars->report();
+                    }
+
                     last_report    = now;
                     last_frame     = m_frame;
                     m_work_seconds = 0.0;
@@ -322,6 +432,12 @@ namespace {
         }
 
         void shutdown() noexcept {
+            // Meshes of assets can only go after the scene that draws them.
+            if (m_scene_handle) {
+                m_system.destroy_scene(m_scene_handle);
+            }
+
+            m_pillars.reset();
             m_graph.shutdown();
             if (m_swapchain) {
                 m_device.destroy(m_swapchain);
@@ -392,7 +508,16 @@ namespace {
             return StatusCode::Ok;
         }
 
+        /** @brief Hand finished uploads over to the draws that follow. */
+        Status publish_uploads() noexcept {
+            rhi::CommandBuffer* const commands = &m_device.acquire_command_buffer(rhi::QueueType::Graphics, 0);
+            m_uploader.publish(*commands);
+            commands->close();
+            return m_device.submit({.queue = rhi::QueueType::Graphics, .command_buffers = {&commands, 1}}).status();
+        }
+
         Status render(rhi::TextureHandle image) noexcept {
+            WG_TRY(publish_uploads());
             m_graph.begin();
             WG_TRY(m_system.begin_frame(m_graph));
             WG_TRY(m_scene->apply(m_scene->get_read_packet(), m_graph));
@@ -415,6 +540,7 @@ namespace {
 
             WG_TRY(m_graph.compile());
             m_graph.record_all(0);
+            WG_TRY(m_uploader.flush(0));
             m_work_seconds += platform::to_seconds(platform::Clock::now() - m_work_start);
             if (!image) {
                 return m_graph.submit().status();
@@ -424,13 +550,15 @@ namespace {
             return m_device.present({&m_swapchain, 1});
         }
 
-        /** @brief Circle slowly around the field. */
+        /** @brief Circle slowly around the field and come closer from time to time. */
         [[nodiscard]] Camera get_camera() const noexcept {
-            const Quat turn = math::from_axis_angle({0.0f, 1.0f, 0.0f}, static_cast<f32>(m_seconds) * 0.1f);
-            const Quat tilt = math::from_axis_angle({1.0f, 0.0f, 0.0f}, -0.4f);
+            const Quat turn     = math::from_axis_angle({0.0f, 1.0f, 0.0f}, static_cast<f32>(m_seconds) * 0.1f);
+            const Quat tilt     = math::from_axis_angle({1.0f, 0.0f, 0.0f}, -0.4f);
+            const f32  distance = 21.0f + 9.0f * std::cos(static_cast<f32>(m_seconds) * 0.4f);
             return {
-                .world_from_camera = {math::to_mat3(turn * tilt), math::rotate(turn, Vec3(0.0f, 9.0f, 20.0f))},
-                .vertical_fov      = 1.0f,
+                .world_from_camera =
+                    {math::to_mat3(turn * tilt), math::rotate(turn, Vec3(0.0f, distance * 0.45f, distance))},
+                .vertical_fov = 1.0f,
             };
         }
 
@@ -438,12 +566,16 @@ namespace {
         Allocator&              m_allocator;
         platform::WindowSystem& m_window_system;
         rhi::Device&            m_device;
+        rhi::Uploader&          m_uploader;
         RenderSystem&           m_system;
+        asset::AssetSystem*     m_assets; ///< Null without content.
         rdg::RenderGraph        m_graph;
         Field                   m_field;
+        Optional<Pillars>       m_pillars;
         platform::WindowHandle  m_window;
         rhi::SwapchainHandle    m_swapchain;
         RendererHandle          m_renderer;
+        SceneHandle             m_scene_handle;
         RenderScene*            m_scene = nullptr;
         PostProcessSettings     m_post_process;
         f64                     m_seconds = 0.0;
@@ -453,40 +585,102 @@ namespace {
         bool                    m_is_outdated  = false;
     };
 
+    /** @brief Open the wanted content. The source stays empty without an option. */
     Status
-    run_application(Allocator& allocator, MemoryDomainId window_domain, MemoryDomainId device_domain, u32 max_frames) {
+    open_content(const Options& options, io::FileSystem& files, std::unique_ptr<asset::AssetSource>& out_source) {
+        WG_TRY(files.initialize({.max_files = 64}));
+        if (!options.package.empty()) {
+            WG_TRY(files.add_root({.name = "package", .folder = options.package}));
+            auto source = std::make_unique<asset::PackageSource>(files);
+            WG_TRY(source->open("package:/game.wgmanifest"));
+            out_source = std::move(source);
+            return StatusCode::Ok;
+        }
+
+        if (options.project.empty()) {
+            return StatusCode::Ok;
+        }
+
+#ifdef WG_SAMPLE_COOKS_CONTENT
+        WG_TRY(files.add_root({.name = "project", .folder = options.project, .access = io::RootAccess::ReadWrite}));
+        return sample::cook_content(files, out_source);
+#else
+        WG_LOG_ERROR(LOG_SAMPLE, "This build has no tools. Use --package");
+        return StatusCode::Unsupported;
+#endif
+    }
+
+    Status run_application(
+        Allocator&     allocator,
+        MemoryDomainId window_domain,
+        MemoryDomainId device_domain,
+        const Options& options
+    ) {
         Array<u64> storage(allocator);
         const auto shaders = read_shaders(storage);
         WG_TRY(shaders.status());
+
+        io::FileSystem                      files;
+        std::unique_ptr<asset::AssetSource> source;
+        WG_TRY(open_content(options, files, source));
+        const schema::Type*  type_storage[32] = {};
+        schema::TypeRegistry types(type_storage);
+        WG_TRY(schema::register_render(types));
+        io::AsyncIo async_io(files);
+        WG_TRY(async_io.initialize({}));
 
         di::ServiceRegistry registry(allocator);
         WG_TRY(registry.initialize({}));
         registry.bind<Allocator>().to_instance(allocator);
         platform::register_window_system(registry, {.memory_domain = window_domain});
         rhi_vulkan::register_services(registry, {.memory_domain = device_domain});
+        rhi::register_uploader(registry, {});
         render::register_services(registry, {.shaders = shaders.value()});
         registry.require<platform::WindowSystem>();
         registry.require<rhi::Device>();
+        registry.require<rhi::Uploader>();
         registry.require<RenderSystem>();
+        if (source != nullptr) {
+            registry.bind<io::FileSystem>().to_instance(files);
+            registry.bind<io::AsyncIo>().to_instance(async_io);
+            registry.bind<schema::TypeRegistry>().to_instance(types);
+            jobs::register_services(registry, {});
+            asset::register_services(registry, {.source = source.get()});
+            registry.require<asset::LoaderRegistry>();
+            registry.require<asset::AssetSystem>();
+        }
 
         di::ServiceContainer container(allocator);
         WG_TRY(container.construct(registry));
         di::ServiceLifecycle lifecycle(allocator);
         WG_TRY(lifecycle.initialize(registry, container));
+        if (source != nullptr) {
+            WG_TRY(container.get<RenderSystem>().add_loaders(container.get<asset::LoaderRegistry>()));
+        }
 
-        RenderSample sample(allocator, container);
-        Status       status = sample.initialize();
+        asset::AssetSystem* const assets = source != nullptr ? &container.get<asset::AssetSystem>() : nullptr;
+        RenderSample              sample(allocator, container, assets);
+        Status                    status = sample.initialize();
         if (status) {
-            status = sample.run(max_frames);
+            status = sample.run(options.max_frames);
         }
 
         sample.shutdown();
+        if (assets != nullptr) {
+            assets->shutdown();
+        }
+
         return status;
     }
 
 } // namespace
 
-/** Draws objects that move, disappear and return. An optional number ends the sample after as many frames. */
+/**
+ * Draws objects that move, disappear and return.
+ *
+ * `--project FOLDER` adds imported models, whose assets are cooked first. `--package FOLDER` takes them from a package.
+ * `--frames COUNT` ends the sample after as many frames.
+ */
 int main(int argument_count, char** arguments) {
     platform::install_crash_handler();
 
@@ -502,8 +696,19 @@ int main(int argument_count, char** arguments) {
         return 1;
     }
 
-    const u32    max_frames = argument_count > 1 ? static_cast<u32>(std::strtoul(arguments[1], nullptr, 10)) : 0;
-    const Status status     = run_application(allocator, window_domain.value(), device_domain.value(), max_frames);
+    Options options;
+    for (int i = 1; i + 1 < argument_count; i += 2) {
+        const std::string option = arguments[i];
+        if (option == "--frames") {
+            options.max_frames = static_cast<u32>(std::strtoul(arguments[i + 1], nullptr, 10));
+        } else if (option == "--project") {
+            options.project = std::filesystem::absolute(arguments[i + 1]).string();
+        } else if (option == "--package") {
+            options.package = std::filesystem::absolute(arguments[i + 1]).string();
+        }
+    }
+
+    const Status status = run_application(allocator, window_domain.value(), device_domain.value(), options);
     if (!status) {
         WG_LOG_ERROR(LOG_SAMPLE, "The sample failed: {}", to_string(status.get_code()));
     }

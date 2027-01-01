@@ -250,6 +250,7 @@ struct RendererSettings [settings("render")] {
     max_transparent_draws:  u32 = 4096;
     max_draw_groups:        u32 = 16384;
     max_meshes:             u32 = 8192;
+    max_textures:           u32 = 8192;
     max_materials:          u32 = 1024;                   // Material graphs with their pipelines
     max_material_instances: u32 = 16384;
     max_lights:             u32 = 4096;

@@ -13,6 +13,8 @@
 #include <wmoge/engine/shaders/material_forward_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/material_transparent_vs_ps.generated.hpp>
 
+#include <algorithm>
+
 namespace wmoge::render::detail {
 
     namespace {
@@ -75,6 +77,7 @@ namespace wmoge::render::detail {
           m_materials(allocator),
           m_instances(allocator),
           m_values(allocator),
+          m_textures(allocator),
           m_user_counts(allocator),
           m_waiting(allocator) {}
 
@@ -83,9 +86,11 @@ namespace wmoge::render::detail {
         WG_TRY(m_materials.try_reserve(settings.max_materials, WG_ALLOC_META("render materials")));
         WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render materials")));
         WG_TRY(m_values.try_reserve(count, WG_ALLOC_META("render materials")));
+        WG_TRY(m_textures.try_reserve(usize{count} * MaterialValues::TEXTURE_COUNT, WG_ALLOC_META("render materials")));
         WG_TRY(m_user_counts.try_reserve(count, WG_ALLOC_META("render materials")));
         WG_TRY(m_waiting.try_reserve(count, WG_ALLOC_META("render materials")));
         m_values.resize(count);
+        m_textures.resize(usize{count} * MaterialValues::TEXTURE_COUNT);
         m_user_counts.resize(count);
         return m_buffer.create(m_device, "materials", u64{count} * sizeof(shaders::scene::Material));
     }
@@ -151,7 +156,7 @@ namespace wmoge::render::detail {
     }
 
     Result<Handle<MaterialInstance>>
-    Materials::create_instance(Handle<Material> material, const shaders::scene::Material& values) noexcept {
+    Materials::create_instance(Handle<Material> material, const MaterialValues& values) noexcept {
         MaterialRecord&                record = m_materials.get(material);
         const Handle<MaterialInstance> handle = m_instances.try_emplace(MaterialInstanceRecord{.material = material});
         if (!handle) {
@@ -164,8 +169,10 @@ namespace wmoge::render::detail {
         return handle;
     }
 
-    void Materials::set_values(Handle<MaterialInstance> instance, const shaders::scene::Material& values) noexcept {
-        m_values[get_index(instance)] = values;
+    void Materials::set_values(Handle<MaterialInstance> instance, const MaterialValues& values) noexcept {
+        const u32 index = get_index(instance);
+        m_values[index] = values.gpu;
+        std::ranges::copy(values.textures, m_textures.begin() + usize{index} * MaterialValues::TEXTURE_COUNT);
         mark_waiting(instance);
     }
 
@@ -199,8 +206,26 @@ namespace wmoge::render::detail {
         }
     }
 
-    u64 Materials::update(rdg::RenderGraph& graph, const UploadPipelines& pipelines) noexcept {
+    void Materials::mark_users_of_changed_textures(Textures& textures) noexcept {
+        if (!textures.take_changed()) {
+            return;
+        }
+
+        m_instances.for_each([&](Handle<MaterialInstance> handle, MaterialInstanceRecord&) {
+            const bool is_changed = std::ranges::any_of(get_textures(get_index(handle)), [&](const auto& entry) {
+                const TextureRecord* const texture = entry.texture ? textures.find(entry.texture) : nullptr;
+                return texture != nullptr && texture->has_changed;
+            });
+            if (is_changed) {
+                mark_waiting(handle);
+            }
+        });
+        textures.clear_changed();
+    }
+
+    u64 Materials::update(rdg::RenderGraph& graph, const UploadPipelines& pipelines, Textures& textures) noexcept {
         m_buffer.import(graph, "materials");
+        mark_users_of_changed_textures(textures);
         if (m_waiting.empty()) {
             return 0;
         }
@@ -211,7 +236,16 @@ namespace wmoge::render::detail {
         }
 
         for (const Handle<MaterialInstance> handle : m_waiting) {
-            records.add(get_index(handle), m_values[get_index(handle)]);
+            const u32                 index   = get_index(handle);
+            shaders::scene::Material& values  = m_values[index];
+            const auto                entries = get_textures(index);
+            for (usize i = 0; i < entries.size(); ++i) {
+                const MaterialTexture& entry = entries[i];
+                values.textures[i]           = (textures.get_sampler_index(entry.filter, entry.wrap) << 16)
+                                               | textures.get_shader_index(entry.texture, entry.use);
+            }
+
+            records.add(index, values);
             m_instances.get(handle).is_waiting = false;
         }
 

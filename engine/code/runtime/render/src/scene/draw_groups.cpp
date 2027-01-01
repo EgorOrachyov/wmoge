@@ -71,7 +71,7 @@ namespace wmoge::render::detail {
         for (u32 lod = 0; lod < record.lod_count; ++lod) {
             for (u32 i = 0; i < record.lods[lod].submesh_count; ++i) {
                 const u32          index      = record.lods[lod].first_submesh + i;
-                const MeshSubmesh& submesh    = record.submeshes[index];
+                const SubmeshData& submesh    = record.submeshes[index];
                 m_groups[first_group + index] = {
                     .mesh        = mesh,
                     .material    = m_materials.get(materials[submesh.slot]).material,

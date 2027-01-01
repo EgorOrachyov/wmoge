@@ -65,8 +65,10 @@ namespace wmoge::render::test {
                 desc.settings.packet_memory_mb       = 4;
                 m_registry.bind<Allocator>().to_instance(m_allocator);
                 rhi::register_null_device(m_registry, {});
+                rhi::register_uploader(m_registry, {.staging_size = 8 * 1024 * 1024});
                 register_services(m_registry, desc);
                 m_registry.require<rhi::Device>();
+                m_registry.require<rhi::Uploader>();
                 m_registry.require<RenderSystem>();
                 ASSERT_TRUE(m_container.construct(m_registry));
                 ASSERT_TRUE(m_lifecycle.initialize(m_registry, m_container));
@@ -102,11 +104,21 @@ namespace wmoge::render::test {
 
             [[nodiscard]] InstanceHandle add() { return get_writer().add_instance(get_desc()).value(); }
 
+            void publish_uploads() {
+                auto& uploader = m_container.get<rhi::Uploader>();
+                ASSERT_TRUE(uploader.flush(0));
+                rhi::CommandBuffer* const commands = &m_device->acquire_command_buffer(rhi::QueueType::Graphics, 0);
+                uploader.publish(*commands);
+                commands->close();
+                ASSERT_TRUE(m_device->submit({.queue = rhi::QueueType::Graphics, .command_buffers = {&commands, 1}}));
+            }
+
             /** @brief Hand the written packet to the scene, as one frame of a game does. */
             template<typename Render>
             void run_frame(Render&& render) {
                 m_scene->swap_packets();
                 ASSERT_TRUE(m_device->begin_frame());
+                publish_uploads();
                 m_graph->begin();
                 ASSERT_TRUE(m_system->begin_frame(*m_graph));
                 ASSERT_TRUE(m_scene->apply(m_scene->get_read_packet(), *m_graph));

@@ -43,18 +43,42 @@ namespace wmoge::render {
                                                       : sizeof(PackedVertex);
     }
 
+    /** @brief Arrays that make up one LOD. */
+    enum class GeometryStream : u8 {
+        Positions,  ///< Vec3.
+        Attributes, ///< PackedVertex, followed by PackedVertexExtra if the format has it.
+        Indices,    ///< u32, relative to the vertices of the LOD.
+        Count,
+    };
+
+    inline constexpr usize GEOMETRY_STREAM_COUNT = static_cast<usize>(GeometryStream::Count);
+
+    /** @brief Places of the streams in a part of a `Mesh` asset. Zeros fill the gaps. */
+    struct GeometryLayout {
+        static constexpr u32 BLOCK_SIZE = 64; ///< Bytes. Every stream consists of whole blocks.
+
+        u32 offsets[GEOMETRY_STREAM_COUNT]{}; ///< Bytes.
+        u32 blocks[GEOMETRY_STREAM_COUNT]{};
+        u32 size = 0; ///< Bytes of all streams.
+    };
+
+    /** @brief Return the layout of one LOD, or a size of zero if it is too large. */
+    [[nodiscard]] WG_ENGINE_API GeometryLayout
+    get_geometry_layout(VertexFormat format, u32 vertex_count, u32 index_count) noexcept;
+
     /** @brief Part of a LOD that uses one material slot. */
     struct SubmeshData {
         u32 first_index = 0;
         u32 index_count = 0;
         u32 slot        = 0;
+        f32 uv_density  = 1.0f; ///< Average change of the UV per meter on the surface.
     };
 
     /** @brief Geometry of one level of detail. Triangles wind counterclockwise. */
     struct MeshLodData {
         f32                     screen_size = 1.0f; ///< Use this LOD below this part of the image height.
         Span<const Vec3>        positions;
-        Span<const byte>        attributes; ///< PackedVertex, followed by PackedVertexExtra if the format has it.
+        Span<const byte>        attributes; ///< As in GeometryStream::Attributes.
         Span<const u32>         indices;    ///< Relative to the vertices of this LOD.
         Span<const SubmeshData> submeshes;
     };

@@ -1,0 +1,43 @@
+namespace wmoge.render;
+
+/// What a texture contains. Selects compression and color space.
+enum TextureUse : u8 {
+    /// Color with opacity, seen by people.
+    Color,
+    /// Direction of a surface in tangent space. Two channels.
+    Normal,
+    /// Independent linear values between zero and one.
+    Mask,
+    /// Linear light without an upper limit.
+    Hdr,
+}
+
+enum TextureFormat : u8 {
+    Rgba8,
+    Rgba8Srgb,
+    Rgba16Float,
+    Bc4,
+    Bc5,
+    Bc6h,
+    Bc7,
+    Bc7Srgb,
+}
+
+enum TextureFilter : u8 { Linear, Nearest }
+
+enum TextureWrap : u8 { Repeat, Clamp, Mirror }
+
+/// Image on the GPU. The base part holds the small mips, each level adds the next larger one.
+asset Texture {
+    width:    u32;
+    height:   u32;
+    depth:    u32 = 1;
+    /// A multiple of six for cubes.
+    layers:   u32 = 1;
+    mips:     u32 = 1;
+    /// Largest mip of the base part.
+    base_mip: u32;
+    format:   TextureFormat;
+    use:      TextureUse = Color;
+    cube:     bool = false;
+}

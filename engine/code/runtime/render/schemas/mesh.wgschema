@@ -5,4 +5,46 @@ enum VertexFormat : u8 {
     Static,
     /// Color and a second UV set.
     StaticColorUv2,
+    /// Wind weights.
+    Foliage,
+    /// Four bones.
+    Skinned4,
+    Skinned4Uv2,
+    /// Eight bones.
+    Skinned8,
+    Skinned8Uv2,
+    Cloth,
+}
+
+struct MeshBounds {
+    min: Vec3;
+    max: Vec3;
+}
+
+/// Part of a LOD that uses one material slot.
+struct SubMesh {
+    /// Within the LOD.
+    first_index: u32;
+    index_count: u32;
+    slot:        u32;
+    /// Average change of the UV per meter on the surface. Selects mips.
+    uv_density:  f32;
+}
+
+struct MeshLod {
+    /// Use this LOD below this part of the image height.
+    screen_size:  f32;
+    vertex_count: u32;
+    index_count:  u32;
+    submeshes:    array<SubMesh>;
+}
+
+/// Geometry. The base part holds the coarsest LOD, each level adds the next finer one.
+asset Mesh {
+    format: VertexFormat = Static;
+    bounds: MeshBounds;
+    /// Names of the material slots.
+    slots:  array<string_id>;
+    /// From fine to coarse.
+    lods:   array<MeshLod>;
 }

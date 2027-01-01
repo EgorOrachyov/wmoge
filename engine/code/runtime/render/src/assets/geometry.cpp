@@ -7,12 +7,12 @@
 #include "../log_internal.hpp"
 #include "geometry_internal.hpp"
 
-#include <wmoge/core/alignment.hpp>
 #include <wmoge/core/try.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 namespace wmoge::render {
 
@@ -45,46 +45,65 @@ namespace wmoge::render {
         return (pack_normal(tangent.xyz()) & ~1u) | (tangent.w < 0.0f ? 1u : 0u);
     }
 
+    GeometryLayout get_geometry_layout(VertexFormat format, u32 vertex_count, u32 index_count) noexcept {
+        constexpr u64 BLOCK_SIZE  = GeometryLayout::BLOCK_SIZE;
+        constexpr u64 VERTEX_UNIT = 16; // The positions of so many vertices fill whole blocks.
+
+        const u64 units                         = (vertex_count + VERTEX_UNIT - 1) / VERTEX_UNIT;
+        const u64 blocks[GEOMETRY_STREAM_COUNT] = {
+            units * VERTEX_UNIT * sizeof(Vec3) / BLOCK_SIZE,
+            (u64{vertex_count} * get_attribute_size(format) + BLOCK_SIZE - 1) / BLOCK_SIZE,
+            (u64{index_count} * sizeof(u32) + BLOCK_SIZE - 1) / BLOCK_SIZE,
+        };
+        if ((blocks[0] + blocks[1] + blocks[2]) * BLOCK_SIZE > 0xFFFF'FFFFu) {
+            return {};
+        }
+
+        GeometryLayout layout;
+        for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
+            layout.offsets[i] = layout.size;
+            layout.blocks[i]  = static_cast<u32>(blocks[i]);
+            layout.size += static_cast<u32>(blocks[i] * BLOCK_SIZE);
+        }
+
+        return layout;
+    }
+
 } // namespace wmoge::render
 
 namespace wmoge::render::detail {
 
     namespace {
 
-        constexpr u32 BLOCK_SIZE     = GeometryRange::BLOCK_SIZE;
-        constexpr u32 VERTEX_UNIT    = 16; ///< Vertices. Their positions fill whole blocks.
-        constexpr u32 RETIRED_FRAMES = 4;  ///< More than any device keeps in flight.
+        constexpr u32 BLOCK_SIZE     = GeometryLayout::BLOCK_SIZE;
+        constexpr u32 RETIRED_FRAMES = 4; ///< More than any device keeps in flight.
 
         constexpr StringView BUFFER_NAMES[GEOMETRY_STREAM_COUNT] = {"positions", "attributes", "indices"};
 
         /** @brief Parts of the geometry memory, chosen for 16 bytes of attributes and about five indices per vertex. */
         constexpr u64 STREAM_SHARES[GEOMETRY_STREAM_COUNT] = {25, 35, 40};
 
-        [[nodiscard]] u32 get_block_count(u64 bytes) noexcept {
-            return static_cast<u32>((bytes + BLOCK_SIZE - 1) / BLOCK_SIZE);
-        }
-
         /** @brief Check everything that would otherwise read outside of the data. */
-        [[nodiscard]] bool is_valid_mesh(const MeshData& data) noexcept {
-            if (data.lods.empty() || data.lods.size() > MeshData::MAX_LODS || data.slot_count == 0
-                || data.slot_count > MeshData::MAX_SLOTS || data.bounds.is_empty()) {
+        [[nodiscard]] bool is_valid_desc(const GeometryDesc& desc) noexcept {
+            const bool is_supported =
+                desc.format == VertexFormat::Static || desc.format == VertexFormat::StaticColorUv2;
+            if (!is_supported || desc.lods.empty() || desc.lods.size() > MeshData::MAX_LODS || desc.slot_count == 0
+                || desc.slot_count > MeshData::MAX_SLOTS || desc.bounds.is_empty()) {
                 return false;
             }
 
             usize submesh_count = 0;
-            for (const MeshLodData& lod : data.lods) {
-                const usize vertex_count = lod.positions.size();
+            for (const GeometryDesc::Lod& lod : desc.lods) {
                 submesh_count += lod.submeshes.size();
-                if (vertex_count == 0 || lod.submeshes.empty() || lod.indices.empty()
-                    || lod.attributes.size() != vertex_count * get_attribute_size(data.format)
-                    || std::ranges::any_of(lod.indices, [&](u32 index) { return index >= vertex_count; })) {
+                if (lod.vertex_count == 0 || lod.index_count == 0 || lod.submeshes.empty()
+                    || get_geometry_layout(desc.format, lod.vertex_count, lod.index_count).size == 0) {
                     return false;
                 }
 
                 for (const SubmeshData& submesh : lod.submeshes) {
-                    if (submesh.slot >= data.slot_count || submesh.index_count == 0 || submesh.index_count % 3 != 0
-                        || submesh.first_index > lod.indices.size()
-                        || submesh.index_count > lod.indices.size() - submesh.first_index) {
+                    if (submesh.slot >= desc.slot_count || submesh.index_count == 0 || submesh.index_count % 3 != 0
+                        || submesh.first_index > lod.index_count
+                        || submesh.index_count > lod.index_count - submesh.first_index) {
                         return false;
                     }
                 }
@@ -144,46 +163,67 @@ namespace wmoge::render::detail {
     }
 
     Result<Handle<Mesh>> Geometry::create_mesh(const MeshData& data) noexcept {
-        if (!is_valid_mesh(data)) {
+        GeometryDesc::Lod lods[MeshData::MAX_LODS];
+        if (data.lods.size() > MeshData::MAX_LODS) {
             return StatusCode::InvalidArgument;
         }
 
-        const Handle<Mesh> handle = m_meshes.try_emplace();
+        for (usize i = 0; i < data.lods.size(); ++i) {
+            const MeshLodData& lod = data.lods[i];
+            lods[i]                = {
+                .screen_size  = lod.screen_size,
+                .vertex_count = static_cast<u32>(lod.positions.size()),
+                .index_count  = static_cast<u32>(lod.indices.size()),
+                .submeshes    = lod.submeshes,
+            };
+            if (lod.attributes.size() != lod.positions.size() * get_attribute_size(data.format)
+                || std::ranges::any_of(lod.indices, [&](u32 index) { return index >= lod.positions.size(); })) {
+                return StatusCode::InvalidArgument;
+            }
+        }
+
+        const Handle<Mesh> handle = reserve_mesh();
         if (!handle) {
-            WG_LOG_ERROR(LOG_RENDER, "Too many meshes. Raise render.max_meshes");
             return StatusCode::OutOfCapacity;
         }
 
-        MeshRecord& mesh      = m_meshes.get(handle);
-        mesh.format           = data.format;
-        mesh.bounds           = data.bounds;
-        mesh.sphere.center    = (data.bounds.min + data.bounds.max) * 0.5f;
-        mesh.sphere.radius    = math::length(data.bounds.max - mesh.sphere.center);
-        mesh.slot_count       = data.slot_count;
-        mesh.lod_count        = static_cast<u32>(data.lods.size());
-        mesh.first_loaded_lod = mesh.lod_count;
-        for (const MeshLodData& lod : data.lods) {
-            mesh.submesh_count += static_cast<u32>(lod.submeshes.size());
-        }
-
-        mesh.submeshes =
-            try_allocate_storage<MeshSubmesh>(m_allocator, mesh.submesh_count, WG_ALLOC_META("render meshes"));
-        Status status = mesh.submeshes != nullptr ? StatusCode::Ok : StatusCode::OutOfMemory;
-        u32    first  = 0;
-        for (u32 i = 0; i < mesh.lod_count && status; ++i) {
-            mesh.lods[i].screen_size   = data.lods[i].screen_size;
-            mesh.lods[i].first_submesh = first;
-            mesh.lods[i].submesh_count = static_cast<u32>(data.lods[i].submeshes.size());
-            first += mesh.lods[i].submesh_count;
-            status = allocate_lod(data, i, mesh);
-        }
+        Status status = open_mesh(
+            handle,
+            {
+                .format     = data.format,
+                .bounds     = data.bounds,
+                .slot_count = data.slot_count,
+                .lods       = Span<const GeometryDesc::Lod>(lods).first(data.lods.size()),
+            }
+        );
 
         // The coarsest LOD comes first, so the mesh appears early.
-        for (u32 i = mesh.lod_count; i-- > 0 && status;) {
-            status = enqueue_lod(handle, data.lods[i], i, mesh);
+        for (usize i = data.lods.size(); i-- > 0 && status;) {
+            const MeshLodData&     source                         = data.lods[i];
+            const Span<const byte> streams[GEOMETRY_STREAM_COUNT] = {
+                std::as_bytes(source.positions),
+                source.attributes,
+                std::as_bytes(source.indices),
+            };
+            const GeometryLayout layout = get_geometry_layout(data.format, lods[i].vertex_count, lods[i].index_count);
+            GeometryUpload*      upload = nullptr;
+            status = enqueue_lod(handle, static_cast<u32>(i), layout, nullptr, upload, layout.size);
+            if (status) {
+                auto* const target = reinterpret_cast<byte*>(upload + 1);
+                std::memset(target, 0, layout.size);
+                for (usize stream = 0; stream < GEOMETRY_STREAM_COUNT; ++stream) {
+                    std::memcpy(target + layout.offsets[stream], streams[stream].data(), streams[stream].size());
+                }
+
+                upload->data = target;
+            }
         }
 
         if (!status) {
+            if (status == StatusCode::OutOfCapacity) {
+                WG_LOG_ERROR(LOG_RENDER, "No memory for a mesh. Raise render.geometry_memory_mb");
+            }
+
             destroy_mesh(handle);
             return status;
         }
@@ -191,59 +231,127 @@ namespace wmoge::render::detail {
         return handle;
     }
 
-    Status Geometry::allocate_lod(const MeshData& data, u32 lod, MeshRecord& mesh) noexcept {
-        const MeshLodData& source                        = data.lods[lod];
-        MeshLod&           target                        = mesh.lods[lod];
-        const u64          units                         = (source.positions.size() + VERTEX_UNIT - 1) / VERTEX_UNIT;
-        const u32          counts[GEOMETRY_STREAM_COUNT] = {
-            static_cast<u32>(units * VERTEX_UNIT * sizeof(Vec3) / BLOCK_SIZE),
-            get_block_count(source.attributes.size()),
-            get_block_count(source.indices.size_bytes()),
-        };
-        for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
-            const u32 first_block = m_ranges[i].allocate(counts[i]);
-            if (first_block == RangeAllocator::NO_RANGE) {
-                WG_LOG_ERROR(LOG_RENDER, "The geometry memory is full. Raise render.geometry_memory_mb");
-                return StatusCode::OutOfCapacity;
-            }
+    void Geometry::destroy_mesh(Handle<Mesh> mesh) noexcept {
+        close_mesh(mesh);
+        free_mesh(mesh);
+    }
 
-            target.ranges[i] = {.first_block = first_block, .block_count = counts[i]};
+    Handle<Mesh> Geometry::reserve_mesh() noexcept {
+        const Handle<Mesh> handle = m_meshes.try_emplace();
+        if (!handle) {
+            WG_LOG_ERROR(LOG_RENDER, "Too many meshes. Raise render.max_meshes");
         }
 
-        target.first_vertex    = target.ranges[0].first_block / 3 * VERTEX_UNIT;
-        target.first_attribute = target.ranges[1].first_block * BLOCK_SIZE;
-        const u32 first_index  = target.ranges[2].first_block * (BLOCK_SIZE / sizeof(u32));
-        for (u32 i = 0; i < target.submesh_count; ++i) {
-            const SubmeshData& submesh = source.submeshes[i];
-            std::construct_at(
-                mesh.submeshes + target.first_submesh + i,
-                MeshSubmesh{
-                    .first_index = first_index + submesh.first_index,
-                    .index_count = submesh.index_count,
-                    .slot        = submesh.slot,
-                }
-            );
+        return handle;
+    }
+
+    Status Geometry::open_mesh(Handle<Mesh> handle, const GeometryDesc& desc) noexcept {
+        if (!is_valid_desc(desc)) {
+            return StatusCode::InvalidArgument;
+        }
+
+        u32 submesh_count = 0;
+        for (const GeometryDesc::Lod& lod : desc.lods) {
+            submesh_count += static_cast<u32>(lod.submeshes.size());
+        }
+
+        auto* const submeshes =
+            try_allocate_storage<SubmeshData>(m_allocator, submesh_count, WG_ALLOC_META("render meshes"));
+        if (submeshes == nullptr) {
+            return StatusCode::OutOfMemory;
+        }
+
+        MeshRecord& mesh      = m_meshes.get(handle);
+        mesh.format           = desc.format;
+        mesh.sphere.center    = (desc.bounds.min + desc.bounds.max) * 0.5f;
+        mesh.sphere.radius    = math::length(desc.bounds.max - mesh.sphere.center);
+        mesh.slot_count       = desc.slot_count;
+        mesh.lod_count        = static_cast<u32>(desc.lods.size());
+        mesh.submesh_count    = submesh_count;
+        mesh.first_loaded_lod = mesh.lod_count;
+        mesh.submeshes        = submeshes;
+
+        u32 first = 0;
+        for (u32 i = 0; i < mesh.lod_count; ++i) {
+            const GeometryDesc::Lod& source = desc.lods[i];
+            mesh.lods[i]                    = {
+                .screen_size   = source.screen_size,
+                .first_submesh = first,
+                .submesh_count = static_cast<u32>(source.submeshes.size()),
+                .vertex_count  = source.vertex_count,
+                .index_count   = source.index_count,
+            };
+            std::uninitialized_copy(source.submeshes.begin(), source.submeshes.end(), submeshes + first);
+            first += mesh.lods[i].submesh_count;
         }
 
         return StatusCode::Ok;
     }
 
-    Status
-    Geometry::enqueue_lod(Handle<Mesh> handle, const MeshLodData& data, u32 lod, const MeshRecord& mesh) noexcept {
-        const Span<const byte> sources[GEOMETRY_STREAM_COUNT] = {
-            std::as_bytes(data.positions),
-            data.attributes,
-            std::as_bytes(data.indices),
-        };
-        u32 offsets[GEOMETRY_STREAM_COUNT]{};
-        u32 size = 0;
-        for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
-            offsets[i] = size;
-            size += mesh.lods[lod].ranges[i].block_count * BLOCK_SIZE;
+    void Geometry::close_mesh(Handle<Mesh> handle) noexcept {
+        MeshRecord& mesh = m_meshes.get(handle);
+        WG_VERIFY(mesh.instance_count == 0, "Remove all instances of a mesh first");
+        trim_lods(handle, mesh.lod_count);
+        m_allocator.deallocate(mesh.submeshes);
+
+        const asset::AssetIndex asset = mesh.asset;
+        mesh                          = {};
+        mesh.asset                    = asset;
+    }
+
+    Status Geometry::load_lod(Handle<Mesh> handle, u32 lod, Span<const byte> data) noexcept {
+        const MeshRecord&    mesh = m_meshes.get(handle);
+        const GeometryLayout layout =
+            get_geometry_layout(mesh.format, mesh.lods[lod].vertex_count, mesh.lods[lod].index_count);
+        if (data.size() != layout.size) {
+            return StatusCode::CorruptData;
         }
 
+        GeometryUpload* upload = nullptr;
+        return enqueue_lod(handle, lod, layout, data.data(), upload);
+    }
+
+    void Geometry::trim_lods(Handle<Mesh> handle, u32 first_lod) noexcept {
+        MeshRecord& mesh = m_meshes.get(handle);
+        discard_uploads(handle, first_lod);
+        mesh.first_loaded_lod = std::max(mesh.first_loaded_lod, first_lod);
+        for (u32 i = 0; i < first_lod; ++i) {
+            release_lod(mesh.lods[i]);
+        }
+    }
+
+    Status Geometry::allocate_lod(const GeometryLayout& layout, LodRecord& lod) noexcept {
+        GeometryRange ranges[GEOMETRY_STREAM_COUNT];
+        for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
+            const u32 first_block = m_ranges[i].allocate(layout.blocks[i]);
+            if (first_block == RangeAllocator::NO_RANGE) {
+                free_ranges(ranges);
+                return StatusCode::OutOfCapacity;
+            }
+
+            ranges[i] = {.first_block = first_block, .block_count = layout.blocks[i]};
+        }
+
+        std::ranges::copy(ranges, lod.ranges);
+        lod.first_vertex    = static_cast<u32>(u64{ranges[0].first_block} * BLOCK_SIZE / sizeof(Vec3));
+        lod.first_attribute = ranges[1].first_block * BLOCK_SIZE;
+        lod.first_index     = ranges[2].first_block * (BLOCK_SIZE / sizeof(u32));
+        return StatusCode::Ok;
+    }
+
+    /** @brief Add an upload of a LOD, with room for a copy of the data behind it if needed. */
+    Status Geometry::enqueue_lod(
+        Handle<Mesh>          handle,
+        u32                   lod,
+        const GeometryLayout& layout,
+        const byte*           data,
+        GeometryUpload*&      out_upload,
+        usize                 extra_size
+    ) noexcept {
+        LodRecord& record = m_meshes.get(handle).lods[lod];
+        WG_VERIFY(!record.has_memory());
         void* const storage = m_allocator.try_allocate(
-            sizeof(GeometryUpload) + size,
+            sizeof(GeometryUpload) + extra_size,
             alignof(GeometryUpload),
             WG_ALLOC_META("render mesh upload")
         );
@@ -251,37 +359,30 @@ namespace wmoge::render::detail {
             return StatusCode::OutOfMemory;
         }
 
-        auto* const upload = std::construct_at(static_cast<GeometryUpload*>(storage));
-        upload->mesh       = handle;
-        upload->lod        = lod;
-        upload->data       = reinterpret_cast<byte*>(upload + 1);
-        std::memset(upload->data, 0, size);
-        for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
-            upload->offsets[i] = offsets[i];
-            std::memcpy(upload->data + offsets[i], sources[i].data(), sources[i].size());
+        if (const Status status = allocate_lod(layout, record); !status) {
+            m_allocator.deallocate(storage);
+            return status;
         }
 
-        (m_last_upload != nullptr ? m_last_upload->next : m_first_upload) = upload;
-        m_last_upload                                                     = upload;
-        m_waiting_bytes += size;
+        out_upload       = std::construct_at(static_cast<GeometryUpload*>(storage));
+        out_upload->mesh = handle;
+        out_upload->lod  = lod;
+        out_upload->data = data;
+        std::ranges::copy(layout.offsets, out_upload->offsets);
+        (m_last_upload != nullptr ? m_last_upload->next : m_first_upload) = out_upload;
+        m_last_upload                                                     = out_upload;
+        m_waiting_bytes += layout.size;
         return StatusCode::Ok;
     }
 
-    void Geometry::destroy_mesh(Handle<Mesh> handle) noexcept {
-        MeshRecord& mesh = m_meshes.get(handle);
-        WG_VERIFY(mesh.instance_count == 0, "Remove all instances of a mesh first");
-        discard_uploads(handle);
-        for (u32 i = 0; i < mesh.lod_count; ++i) {
-            release_lod(mesh.lods[i]);
+    void Geometry::release_lod(LodRecord& lod) noexcept {
+        if (!lod.has_memory()) {
+            return;
         }
 
-        m_allocator.deallocate(mesh.submeshes);
-        m_meshes.destroy(handle);
-    }
-
-    void Geometry::release_lod(const MeshLod& lod) noexcept {
         RetiredLod retired{.ranges = {}, .frame = m_frame};
         std::ranges::copy(lod.ranges, retired.ranges);
+        std::ranges::fill(lod.ranges, GeometryRange{});
         if (m_retired.try_push_back(retired) == nullptr) {
             // Uploads of later frames wait for earlier reads, so a full list is still safe.
             free_ranges(retired.ranges);
@@ -296,11 +397,11 @@ namespace wmoge::render::detail {
         }
     }
 
-    void Geometry::discard_uploads(Handle<Mesh> mesh) noexcept {
+    void Geometry::discard_uploads(Handle<Mesh> mesh, u32 end_lod) noexcept {
         GeometryUpload* previous = nullptr;
         for (GeometryUpload* upload = m_first_upload; upload != nullptr;) {
             GeometryUpload* const next = upload->next;
-            if (upload->mesh == mesh) {
+            if (upload->mesh == mesh && upload->lod < end_lod) {
                 for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
                     const u32 blocks = m_meshes.get(mesh).lods[upload->lod].ranges[i].block_count;
                     m_waiting_bytes -= u64{blocks - upload->copied[i]} * BLOCK_SIZE;
@@ -343,7 +444,7 @@ namespace wmoge::render::detail {
         u64 counts[GEOMETRY_STREAM_COUNT]{};
         u64 available = budget / BLOCK_SIZE;
         for (const GeometryUpload* upload = m_first_upload; upload != nullptr && available > 0; upload = upload->next) {
-            const MeshLod& lod = m_meshes.get(upload->mesh).lods[upload->lod];
+            const LodRecord& lod = m_meshes.get(upload->mesh).lods[upload->lod];
             for (usize i = 0; i < GEOMETRY_STREAM_COUNT; ++i) {
                 const u64 blocks = std::min<u64>(lod.ranges[i].block_count - upload->copied[i], available);
                 counts[i] += blocks;

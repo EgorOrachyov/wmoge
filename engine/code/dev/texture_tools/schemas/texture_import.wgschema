@@ -1,0 +1,18 @@
+namespace wmoge.texture_tools;
+
+import <render/texture.wgschema>;
+
+/// Import settings of a texture.
+struct TextureImport {
+    use:        wmoge.render.TextureUse = Color;
+    /// Keeps all values exactly, for small images with sharp edges. Needs four times the memory.
+    uncompressed: bool = false;
+    /// Time spent on compression. From 0.5 on, it takes several times as long for a slightly better result.
+    quality:    f32 = 0.1 [range(0, 1)];
+    /// Larger images are scaled down.
+    max_size:   u32 = 4096 [range(1, 8192)];
+    /// Smaller versions for larger distances. Images of a user interface need none.
+    mips:       bool = true;
+    /// For normal maps whose green channel points down.
+    flip_green: bool = false;
+}

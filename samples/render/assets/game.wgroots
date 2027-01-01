@@ -1,0 +1,5 @@
+assets:
+  - { name: pillar, path: pillar/pillar.wgmesh }
+  - { name: bricks_color, path: pillar/bricks_color.wgtexture }
+  - { name: bricks_normal, path: pillar/bricks_normal.wgtexture }
+  - { name: bricks_surface, path: pillar/bricks_surface.wgtexture }

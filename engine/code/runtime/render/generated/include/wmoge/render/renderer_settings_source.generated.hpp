@@ -15,14 +15,36 @@
 namespace wmoge::schema_tools {
 
     template<>
+    inline const Description& description_of<::wmoge::render::Quality>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::render::RendererSettings>() noexcept;
 
     namespace generated::render::renderer_settings {
+
+        inline constexpr ValueDescription value_u8{
+            .kind = ValueKind::Unsigned,
+            .name = "u8",
+            .size = sizeof(::wmoge::u8),
+        };
+
+        inline constexpr MemberDescription members_Quality[] = {
+            {.name = "Low", .type = &value_u8, .initial = "0"},
+            {.name = "Medium", .type = &value_u8, .initial = "1"},
+            {.name = "High", .type = &value_u8, .initial = "2"},
+        };
 
         inline constexpr ValueDescription value_u32{
             .kind = ValueKind::Unsigned,
             .name = "u32",
             .size = sizeof(::wmoge::u32),
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_Quality{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.Quality",
+            .size   = sizeof(::wmoge::render::Quality),
+            .target = &description_of<::wmoge::render::Quality>,
         };
 
         inline constexpr MemberDescription members_RendererSettings[] = {
@@ -71,12 +93,20 @@ namespace wmoge::schema_tools {
                 .cooked_field = 4,
             },
             {
+                .name         = "max_textures",
+                .type         = &value_u32,
+                .initial      = "8192",
+                .attributes   = "range(1, 65000)",
+                .offset       = offsetof(::wmoge::render::RendererSettings, max_textures),
+                .cooked_field = 5,
+            },
+            {
                 .name         = "max_materials",
                 .type         = &value_u32,
                 .initial      = "1024",
                 .attributes   = "range(1, 65535)",
                 .offset       = offsetof(::wmoge::render::RendererSettings, max_materials),
-                .cooked_field = 5,
+                .cooked_field = 6,
             },
             {
                 .name         = "max_material_instances",
@@ -84,7 +114,7 @@ namespace wmoge::schema_tools {
                 .initial      = "16384",
                 .attributes   = "range(1, 1048576)",
                 .offset       = offsetof(::wmoge::render::RendererSettings, max_material_instances),
-                .cooked_field = 6,
+                .cooked_field = 7,
             },
             {
                 .name         = "geometry_memory_mb",
@@ -92,7 +122,7 @@ namespace wmoge::schema_tools {
                 .initial      = "512",
                 .attributes   = "range(1, 4096)",
                 .offset       = offsetof(::wmoge::render::RendererSettings, geometry_memory_mb),
-                .cooked_field = 7,
+                .cooked_field = 8,
             },
             {
                 .name          = "upload_mb_per_frame",
@@ -101,7 +131,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 256)",
                 .documentation = " Geometry and instances copied in one frame. Transforms are not limited.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, upload_mb_per_frame),
-                .cooked_field  = 8,
+                .cooked_field  = 9,
             },
             {
                 .name          = "packet_memory_mb",
@@ -110,11 +140,26 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 1024)",
                 .documentation = " Changes of one scene collected for one frame.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, packet_memory_mb),
-                .cooked_field  = 9,
+                .cooked_field  = 10,
+            },
+            {
+                .name          = "texture_quality",
+                .type          = &value_wmoge_render_Quality,
+                .initial       = "High",
+                .attributes    = "user",
+                .documentation = " Each step below High halves the size of the textures.\n",
+                .offset        = offsetof(::wmoge::render::RendererSettings, texture_quality),
+                .cooked_field  = 11,
             },
         };
 
         inline constexpr Description descriptions[] = {
+            {
+                .name    = "wmoge.render.Quality",
+                .kind    = "enum",
+                .members = members_Quality,
+                .cooked  = &schema::type_of<::wmoge::render::Quality>,
+            },
             {
                 .name          = "wmoge.render.RendererSettings",
                 .kind          = "struct",
@@ -129,8 +174,13 @@ namespace wmoge::schema_tools {
     } // namespace generated::render::renderer_settings
 
     template<>
-    inline const Description& description_of<::wmoge::render::RendererSettings>() noexcept {
+    inline const Description& description_of<::wmoge::render::Quality>() noexcept {
         return generated::render::renderer_settings::descriptions[0];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::RendererSettings>() noexcept {
+        return generated::render::renderer_settings::descriptions[1];
     }
 
 } // namespace wmoge::schema_tools

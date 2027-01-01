@@ -7,6 +7,7 @@
 #include "image_test.hpp"
 
 #include <wmoge/rhi/command_buffer.hpp>
+#include <wmoge/rhi/rhi_services.hpp>
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
 
 #include <cstdio>
@@ -64,7 +65,9 @@ namespace wmoge::render::test {
             m_registry,
             {.memory_domain = get_domain(), .needs_presentation = false, .enables_validation = true}
         );
+        rhi::register_uploader(m_registry, {.memory_domain = get_domain(), .staging_size = 16 * 1024 * 1024});
         m_registry.require<rhi::Device>();
+        m_registry.require<rhi::Uploader>();
         ASSERT_TRUE(m_container.construct(m_registry));
         const Status status = m_lifecycle.initialize(m_registry, m_container);
         log::flush();
@@ -74,9 +77,10 @@ namespace wmoge::render::test {
         }
 
         ASSERT_TRUE(status);
-        m_device = &m_container.get<rhi::Device>();
-        m_system = std::make_unique<RenderSystem>(m_allocator, *m_device);
-        m_graph  = std::make_unique<rdg::RenderGraph>(m_allocator, *m_device);
+        m_device   = &m_container.get<rhi::Device>();
+        m_uploader = &m_container.get<rhi::Uploader>();
+        m_system   = std::make_unique<RenderSystem>(m_allocator, *m_device, *m_uploader);
+        m_graph    = std::make_unique<rdg::RenderGraph>(m_allocator, *m_device);
         ASSERT_TRUE(m_graph->initialize());
 
         RenderSystemDesc desc = get_system_desc();
@@ -150,11 +154,24 @@ namespace wmoge::render::test {
             .value();
     }
 
+    rhi::CommandBuffer& ImageTest::begin_commands() {
+        m_commands = &m_device->acquire_command_buffer(rhi::QueueType::Graphics, 0);
+        return *m_commands;
+    }
+
+    Status ImageTest::submit_commands() {
+        m_commands->close();
+        return m_device->submit({.queue = rhi::QueueType::Graphics, .command_buffers = {&m_commands, 1}}).status();
+    }
+
     Image ImageTest::render(RendererHandle renderer) {
         m_scene->swap_packets();
         EXPECT_TRUE(m_device->begin_frame());
+        m_uploader->publish(begin_commands());
+        EXPECT_TRUE(submit_commands());
         m_graph->begin();
         EXPECT_TRUE(m_system->begin_frame(*m_graph));
+        EXPECT_TRUE(m_uploader->flush(0));
         EXPECT_TRUE(m_scene->apply(m_scene->get_read_packet(), *m_graph));
         const rdg::TextureRef target = m_graph->import_texture(
             "target",
