@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/span.hpp>
@@ -18,6 +19,12 @@ namespace wmoge {
         class ServiceContainer;
         class ServiceRegistry;
     } // namespace di
+
+#if WG_ENABLE_NON_RETAIL
+    namespace debug_ui {
+        class DebugMenu;
+    } // namespace debug_ui
+#endif
 
     namespace io {
         class FileSystem;
@@ -56,7 +63,10 @@ namespace wmoge::streaming {
         rhi::Device*            m_device        = nullptr;
         render::FrameRenderer*  m_renderer      = nullptr;
         platform::WindowHandle  m_window;
-        rhi::SwapchainHandle    m_swapchain;
+#if WG_ENABLE_NON_RETAIL
+        debug_ui::DebugMenu* m_debug_menu = nullptr;
+#endif
+        rhi::SwapchainHandle m_swapchain;
     };
 
 } // namespace wmoge::streaming

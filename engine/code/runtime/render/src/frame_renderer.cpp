@@ -28,13 +28,23 @@ namespace wmoge::render {
         RenderSystem&       system,
         asset::AssetSystem& assets,
         jobs::JobRegistry&  frame_jobs
+#if WG_ENABLE_NON_RETAIL
+        ,
+        debug_ui::DebugMenu* debug_menu
+#endif
     ) noexcept
         : m_device(device),
           m_uploader(uploader),
           m_system(system),
           m_assets(assets),
           m_frame_jobs(frame_jobs),
-          m_graph(allocator, device) {}
+          m_graph(allocator, device)
+#if WG_ENABLE_NON_RETAIL
+          ,
+          m_debug_menu(debug_menu)
+#endif
+    {
+    }
 
     Status FrameRenderer::initialize(const FrameRendererDesc& desc) noexcept {
         if (desc.max_recording_threads == 0) {
@@ -199,6 +209,9 @@ namespace wmoge::render {
             add_clear_pass(target);
         }
 
+#if WG_ENABLE_NON_RETAIL
+        add_debug_ui(target);
+#endif
         status        = m_graph.compile(desc);
         m_is_compiled = status.is_ok();
         if (!status) {
@@ -239,6 +252,23 @@ namespace wmoge::render {
 
         return status;
     }
+
+#if WG_ENABLE_NON_RETAIL
+    void FrameRenderer::add_debug_ui(rdg::TextureRef target) noexcept {
+        if (!m_debug_menu) {
+            return;
+        }
+
+        const Status status = m_system.render_debug_ui(
+            {.graph = m_graph, .target = target, .size = m_target, .quads = m_debug_menu->get_quads()}
+        );
+        if (!status && !m_has_debug_ui_failed) {
+            WG_LOG_ERROR(LOG_RENDER, "Cannot draw the debug menu: {}", status);
+        }
+
+        m_has_debug_ui_failed = !status;
+    }
+#endif
 
     void FrameRenderer::record(u32 recording_slot) noexcept {
         const u32 count = m_graph.get_batch_count();

@@ -36,7 +36,13 @@ namespace wmoge::render {
 
     RendererPreview::RendererPreview(Allocator& allocator, RenderSystemState& system) noexcept
         : m_system(system),
-          m_draws(allocator) {}
+          m_draws(allocator)
+#if WG_ENABLE_NON_RETAIL
+          ,
+          m_debug_draw(system)
+#endif
+    {
+    }
 
     RendererPreview::~RendererPreview() {
         destroy_pipeline(m_system.device, m_copy_pipeline);
@@ -59,6 +65,9 @@ namespace wmoge::render {
             WG_TRY(pipeline.status());
             destroy_pipeline(m_system.device, m_copy_pipeline);
             m_copy_pipeline = pipeline.value();
+#if WG_ENABLE_NON_RETAIL
+            WG_TRY(m_debug_draw.set_format(target.format));
+#endif
         }
 
         m_target = target;
@@ -87,6 +96,15 @@ namespace wmoge::render {
         add_forward_pass(frame, images);
         add_transparent_pass(frame, images);
         add_output_passes(frame, images, context.target);
+#if WG_ENABLE_NON_RETAIL
+        m_debug_draw.add(
+            frame,
+            context.camera,
+            context.scene.get_read_packet(),
+            images.depth,
+            {.texture = context.target, .width = m_target.width, .height = m_target.height, .depth_extent = extent}
+        );
+#endif
         return StatusCode::Ok;
     }
 

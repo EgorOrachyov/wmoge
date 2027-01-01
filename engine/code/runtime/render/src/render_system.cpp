@@ -83,8 +83,12 @@ namespace wmoge::render {
               material_loader(materials, desc.passes),
               instance_loader(materials),
               streaming(*this),
+#if WG_ENABLE_NON_RETAIL
+              debug_ui(*this),
+#endif
               scenes(memory),
-              renderers(memory) {}
+              renderers(memory) {
+        }
 
         RenderSystemState::~RenderSystemState() {
             renderers.for_each([&](RendererHandle, RendererEntry& entry) {
@@ -270,6 +274,12 @@ namespace wmoge::render {
     RenderScene& RenderSystem::get_scene(SceneHandle scene) noexcept {
         return m_state->scenes.get(scene)->scene;
     }
+
+#if WG_ENABLE_NON_RETAIL
+    Status RenderSystem::render_debug_ui(const DebugUiContext& context) noexcept {
+        return m_state->debug_ui.add(context);
+    }
+#endif
 
     void RenderSystem::swap_packets() noexcept {
         m_state->scenes.for_each([](SceneHandle, auto* entry) { entry->scene.swap_packets(); });

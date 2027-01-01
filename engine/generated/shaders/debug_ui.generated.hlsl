@@ -10,6 +10,7 @@ struct Quad {
 
 struct Params {
     float2 pixel_to_clip;
+    uint is_srgb_target;
 };
 
 [[vk::push_constant]] Params constants;

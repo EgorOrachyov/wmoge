@@ -14,4 +14,5 @@ frame:
   - group: wmoge.interpolation
   - follow_lamp
   - select_camera
+  - draw_doors
   - group: wmoge.render_collect

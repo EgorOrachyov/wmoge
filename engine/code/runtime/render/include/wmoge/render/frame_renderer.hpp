@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/allocator.hpp>
 #include <wmoge/core/status.hpp>
@@ -19,6 +20,12 @@
 namespace wmoge::asset {
     class AssetSystem;
 } // namespace wmoge::asset
+
+#if WG_ENABLE_NON_RETAIL
+namespace wmoge::debug_ui {
+    class DebugMenu;
+} // namespace wmoge::debug_ui
+#endif
 
 namespace wmoge::jobs {
     class JobRegistry;
@@ -62,6 +69,10 @@ namespace wmoge::render {
             RenderSystem&       system,
             asset::AssetSystem& assets,
             jobs::JobRegistry&  frame_jobs
+#if WG_ENABLE_NON_RETAIL
+            ,
+            debug_ui::DebugMenu* debug_menu
+#endif
         ) noexcept;
         ~FrameRenderer() { shutdown(); }
 
@@ -98,6 +109,9 @@ namespace wmoge::render {
         void prepare() noexcept;
         void build() noexcept;
         Status add_window_passes(rdg::TextureRef target) noexcept;
+#if WG_ENABLE_NON_RETAIL
+        void add_debug_ui(rdg::TextureRef target) noexcept;
+#endif
         void record(u32 recording_slot) noexcept;
         void submit() noexcept;
 
@@ -124,7 +138,11 @@ namespace wmoge::render {
         rhi::TextureHandle m_image; ///< Null if nothing is drawn in this frame.
         std::atomic<u32>   m_next_batch{0};
         bool               m_is_compiled = false;
-        bool               m_is_running  = false; ///< Between begin_frame and end_frame.
+#if WG_ENABLE_NON_RETAIL
+        debug_ui::DebugMenu* m_debug_menu;
+        bool                 m_has_debug_ui_failed = false; ///< Reported already.
+#endif
+        bool               m_is_running = false; ///< Between begin_frame and end_frame.
         Status             m_status;
         FrameRendererStats m_stats;
     };

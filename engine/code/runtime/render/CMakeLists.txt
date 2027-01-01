@@ -30,12 +30,17 @@ wmoge_add_module(
         src/frame_renderer.cpp
         src/log.cpp
         src/log_internal.hpp
+        src/passes/debug_draw_pass.cpp
+        src/passes/debug_draw_pass_internal.hpp
+        src/passes/debug_ui_pass.cpp
+        src/passes/debug_ui_pass_internal.hpp
         src/passes/draw_lists.cpp
         src/passes/draw_lists_internal.hpp
         src/passes/frame_build.cpp
         src/passes/frame_build_internal.hpp
         src/pipelines.cpp
         src/pipelines_internal.hpp
+        src/render_debug_ui.cpp
         src/render_services.cpp
         src/render_system.cpp
         src/renderers/renderer.cpp
@@ -52,7 +57,7 @@ wmoge_add_module(
         src/scene/scene_state_internal.hpp
         src/scene/slot_allocator_internal.hpp
         src/system_state_internal.hpp
-    PUBLIC_DEPS asset core debug_draw di math rdg rhi schema
+    PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
     PRIVATE_DEPS jobs shader
     SCHEMAS schemas/material.wgschema schemas/mesh.wgschema schemas/renderer_settings.wgschema
         schemas/shader_graph.wgschema schemas/texture.wgschema

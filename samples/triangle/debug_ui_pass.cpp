@@ -37,7 +37,8 @@ namespace wmoge {
 
         std::memcpy(memory.value().data.data(), quads.data(), quads.size_bytes());
         const shader::Params params{
-            .pixel_to_clip = {2.0f / static_cast<f32>(image.width), 2.0f / static_cast<f32>(image.height)},
+            .pixel_to_clip  = {2.0f / static_cast<f32>(image.width), 2.0f / static_cast<f32>(image.height)},
+            .is_srgb_target = rhi::get_format_info(image.format).is_srgb ? 1u : 0u,
         };
         const shader::Set1 resources{
             .quads = {.buffer = memory.value().buffer, .offset = memory.value().offset, .size = quads.size_bytes()},

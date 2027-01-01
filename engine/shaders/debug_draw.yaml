@@ -1,0 +1,56 @@
+# Draws lines, shapes and text of the world over the finished image.
+shader: debug_draw
+
+structs:
+  Line:
+    start: float3
+    color: uint                # sRGB with alpha, 8 bits each
+    end: float3
+    style: uint                # See debug_draw.hlsl
+
+  Shape:
+    world_from_shape: float[12]   # Rows of a 3 x 4 matrix
+    color: uint
+    style: uint
+    taper: float               # Relative size of the end at z = -1
+    padding: uint
+
+  Letter:
+    position: float3
+    color: uint
+    offset: float2             # From the position to the upper left corner, in pixels
+    style: uint
+    glyph: uint                # Character code
+
+  Params:
+    clip_from_world: float4x4
+    pixel_to_clip: float2
+    pixel_size: float          # Meters per pixel at a distance of one meter
+    near_distance: float
+    depth_scale: float2        # From pixels of the target to those of the depth
+    is_srgb_target: uint       # The target encodes sRGB itself
+
+constants: Params
+
+bindings:
+  set1:
+    items: ByteAddressBuffer
+    depth: Texture2D<float>
+
+passes:
+  lines:
+    vertex: line_vs
+    pixel: surface_ps
+    state: { cull: none, blend: alpha }
+  outlines:
+    vertex: outline_vs
+    pixel: surface_ps
+    state: { cull: none, blend: alpha }
+  surfaces:
+    vertex: surface_vs
+    pixel: surface_ps
+    state: { cull: none, blend: alpha }
+  letters:
+    vertex: letter_vs
+    pixel: letter_ps
+    state: { cull: none, blend: alpha }

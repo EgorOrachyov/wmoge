@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "../passes/debug_draw_pass_internal.hpp"
 #include "../passes/draw_lists_internal.hpp"
 
 #include <wmoge/render/render_system.hpp>
@@ -51,6 +52,9 @@ namespace wmoge::render {
         detail::DrawLists           m_draws;
         RenderTarget                m_target;
         rhi::GraphicsPipelineHandle m_copy_pipeline; ///< For the format of the target.
+#if WG_ENABLE_NON_RETAIL
+        detail::DebugDrawPass m_debug_draw;
+#endif
     };
 
 } // namespace wmoge::render

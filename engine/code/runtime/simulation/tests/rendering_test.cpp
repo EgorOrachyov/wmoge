@@ -106,6 +106,10 @@ namespace wmoge::simulation {
                     *m_system,
                     objects.assets,
                     objects.frame_jobs
+#if WG_ENABLE_NON_RETAIL
+                    ,
+                    nullptr
+#endif
                 );
                 ASSERT_TRUE(m_renderer->initialize({}));
                 const auto simulate = [](jobs::JobContext&, void* data) noexcept {

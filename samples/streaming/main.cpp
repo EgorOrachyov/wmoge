@@ -17,6 +17,7 @@
 #include <wmoge/core/memory/system_allocator.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/ddc/cache_source.hpp>
+#include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_container.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
@@ -145,6 +146,24 @@ namespace {
         });
     }
 
+    /** @brief Show where doors are and when they react. */
+    void draw_doors(
+        ecs::Context&,
+        ecs::Query<ecs::Read<world::Transform>, ecs::Read<Door>, ecs::ReadWorld<debug_draw::DebugDraw>> query
+    ) {
+        const auto& draw = query.read_data<debug_draw::DebugDraw>();
+        query.each([&](const world::Transform& transform, const Door& door) {
+            constexpr ColorSrgb8 COLORS[] = {{255, 90, 60}, {255, 200, 40}, {90, 220, 110}};
+            constexpr StringView STATES[] = {"closed", "ready", "open"};
+
+            const u32  state = std::min(door.requested, 2u);
+            const Vec3 floor = transform.value.translation;
+            draw.box({floor - Vec3(0.2f, 0.0f, 2.0f), floor + Vec3(0.2f, 3.0f, 2.0f)}, {.color = COLORS[state]});
+            draw.text(floor + Vec3(0.0f, 3.2f, 0.0f), {.color = COLORS[state]}, "{}", STATES[state]);
+            draw.circle(floor, {0.0f, 1.0f, 0.0f}, door.active_distance, {.color = COLORS[state]});
+        });
+    }
+
     void drop_crates(ecs::Context& context, ecs::Query<ecs::Read<world::Transform>, ecs::Read<Spawner>> query) {
         query.each([&](ecs::Entity entity, const world::Transform& transform, const Spawner& spawner) {
             for (u32 i = 0; i < spawner.count; ++i) {
@@ -247,6 +266,7 @@ namespace {
         registry.add("open_doors"_sid, &open_doors);
         registry.add("drop_crates"_sid, &drop_crates);
         registry.add("follow_lamp"_sid, &follow_lamp, {.parallel = ecs::Parallel::Single});
+        registry.add("draw_doors"_sid, &draw_doors);
         registry.add("select_camera"_sid, &select_camera, {.parallel = ecs::Parallel::Single});
     }
 
@@ -270,7 +290,9 @@ namespace {
     [[nodiscard]] Status walk_through(runtime::Runtime& runtime, di::ServiceContainer& services, Viewer& viewer) {
         const Result<world::WorldHandle> handle = runtime.create_world(
             "streaming"_sid,
-            {.scene = services.get<asset::AssetSystem>().find("hospital"_sid), .max_entities = MAX_ENTITIES}
+            {.scene          = services.get<asset::AssetSystem>().find("hospital"_sid),
+             .max_entities   = MAX_ENTITIES,
+             .has_debug_draw = true}
         );
         if (!handle) {
             return handle.status();

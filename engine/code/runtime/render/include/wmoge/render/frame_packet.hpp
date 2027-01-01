@@ -7,6 +7,7 @@
 #pragma once
 
 #include <wmoge/core/assert.hpp>
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/allocator.hpp>
 #include <wmoge/core/memory/memory_block.hpp>

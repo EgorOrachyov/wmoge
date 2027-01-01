@@ -1,4 +1,5 @@
 #include "debug_ui.generated.hlsl"
+#include "color.hlsl"
 #include "debug_font.hlsl"
 
 struct Varyings {
@@ -8,11 +9,7 @@ struct Varyings {
     nointerpolation uint glyph : GLYPH;
 };
 
-float3 srgb_to_linear(float3 color) {
-    return lerp(pow((color + 0.055) / 1.055, 2.4), color / 12.92, step(color, 0.04045));
-}
-
-// Draw six vertices for each quad. The render target converts back to sRGB.
+// Draw six vertices for each quad.
 Varyings debug_ui_vs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     const uint2 corners[6] = {uint2(0, 0), uint2(0, 1), uint2(1, 0), uint2(1, 0), uint2(0, 1), uint2(1, 1)};
 
@@ -26,7 +23,7 @@ Varyings debug_ui_vs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     Varyings output;
     output.position = float4(clip.x - 1.0, 1.0 - clip.y, 0.0, 1.0);
     output.cell     = corner * float2(DEBUG_LETTER_SIZE);
-    output.color    = float4(srgb_to_linear(float3(color.rgb) / 255.0), color.a / 255.0);
+    output.color    = float4(color) / 255.0;
     output.glyph    = quad.glyph;
     return output;
 }
@@ -36,5 +33,5 @@ float4 debug_ui_ps(Varyings input) : SV_Target {
         discard;
     }
 
-    return input.color;
+    return float4(constants.is_srgb_target != 0 ? srgb_to_linear(input.color.rgb) : input.color.rgb, input.color.a);
 }

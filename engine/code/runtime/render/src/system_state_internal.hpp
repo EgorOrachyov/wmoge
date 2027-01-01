@@ -13,6 +13,7 @@
 #include "assets/streaming_internal.hpp"
 #include "assets/texture_loader_internal.hpp"
 #include "assets/textures_internal.hpp"
+#include "passes/debug_ui_pass_internal.hpp"
 #include "scene/scene_state_internal.hpp"
 
 #include <wmoge/core/containers/fixed_array.hpp>
@@ -79,6 +80,9 @@ namespace wmoge::render::detail {
         MaterialLoader         material_loader;
         MaterialInstanceLoader instance_loader;
         Streaming              streaming;
+#if WG_ENABLE_NON_RETAIL
+        DebugUiPass debug_ui;
+#endif
 
         BoundedPool<SceneEntry*, RenderScene> scenes;
         BoundedPool<RendererEntry, Renderer>  renderers;

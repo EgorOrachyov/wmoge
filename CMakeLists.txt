@@ -118,6 +118,7 @@ file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
 add_subdirectory(engine/runtime)
 wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/copy_vs_ps.yaml
+    shaders/debug_draw.yaml
     shaders/debug_ui.yaml
     shaders/depth_vs_ps.yaml
     shaders/material_forward_vs_ps.yaml

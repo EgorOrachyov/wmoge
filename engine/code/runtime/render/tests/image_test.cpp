@@ -198,6 +198,14 @@ namespace wmoge::render::test {
             .time         = m_time,
             .post_process = m_post_process,
         }));
+#if WG_ENABLE_NON_RETAIL
+        EXPECT_TRUE(m_system->render_debug_ui({
+            .graph  = *m_graph,
+            .target = target,
+            .size   = {.width = SIZE, .height = SIZE, .format = rhi::Format::Rgba8Unorm},
+            .quads  = m_debug_quads,
+        }));
+#endif
         m_graph->add_pass(
             "read back",
             [&](rdg::PassBuilder& pass) {

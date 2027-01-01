@@ -162,10 +162,10 @@ Scene → Visibility → G-buffer, decals → Lighting → Sky, fog → Transpar
 [`debug_draw`](debug-draw.md) supplies lines, shapes and text in the world. They arrive in the [frame packet](#scene-and-frame-packet). Every renderer draws them with its own camera, because they belong to a scene. The code is shared in `render`, so each renderer only adds it to its passes.
 
 - **The pass runs on the output after screen effects and before the UI.** Antialiasing, tone mapping and exposure do not change the shapes.
-- One instanced draw call covers all shapes of one kind and depth mode. The vertex shader creates their points, so there are no meshes.
+- One instanced draw call covers all outlines or surfaces of one kind. The depth mode is part of each shape. The vertex shader creates the points, so there are no meshes.
 - Lines become rectangles of the wanted width in pixels, because GPUs do not have to support wide lines.
 - The pixel shader compares with the depth of the scene to hide or dim. This depth has the render resolution and moves slightly with TAA, so a small tolerance avoids flicker.
-- Filled surfaces come first, then lines, then text. Text always faces the camera and has a fixed size in pixels.
+- Filled surfaces come first, then lines, then text. Text always faces the camera, has a fixed size in pixels and is centered above its position.
 - Without shapes, there is no pass. A failure is logged once and skips it.
 - It has its own shader, `engine/shaders/debug_draw.yaml` with `debug_draw.hlsl`. Text uses the [font of the debug UI](#shader).
 - The pass and the arrays in the packet do not exist in Shipping. The shader stays in the library.
@@ -178,7 +178,8 @@ Scene → Visibility → G-buffer, decals → Lighting → Sky, fog → Transpar
 #if WG_ENABLE_NON_RETAIL
 struct DebugUiContext {
     rdg::RenderGraph&               graph;
-    RenderTarget                    target;   // Window, or the game view of the editor
+    rdg::TextureRef                 target;   // Window, or the game view of the editor
+    RenderTarget                    size;     // Size and format of the target
     Span<const debug_ui::DebugQuad> quads;    // Valid until the end of the frame
 };
 
@@ -190,7 +191,7 @@ Status RenderSystem::render_debug_ui(const DebugUiContext& context);
 // render_build, after all renderers
 WG_TRY(main_renderer.render(main_context));
 #if WG_ENABLE_NON_RETAIL
-WG_TRY(render_system.render_debug_ui({graph, window_target, debug_menu.get_quads()}));
+WG_TRY(render_system.render_debug_ui({graph, image, window_target, debug_menu.get_quads()}));
 #endif
 ```
 
@@ -217,6 +218,7 @@ structs:
     glyph: uint         # Character code, zero fills the rectangle
   Params:
     pixel_to_clip: float2
+    is_srgb_target: uint # The target encodes sRGB itself
 
 constants: Params
 
@@ -234,7 +236,7 @@ passes:
 - The vertex shader reads one quad per instance. The pixel shader tests one bit of the letter, or fills the rectangle.
 - **The font is part of the shader**, in the shared include `debug_font.hlsl`: 95 ASCII letters of 8×16 pixels, about 1.5 KB. No texture or asset is needed, so the menu works while assets load or fail.
 - It is an ordinary engine shader and stays in the library of Shipping, because it is only a few kilobytes. The pass, its pipeline and the menu do not exist there.
-- `RenderSystem` creates the pipeline at startup for the format of the window, and again if this format changes.
+- `RenderSystem` creates the pipeline with the first visible menu, and again if the format of the target changes.
 
 ## Settings
 

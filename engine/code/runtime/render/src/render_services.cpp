@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include <wmoge/asset/asset_services.hpp>
+#include <wmoge/debug_ui/debug_ui_services.hpp>
 #include <wmoge/di/core_services.hpp>
 #include <wmoge/di/service_registry.hpp>
 #include <wmoge/jobs/jobs_services.hpp>
@@ -22,7 +23,18 @@ namespace wmoge::render {
     void register_frame_renderer(di::ServiceRegistry& registry, const FrameRendererDesc& desc) {
         registry.bind<FrameRenderer>()
             .to_self()
-            .with<Allocator, rhi::Device, rhi::Uploader, RenderSystem, asset::AssetSystem, jobs::JobRegistry>()
+            .with<
+                Allocator,
+                rhi::Device,
+                rhi::Uploader,
+                RenderSystem,
+                asset::AssetSystem,
+                jobs::JobRegistry
+#if WG_ENABLE_NON_RETAIL
+                ,
+                di::Maybe<debug_ui::DebugMenu>
+#endif
+                >()
             .lifecycle(desc);
     }
 

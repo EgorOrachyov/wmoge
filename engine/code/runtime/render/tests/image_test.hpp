@@ -93,6 +93,9 @@ namespace wmoge::render::test {
         Camera              m_camera{.world_from_camera = make_translation({0.0f, 0.0f, 5.0f})};
         PostProcessSettings m_post_process{.exposure = {.ev = 0.0f}};
         FrameTime           m_time{.seconds = 0.0, .delta = 1.0f / 60.0f};
+#if WG_ENABLE_NON_RETAIL
+        Span<const debug_ui::DebugQuad> m_debug_quads; ///< Drawn after the renderer.
+#endif
     };
 
 } // namespace wmoge::render::test

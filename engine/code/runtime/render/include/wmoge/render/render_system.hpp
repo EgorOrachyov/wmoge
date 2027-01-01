@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/allocator.hpp>
 #include <wmoge/core/result.hpp>
@@ -13,6 +14,7 @@
 #include <wmoge/core/status.hpp>
 #include <wmoge/core/string_id.hpp>
 #include <wmoge/core/types.hpp>
+#include <wmoge/debug_ui/debug_menu.hpp>
 #include <wmoge/rdg/render_graph.hpp>
 #include <wmoge/render/material.generated.hpp>
 #include <wmoge/render/mesh_data.hpp>
@@ -36,6 +38,15 @@ namespace wmoge::render {
         Span<const byte> shaders; ///< Library `engine.wgshaders`. Borrowed until shutdown. Aligned to 8 bytes.
         MaterialPasses   passes = MaterialPass::Depth | MaterialPass::Forward | MaterialPass::Transparent;
     };
+
+#if WG_ENABLE_NON_RETAIL
+    struct DebugUiContext {
+        rdg::RenderGraph&               graph;
+        rdg::TextureRef                 target; ///< Window, or the game view of an editor.
+        RenderTarget                    size;   ///< Size and format of the target.
+        Span<const debug_ui::DebugQuad> quads;
+    };
+#endif
 
     /** @brief Material that uses the surface shader of the engine. */
     struct EngineMaterialDesc {
@@ -141,6 +152,11 @@ namespace wmoge::render {
 
         /** @brief Apply the packets of all scenes after begin_frame, even if nothing is drawn. */
         WG_ENGINE_API Status apply_packets(rdg::RenderGraph& graph) noexcept;
+
+#if WG_ENABLE_NON_RETAIL
+        /** @brief Add a pass that draws the debug UI over a finished image. Without quads, there is none. */
+        WG_ENGINE_API Status render_debug_ui(const DebugUiContext& context) noexcept;
+#endif
 
         /** @brief Add an implementation of Renderer. `preview` already exists. */
         WG_ENGINE_API Status add_renderer_type(StringId name, RendererFactory factory) noexcept;

@@ -10,6 +10,7 @@ structs:
     glyph: uint         # Character code, zero fills the rectangle
   Params:
     pixel_to_clip: float2
+    is_srgb_target: uint # The target encodes sRGB itself
 
 constants: Params
 

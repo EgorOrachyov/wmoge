@@ -32,10 +32,12 @@ namespace wmoge::shaders::debug_ui {
 
     struct Params {
         ::wmoge::Vec2 pixel_to_clip;
+        u32 is_srgb_target = 0;
     };
 
-    static_assert(sizeof(Params) == 8);
+    static_assert(sizeof(Params) == 12);
     static_assert(offsetof(Params, pixel_to_clip) == 0);
+    static_assert(offsetof(Params, is_srgb_target) == 8);
 
     // Binding sets
 
@@ -54,7 +56,7 @@ namespace wmoge::shaders::debug_ui {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xfb9e1f787579c60e;
+    inline constexpr u64 INTERFACE_HASH = 0x7b00bc9fe99791b0;
 
     inline constexpr shader::PassId DEBUG_UI_PASS{
         .shader         = "debug_ui",

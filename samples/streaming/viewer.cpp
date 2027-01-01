@@ -9,6 +9,8 @@
 #include <wmoge/asset/asset_services.hpp>
 #include <wmoge/asset/loader_registry.hpp>
 #include <wmoge/core/try.hpp>
+#include <wmoge/debug_ui/debug_menu.hpp>
+#include <wmoge/debug_ui/debug_ui_services.hpp>
 #include <wmoge/di/service_container.hpp>
 #include <wmoge/di/service_registry.hpp>
 #include <wmoge/io/file_system.hpp>
@@ -20,6 +22,7 @@
 #include <wmoge/rhi/rhi_services.hpp>
 #include <wmoge/rhi/uploader.hpp>
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
+#include <wmoge/runtime/runtime_services.hpp>
 
 namespace wmoge::streaming {
 
@@ -69,6 +72,16 @@ namespace wmoge::streaming {
         services.require<render::RenderSystem>();
         services.require<render::FrameRenderer>();
         services.require<asset::LoaderRegistry>();
+#if WG_ENABLE_NON_RETAIL
+        if (has_window) {
+            debug_ui::register_services(services);
+            runtime::register_debug_ui(services);
+            asset::register_debug_ui(services);
+            render::register_debug_ui(services);
+            services.require<debug_ui::DebugMenu>();
+        }
+#endif
+
         return StatusCode::Ok;
     }
 
@@ -80,6 +93,9 @@ namespace wmoge::streaming {
             return StatusCode::Ok;
         }
 
+#if WG_ENABLE_NON_RETAIL
+        m_debug_menu = &services.get<debug_ui::DebugMenu>();
+#endif
         m_window_system   = &services.get<platform::WindowSystem>();
         const auto window = m_window_system->create_window({.title = "WMOGE streaming", .size = {1280, 720}});
         WG_TRY(window.status());
@@ -119,11 +135,18 @@ namespace wmoge::streaming {
                 if (event.type == platform::EventType::WindowCloseRequested) {
                     return false;
                 }
+
+#if WG_ENABLE_NON_RETAIL
+                static_cast<void>(m_debug_menu->process(event));
+#endif
             }
 
             const platform::WindowState state = m_window_system->get_window_state(m_window);
             if (!state.is_minimized) {
                 size = state.framebuffer_size;
+#if WG_ENABLE_NON_RETAIL
+                m_debug_menu->set_viewport(size.width, size.height, state.content_scale);
+#endif
             }
         }
 
