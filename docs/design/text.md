@@ -2,11 +2,17 @@
 
 [Localization](localization.md) · [Game UI](ui.md) · [Assets](asset.md#asset-files) · [Rendering](render.md#game-ui)
 
-The L3 `text` module depends on `core`, `di`, `math` and `asset`. It measures and lays out UTF-8 runs for widgets, subtitles, world labels and other clients. It has no ECS, UI, localization or GPU dependency. The existing [debug font](render.md#shader) remains self-contained.
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope and dependencies
+
+`text` measures and lays out UTF-8 text for widgets, subtitles and world labels. It is an L3 runtime module under `engine/code/runtime/text/` with the namespace `wmoge::text`. It depends on `core`, `di`, `math` and `asset`.
+
+The module has no ECS, UI, localization or GPU dependency. The [debug font](render.md#shader) remains self-contained.
 
 ## Font assets
 
-Import TrueType `.ttf` sources only. A `.wgfont` records the source and settings for repeatable offline cooking. Example asset and API names illustrate the contract.
+Import TrueType `.ttf` sources only. A `.wgfont` records the source and settings for repeatable offline cooking.
 
 ```yaml
 # assets/fonts/guide.wgfont
@@ -42,7 +48,7 @@ flowchart LR
 The text module owns Unicode bidirectional ordering and line breaking. Cook the required Unicode property tables offline. At runtime resolve paragraph direction before shaping and reorder each wrapped line for display. HarfBuzz shapes individual runs.
 
 1. Accept plain text or rich runs with color, style, size, emphasis and inline icons. Trusted markup produces runs. Icons carry an ID, size and baseline and participate in wrapping like one indivisible character.
-2. Resolve direction, including mixed RTL and LTR text, and segment by script and style. Choose from ordered font families for whole shaping clusters. Use HarfBuzz for shaping, including ligatures and combining marks. If no family covers a cluster, use the replacement glyph and warn once per missing case in development.
+2. Resolve direction, including mixed RTL and LTR text, and segment by script and style. Choose from ordered font families for whole shaping clusters. Use HarfBuzz for shaping, including ligatures and combining marks.
 3. Apply spacing, line breaks, wrapping, alignment and clipping. Respect cluster boundaries and reshape at line breaks where required. Measurement and drawing use the same positions and bounds.
 4. Emit renderer-independent glyph and icon quads with atlas references, UVs, colors and clip regions. Consumers choose screen or world placement. The renderer owns uploads, batching and shader selection.
 
@@ -60,6 +66,35 @@ const auto bounds = layout.bounds();
 WG_TRY(layout.emit_quads(quads));
 ```
 
-Keep HarfBuzz private to the runtime shaping adapter. Prepare fonts and preallocate reusable shaping buffers during font loading. Give each concurrent operation exclusive use of a buffer and reset it without freeing capacity. Use bounded caller outputs and scratch. Verify internal allocations under load before adopting the adapter. Shaping must never grow buffers or allocate on the heap in the frame loop. Report overflow explicitly. Cache shaping by text, language, direction, script, style and font revision. Cache layout additionally by available space, scale, spacing and icon metrics.
+## Failures
 
-Give shaping and layout caches separate byte and entry limits. Evict least recently used unpinned entries. If nothing fits, return the scratch result without caching it. Changing a world transform alone requires no reshaping. Retain font pages through GPU retirement. Do not retain borrowed string views or frame scratch in caches.
+| Problem | Result |
+| --- | --- |
+| Missing required glyphs during cooking | Report the missing coverage before packaging |
+| No font covers a runtime cluster | Use the replacement glyph. Warn once per missing case in development |
+| Shaping or output buffer exhausted | Return a capacity error |
+| Cache full and no entry can be evicted | Return the scratch result without caching it |
+
+## Memory and threading
+
+Keep HarfBuzz private to the runtime shaping adapter. Prepare fonts and preallocate reusable shaping buffers during font loading. Give each concurrent operation exclusive use of a buffer and reset it without freeing capacity. Use bounded caller outputs and scratch. Verify internal allocations under load before adopting the adapter. Shaping must never grow buffers or allocate on the heap in the frame loop.
+
+Cache shaping by text, language, direction, script, style and font revision. Cache layout additionally by available space, scale, spacing and icon metrics. Give shaping and layout caches separate byte and entry limits. Evict least recently used unpinned entries.
+
+Changing a world transform alone requires no reshaping. Retain font pages through GPU retirement. Do not retain borrowed string views or frame scratch in caches.
+
+## Delivery
+
+| Step | Contents | Milestone |
+| --- | --- | --- |
+| 1 | Cook TTF fonts, atlas pages and shaping data | M10 |
+| 2 | Shape and lay out multilingual text and icons ([#149](https://github.com/EgorOrachyov/wmoge/issues/149)) | M10 |
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Cook all glyphs offline | Frame cost stays predictable. Dynamic strings need declared coverage | Runtime rasterization handles arbitrary glyphs but can stall a frame |
+| Bitmap and MSDF atlases | Bitmaps suit small sizes. MSDF preserves corners as world text scales | Bitmaps alone need more sizes and atlas space |
+| Shape runs at runtime with HarfBuzz | Handles dynamic values and mixed scripts. Requires bounded buffers | Precomputed runs only work for known strings |
+| Separate shaping and layout caches | Resizing a widget can reuse shaped runs. Both caches need budgets | One cache is simpler but repeats shaping on resize |

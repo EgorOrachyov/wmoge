@@ -2,6 +2,8 @@
 
 [Core](core.md) · [Runtime contract](../engineering.md#runtime-contract) · [Retirement boundaries](../engineering.md#retirement-boundaries)
 
+**Status** — Approved design.
+
 ## Storage model
 
 Memory infrastructure belongs to L0 `core`. Headers live under `wmoge/core/memory/`. Native heap and virtual memory operations stay private to Core, independent of L1 Platform. Separate storage ownership, borrowed ranges and live C++ objects. Releasing storage never runs arbitrary destructors.

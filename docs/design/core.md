@@ -2,6 +2,8 @@
 
 [Architecture](../architecture.md#runtime-layers) · [Runtime contract](../engineering.md#runtime-contract) · [Memory](memory.md) · [Build system](build-system.md)
 
+**Status** — Approved design.
+
 ## Scope and dependencies
 
 `core` is one L0 runtime module under `engine/code/runtime/core/`. It has no engine dependencies. Public headers live under `include/wmoge/core/` and share namespace `wmoge`. Use the same API in the engine, plugins, tools and external games. Export compiled entry points through `WG_ENGINE_API`. [Dependency decisions](../dependencies.md#core-integrations) cover the selected integrations.

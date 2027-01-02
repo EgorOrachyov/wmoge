@@ -2,7 +2,13 @@
 
 [Architecture](../architecture.md#runtime-layers) · [Assets](asset.md#packages) · [Text](text.md) · [Game UI](ui.md)
 
-The L3 `localization` module resolves messages for UI, dialogue, subtitles and scripts. It depends on `core`, `di`, `asset` and `config`. It knows nothing about ECS, glyphs, input or rendering. Examples sketch the proposed APIs.
+**Status** — Approved design. See [decisions](#decisions).
+
+## Scope and dependencies
+
+`localization` resolves messages for UI, dialogue, subtitles and scripts. It is an L3 runtime module under `engine/code/runtime/localization/` with the namespace `wmoge::localization`. It depends on `core`, `di`, `asset` and `config`.
+
+The module has no dependency on ECS, input, glyphs or rendering.
 
 ## Tables and messages
 
@@ -43,7 +49,7 @@ const MessageArg ammo[] = {
 WG_TRY(localization.format(LocalizationId{"hud.ammo"_sid}, ammo, output));
 ```
 
-Plain lookup borrows UTF-8 bytes from a retained table without allocating. `format` writes text and symbolic icon runs into resettable caller-provided buffers or scoped scratch. Report absent keys, mismatched arguments and capacity errors explicitly. Never publish partial messages. UI resolves action icons against current bindings and game icons against its icon set. Nonvisual consumers can supply text equivalents.
+UI resolves action icons against current bindings and game icons against its icon set. Nonvisual consumers can supply text equivalents.
 
 ## Language packages
 
@@ -57,6 +63,34 @@ flowchart LR
 
 - Keep shared assets in the base package. Group translations, fonts, atlas pages and other language-specific data in separate `.wgpak` files. A shared font can live in the base package. Resolve logical table and font-family names by language through the [manifest](asset.md#cooked-data). Avoid hard dependencies from common assets to every language.
 - Read the preferred language from player settings. With `de-DE` selected and `en-US` configured as fallback, mount `base.wgpak`, `de-DE.wgpak` and `en-US.wgpak`. Leave `ja-JP.wgpak` closed.
-- Mount the base, selected language and explicitly ordered fallbacks only. Other packs stay on disk. Keep common tables resident and stream dialogue or region tables on demand. The content owner requests tables asynchronously. Lookup never starts IO. If a requested table is still loading, use the first resident fallback or return a pending status. Reserve missing-key errors for confirmed omissions. Refresh affected messages when the table becomes resident.
-- On a language change, prepare the replacement tables, font families and active streamed content asynchronously. Publish them together at a frame boundary, advance the locale revision and invalidate affected UI and layout caches. On failure retain the previous language. Release old packages after outstanding readers and frames retire.
-- Resolve missing entries through the configured chain, rejecting cycles. Report unresolved keys during development. A borrowed view expires on table replacement or release. Persistent consumers keep IDs and resolve again.
+- Mount only the base, selected language and ordered fallbacks. Reject cycles. Keep common tables resident. The content owner requests dialogue and region tables asynchronously. Lookup never starts IO.
+
+## Failures
+
+| Problem | Result |
+| --- | --- |
+| Table still loading | Use the first resident fallback or return a pending status. Refresh the message when the table arrives |
+| Key absent from the entire fallback chain | Return a missing-key error. Report the key in development |
+| Argument mismatch or output overflow | Return an error without publishing a partial message |
+| Language change fails | Keep the previous language and fonts |
+
+## Memory and threading
+
+Plain lookup borrows UTF-8 bytes from a retained table without allocating. The view expires on table replacement or release. Long-lived callers keep IDs and resolve them again. `format` writes text and symbolic icon runs into resettable caller buffers or scoped scratch.
+
+Prepare replacement tables, font families and active streamed content asynchronously. Publish them together at a frame boundary, advance the locale revision and invalidate affected UI and layout caches. Release old packages after readers and frames retire.
+
+## Delivery
+
+| Step | Contents | Milestone |
+| --- | --- | --- |
+| 1 | Cook tables and locale rules, resolve keys and format messages | M10 |
+| 2 | Stream tables and switch language packages ([#148](https://github.com/EgorOrachyov/wmoge/issues/148)) | M10 |
+
+## Decisions
+
+| Choice | Rationale and consequences | Alternatives |
+| --- | --- | --- |
+| Qualified keys across languages | One ID survives a language change. Cooking must catch duplicate keys | Asset UUIDs alone identify individual translations |
+| Cook message instructions | Translators control word order and grammar. Changes require cooking | Parsing source expressions during gameplay adds work to each lookup |
+| Separate language packages | Unused languages stay on disk. A switch temporarily retains both sets | One package simplifies mounting but couples all languages |
