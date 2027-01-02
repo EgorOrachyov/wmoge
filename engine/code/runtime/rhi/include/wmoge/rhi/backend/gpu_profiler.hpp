@@ -123,7 +123,7 @@ namespace wmoge::rhi::backend {
         std::array<std::atomic<u32>, MAX_FRAMES> m_counts{};
         std::array<Queue, QUEUE_COUNT>           m_queues{};
         u32                                      m_slot = 0;
-        GpuApi                                   m_api;
+        [[maybe_unused]] GpuApi                  m_api; ///< Only Tracy needs it.
     };
 
 } // namespace wmoge::rhi::backend

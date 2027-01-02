@@ -12,7 +12,9 @@
 namespace wmoge::render::test {
     namespace {
 
+#if WG_ENABLE_NON_RETAIL
         constexpr u32 CENTER = 64;
+#endif
 
         class RendererDeferredTest : public ImageTest {
         protected:

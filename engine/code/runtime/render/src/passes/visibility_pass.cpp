@@ -57,7 +57,9 @@ namespace wmoge::render::detail {
         };
 
         constexpr usize COUNTER_COUNT = static_cast<usize>(VisibilityCounter::Count);
-        constexpr u32   COUNTER_SIZE  = COUNTER_COUNT * sizeof(u32);
+#if WG_ENABLE_NON_RETAIL
+        constexpr u32 COUNTER_SIZE = COUNTER_COUNT * sizeof(u32);
+#endif
 
         [[nodiscard]] constexpr u32 get_group_count(u32 count, u32 size) noexcept {
             return (count + size - 1) / size;
@@ -182,7 +184,7 @@ namespace wmoge::render::detail {
                 m_frozen_view = main_frame.view;
             }
 
-            const auto buffer = copy_to_frame(m_system.device, std::as_bytes(Span(&m_frozen_view.gpu, 1)));
+            const auto buffer = copy_to_frame(m_system.device, m_frozen_view.gpu);
             WG_TRY(buffer.status());
             m_frozen_view.buffer    = buffer.value();
             m_frozen_view.no_lights = main_frame.view.no_lights;

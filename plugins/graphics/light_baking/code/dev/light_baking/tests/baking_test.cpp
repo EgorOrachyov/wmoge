@@ -484,12 +484,14 @@ namespace wmoge::light_baking::test {
             add_node("translation: [0, 0.5, 0]", "wmoge.simulation.ReflectionProbe: { size: [4, 4, 4] }");
             const asset::AssetId id =
                 cooking::make_derived_id(make_id(30), scene_tools::REFLECTION_KIND, std::to_string(m_node_count));
-            EXPECT_NE(bake(nullptr).find("needs a GPU"), std::string::npos);
-            const std::string problems = bake(m_gpu.get());
+            const std::string without_gpu = bake(nullptr);
+            const std::string problems    = bake(m_gpu.get());
             if (cannot_bake(problems)) {
                 ignore_log();
                 GTEST_SKIP() << problems;
             }
+
+            EXPECT_NE(without_gpu.find("needs a GPU"), std::string::npos);
 
             ASSERT_EQ(problems, "");
             auto       pieces = read(id);

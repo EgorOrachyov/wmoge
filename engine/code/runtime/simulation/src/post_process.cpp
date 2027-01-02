@@ -23,7 +23,7 @@ namespace wmoge::simulation {
 
     namespace {
 
-        constinit LogCategory LOG_POST_PROCESS{.name = "simulation"};
+        [[maybe_unused]] constinit LogCategory LOG_POST_PROCESS{.name = "simulation"};
 
         constexpr usize MAX_VOLUMES = 32;
 

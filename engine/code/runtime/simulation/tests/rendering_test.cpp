@@ -50,6 +50,8 @@ namespace wmoge::simulation {
 
         using ecs::Entity;
 
+        constexpr usize WARNING_COUNT = WG_LOG_MIN_LEVEL <= 1 ? 1 : 0; ///< Shipping contains no warnings.
+
         class MemorySink final : public LogSink {
         public:
             void write(const LogMessage& message) noexcept override {
@@ -543,7 +545,7 @@ namespace wmoge::simulation {
             run_frame();
             run_frame();
             EXPECT_FALSE(get_view());
-            EXPECT_EQ(count_messages("no active camera"), 1u);
+            EXPECT_EQ(count_messages("no active camera"), WARNING_COUNT);
 
             const Entity first  = add_camera();
             const Entity next   = add_camera();
@@ -568,7 +570,7 @@ namespace wmoge::simulation {
             m_world->destroy(next);
             run_frame();
             EXPECT_FALSE(get_view());
-            EXPECT_EQ(count_messages("no active camera"), 2u);
+            EXPECT_EQ(count_messages("no active camera"), 2 * WARNING_COUNT);
         }
 
         TEST_F(RenderingTest, ActiveScreenEffectsAreSent) {

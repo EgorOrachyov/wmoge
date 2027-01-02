@@ -393,7 +393,7 @@ namespace {
         Status run(u32 max_frames) noexcept {
             const platform::TimePoint start       = platform::Clock::now();
             platform::TimePoint       last_report = start;
-            u32                       last_frame  = 0;
+            [[maybe_unused]] u32      last_frame  = 0;
             while (max_frames == 0 || m_frame < max_frames) {
                 const auto events =
                     is_hidden() ? m_window_system.wait_events(std::chrono::seconds(1)) : m_window_system.pump_events();
@@ -424,7 +424,7 @@ namespace {
 
                 const f64 elapsed = platform::to_seconds(now - last_report);
                 if (elapsed >= 2.0) {
-                    const SceneStats stats = m_scene->get_stats();
+                    [[maybe_unused]] const SceneStats stats = m_scene->get_stats();
                     WG_LOG_INFO(
                         LOG_SAMPLE,
                         "{} ms per frame, {} of them on the CPU, {} objects in {} draw groups, {} bytes uploaded",
