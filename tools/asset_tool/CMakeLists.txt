@@ -18,7 +18,7 @@ install(TARGETS ${targets} CONFIGURATIONS Debug Development
     LIBRARY DESTINATION lib/$<CONFIG>
     ARCHIVE DESTINATION lib/$<CONFIG>)
 foreach(license assimp/LICENSE compressonator/license/corelicense.txt dxc/LICENSE.TXT rapidyaml/LICENSE.txt
-        vma/LICENSE.txt volk/LICENSE.md vulkan_headers/LICENSE.md)
+        mikktspace/LICENSE vma/LICENSE.txt volk/LICENSE.md vulkan_headers/LICENSE.md)
     string(REGEX MATCH "^[^/]+" name "${license}")
     install(FILES "${wmoge_SOURCE_DIR}/deps/${license}" DESTINATION licenses RENAME ${name}.txt
         CONFIGURATIONS Debug Development)

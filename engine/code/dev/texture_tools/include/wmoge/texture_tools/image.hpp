@@ -32,7 +32,7 @@ namespace wmoge::texture_tools {
     [[nodiscard]] bool is_image_extension(StringView extension);
 
     /**
-     * @brief Read a PNG, TGA or HDR file.
+     * @brief Read a PNG, JPEG, TGA or HDR file.
      * @param extension In lowercase, because TGA files cannot be recognized by their contents.
      * @param[out] out_error Reason of a failure.
      */

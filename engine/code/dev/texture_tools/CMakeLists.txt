@@ -7,16 +7,12 @@ wmoge_add_module(
     PRIVATE_SOURCES
         generated/src/registration.generated.cpp
         generated/src/texture_import.generated.cpp
-        src/hdr_reader.cpp
         src/image.cpp
-        src/image_readers_internal.hpp
-        src/inflate.cpp
-        src/png_reader.cpp
+        src/image_reader.cpp
         src/texture_compiler.cpp
         src/texture_types.cpp
-        src/tga_reader.cpp
     PUBLIC_DEPS asset_tools cooking core math reflection render schema schema_tools serialization_tools
-    PRIVATE_EXTERNAL_DEPS cmp_core
+    PRIVATE_EXTERNAL_DEPS cmp_core stb_image
     SCHEMAS schemas/texture_import.wgschema
 )
 target_include_directories(wmoge_module_texture_tools PUBLIC generated/include)

@@ -115,6 +115,10 @@ namespace wmoge::mesh_tools::detail {
                 }
             }
 
+            if (surface.tangents.empty()) {
+                calculate_tangents(surface);
+            }
+
             return surface;
         }
 
@@ -190,8 +194,7 @@ namespace wmoge::mesh_tools::detail {
 
     bool read_scene(Span<const byte> file, StringView extension, SourceScene& out_scene, std::string& out_error) {
         constexpr u32 STEPS = aiProcess_Triangulate | aiProcess_SortByPType | aiProcess_GenSmoothNormals
-                              | aiProcess_CalcTangentSpace | aiProcess_JoinIdenticalVertices
-                              | aiProcess_ImproveCacheLocality | aiProcess_GlobalScale
+                              | aiProcess_JoinIdenticalVertices | aiProcess_ImproveCacheLocality | aiProcess_GlobalScale
                               | aiProcess_ValidateDataStructure;
 
         Assimp::Importer importer;

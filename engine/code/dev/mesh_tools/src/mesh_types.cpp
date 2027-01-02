@@ -64,7 +64,7 @@ namespace wmoge::mesh_tools {
 
         class MeshProcessor final : public cooking::AssetProcessor {
         public:
-            [[nodiscard]] u32 get_version() const override { return 1; }
+            [[nodiscard]] u32 get_version() const override { return 2; }
 
             [[nodiscard]] bool cook(const cooking::AssetView& asset, cooking::CookContext& context) const override {
                 if (asset.import == nullptr || asset.settings == nullptr) {

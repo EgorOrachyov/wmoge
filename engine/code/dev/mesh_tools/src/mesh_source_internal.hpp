@@ -49,6 +49,9 @@ namespace wmoge::mesh_tools::detail {
         std::vector<SourceObject>  objects{};
     };
 
+    /** @brief Calculate the tangents of a surface with normals and UVs. Splits vertices where they differ. */
+    void calculate_tangents(SourceSurface& surface);
+
     [[nodiscard]] bool
     read_scene(Span<const byte> file, StringView extension, SourceScene& out_scene, std::string& out_error);
 

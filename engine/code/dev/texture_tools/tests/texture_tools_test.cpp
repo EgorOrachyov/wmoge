@@ -73,6 +73,67 @@ namespace wmoge::texture_tools::test {
             expect_near(image.at(2, 1), {0.0f, 0.0f, 1.0f, 128.0f / 255.0f});
         }
 
+        TEST(ImageTest, ReadsInterlacedPng) {
+            const Image image = read(INTERLACED_PNG);
+            ASSERT_EQ(image.width, 9u);
+            ASSERT_EQ(image.height, 7u);
+            EXPECT_FALSE(image.has_alpha);
+            for (u32 y = 0; y < image.height; ++y) {
+                for (u32 x = 0; x < image.width; ++x) {
+                    const Vec4
+                        expected(static_cast<f32>(x * 20), static_cast<f32>(y * 30), static_cast<f32>(x * y), 255);
+                    expect_near(image.at(x, y) * 255.0f, expected, 1e-2f);
+                }
+            }
+        }
+
+        TEST(ImageTest, KeepsAllBitsOfDeepPng) {
+            const Image image = read(DEEP_PNG);
+            ASSERT_EQ(image.width, 3u);
+            EXPECT_TRUE(image.has_alpha);
+            for (u32 y = 0; y < image.height; ++y) {
+                for (u32 x = 0; x < image.width; ++x) {
+                    const f32 gray = static_cast<f32>(x * 1000 + y * 7);
+                    expect_near(image.at(x, y) * 65535.0f, {gray, gray, gray, static_cast<f32>(65535 - x * 3)}, 1e-2f);
+                }
+            }
+        }
+
+        TEST(ImageTest, ReadsJpeg) {
+            const Image image = read(GRADIENT_JPG, "jpg");
+            ASSERT_EQ(image.width, 24u);
+            ASSERT_EQ(image.height, 16u);
+            EXPECT_FALSE(image.has_alpha);
+            for (u32 y = 0; y < image.height; ++y) {
+                for (u32 x = 0; x < image.width; ++x) {
+                    const Vec4 expected(static_cast<f32>(x * 10), static_cast<f32>(y * 15), 100.0f, 255.0f);
+                    expect_near(image.at(x, y) * 255.0f, expected, 20.0f);
+                }
+            }
+
+            Image       damaged;
+            std::string error;
+            for (usize i = 0; i < sizeof(GRADIENT_JPG); ++i) {
+                const Span<const u8> start = Span<const u8>(GRADIENT_JPG).first(i);
+                EXPECT_FALSE(read_image(std::as_bytes(start), "jpg", damaged, error)) << i;
+                EXPECT_FALSE(error.empty());
+            }
+        }
+
+        TEST(ImageTest, RejectsLargeImages) {
+            // A header without runs, whose width is one pixel too much.
+            std::vector<u8> tga = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x40, 1, 0, 24, 0};
+            tga.resize(tga.size() + 16385 * 3);
+            const std::string hdr = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 16385\n" + std::string(65540, '\1');
+            Image             image;
+            std::string       error;
+            EXPECT_FALSE(read_image(std::as_bytes(Span<const u8>(tga)), "tga", image, error));
+            EXPECT_FALSE(error.empty());
+            error.clear();
+            EXPECT_FALSE(read_image(std::as_bytes(Span<const char>(hdr.data(), hdr.size())), "hdr", image, error));
+            EXPECT_FALSE(error.empty());
+        }
+
         TEST(ImageTest, RejectsEveryDamagedPng) {
             // Checksums protect all bytes except the signature, whose damage makes it another format.
             std::vector<u8> file(std::begin(GRADIENT_PNG), std::end(GRADIENT_PNG));
@@ -104,6 +165,13 @@ namespace wmoge::texture_tools::test {
             }
         }
 
+        TEST(ImageTest, ReadsTgaFromTheRight) {
+            const u8    file[] = {0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 8, 16, 255, 0};
+            const Image image  = read(file, "tga");
+            expect_near(image.at(0, 0), {0.0f, 0.0f, 0.0f, 1.0f});
+            expect_near(image.at(1, 0), {1.0f, 1.0f, 1.0f, 1.0f});
+        }
+
         TEST(ImageTest, ReadsHdr) {
             std::string file = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 2\n";
             for (const int value : {128, 64, 32, 131, 0, 0, 0, 0}) {
@@ -114,6 +182,13 @@ namespace wmoge::texture_tools::test {
             EXPECT_TRUE(image.is_linear);
             expect_near(image.at(0, 0), {4.0f, 2.0f, 1.0f, 1.0f});
             expect_near(image.at(1, 0), {0.0f, 0.0f, 0.0f, 1.0f});
+
+            Image       damaged;
+            std::string error;
+            for (usize i = 0; i < file.size(); ++i) {
+                const Span<const char> start(file.data(), i);
+                EXPECT_FALSE(read_image(std::as_bytes(start), "hdr", damaged, error)) << i;
+            }
         }
 
         TEST(ImageTest, ShrinksOddSizesWithoutShift) {

@@ -44,7 +44,7 @@ The [text design](design/text.md) uses vendored FreeType 2 offline. Plan for [Ha
 
 ## Asset import
 
-`stb_image` from the existing `deps/stbimage` replaces the own readers of `texture_tools` for PNG, TGA and HDR and adds JPEG. [MikkTSpace](https://github.com/mmikk/MikkTSpace), one C file under the Zlib license, calculates [tangents](design/render-geometry.md#mesh) in `mesh_tools`. Both are approved and used only by tools. Add the sources, license and exact pin of MikkTSpace with the implementation.
+`stb_image` from the existing `deps/stbimage` reads PNG, JPEG, TGA and HDR files in `texture_tools`. [MikkTSpace](https://github.com/mmikk/MikkTSpace) calculates [tangents](design/render-geometry.md#mesh) in `mesh_tools`. Both are used only by tools. `stb_image` checks neither the checksums of PNG files nor whether a file is cut off, so the adapter does both.
 
 ## Physics
 
@@ -73,6 +73,8 @@ The [Core design](design/core.md) separates dependency evaluation from the runti
 | `rapidyaml` | [rapidyaml](https://github.com/biojppm/rapidyaml) 0.5 with c4core, existing `deps/rapidyaml` tree above | [MIT](../deps/rapidyaml/LICENSE.txt) | Static, private to `shader_tools` and `serialization_tools`. They share one adapter in `engine/code/dev/yaml/`, which is compiled with exceptions because the error callback requires them |
 | `assimp` | [Open Asset Import Library](https://github.com/assimp/assimp) 5.2.5, existing `deps/assimp` tree above | [BSD-3-Clause](../deps/assimp/LICENSE) | Static, private to `mesh_tools`. Only the readers for glTF, FBX and OBJ with the bundled zlib and the headers they need. Compiled with exceptions |
 | `cmp_core` | [Compressonator](https://github.com/GPUOpen-Tools/compressonator), existing `deps/compressonator` tree above | [MIT](../deps/compressonator/license/corelicense.txt) | Static, private to `texture_tools`. Only the encoders for BC4 to BC7 |
+| `stb_image` | [stb_image](https://github.com/nothings/stb) 2.27, existing `deps/stbimage` tree above | MIT or public domain, text at the end of the header | Header-only. One source file of `texture_tools` compiles the implementation, only for PNG, JPEG, TGA and HDR |
+| `mikktspace` | [MikkTSpace](https://github.com/mmikk/MikkTSpace/tree/3e895b49d05ea07e4c2133156cfa94369e19e409), `3e895b49d05ea07e4c2133156cfa94369e19e409` | [Zlib](../deps/mikktspace/LICENSE), copied from the header | Unmodified `mikktspace.c` and `mikktspace.h`. Static, PIC, private to `mesh_tools` |
 | `dxc` | [DirectXShaderCompiler v1.8.2505.1](https://github.com/microsoft/DirectXShaderCompiler/tree/b106a961d09221b3c5bdb37be45b679257da08b8), `b106a961d09221b3c5bdb37be45b679257da08b8` | [University of Illinois/NCSA](../deps/dxc/LICENSE.TXT) | Only the unmodified `dxcapi.h` and `WinAdapter.h`, private to `shader_tools`. The library is loaded from the Vulkan SDK |
 | `fidelityfx` | [FidelityFX SDK v1.1.4](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/c6efa6bf7f2027b3ec94f28578bb5965eabb9e55), `c6efa6bf7f2027b3ec94f28578bb5965eabb9e55` | [MIT](../deps/fidelityfx/LICENSE.txt) | Only the unmodified HLSL headers of the FSR 3.1 upscaler and what they include, private to the plugin `fsr`. No library and no frame generation |
 

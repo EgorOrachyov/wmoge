@@ -9,9 +9,10 @@ wmoge_add_module(
         src/mesh_compiler.cpp
         src/mesh_source.cpp
         src/mesh_source_internal.hpp
+        src/mesh_tangents.cpp
         src/mesh_types.cpp
     PUBLIC_DEPS asset_tools cooking core math reflection render schema schema_tools serialization_tools
-    PRIVATE_EXTERNAL_DEPS assimp
+    PRIVATE_EXTERNAL_DEPS assimp mikktspace
     SCHEMAS schemas/mesh_import.wgschema
 )
 target_include_directories(wmoge_module_mesh_tools PUBLIC generated/include)

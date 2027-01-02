@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-#include "image_readers_internal.hpp"
+#include <wmoge/texture_tools/image.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -51,32 +51,6 @@ namespace wmoge::texture_tools {
         }
 
     } // namespace
-
-    bool is_image_extension(StringView extension) {
-        return extension == "png" || extension == "tga" || extension == "hdr";
-    }
-
-    bool read_image(Span<const byte> file, StringView extension, Image& out_image, std::string& out_error) {
-        constexpr byte PNG[] = {byte{0x89}, byte{'P'}, byte{'N'}, byte{'G'}, byte{13}, byte{10}, byte{26}, byte{10}};
-
-        const auto starts_with = [&](Span<const byte> start) {
-            return file.size() >= start.size() && std::ranges::equal(file.first(start.size()), start);
-        };
-        if (starts_with(PNG)) {
-            return detail::read_png(file, out_image, out_error);
-        }
-
-        if (starts_with(std::as_bytes(Span<const char>("#?", 2)))) {
-            return detail::read_hdr(file, out_image, out_error);
-        }
-
-        if (extension == "tga") {
-            return detail::read_tga(file, out_image, out_error);
-        }
-
-        out_error = "the file is no PNG, TGA or HDR image";
-        return false;
-    }
 
     Image shrink(const Image& image, u32 width, u32 height) {
         return shrink_axis(
