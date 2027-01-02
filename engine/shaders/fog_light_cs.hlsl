@@ -11,7 +11,7 @@ float4 blend_history(FogInfo info, uint3 cell, float4 current) {
 
     const View   view     = get_view();
     const float3 center   = (float3(cell) + 0.5) / info.grid_size;
-    const float3 position = view.camera_position + get_fog_ray(center.xy) * get_fog_distance(info, center.z);
+    const float3 position = view.camera_position + get_view_ray(center.xy) * get_fog_distance(info, center.z);
     const float4 clip     = mul(view.previous_clip_from_world, float4(position, 1.0));
     const float3 place    = float3(get_uv(clip), get_fog_slice(info, clip.w));
     if (clip.w <= 0.0 || any(place < 0.0) || any(place > 1.0)) {
@@ -36,7 +36,7 @@ void fog_light_cs(uint3 cell : SV_DispatchThreadID) {
     float3       light = 0.0;
     if (any(air.rgb > 0.0)) {
         const float3 place = (float3(cell) + get_fog_cell_offset(cell, constants.frame)) / info.grid_size;
-        const float3 ray   = get_fog_ray(place.xy);
+        const float3 ray   = get_view_ray(place.xy);
         AirPoint     air_point;
         air_point.distance   = get_fog_distance(info, place.z);
         air_point.position   = view.camera_position + ray * air_point.distance;
@@ -51,7 +51,7 @@ void fog_light_cs(uint3 cell : SV_DispatchThreadID) {
         if (any(view.sun_illuminance > 0.0)) {
             light += view.sun_illuminance
                 * (get_phase(air_point.anisotropy, dot(air_point.direction, view.sun_direction))
-                   * get_sun_shadow_in_air(air_point.position));
+                   * get_sun_shadow_in_air(air_point.position) * get_cloud_shadow(air_point.position));
         }
     }
 

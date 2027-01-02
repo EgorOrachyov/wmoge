@@ -50,7 +50,7 @@ namespace wmoge::shaders::debug_history_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xc08cc0b82bed4ea7;
+    inline constexpr u64 INTERFACE_HASH = 0xdd96f6ffe706eb4b;
 
     inline constexpr shader::PassId VIEW_PASS{
         .shader         = "debug_history_cs",

@@ -53,7 +53,7 @@ namespace wmoge::shaders::fake_lights_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xf86b2886ab26df4a;
+    inline constexpr u64 INTERFACE_HASH = 0x6d6f091f4410a3e6;
 
     inline constexpr shader::PassId LIGHTS_PASS{
         .shader         = "fake_lights_vs_ps",

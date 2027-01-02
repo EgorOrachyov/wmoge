@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "gbuffer_pass_internal.hpp"
+#include "sky_pass_internal.hpp"
 
 namespace wmoge::render::detail {
 
@@ -26,10 +26,14 @@ namespace wmoge::render::detail {
 
         /**
          * @brief Fill the grid. The result is empty if the air is clear.
+         * @param haze Joins the fog in all shaders that use it.
          * @param history Keeps the light of the last grid.
          */
         [[nodiscard]] Result<FogInputs>
-        add(const FrameBuild& frame, const FogVolumes& volumes, ViewHistory& history) const noexcept;
+        add(const FrameBuild& frame,
+            const FogVolumes& volumes,
+            const HazeInputs& haze,
+            ViewHistory&      history) const noexcept;
 
         /** @brief Put the fog of the frame in front of opaque surfaces and return the new image. */
         [[nodiscard]] rdg::TextureRef

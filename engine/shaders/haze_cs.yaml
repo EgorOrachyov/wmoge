@@ -1,0 +1,21 @@
+# Light and loss of light in the clean air between the camera and distant objects.
+shader: haze_cs
+include: [scene.yaml, sky.yaml]
+
+structs:
+  Params:
+    distance: float               # Kilometers along the view that the volume covers
+
+constants: Params
+
+bindings:
+  set2:
+    air: StructuredBuffer<AirInfo>
+    transmittance_table: Texture2D<float4>
+    scattering_table: Texture2D<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture3D<float4>, format: rgba16f }
+
+passes:
+  haze:
+    compute: haze_cs

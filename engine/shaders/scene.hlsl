@@ -28,6 +28,12 @@ float3 get_world_position(float2 uv, float depth) {
     return position.xyz / position.w;
 }
 
+// Way from the camera to a distance of one meter along the view.
+float3 get_view_ray(float2 uv) {
+    const View view = get_view();
+    return get_world_position(uv, view.near_distance) - view.camera_position;
+}
+
 // Image coordinate of a position in clip space.
 float2 get_uv(float4 clip) {
     return float2(0.5, 0.5) + float2(0.5, -0.5) * clip.xy / clip.w;

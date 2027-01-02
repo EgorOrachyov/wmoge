@@ -8,6 +8,7 @@ wmoge_add_module(
     PRIVATE_SOURCES
         src/input.cpp
         src/lifetime.cpp
+        src/environment.cpp
         src/post_process.cpp
         src/rendering.cpp
         src/systems_internal.hpp
@@ -19,7 +20,7 @@ wmoge_add_module(
 )
 
 if(WG_BUILD_TESTS)
-    add_executable(wmoge_simulation_tests tests/input_test.cpp tests/post_process_test.cpp tests/rendering_test.cpp tests/transforms_test.cpp)
+    add_executable(wmoge_simulation_tests tests/environment_test.cpp tests/input_test.cpp tests/post_process_test.cpp tests/rendering_test.cpp tests/transforms_test.cpp)
     target_link_libraries(wmoge_simulation_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
     add_test(NAME wmoge_simulation_tests COMMAND wmoge_simulation_tests)
 endif()

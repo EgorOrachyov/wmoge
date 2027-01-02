@@ -35,9 +35,11 @@ namespace wmoge::shaders::scene {
         ::wmoge::Vec2 jitter;
         f32 mip_bias = 0;
         f32 previous_exposure = 0;
+        f32 cloud_height = 0;
+        f32 cloud_shadow_scale = 0;
     };
 
-    static_assert(sizeof(View) == 336);
+    static_assert(sizeof(View) == 344);
     static_assert(offsetof(View, clip_from_world) == 0);
     static_assert(offsetof(View, world_from_clip) == 64);
     static_assert(offsetof(View, previous_clip_from_world) == 128);
@@ -55,6 +57,8 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(View, jitter) == 320);
     static_assert(offsetof(View, mip_bias) == 328);
     static_assert(offsetof(View, previous_exposure) == 332);
+    static_assert(offsetof(View, cloud_height) == 336);
+    static_assert(offsetof(View, cloud_shadow_scale) == 340);
 
     struct Instance {
         ::wmoge::Affine3 world_from_local;
@@ -217,9 +221,11 @@ namespace wmoge::shaders::scene {
         f32 falloff = 0;
         f32 max_distance = 0;
         f32 anisotropy = 0;
+        ::wmoge::Vec3 haze_light;
+        f32 haze_distance = 0;
     };
 
-    static_assert(sizeof(FogInfo) == 48);
+    static_assert(sizeof(FogInfo) == 64);
     static_assert(offsetof(FogInfo, grid_size) == 0);
     static_assert(offsetof(FogInfo, grid_distance) == 12);
     static_assert(offsetof(FogInfo, albedo) == 16);
@@ -228,6 +234,8 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(FogInfo, falloff) == 36);
     static_assert(offsetof(FogInfo, max_distance) == 40);
     static_assert(offsetof(FogInfo, anisotropy) == 44);
+    static_assert(offsetof(FogInfo, haze_light) == 48);
+    static_assert(offsetof(FogInfo, haze_distance) == 60);
 
     struct FogVolume {
         ::wmoge::Affine3 local_from_world;
@@ -275,8 +283,9 @@ namespace wmoge::shaders::scene {
         rhi::TextureViewHandle shadow_atlas;
         rhi::TextureViewHandle shadow_cascades;
         rhi::SamplerHandle shadow_sampler;
+        rhi::TextureViewHandle cloud_shadow;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 13> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 14> get_bindings() const noexcept {
             WG_ASSERT(views.buffer, "Set the binding 'views'");
             WG_ASSERT(positions.buffer, "Set the binding 'positions'");
             WG_ASSERT(attributes.buffer, "Set the binding 'attributes'");
@@ -290,6 +299,7 @@ namespace wmoge::shaders::scene {
             WG_ASSERT(shadow_atlas, "Set the binding 'shadow_atlas'");
             WG_ASSERT(shadow_cascades, "Set the binding 'shadow_cascades'");
             WG_ASSERT(shadow_sampler, "Set the binding 'shadow_sampler'");
+            WG_ASSERT(cloud_shadow, "Set the binding 'cloud_shadow'");
             return {{
                 rhi::make_buffer_binding(0, views.buffer, views.offset, views.size),
                 rhi::make_buffer_binding(1, positions.buffer, positions.offset, positions.size),
@@ -304,6 +314,7 @@ namespace wmoge::shaders::scene {
                 rhi::make_texture_binding(10, shadow_atlas),
                 rhi::make_texture_binding(11, shadow_cascades),
                 rhi::make_sampler_binding(12, shadow_sampler),
+                rhi::make_texture_binding(13, cloud_shadow),
             }};
         }
     };

@@ -26,6 +26,9 @@ namespace wmoge::render::detail {
     /** @brief Return the longest way of a reflected ray through the image, or zero to use only cubemaps. */
     [[nodiscard]] u32 get_reflection_step_count(Quality quality) noexcept;
 
+    /** @brief Return the number of samples along each ray through the clouds. */
+    [[nodiscard]] u32 get_cloud_step_count(Quality quality) noexcept;
+
     /** @brief Return the number of cells of the fog grid. */
     [[nodiscard]] Vec3u get_fog_grid_size(Quality quality) noexcept;
 

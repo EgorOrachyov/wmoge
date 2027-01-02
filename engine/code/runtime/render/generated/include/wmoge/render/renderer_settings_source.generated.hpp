@@ -294,12 +294,20 @@ namespace wmoge::schema_tools {
                 .cooked_field = 26,
             },
             {
+                .name         = "cloud_quality",
+                .type         = &value_wmoge_render_Quality,
+                .initial      = "High",
+                .attributes   = "live, user",
+                .offset       = offsetof(::wmoge::render::RendererSettings, cloud_quality),
+                .cooked_field = 27,
+            },
+            {
                 .name         = "motion_blur",
                 .type         = &value_bool,
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, motion_blur),
-                .cooked_field = 27,
+                .cooked_field = 28,
             },
             {
                 .name         = "film_grain",
@@ -307,7 +315,7 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, film_grain),
-                .cooked_field = 28,
+                .cooked_field = 29,
             },
             {
                 .name          = "texture_quality",
@@ -316,7 +324,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "user",
                 .documentation = " Each step below High halves the size of the textures.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, texture_quality),
-                .cooked_field  = 29,
+                .cooked_field  = 30,
             },
         };
 

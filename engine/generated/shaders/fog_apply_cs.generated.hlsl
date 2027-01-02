@@ -5,7 +5,8 @@
 
 [[vk::binding(0, 2)]] StructuredBuffer<FogInfo> fog_info;
 [[vk::binding(1, 2)]] Texture3D<float4> fog_grid;
-[[vk::binding(2, 2)]] SamplerState linear_clamp;
-[[vk::binding(3, 2)]] Texture2D<float> depth;
-[[vk::binding(4, 2)]] Texture2D<float4> light;
-[[vk::image_format("rgba16f")]] [[vk::binding(5, 2)]] RWTexture2D<float4> output;
+[[vk::binding(2, 2)]] Texture3D<float4> haze;
+[[vk::binding(3, 2)]] SamplerState linear_clamp;
+[[vk::binding(4, 2)]] Texture2D<float> depth;
+[[vk::binding(5, 2)]] Texture2D<float4> light;
+[[vk::image_format("rgba16f")]] [[vk::binding(6, 2)]] RWTexture2D<float4> output;

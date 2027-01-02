@@ -69,11 +69,11 @@ namespace wmoge::render {
         /// Low uses only cubemaps, without reflections of the image.
         ::wmoge::render::Quality reflection_quality = ::wmoge::render::Quality::High;
         ::wmoge::render::Quality fog_quality        = ::wmoge::render::Quality::High;
+        ::wmoge::render::Quality cloud_quality      = ::wmoge::render::Quality::High;
         bool                     motion_blur        = true;
         bool                     film_grain         = true;
         /// Each step below High halves the size of the textures.
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
-        ::wmoge::byte            _padding[1]{};
     };
 
     static_assert(sizeof(RendererSettings) == 100);
@@ -106,9 +106,10 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, shadow_quality) == 93);
     static_assert(offsetof(RendererSettings, reflection_quality) == 94);
     static_assert(offsetof(RendererSettings, fog_quality) == 95);
-    static_assert(offsetof(RendererSettings, motion_blur) == 96);
-    static_assert(offsetof(RendererSettings, film_grain) == 97);
-    static_assert(offsetof(RendererSettings, texture_quality) == 98);
+    static_assert(offsetof(RendererSettings, cloud_quality) == 96);
+    static_assert(offsetof(RendererSettings, motion_blur) == 97);
+    static_assert(offsetof(RendererSettings, film_grain) == 98);
+    static_assert(offsetof(RendererSettings, texture_quality) == 99);
 
 } // namespace wmoge::render
 
@@ -116,7 +117,7 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[30];
+        extern const Field fields_RendererSettings[31];
         extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings

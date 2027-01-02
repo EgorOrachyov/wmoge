@@ -78,7 +78,7 @@ namespace wmoge::shaders::depth_of_field_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x1d1493d498c1ed51;
+    inline constexpr u64 INTERFACE_HASH = 0x136ab21ee168482;
 
     inline constexpr shader::PassId PREPARE_PASS{
         .shader         = "depth_of_field_cs",

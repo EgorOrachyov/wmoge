@@ -7,9 +7,11 @@
 #pragma once
 
 #include <wmoge/core/containers/fixed_array.hpp>
+#include <wmoge/core/export.hpp>
 #include <wmoge/core/string_view.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/ecs/entity.hpp>
+#include <wmoge/render/post_process.generated.hpp>
 #include <wmoge/render/render_types.hpp>
 
 namespace wmoge::simulation {
@@ -133,5 +135,13 @@ namespace wmoge::simulation {
         render::FogVolumeHandle handle;
         render::FogVolumeDesc   desc; ///< Last values that were sent.
     };
+
+    /**
+     * @brief Blend two kinds of weather, for example while it starts to rain. The weight belongs to the second one.
+     *
+     * Textures and the kind of sky change in the middle. Write the result to `WorldLook`.
+     */
+    [[nodiscard]] WG_ENGINE_API render::Environment
+    mix_environments(const render::Environment& first, const render::Environment& second, f32 weight) noexcept;
 
 } // namespace wmoge::simulation

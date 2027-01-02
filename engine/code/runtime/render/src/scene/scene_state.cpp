@@ -339,7 +339,8 @@ namespace wmoge::render::detail {
             light[i] = to_light(m_light_groups.colors[i], 1.0f);
         }
 
-        light.back() = to_light(m_environment.ambient_color, m_environment.ambient_intensity);
+        m_sky.update(m_environment, m_sun);
+        light.back() = m_sky.get_light().ambient;
         m_volumes.update(graph, light);
         m_reflections.update(graph);
 
@@ -353,6 +354,15 @@ namespace wmoge::render::detail {
             m_system.upload_budget -= std::min(*bytes, m_system.upload_budget);
             upload_instances(graph);
         }
+    }
+
+    Vec2 SceneState::move_clouds(f64 time) noexcept {
+        // Several views may ask in the same frame. After a pause, clouds do not jump.
+        const WindSettings& wind  = m_environment.wind;
+        const f32           delta = static_cast<f32>(std::clamp(time - m_cloud_time, 0.0, 0.1));
+        m_cloud_time              = time;
+        m_cloud_offset -= Vec2(wind.direction.x, wind.direction.z) * (wind.speed * delta);
+        return m_cloud_offset;
     }
 
     void SceneState::upload_removals(rdg::RenderGraph& graph) noexcept {

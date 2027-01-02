@@ -19,6 +19,8 @@ struct View {
     float2 jitter;
     float mip_bias;
     float previous_exposure;
+    float cloud_height;
+    float cloud_shadow_scale;
 };
 
 struct Instance {
@@ -110,6 +112,8 @@ struct FogInfo {
     float falloff;
     float max_distance;
     float anisotropy;
+    float3 haze_light;
+    float haze_distance;
 };
 
 struct FogVolume {
@@ -140,3 +144,4 @@ struct FogVolume {
 [[vk::binding(10, 1)]] Texture2D<float> shadow_atlas;
 [[vk::binding(11, 1)]] Texture2D<float> shadow_cascades;
 [[vk::binding(12, 1)]] SamplerState shadow_sampler;
+[[vk::binding(13, 1)]] Texture2D<float> cloud_shadow;

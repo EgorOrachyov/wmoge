@@ -98,6 +98,11 @@ namespace wmoge::render::detail {
                 [static_cast<usize>(TextureFilter::Linear) * WRAP_COUNT + static_cast<usize>(TextureWrap::Clamp)];
         }
 
+        [[nodiscard]] rhi::SamplerHandle get_linear_repeat() const noexcept {
+            return m_samplers
+                [static_cast<usize>(TextureFilter::Linear) * WRAP_COUNT + static_cast<usize>(TextureWrap::Repeat)];
+        }
+
         [[nodiscard]] rhi::SamplerHandle get_nearest_clamp() const noexcept {
             return m_samplers
                 [static_cast<usize>(TextureFilter::Nearest) * WRAP_COUNT + static_cast<usize>(TextureWrap::Clamp)];

@@ -176,6 +176,19 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - `fast_in_fog` costs about 0.25 ms for a flashlight, other lights almost nothing.
 - Measured on an RTX 3060 at 1024 × 1024 in Development, high quality: height fog with 8 shadowed lamps 0.28 ms, with the sun 0.32 ms, with 58 lights and 30 volumes with noise 0.39 ms, plus 0.025 ms for the view cells. The CPU needs 0.01 ms. Steady frames allocate no memory.
 
+### Sky and clouds (#146)
+
+- **The CPU calculates the ambient light and the light of the sun at the ground.** It takes 0.07 ms in a frame in which the sun has moved by more than the hundredth part of a degree, and 0.46 ms while the density of the air changes, otherwise nothing. Reading the sky from the GPU would save this but arrive some frames late.
+- **Ambient light of the sky is the same from all directions.** Undersides of objects therefore look too bright outdoors without probes. Two colors for above and below would be the next step.
+- **Smooth surfaces outdoors show no reflected sky**, only the average color, unless a reflection probe is there. Baked reflection probes do not follow the time of day either.
+- **The moon replaces the sun.** There is one directional light, so both never shine together. Game code switches at dusk.
+- **Noise for clouds is created with the first clouds**, not at startup as the design said. Games without clouds save 4 MB.
+- **Shadows of clouds repeat every 16 km**, which is visible only from high places.
+- **The shape of clouds is a first version.** It has one profile for all kinds and looks soft up close. An artist should tune it with a weather map.
+- **Gusts of wind are in the settings but have no effect yet**, because only plants and particles will use them.
+- The renderer does not ask streaming for sharp textures of the sky, moon and stars. Load them completely.
+- Measured on an RTX 3060 at 1024 × 1024 in Development, high quality: clear sky with haze 0.12 ms, with clouds up to 0.41 ms, a closed room 0.07 ms. A change of the air adds 0.32 ms for the tables. Steady frames allocate no memory.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

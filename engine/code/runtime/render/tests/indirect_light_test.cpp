@@ -207,6 +207,34 @@ namespace wmoge::render::test {
             expect_near(render_several().get(CENTER, CENTER), get_expected({0.4f, 0.16f, 0.08f}), 8);
         }
 
+        TEST_F(IndirectLightTest, LightOfAWindowFollowsTheTimeOfDay) {
+            add_wall(m_white);
+            add_volume(
+                create_probes({2, 2, 2}, {7}, [](u32, const Vec3u&) { return WHITE; }),
+                {0.0f, 0.0f, 0.0f},
+                {16.0f, 16.0f, 4.0f}
+            );
+            m_post_process.exposure.ev = 12.0f;
+            Environment environment;
+            environment.sky.mode   = SkyMode::Atmosphere;
+            const auto render_hour = [&](f32 sun_height) {
+                // The sun is behind the wall.
+                m_scene->get_write_packet().set_sun(
+                    {.direction = {0.0f, -sun_height, std::sqrt(1.0f - sun_height * sun_height)},
+                     .intensity = 100'000.0f}
+                );
+                m_scene->get_write_packet().set_environment(environment);
+                return render_several().get(CENTER, CENTER);
+            };
+            const Image::Pixel noon    = render_hour(0.9f);
+            const Image::Pixel evening = render_hour(0.05f);
+            const Image::Pixel night   = render_hour(-0.4f);
+            EXPECT_GT(noon.b, noon.r);
+            EXPECT_GT(noon.g, evening.g + 30);
+            EXPECT_GT(evening.g, night.g + 10);
+            EXPECT_LT(night.g, 5);
+        }
+
         TEST_F(IndirectLightTest, VolumesBlendAndCoverEachOther) {
             add_wall(m_white);
             m_scene->get_write_packet().set_environment({.ambient_color = WHITE, .ambient_intensity = 0.5f});

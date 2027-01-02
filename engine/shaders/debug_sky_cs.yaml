@@ -1,0 +1,15 @@
+# Shows where sky is drawn, the clouds and their shadow. Development only.
+shader: debug_sky_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    depth: Texture2D<float>
+    mask: Texture2D<float>
+    clouds: Texture2D<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgb10a2 }
+
+passes:
+  view:
+    compute: debug_sky_cs

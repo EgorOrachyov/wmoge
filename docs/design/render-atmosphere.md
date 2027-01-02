@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [VFX](render-vfx.md)
 
-**Status** — Approved design. Fog is implemented. See [decisions](#decisions).
+**Status** — Approved design. Sky, clouds and fog are implemented. Wind moves only clouds so far. See [decisions](#decisions).
 
 This document covers sky, clouds, fog and wind.
 
@@ -12,19 +12,44 @@ Everything that belongs to the weather is one struct per scene. Simulation blend
 
 ```cpp
 struct Environment {
+    Color         ambient_color;
+    f32           ambient_intensity;           // Nits. `Color` and `Atmosphere` skies replace it
     SkySettings   sky;
     CloudSettings clouds;
     HeightFog     height_fog;
     WindSettings  wind;
-    Color         ambient;       // Nits. Used without sky and outside of probe volumes
 };
 ```
+
+`simulation::mix_environments` blends two of them. Textures and the kind of sky change in the middle.
 
 ## Sky
 
 ```text
 enum SkyMode : u8 { None, Color, Texture, Atmosphere }
+
+struct SkySettings {
+    SkyMode         mode;
+    Color           color;                     // Of the sky, or multiplies the texture
+    f32             intensity;                 // Nits
+    Handle<Texture> texture;                   // Panorama with -Z in the center
+
+    f32             air_density, haze_density, ozone_density;   // Compared with the earth
+    Color           ground_color;              // Of the planet
+    f32             sun_size;                  // Radians, also of the moon
+    Handle<Texture> sun_texture;               // Optional, for the moon
+    Handle<Texture> stars;                     // Optional panorama
+    f32             star_intensity;            // Nits
+    Quat            star_rotation;             // From the world to the texture
+};
 ```
+
+| Mode | Sky | Ambient light |
+| --- | --- | --- |
+| `None` | Black, without clouds | `ambient_color` |
+| `Color` | One color | The same color |
+| `Texture` | Panorama | `ambient_color`, which must match the image |
+| `Atmosphere` | Calculated | Average of the calculated sky |
 
 `Atmosphere` computes a physical sky with scattering from small tables, about 0.6 MB in total. Parameters are air density, haze and ozone.
 
@@ -36,7 +61,8 @@ enum SkyMode : u8 { None, Color, Texture, Atmosphere }
 | Haze over distance | 32 × 32 × 32 | Every frame |
 
 - **The intensity of the directional light is given above the atmosphere.** The renderer calculates what reaches the ground, so a sunset turns red by itself. Other sky modes use the value unchanged.
-- The sky provides ambient light outdoors.
+- The sky provides ambient light outdoors, the same from all directions. The CPU calculates it together with the light of the sun at the ground, because values from the GPU would arrive some frames late. It works like the shader with fewer samples and runs again only when the sun or the air has changed.
+- Haze reaches 50 km and has no shadows.
 - At night, simulation makes the moon the directional light. Textures supply stars and the moon.
 - Indoors, the sky is one more [light group](render-gi.md#light-groups) in the probes, so light through a window follows the time of day.
 
@@ -47,16 +73,19 @@ struct CloudSettings {
     f32             coverage;                  // 0 to 1
     f32             density;                   // 1/m
     f32             base_height, thickness;    // Meters
-    Handle<Texture> weather_map;               // Optional: where clouds are and which kind
+    Handle<Texture> weather_map;               // Optional: red is the coverage, green makes clouds tall
+    f32             weather_size;              // Meters after which the map repeats
 };
 ```
 
-1. **Shape.** Two tiling 3D noise textures, generated once at startup, and the weather map.
+1. **Shape.** Two tiling 3D noise textures, generated when the first clouds appear, and the weather map. Without a map, noise replaces it.
 2. **March.** Follow each ray through the layer, with a few extra steps toward the sun. An approximation of multiple scattering gives bright edges and dark bases.
-3. **History.** Calculate only a part of the pixels per frame at reduced resolution. The rest comes from earlier frames.
-4. **Shadow.** A small texture seen from the sun darkens the ground and the fog.
+3. **History.** Images have half the resolution. Each frame calculates a quarter of their pixels, and the rest comes from earlier frames.
+4. **Shadow.** A texture with 256 × 256 pixels for 16 km, seen from the sun, darkens the ground and the fog. It repeats farther away.
 
-- **Sky and clouds run only for screen tiles that show sky.** In a closed room they cost almost nothing.
+- **Sky and clouds run only for screen tiles that show sky**, 16 × 16 pixels each. In a closed room they cost almost nothing.
+- Clouds also dim the ambient light and make it gray.
+- `cloud_quality` selects 24, 40 or 64 steps per ray.
 - There is one layer, seen from below. The camera cannot fly through it.
 
 ## Fog

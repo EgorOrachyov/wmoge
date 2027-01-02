@@ -10,6 +10,7 @@
 #include "../debug/debug_view_pass_internal.hpp"
 #include "../passes/ambient_occlusion_pass_internal.hpp"
 #include "../passes/bloom_pass_internal.hpp"
+#include "../passes/cloud_pass_internal.hpp"
 #include "../passes/decal_pass_internal.hpp"
 #include "../passes/depth_of_field_pass_internal.hpp"
 #include "../passes/exposure_pass_internal.hpp"
@@ -62,6 +63,8 @@ namespace wmoge::render {
         detail::AmbientOcclusionPass m_occlusion;
         detail::LightingPass         m_lighting;
         detail::ReflectionsPass      m_reflections;
+        detail::SkyPass              m_sky;
+        detail::CloudPass            m_clouds;
         detail::FogPass              m_fog;
         detail::TaaPass              m_taa;
         detail::DepthOfFieldPass     m_depth_of_field;

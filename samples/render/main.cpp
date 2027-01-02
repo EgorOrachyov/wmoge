@@ -380,11 +380,13 @@ namespace {
             m_scene_handle = scene.value();
             m_scene        = &m_system.get_scene(m_scene_handle);
             m_scene->get_write_packet().set_sun(
-                {.direction = math::normalize(Vec3(0.4f, -1.0f, -0.6f)), .intensity = 80'000.0f}
+                {.direction = math::normalize(Vec3(0.4f, -1.0f, -0.6f)), .intensity = 110'000.0f}
             );
-            m_scene->get_write_packet().set_environment(
-                {.ambient_color = {0.6f, 0.75f, 1.0f}, .ambient_intensity = 4'000.0f}
-            );
+            m_scene->get_write_packet().set_environment({
+                .sky    = {.mode = render::SkyMode::Atmosphere},
+                .clouds = {.coverage = 0.4f},
+                .wind   = {.speed = 10.0f},
+            });
             WG_TRY(m_field.initialize(m_system, m_allocator));
             return m_assets != nullptr ? m_pillars.emplace(*m_assets).request() : Status();
         }

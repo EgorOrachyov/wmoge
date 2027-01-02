@@ -292,6 +292,8 @@ namespace wmoge::render {
             panel.heading("Effects");
             draw_baked_light_tuning(panel);
             draw_reflection_tuning(panel);
+            draw_sky_tuning(panel);
+            draw_cloud_tuning(panel);
             draw_fog_tuning(panel);
             draw_decal_tuning(panel);
             draw_fake_light_tuning(panel);

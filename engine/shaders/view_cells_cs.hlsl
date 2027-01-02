@@ -11,7 +11,7 @@ struct CellBounds {
 };
 
 // Direction in view space through a point of the image, with a distance of one meter along the view.
-float3 get_view_ray(float2 uv) {
+float3 get_cell_ray(float2 uv) {
     const float3 position = get_world_position(uv, 1.0);
     const float3 result   = mul(get_view().view_from_world, float4(position, 1.0));
     return result / -result.z;
@@ -19,8 +19,8 @@ float3 get_view_ray(float2 uv) {
 
 CellBounds get_cell_bounds(uint3 cell) {
     const float2 size  = 1.0 / float2(CELL_COUNT.xy);
-    const float3 first = get_view_ray(float2(cell.xy) * size);
-    const float3 last  = get_view_ray(float2(cell.xy + 1) * size);
+    const float3 first = get_cell_ray(float2(cell.xy) * size);
+    const float3 last  = get_cell_ray(float2(cell.xy + 1) * size);
     const float  begin = get_cell_slice_begin(cell.z);
     const float  end   = cell.z + 1 < CELL_COUNT.z ? get_cell_slice_begin(cell.z + 1) : 1e5;
 

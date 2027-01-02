@@ -32,8 +32,9 @@ namespace wmoge::shaders::material_transparent_vs_ps {
         rhi::SamplerHandle linear_clamp;
         shader::BufferRange fog_info;
         rhi::TextureViewHandle fog_grid;
+        rhi::TextureViewHandle haze;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 10> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 11> get_bindings() const noexcept {
             WG_ASSERT(draws.buffer, "Set the binding 'draws'");
             WG_ASSERT(probe_volumes.buffer, "Set the binding 'probe_volumes'");
             WG_ASSERT(reflection_probes.buffer, "Set the binding 'reflection_probes'");
@@ -44,6 +45,7 @@ namespace wmoge::shaders::material_transparent_vs_ps {
             WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
             WG_ASSERT(fog_info.buffer, "Set the binding 'fog_info'");
             WG_ASSERT(fog_grid, "Set the binding 'fog_grid'");
+            WG_ASSERT(haze, "Set the binding 'haze'");
             return {{
                 rhi::make_buffer_binding(0, draws.buffer, draws.offset, draws.size),
                 rhi::make_buffer_binding(1, probe_volumes.buffer, probe_volumes.offset, probe_volumes.size),
@@ -55,6 +57,7 @@ namespace wmoge::shaders::material_transparent_vs_ps {
                 rhi::make_sampler_binding(7, linear_clamp),
                 rhi::make_buffer_binding(8, fog_info.buffer, fog_info.offset, fog_info.size),
                 rhi::make_texture_binding(9, fog_grid),
+                rhi::make_texture_binding(10, haze),
             }};
         }
     };
@@ -79,7 +82,7 @@ namespace wmoge::shaders::material_transparent_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xe2616ee08b1166a9;
+    inline constexpr u64 INTERFACE_HASH = 0xcc4cee59c5458385;
 
     inline constexpr shader::PassId TRANSPARENT_PASS{
         .shader         = "material_transparent_vs_ps",

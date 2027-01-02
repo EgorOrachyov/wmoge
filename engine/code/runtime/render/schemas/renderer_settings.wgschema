@@ -48,6 +48,7 @@ struct RendererSettings [settings("render")] {
     /// Low uses only cubemaps, without reflections of the image.
     reflection_quality: Quality = High [user, live];
     fog_quality: Quality = High [user, live];
+    cloud_quality: Quality = High [user, live];
     motion_blur: bool = true [user, live];
     film_grain: bool = true [user, live];
     /// Each step below High halves the size of the textures.

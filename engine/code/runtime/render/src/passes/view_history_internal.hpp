@@ -6,12 +6,18 @@
 
 #pragma once
 
+#include "../assets/materials_internal.hpp"
 #include "../scene/record_upload_internal.hpp"
 
 #include <wmoge/math/mat.hpp>
 #include <wmoge/math/vec.hpp>
 
 namespace wmoge::render::detail {
+
+    struct CloudImages {
+        rdg::TextureRef light;
+        rdg::TextureRef distance;
+    };
 
     /** @brief The last result of an effect and the one of the current frame. */
     class HistoryImages {
@@ -21,8 +27,13 @@ namespace wmoge::render::detail {
         void destroy(rhi::Device& device) noexcept;
 
         /** @brief Add both images to the graph and create them first if necessary. */
-        Status
-        import(rdg::RenderGraph& graph, rhi::Device& device, StringView name, const rhi::Extent3D& extent) noexcept;
+        Status import(
+            rdg::RenderGraph&    graph,
+            rhi::Device&         device,
+            StringView           name,
+            const rhi::Extent3D& extent,
+            rhi::Format          format = LIGHT_FORMAT
+        ) noexcept;
 
         /** @brief Finish a frame. The new image becomes the old one if it was imported. */
         void end_frame() noexcept;
@@ -63,6 +74,7 @@ namespace wmoge::render::detail {
         /** @brief Add the images to the graph and create them first if necessary. */
         Status import_images(rdg::RenderGraph& graph) noexcept;
         Status import_reflections(rdg::RenderGraph& graph) noexcept;
+        Status import_clouds(rdg::RenderGraph& graph) noexcept;
         Status import_fog(rdg::RenderGraph& graph, const Vec3u& grid_size) noexcept;
 
         /** @brief Return the previous image with depth as alpha, or null if there is none. */
@@ -78,6 +90,14 @@ namespace wmoge::render::detail {
         /** @brief Return the light in each cell of the previous fog, or null if there is none. */
         [[nodiscard]] rdg::TextureRef get_old_fog() const noexcept { return m_fog.get_old(); }
         [[nodiscard]] rdg::TextureRef get_new_fog() const noexcept { return m_fog.get_new(); }
+
+        /** @brief Return the previous clouds at half resolution, or empty images if there are none. */
+        [[nodiscard]] CloudImages get_old_clouds() const noexcept {
+            return {m_clouds.get_old(), m_distances.get_old()};
+        }
+        [[nodiscard]] CloudImages get_new_clouds() const noexcept {
+            return {m_clouds.get_new(), m_distances.get_new()};
+        }
 
         void end_frame() noexcept;
 
@@ -95,6 +115,8 @@ namespace wmoge::render::detail {
         rhi::Extent3D m_extent;
         HistoryImages m_images;
         HistoryImages m_reflections;
+        HistoryImages m_clouds;
+        HistoryImages m_distances; ///< Of the clouds.
         HistoryImages m_fog;
         Vec3u         m_fog_size;
     };

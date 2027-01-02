@@ -1,0 +1,15 @@
+# Light of the sun that passes the clouds. The texture repeats, and each texel shows the place closest to the camera.
+shader: cloud_shadow_cs
+include: [scene.yaml, sky.yaml]
+
+bindings:
+  set2:
+    cloud_info: StructuredBuffer<CloudInfo>
+    shape_noise: Texture3D<float>
+    detail_noise: Texture3D<float>
+    linear_wrap: SamplerState
+    output: { type: RWTexture2D<float>, format: r16f }
+
+passes:
+  shadow:
+    compute: cloud_shadow_cs

@@ -55,7 +55,7 @@ void fog_density_cs(uint3 cell : SV_DispatchThreadID) {
     }
 
     const float3 place    = (float3(cell) + get_fog_cell_offset(cell, constants.frame)) / info.grid_size;
-    const float3 ray      = get_fog_ray(place.xy);
+    const float3 ray      = get_view_ray(place.xy);
     const float  distance = get_fog_distance(info, place.z);
     const float3 position = get_view().camera_position + ray * distance;
 

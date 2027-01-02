@@ -47,7 +47,7 @@ namespace wmoge::shaders::shadow_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x81b34904192f6a3d;
+    inline constexpr u64 INTERFACE_HASH = 0xd91d3d3444701a7b;
 
     inline constexpr shader::PassId OPAQUE_PASS{
         .shader         = "shadow_vs_ps",

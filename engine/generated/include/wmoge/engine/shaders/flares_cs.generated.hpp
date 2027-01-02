@@ -111,6 +111,7 @@ namespace wmoge::shaders::flares_cs {
         rhi::TextureViewHandle depth;
         shader::BufferRange fog_info;
         rhi::TextureViewHandle fog_grid;
+        rhi::TextureViewHandle haze;
         rhi::SamplerHandle linear_clamp;
         shader::BufferRange sources;
         shader::BufferRange elements;
@@ -120,13 +121,14 @@ namespace wmoge::shaders::flares_cs {
         shader::BufferRange counter;
         shader::BufferRange arguments;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 14> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 15> get_bindings() const noexcept {
             WG_ASSERT(light, "Set the binding 'light'");
             WG_ASSERT(gbuffer_light, "Set the binding 'gbuffer_light'");
             WG_ASSERT(gbuffer_object, "Set the binding 'gbuffer_object'");
             WG_ASSERT(depth, "Set the binding 'depth'");
             WG_ASSERT(fog_info.buffer, "Set the binding 'fog_info'");
             WG_ASSERT(fog_grid, "Set the binding 'fog_grid'");
+            WG_ASSERT(haze, "Set the binding 'haze'");
             WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
             WG_ASSERT(sources.buffer, "Set the binding 'sources'");
             WG_ASSERT(elements.buffer, "Set the binding 'elements'");
@@ -142,14 +144,15 @@ namespace wmoge::shaders::flares_cs {
                 rhi::make_texture_binding(3, depth),
                 rhi::make_buffer_binding(4, fog_info.buffer, fog_info.offset, fog_info.size),
                 rhi::make_texture_binding(5, fog_grid),
-                rhi::make_sampler_binding(6, linear_clamp),
-                rhi::make_buffer_binding(7, sources.buffer, sources.offset, sources.size),
-                rhi::make_buffer_binding(8, elements.buffer, elements.offset, elements.size),
-                rhi::make_writable_buffer_binding(9, visibility.buffer, visibility.offset, visibility.size),
-                rhi::make_writable_buffer_binding(10, tiles.buffer, tiles.offset, tiles.size),
-                rhi::make_writable_buffer_binding(11, sprites.buffer, sprites.offset, sprites.size),
-                rhi::make_writable_buffer_binding(12, counter.buffer, counter.offset, counter.size),
-                rhi::make_writable_buffer_binding(13, arguments.buffer, arguments.offset, arguments.size),
+                rhi::make_texture_binding(6, haze),
+                rhi::make_sampler_binding(7, linear_clamp),
+                rhi::make_buffer_binding(8, sources.buffer, sources.offset, sources.size),
+                rhi::make_buffer_binding(9, elements.buffer, elements.offset, elements.size),
+                rhi::make_writable_buffer_binding(10, visibility.buffer, visibility.offset, visibility.size),
+                rhi::make_writable_buffer_binding(11, tiles.buffer, tiles.offset, tiles.size),
+                rhi::make_writable_buffer_binding(12, sprites.buffer, sprites.offset, sprites.size),
+                rhi::make_writable_buffer_binding(13, counter.buffer, counter.offset, counter.size),
+                rhi::make_writable_buffer_binding(14, arguments.buffer, arguments.offset, arguments.size),
             }};
         }
     };
@@ -157,7 +160,7 @@ namespace wmoge::shaders::flares_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xa35187615770065c;
+    inline constexpr u64 INTERFACE_HASH = 0x6225d68abc792c3;
 
     inline constexpr shader::PassId MEASURE_PASS{
         .shader         = "flares_cs",

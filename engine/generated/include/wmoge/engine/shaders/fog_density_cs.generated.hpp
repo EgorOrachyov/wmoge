@@ -53,7 +53,7 @@ namespace wmoge::shaders::fog_density_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x818b849df0c8dfe7;
+    inline constexpr u64 INTERFACE_HASH = 0x8163772a06674310;
 
     inline constexpr shader::PassId DENSITY_PASS{
         .shader         = "fog_density_cs",

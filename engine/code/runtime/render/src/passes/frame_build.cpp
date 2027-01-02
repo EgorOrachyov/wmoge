@@ -29,10 +29,6 @@ namespace wmoge::render::detail {
             byte zeros[std::max(sizeof(shaders::scene::LightInfo), sizeof(shaders::scene::FogInfo))] = {};
         };
 
-        [[nodiscard]] Vec3 to_vec3(const Color& color, f32 scale) noexcept {
-            return Vec3(color.r, color.g, color.b) * scale;
-        }
-
     } // namespace
 
 #if WG_ENABLE_NON_RETAIL
@@ -64,6 +60,8 @@ namespace wmoge::render::detail {
             .shadow_atlas    = get_texture(lights.atlas),
             .shadow_cascades = get_texture(lights.cascades),
             .shadow_sampler  = system.textures.get_nearest_clamp(),
+            .cloud_shadow    = lights.cloud_shadow.texture ? system.device.get_default_view(lights.cloud_shadow.texture)
+                                                           : system.textures.get_black_view(),
         };
     }
 
@@ -87,8 +85,12 @@ namespace wmoge::render::detail {
 
     FogSet FrameBuild::get_fog_set() const noexcept {
         FogSet result{.inputs = fog, .sampler = system.textures.get_linear_clamp()};
-        if (!result.inputs.grid) {
-            result.inputs = {.info = view.no_info, .grid = system.textures.get_empty_volume()};
+        if (!result.inputs.info.buffer) {
+            result.inputs.info = view.no_info;
+        }
+
+        for (rdg::TextureRef* const texture : {&result.inputs.grid, &result.inputs.haze}) {
+            *texture = *texture ? *texture : system.textures.get_empty_volume();
         }
 
         return result;
@@ -115,6 +117,8 @@ namespace wmoge::render::detail {
         for (const ShadowTexture* const texture : {&lights.atlas, &lights.cascades}) {
             pass.read(texture->texture ? texture->ref : system.textures.get_black(), stages);
         }
+
+        pass.read(lights.cloud_shadow.texture ? lights.cloud_shadow.ref : system.textures.get_black(), stages);
     }
 
     Result<shader::BufferRange> copy_to_frame(rhi::Device& device, Span<const byte> data) noexcept {
@@ -202,6 +206,7 @@ namespace wmoge::render::detail {
         const Camera&           camera      = context.camera;
         const SceneState&       scene       = context.scene.get_state();
         const DirectionalLight& sun         = scene.get_sun();
+        const SkyLight&         light       = scene.get_sky_light();
         const Environment&      environment = scene.get_environment();
         const Vec2              resolution  = {
             static_cast<f32>(setup.extent.width),
@@ -234,19 +239,21 @@ namespace wmoge::render::detail {
             .time                     = static_cast<f32>(context.time.seconds),
             .sun_direction            = -sun.direction,
             .exposure                 = factor,
-            .sun_illuminance          = IS_SUN_ENABLED ? to_vec3(sun.color, sun.intensity) : Vec3(),
+            .sun_illuminance          = IS_SUN_ENABLED ? light.sun_at_ground : Vec3(),
             .near_distance            = camera.near_distance,
-            .ambient_luminance =
-                IS_AMBIENT_ENABLED ? to_vec3(environment.ambient_color, environment.ambient_intensity) : Vec3(),
-            .frame             = system.frame,
-            .resolution        = resolution,
-            .pixel_size        = {1.0f / resolution.x, 1.0f / resolution.y},
-            .jitter            = jitter,
-            .mip_bias          = setup.mip_bias,
-            .previous_exposure = history.is_valid ? history.exposure : factor,
+            .ambient_luminance        = IS_AMBIENT_ENABLED ? light.ambient : Vec3(),
+            .frame                    = system.frame,
+            .resolution               = resolution,
+            .pixel_size               = {1.0f / resolution.x, 1.0f / resolution.y},
+            .jitter                   = jitter,
+            .mip_bias                 = setup.mip_bias,
+            .previous_exposure        = history.is_valid ? history.exposure : factor,
+            .cloud_height             = environment.clouds.base_height,
+            .cloud_shadow_scale       = setup.has_cloud_shadow ? 1.0f / CLOUD_SHADOW_WIDTH : 0.0f,
         };
         out_view.frustum    = math::extract_frustum(clip_from_world);
         out_view.position   = out_view.gpu.camera_position;
+        out_view.time       = context.time.seconds;
         out_view.size_scale = 1.0f / std::tan(camera.vertical_fov * 0.5f);
 
         const auto buffer = copy_to_frame(system.device, out_view.gpu);

@@ -25,6 +25,7 @@ namespace wmoge::render::detail {
         shader::BufferRange  buffer;            ///< Contains `gpu`.
         rdg::BufferRef       buffer_ref;        ///< Null for a buffer in frame memory.
         shader::BufferRange  no_info;           ///< Zeros instead of `LightInfo` and `FogInfo`.
+        f64                  time = 0.0;        ///< Seconds.
     };
 
     /** @brief Lights and shadows that the common binding set contains. Missing ones get placeholders. */
@@ -35,6 +36,7 @@ namespace wmoge::render::detail {
         PersistentBuffer    cells;
         ShadowTexture       atlas;
         ShadowTexture       cascades;
+        PersistentTexture   cloud_shadow; ///< Of the sun.
     };
 
     /** @brief Visible boxes with baked light. Missing parts get placeholders that shaders do not read. */
@@ -45,10 +47,11 @@ namespace wmoge::render::detail {
         rdg::TextureRef     cubemaps;
     };
 
-    /** @brief The finished fog. Empty without any. */
+    /** @brief The finished fog and haze. Empty without any, otherwise one of the textures may be missing. */
     struct FogInputs {
         shader::BufferRange info;
         rdg::TextureRef     grid;
+        rdg::TextureRef     haze;
     };
 
     /** @brief Bindings of indirect light, which several shaders declare in set 2 with the same names. */
@@ -81,12 +84,16 @@ namespace wmoge::render::detail {
         FogInputs          inputs;
         rhi::SamplerHandle sampler;
 
-        void read(rdg::PassBuilder& pass, Flags<rhi::ShaderStage> stages) const { pass.read(inputs.grid, stages); }
+        void read(rdg::PassBuilder& pass, Flags<rhi::ShaderStage> stages) const {
+            pass.read(inputs.grid, stages);
+            pass.read(inputs.haze, stages);
+        }
 
         template<typename Set>
         void fill(rdg::PassContext& context, Set& set) const noexcept {
             set.fog_info     = inputs.info;
             set.fog_grid     = context.get_view(inputs.grid);
+            set.haze         = context.get_view(inputs.haze);
             set.linear_clamp = sampler;
         }
     };
@@ -153,6 +160,25 @@ namespace wmoge::render::detail {
         return copy_to_frame(device, std::as_bytes(Span<const T>(&value, 1)));
     }
 
+    /** @brief Bind a compute shader and everything that it reads. */
+    template<typename Set, typename... Params>
+    void bind_shader(
+        rdg::PassContext&           context,
+        rhi::ComputePipelineHandle  pipeline,
+        const shaders::scene::Set1* common,
+        const Set&                  resources,
+        const Params&... params
+    ) noexcept {
+        rhi::CommandBuffer& commands = context.get_command_buffer();
+        commands.bind_pipeline(pipeline);
+        if (common != nullptr) {
+            commands.bind_resources(1, common->get_bindings());
+        }
+
+        commands.bind_resources(common != nullptr ? 2 : 1, resources.get_bindings());
+        (commands.set_root_constants(params), ...);
+    }
+
     /**
      * @brief Run a compute shader. Does nothing without a pipeline, which only the null device allows.
      * @param common Common binding set, or null if the shader does not use it.
@@ -169,15 +195,29 @@ namespace wmoge::render::detail {
         const Params&... params
     ) noexcept {
         if (pipeline) {
-            rhi::CommandBuffer& commands = context.get_command_buffer();
-            commands.bind_pipeline(pipeline);
-            if (common != nullptr) {
-                commands.bind_resources(1, common->get_bindings());
-            }
+            bind_shader(context, pipeline, common, resources, params...);
+            context.get_command_buffer().dispatch(groups.x, groups.y, groups.z);
+        }
+    }
 
-            commands.bind_resources(common != nullptr ? 2 : 1, resources.get_bindings());
-            (commands.set_root_constants(params), ...);
-            commands.dispatch(groups.x, groups.y, groups.z);
+    struct IndirectGroups {
+        rdg::BufferRef buffer;     ///< Contains `rhi::DispatchArguments`.
+        u64            offset = 0; ///< Bytes.
+    };
+
+    /** @brief The same as `run_shader`, but the GPU knows the number of groups. */
+    template<typename Set, typename... Params>
+    void run_shader_indirect(
+        rdg::PassContext&           context,
+        rhi::ComputePipelineHandle  pipeline,
+        const IndirectGroups&       groups,
+        const shaders::scene::Set1* common,
+        const Set&                  resources,
+        const Params&... params
+    ) noexcept {
+        if (pipeline) {
+            bind_shader(context, pipeline, common, resources, params...);
+            context.get_command_buffer().dispatch_indirect(context.get_buffer(groups.buffer), groups.offset);
         }
     }
 
@@ -206,7 +246,16 @@ namespace wmoge::render::detail {
         Vec2          jitter; ///< Pixels.
         f32           mip_bias                  = 0.0f;
         bool          allows_automatic_exposure = false; ///< Requires an initialized history.
+        bool          has_cloud_shadow          = false; ///< `LightInputs` will contain it.
     };
+
+    /** @brief Size of the repeating texture with the shadow of the clouds in meters. */
+    inline constexpr f32 CLOUD_SHADOW_WIDTH = 16'000.0f;
+
+    /** @brief Return the height of the camera in kilometers as the tables of the sky expect it. */
+    [[nodiscard]] inline f32 get_camera_altitude(const ViewState& view) noexcept {
+        return std::clamp(view.position.y * 0.001f, 0.001f, 50.0f);
+    }
 
     /** @brief Calculate the view of a renderer, copy it to the GPU and remember it for the next image. */
     Status make_view(

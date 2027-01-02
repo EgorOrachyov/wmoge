@@ -65,8 +65,12 @@ wmoge_add_module(
         src/passes/fake_light_pass_internal.hpp
         src/passes/flare_pass.cpp
         src/passes/flare_pass_internal.hpp
+        src/passes/cloud_pass.cpp
+        src/passes/cloud_pass_internal.hpp
         src/passes/fog_pass.cpp
         src/passes/fog_pass_internal.hpp
+        src/passes/sky_pass.cpp
+        src/passes/sky_pass_internal.hpp
         src/passes/frame_build.cpp
         src/passes/frame_build_internal.hpp
         src/passes/gbuffer_pass.cpp
@@ -120,6 +124,8 @@ wmoge_add_module(
         src/scene/scene_objects_internal.hpp
         src/scene/scene_probes.cpp
         src/scene/scene_probes_internal.hpp
+        src/scene/sky_light.cpp
+        src/scene/sky_light_internal.hpp
         src/scene/scene_state.cpp
         src/scene/scene_state_internal.hpp
         src/scene/shadow_cache.cpp
@@ -141,11 +147,13 @@ if(WG_BUILD_TESTS)
         tests/probe_atlas_test.cpp
         tests/render_system_test.cpp
         tests/shadow_cache_test.cpp
+        tests/sky_light_test.cpp
         # These parts are internal and not exported from the shared engine.
         src/passes/shadow_views.cpp
         src/scene/probe_atlas.cpp
         src/scene/scene_lights.cpp
-        src/scene/shadow_cache.cpp)
+        src/scene/shadow_cache.cpp
+        src/scene/sky_light.cpp)
     target_include_directories(wmoge_render_tests PRIVATE "${wmoge_SOURCE_DIR}/engine/generated/include")
     target_link_libraries(wmoge_render_tests PRIVATE wmoge::engine wmoge_compiler wmoge::deps::gtest_main)
     add_test(NAME wmoge_render_tests COMMAND wmoge_render_tests)

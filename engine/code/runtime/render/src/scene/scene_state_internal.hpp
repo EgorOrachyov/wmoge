@@ -11,6 +11,7 @@
 #include "scene_lights_internal.hpp"
 #include "scene_objects_internal.hpp"
 #include "scene_probes_internal.hpp"
+#include "sky_light_internal.hpp"
 #include "slot_allocator_internal.hpp"
 
 #include <wmoge/debug_draw/debug_draw.hpp>
@@ -106,6 +107,10 @@ namespace wmoge::render::detail {
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
+        [[nodiscard]] const SkyLight& get_sky_light() const noexcept { return m_sky.get_light(); }
+
+        /** @brief Return how many meters the wind has moved the clouds until now. */
+        [[nodiscard]] Vec2 move_clouds(f64 time) noexcept;
         [[nodiscard]] const PersistentBuffer& get_instance_buffer() const noexcept { return m_instance_buffer; }
         [[nodiscard]] const PersistentBuffer& get_slot_buffer() const noexcept { return m_slot_buffer; }
         [[nodiscard]] SceneStats get_stats() const noexcept;
@@ -159,6 +164,9 @@ namespace wmoge::render::detail {
         DirectionalLight m_sun;
         Environment      m_environment;
         LightGroups      m_light_groups;
+        SkyModel         m_sky;
+        Vec2             m_cloud_offset;
+        f64              m_cloud_time     = 0.0; ///< Of the last movement in seconds.
         u64              m_uploaded_bytes = 0;
     };
 

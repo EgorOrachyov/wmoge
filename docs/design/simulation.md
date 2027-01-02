@@ -97,7 +97,7 @@ component PostProcessVolume {
 - Switches and other values that cannot be mixed change in the middle of the border. Two color tables are mixed by the renderer. Depth of field appears by opening the aperture.
 - The result is the world data `CameraLook`. Systems between `blend_post_process` and `collect_camera` can change it, for example to focus on a monster.
 
-The [environment](render-atmosphere.md#environment) is world data. Game code changes it, for example for the weather.
+The [environment](render-atmosphere.md#environment) is world data. Game code changes it, for example for the weather. `mix_environments` blends two kinds of weather.
 
 ## Game UI
 

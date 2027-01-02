@@ -55,6 +55,8 @@ namespace wmoge::render {
           m_visibility(system),
           m_decals(system),
           m_fake_lights(system),
+          m_sky(system.device),
+          m_clouds(system.device),
           m_flares(system),
           m_tonemap(system.device)
 #if WG_ENABLE_NON_RETAIL
@@ -77,6 +79,8 @@ namespace wmoge::render {
         WG_TRY(m_occlusion.initialize(pipelines));
         WG_TRY(m_lighting.initialize(pipelines));
         WG_TRY(m_reflections.initialize(pipelines));
+        WG_TRY(m_sky.initialize(pipelines));
+        WG_TRY(m_clouds.initialize(pipelines));
         WG_TRY(m_fog.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
         WG_TRY(m_depth_of_field.initialize(pipelines));
@@ -138,6 +142,7 @@ namespace wmoge::render {
                 .jitter                    = uses_taa ? get_taa_jitter(m_system.frame) : Vec2(),
                 .mip_bias                  = uses_taa ? TAA_MIP_BIAS : 0.0f,
                 .allows_automatic_exposure = true,
+                .has_cloud_shadow          = CloudPass::is_visible(context.scene.get_state().get_environment()),
             },
             m_history,
             view
@@ -172,6 +177,14 @@ namespace wmoge::render {
         frame.lights   = cells.value().lights;
         frame.indirect = cells.value().indirect;
 
+        const auto haze = m_sky.add_haze(frame);
+        WG_TRY(haze.status());
+        const auto cloud_shadow = m_clouds.add_shadow(frame, haze.value());
+        WG_TRY(cloud_shadow.status());
+        if (cloud_shadow.value() != nullptr) {
+            frame.lights.cloud_shadow = *cloud_shadow.value();
+        }
+
         const rdg::TextureRef occlusion = m_occlusion.add(frame, gbuffer, post_process->ambient_occlusion, uses_taa);
         const bool uses_image = ReflectionsPass::uses_image(m_system.live_settings, post_process->reflections);
         const ReflectionsPass::Inputs surfaces{
@@ -184,7 +197,11 @@ namespace wmoge::render {
         WG_TRY(reflections.status());
 
         // Air
-        const auto fog = m_fog.add(frame, cells.value().fog, m_history);
+        const SkyTiles sky    = m_sky.find_sky(frame, gbuffer.depth);
+        const auto     clouds = m_clouds.add(frame, sky, m_history);
+        WG_TRY(clouds.status());
+        WG_TRY(m_sky.add(frame, sky, gbuffer.depth, clouds.value(), reflections.value().light));
+        const auto fog = m_fog.add(frame, cells.value().fog, haze.value(), m_history);
         WG_TRY(fog.status());
         frame.fog                         = fog.value();
         const rdg::TextureRef light       = m_fog.apply(frame, gbuffer.depth, reflections.value().light);
@@ -255,6 +272,8 @@ namespace wmoge::render {
             {.name = "gbuffer light", .texture = gbuffer.light},
             {.name = "gbuffer motion", .texture = gbuffer.motion},
             {.name = "depth", .texture = gbuffer.depth},
+            {.name = "clouds", .texture = clouds.value()},
+            {.name = "cloud shadow", .texture = frame.lights.cloud_shadow.ref},
             {.name = "occluders", .texture = m_visibility.get_occluders(), .mip_count = DepthPyramidPass::MIP_COUNT},
             {.name = "ambient occlusion", .texture = occlusion},
             {.name = "reflections", .texture = reflections.value().image},
@@ -277,6 +296,8 @@ namespace wmoge::render {
             .exposure  = exposure,
             .settings  = post_process->exposure,
             .focus     = get_focus_values(view, post_process->depth_of_field),
+            .sky       = sky.mask,
+            .clouds    = clouds.value(),
         };
         color = m_debug_view.add(frame, inputs);
 #endif

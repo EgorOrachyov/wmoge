@@ -39,6 +39,7 @@ namespace wmoge::render {
         ProbeLight,      ///< Light that a white surface gets from probes.
         Cubemaps,        ///< As if everything was a perfect mirror.
         Fog,             ///< Light that the air adds.
+        Clouds,          ///< With their shadow on the ground. Parts without any sky are red.
         RejectedHistory, ///< Red where TAA does not use the last image.
         Histogram,       ///< Brightness of the image, if the exposure is automatic.
         Overdraw,        ///< Pixels that are drawn often are bright.
@@ -70,6 +71,7 @@ namespace wmoge::render {
             "Probe light",
             "Cubemaps",
             "Fog",
+            "Clouds and sky",
             "Rejected history",
             "Histogram",
             "Overdraw",

@@ -29,6 +29,8 @@ namespace wmoge::render::detail {
             const ExposureResult& exposure;
             const Exposure&       settings;
             FocusValues           focus;
+            rdg::TextureRef       sky;    ///< Mask of the tiles that show sky, or null.
+            rdg::TextureRef       clouds; ///< Null without any.
         };
 
         Status initialize(PipelineCache& pipelines) noexcept;
@@ -41,12 +43,14 @@ namespace wmoge::render::detail {
         void add_texture_view(const FrameBuild& frame, rdg::TextureRef output) const noexcept;
         void add_geometry_view(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef output) const noexcept;
         void add_fog_view(const FrameBuild& frame, rdg::TextureRef depth, rdg::TextureRef output) const noexcept;
+        void add_sky_view(const FrameBuild& frame, const Inputs& inputs, rdg::TextureRef output) const noexcept;
         void add_history_view(const FrameBuild& frame, const Inputs& inputs, rdg::TextureRef output) const noexcept;
         [[nodiscard]] rdg::TextureRef add_histogram_view(const FrameBuild& frame, const Inputs& inputs) const noexcept;
 
     private:
         rhi::ComputePipelineHandle  m_surface;
         rhi::ComputePipelineHandle  m_fog;
+        rhi::ComputePipelineHandle  m_sky;
         rhi::ComputePipelineHandle  m_texture;
         rhi::ComputePipelineHandle  m_history;
         rhi::ComputePipelineHandle  m_histogram;

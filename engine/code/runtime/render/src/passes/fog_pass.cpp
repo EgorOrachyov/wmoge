@@ -31,7 +31,8 @@ namespace wmoge::render::detail {
         WG_TWEAKABLE(f32, FOG_DISTANCE, 64.0f, 8.0f, 256.0f); ///< Meters. Behind the grid, lamps do not light the fog.
         WG_TWEAKABLE(f32, FOG_BLEND, 0.08f, 0.01f, 1.0f);     ///< Part of the new light. Less hides more noise.
 
-        [[nodiscard]] shaders::scene::FogInfo make_info(const HeightFog& fog, const Vec3u& size) noexcept {
+        [[nodiscard]] shaders::scene::FogInfo
+        make_info(const HeightFog& fog, const Vec3u& size, const HazeInputs& haze) noexcept {
             return {
                 .grid_size     = {static_cast<f32>(size.x), static_cast<f32>(size.y), static_cast<f32>(size.z)},
                 .grid_distance = FOG_DISTANCE,
@@ -41,6 +42,8 @@ namespace wmoge::render::detail {
                 .falloff       = std::max(fog.falloff, 0.01f),
                 .max_distance  = std::max(fog.max_distance, 0.0f),
                 .anisotropy    = std::clamp(fog.anisotropy, -0.95f, 0.95f),
+                .haze_light    = haze.light,
+                .haze_distance = haze.distance,
             };
         }
 
@@ -70,17 +73,28 @@ namespace wmoge::render::detail {
         return pipelines.get(apply_shader::APPLY_PASS, m_apply);
     }
 
-    Result<FogInputs>
-    FogPass::add(const FrameBuild& frame, const FogVolumes& volumes, ViewHistory& history) const noexcept {
+    Result<FogInputs> FogPass::add(
+        const FrameBuild& frame,
+        const FogVolumes& volumes,
+        const HazeInputs& haze,
+        ViewHistory&      history
+    ) const noexcept {
         const HeightFog& height_fog = frame.scene.get_environment().height_fog;
         if (!IS_FOG_ENABLED || (height_fog.density <= 0.0f && !volumes.has_fog)) {
-            return FogInputs{};
+            if (!haze.volume) {
+                return FogInputs{};
+            }
+
+            const shaders::scene::FogInfo no_fog{.haze_light = haze.light, .haze_distance = haze.distance};
+            const auto                    range = copy_to_frame(frame.system.device, no_fog);
+            WG_TRY(range.status());
+            return FogInputs{.info = range.value(), .haze = haze.volume};
         }
 
         RenderSystemState& system     = frame.system;
         rdg::RenderGraph&  graph      = frame.graph;
         const Vec3u        size       = get_fog_grid_size(system.live_settings.fog_quality);
-        const auto         info_range = copy_to_frame(system.device, make_info(height_fog, size));
+        const auto         info_range = copy_to_frame(system.device, make_info(height_fog, size, haze));
         WG_TRY(info_range.status());
         WG_TRY(history.import_fog(graph, size));
         const shader::BufferRange info        = info_range.value();
@@ -172,12 +186,12 @@ namespace wmoge::render::detail {
                 run_shader(context, pipeline, {(size.x + 7) / 8, (size.y + 7) / 8, 1}, &common, resources);
             }
         );
-        return FogInputs{.info = info, .grid = output};
+        return FogInputs{.info = info, .grid = output, .haze = haze.volume};
     }
 
     rdg::TextureRef
     FogPass::apply(const FrameBuild& frame, rdg::TextureRef depth, rdg::TextureRef light) const noexcept {
-        if (!frame.fog.grid) {
+        if (!frame.fog.info.buffer) {
             return light;
         }
 

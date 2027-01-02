@@ -1,0 +1,36 @@
+# Draws the sky, the sun or moon, the stars and the finished clouds into tiles that show sky.
+shader: sky_cs
+include: [scene.yaml, sky.yaml]
+
+structs:
+  SkyInfo:
+    color: float3                 # Nits. Of the whole sky, or of a white texel
+    mode: uint                    # SkyMode
+    sun_illuminance: float3       # Lux above the air
+    sun_radius: float             # Radians
+    star_rotation: float4         # Quaternion from the world to the texture
+    star_intensity: float         # Nits
+    texture: uint                 # Textures have the index in the low 16 bits, the sampler in the high 16 bits
+    sun_texture: uint
+    stars: uint
+    has_sun_texture: uint
+    has_stars: uint
+    has_clouds: uint
+    padding: uint
+
+bindings:
+  set2:
+    sky: StructuredBuffer<SkyInfo>
+    air: StructuredBuffer<AirInfo>
+    transmittance_table: Texture2D<float4>
+    scattering_table: Texture2D<float4>
+    sky_view: Texture2D<float4>
+    clouds: Texture2D<float4>
+    linear_clamp: SamplerState
+    depth: Texture2D<float>
+    tiles: StructuredBuffer<uint>
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  sky:
+    compute: sky_cs

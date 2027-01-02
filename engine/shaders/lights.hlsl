@@ -73,7 +73,7 @@ float3 light_directly(Surface surface, Brdf brdf, float3 to_viewer, float3 posit
     const View view  = get_view();
     float3     light = evaluate_brdf(brdf, surface.normal, to_viewer, view.sun_direction) * view.sun_illuminance;
     if (any(light > 0.0)) {
-        light *= get_sun_shadow(position, surface.normal, pixel);
+        light *= get_sun_shadow(position, surface.normal, pixel) * get_cloud_shadow(position);
     }
 
     if (light_info[0].light_count > 0) {

@@ -12,6 +12,7 @@
 #include <wmoge/core/types.hpp>
 #include <wmoge/math/affine.hpp>
 #include <wmoge/math/color.hpp>
+#include <wmoge/math/quat.hpp>
 #include <wmoge/math/vec.hpp>
 #include <wmoge/rhi/format.hpp>
 
@@ -284,11 +285,64 @@ namespace wmoge::render {
         friend bool operator==(const FogVolumeDesc&, const FogVolumeDesc&) noexcept = default;
     };
 
-    /** @brief Light and air of the whole world. */
+    /** @brief What lies behind all objects. The numbers are also in `sky_cs.hlsl`. */
+    enum class SkyMode : u8 {
+        None,       ///< The ambient color, without clouds.
+        Color,      ///< One color, which is also the ambient light.
+        Texture,    ///< Image of all directions. The ambient color must match it.
+        Atmosphere, ///< Scattering in the air. Calculates the ambient light and the color of the sun at the ground.
+    };
+
+    struct SkySettings {
+        SkyMode         mode      = SkyMode::None;
+        Color           color     = {1.0f, 1.0f, 1.0f}; ///< Multiplies the texture.
+        f32             intensity = 1000.0f;            ///< Nits of a white texel, or of the color.
+        Handle<Texture> texture;                        ///< Panorama. The center is the direction -Z.
+
+        // Atmosphere only
+        f32             air_density   = 1.0f; ///< Compared with the earth.
+        f32             haze_density  = 1.0f;
+        f32             ozone_density = 1.0f;
+        Color           ground_color  = {0.3f, 0.3f, 0.3f}; ///< Of the planet behind all objects.
+        f32             sun_size      = 0.0093f;            ///< Radians across the visible sun or moon.
+        Handle<Texture> sun_texture;                        ///< For the moon. Without one, it is a bright disk.
+        Handle<Texture> stars;                              ///< Panorama.
+        f32             star_intensity = 0.02f;             ///< Nits of a white texel.
+        Quat            star_rotation;                      ///< From the world to the texture.
+
+        friend bool operator==(const SkySettings&, const SkySettings&) noexcept = default;
+    };
+
+    /** @brief One layer of clouds above the camera. They need a sky. */
+    struct CloudSettings {
+        f32             coverage    = 0.0f;      ///< From zero for a clear sky to one for a closed layer.
+        f32             density     = 0.04f;     ///< Part of the light that is lost per meter.
+        f32             base_height = 1500.0f;   ///< Meters.
+        f32             thickness   = 1500.0f;   ///< Meters.
+        Handle<Texture> weather_map;             ///< Optional. Red multiplies the coverage, green makes clouds tall.
+        f32             weather_size = 30000.0f; ///< Meters after which the map repeats.
+
+        friend bool operator==(const CloudSettings&, const CloudSettings&) noexcept = default;
+    };
+
+    /** @brief Moves clouds. */
+    struct WindSettings {
+        Vec3 direction     = {1.0f, 0.0f, 0.0f}; ///< In which it blows.
+        f32  speed         = 0.0f;               ///< Meters per second.
+        f32  gust_strength = 0.0f;               ///< From zero to one.
+        f32  gust_scale    = 20.0f;              ///< Meters between gusts.
+
+        friend bool operator==(const WindSettings&, const WindSettings&) noexcept = default;
+    };
+
+    /** @brief Light, air and weather of the whole world. */
     struct Environment {
-        Color     ambient_color     = {1.0f, 1.0f, 1.0f};
-        f32       ambient_intensity = 0.0f; ///< Nits from every direction.
-        HeightFog height_fog;
+        Color         ambient_color     = {1.0f, 1.0f, 1.0f};
+        f32           ambient_intensity = 0.0f; ///< Nits from every direction. Some skies replace it.
+        SkySettings   sky;
+        CloudSettings clouds;
+        HeightFog     height_fog;
+        WindSettings  wind;
     };
 
     /** @brief Object made of a mesh and one material instance for each of its slots. */

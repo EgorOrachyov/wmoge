@@ -1,0 +1,28 @@
+# Air and clouds of the whole world.
+shader: sky
+
+structs:
+  # Air around a planet of the size of the earth. All values belong to the ground and to one kilometer.
+  AirInfo:
+    rayleigh: float3              # Part of the light that molecules scatter
+    haze_scattering: float
+    ozone: float3                 # Part of the light that is absorbed in the middle of the ozone
+    haze_absorption: float
+    ground_color: float3
+    haze_anisotropy: float
+
+  # One layer of clouds.
+  CloudInfo:
+    sun_light: float3             # Lux at the clouds
+    coverage: float               # Part of the sky, from zero to one
+    ambient: float3               # Nits from the sky
+    density: float                # Part of the light that is lost per meter
+    haze_light: float3            # Lux above the air
+    haze_distance: float          # Meters that the haze volume covers, or zero without haze
+    offset: float2                # Meters that the wind has moved the clouds
+    base_height: float            # Meters
+    thickness: float              # Meters
+    weather_map: uint             # Texture in the low 16 bits, sampler in the high 16 bits
+    weather_frequency: float      # Repetitions of the map per meter. Zero without one
+    step_count: uint
+    frame: uint                   # Changes the samples in every frame

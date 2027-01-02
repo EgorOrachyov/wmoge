@@ -86,14 +86,22 @@ namespace wmoge::schema {
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
+            // cloud_quality: wmoge.render.Quality
+            {
+                .kind      = Kind::Value,
+                .offset    = 96,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.Quality"),
+            },
             // motion_blur: bool
-            {.kind = Kind::Value, .offset = 96, .size = 1, .alignment = 1},
-            // film_grain: bool
             {.kind = Kind::Value, .offset = 97, .size = 1, .alignment = 1},
+            // film_grain: bool
+            {.kind = Kind::Value, .offset = 98, .size = 1, .alignment = 1},
             // texture_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 98,
+                .offset    = 99,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
@@ -119,6 +127,12 @@ namespace wmoge::schema {
         };
 
         constexpr EnumValue values_RendererSettings_fog_quality[] = {
+            {.name = "Low", .value = "0"},
+            {.name = "Medium", .value = "1"},
+            {.name = "High", .value = "2"},
+        };
+
+        constexpr EnumValue values_RendererSettings_cloud_quality[] = {
             {.name = "Low", .value = "0"},
             {.name = "Medium", .value = "1"},
             {.name = "High", .value = "2"},
@@ -327,23 +341,31 @@ namespace wmoge::schema {
                 .values = values_RendererSettings_fog_quality,
             },
             {
-                .name   = "motion_blur",
-                .type   = "bool",
+                .name   = "cloud_quality",
+                .type   = "u8",
                 .offset = 96,
                 .user   = true,
                 .live   = true,
+                .values = values_RendererSettings_cloud_quality,
             },
             {
-                .name   = "film_grain",
+                .name   = "motion_blur",
                 .type   = "bool",
                 .offset = 97,
                 .user   = true,
                 .live   = true,
             },
             {
+                .name   = "film_grain",
+                .type   = "bool",
+                .offset = 98,
+                .user   = true,
+                .live   = true,
+            },
+            {
                 .name   = "texture_quality",
                 .type   = "u8",
-                .offset = 98,
+                .offset = 99,
                 .user   = true,
                 .values = values_RendererSettings_texture_quality,
             },
@@ -366,7 +388,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0xbd27c8b5bec99b88,
+                .layout    = 0x5ded1496c62ee771,
                 .size      = 100,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,

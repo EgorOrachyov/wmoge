@@ -1,0 +1,33 @@
+# Clouds at half resolution. Each frame calculates one of four pixels and takes the others from the previous frame.
+shader: clouds_cs
+include: [scene.yaml, sky.yaml]
+
+structs:
+  Params:
+    offset: uint2                 # Of the calculated pixel in each block of 2 x 2
+    size: float2                  # Pixels at half resolution
+    has_history: uint
+
+constants: Params
+
+bindings:
+  set2:
+    cloud_info: StructuredBuffer<CloudInfo>
+    shape_noise: Texture3D<float>
+    detail_noise: Texture3D<float>
+    linear_wrap: SamplerState
+    linear_clamp: SamplerState
+    haze: Texture3D<float4>
+    mask: Texture2D<float>
+    new_light: Texture2D<float4>            # From the first pass
+    new_distance: Texture2D<float>
+    old_light: Texture2D<float4>
+    old_distance: Texture2D<float>
+    output_light: { type: RWTexture2D<float4>, format: rgba16f }  # Exposed light, then the part of the sky that shines through
+    output_distance: { type: RWTexture2D<float>, format: r16f }   # Kilometers. Zero where nothing was calculated
+
+passes:
+  march:
+    compute: march_cs
+  blend:
+    compute: blend_cs

@@ -1,0 +1,17 @@
+# Finds the parts of the image that show sky. Everything for the sky and clouds runs only there.
+shader: sky_tiles_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    depth: Texture2D<float>
+    linear_clamp: SamplerState
+    mask: { type: RWTexture2D<float>, format: r16f }  # One in tiles that show sky
+    tiles: RWStructuredBuffer<uint>                   # Column in the low 16 bits, row in the high 16 bits
+    arguments: RWStructuredBuffer<uint>               # Groups for each tile, the sky view and the clouds
+
+passes:
+  clear:
+    compute: clear_cs
+  find:
+    compute: find_cs

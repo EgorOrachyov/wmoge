@@ -1,0 +1,26 @@
+# Tables from which the sky is calculated. The first two change only with the air.
+shader: sky_tables_cs
+include: [sky.yaml]
+
+structs:
+  Params:
+    to_sun: float3
+    altitude: float               # Of the camera in kilometers
+
+constants: Params
+
+bindings:
+  set1:
+    air: StructuredBuffer<AirInfo>
+    transmittance_table: Texture2D<float4>
+    scattering_table: Texture2D<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  transmittance:
+    compute: transmittance_cs
+  scattering:
+    compute: scattering_cs
+  view:
+    compute: view_cs

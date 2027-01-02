@@ -1,0 +1,12 @@
+# Tiling noise from which clouds are made. Runs once.
+shader: cloud_noise_cs
+
+bindings:
+  set1:
+    output: { type: RWTexture3D<float>, format: r16f }
+
+passes:
+  shape:
+    compute: shape_cs
+  detail:
+    compute: detail_cs

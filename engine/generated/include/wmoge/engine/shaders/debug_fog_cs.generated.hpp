@@ -24,22 +24,25 @@ namespace wmoge::shaders::debug_fog_cs {
     struct Set2 {
         shader::BufferRange fog_info;
         rhi::TextureViewHandle fog_grid;
+        rhi::TextureViewHandle haze;
         rhi::SamplerHandle linear_clamp;
         rhi::TextureViewHandle depth;
         rhi::TextureViewHandle output;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 5> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 6> get_bindings() const noexcept {
             WG_ASSERT(fog_info.buffer, "Set the binding 'fog_info'");
             WG_ASSERT(fog_grid, "Set the binding 'fog_grid'");
+            WG_ASSERT(haze, "Set the binding 'haze'");
             WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
             WG_ASSERT(depth, "Set the binding 'depth'");
             WG_ASSERT(output, "Set the binding 'output'");
             return {{
                 rhi::make_buffer_binding(0, fog_info.buffer, fog_info.offset, fog_info.size),
                 rhi::make_texture_binding(1, fog_grid),
-                rhi::make_sampler_binding(2, linear_clamp),
-                rhi::make_texture_binding(3, depth),
-                rhi::make_writable_texture_binding(4, output),
+                rhi::make_texture_binding(2, haze),
+                rhi::make_sampler_binding(3, linear_clamp),
+                rhi::make_texture_binding(4, depth),
+                rhi::make_writable_texture_binding(5, output),
             }};
         }
     };
@@ -47,7 +50,7 @@ namespace wmoge::shaders::debug_fog_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x6fdb894e012b8432;
+    inline constexpr u64 INTERFACE_HASH = 0x344b7244dbeb0a35;
 
     inline constexpr shader::PassId VIEW_PASS{
         .shader         = "debug_fog_cs",

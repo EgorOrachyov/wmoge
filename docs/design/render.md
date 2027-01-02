@@ -292,7 +292,7 @@ struct RendererSettings [settings("render")] {
     ambient_occlusion:      Quality = High [user, live];
     reflection_quality:     Quality = High [user, live];
     fog_quality:            Quality = High [user, live];
-    cloud_quality:          Quality = High [user];
+    cloud_quality:          Quality = High [user, live];
     texture_quality:        Quality = High [user];
     motion_blur:            bool = true [user, live];
     film_grain:             bool = true [user, live];

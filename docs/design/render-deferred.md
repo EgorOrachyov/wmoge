@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Geometry](render-geometry.md) · [Lighting](render-lighting.md) · [Atmosphere](render-atmosphere.md) · [Post-processing](render-post.md) · [RDG](rdg.md) · [Shaders](shaders.md) · [Debug UI](debug-ui.md)
 
-**Status** — Approved design. Visibility, the G-buffer, view cells, shadows, lighting, probe light, reflections, fog, transparent objects, [image effects](render-post.md) up to tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
+**Status** — Approved design. Visibility, the G-buffer, view cells, shadows, lighting, probe light, reflections, sky and clouds, fog, transparent objects, [image effects](render-post.md) up to tone mapping, the debug views of these passes and most panels are implemented. See [decisions](#decisions).
 
 This document covers the inside of `render`: folders, the pattern of an effect, all passes and shaders of `RendererDeferred`, and its debug tools.
 
@@ -61,18 +61,18 @@ rdg::TextureRef       color     = m_lighting.add(frame, gbuffer, cells, shadows,
 
 | Stage | Passes in order |
 | --- | --- |
-| **Scene** | Update → skinning, cloth → sky tables → light groups → particles |
+| **Scene** | Update → skinning, cloth → light groups → particles |
 | **Visibility** | Occluder depth → depth pyramid → culling |
 | **Surfaces** | G-buffer → decals → fake lights → depth pyramid |
-| **Light** | View cells → shadows → cloud shadow → ambient occlusion → lighting → reflections |
-| **Air** | Sky and clouds → fog grid → apply fog and haze → transparent, including [world UI planes](render.md#game-ui) |
+| **Light** | View cells → shadows → sky tables and haze → cloud shadow → ambient occlusion → lighting → reflections |
+| **Air** | Sky tiles → clouds → sky → fog grid → apply fog and haze → transparent, including [world UI planes](render.md#game-ui) |
 | **Image** | TAA or FSR → depth of field → motion blur → flares → exposure → bloom → screen effects → tone mapping → screen effects → copy |
 | **Overlay** | [Debug draw](render.md#debug-draw) → [screen UI and projected prompts](render.md#game-ui) → [debug UI](render.md#debug-ui) |
 
 - Stages up to transparent run at render resolution. TAA keeps it, FSR changes it, and all later passes use the [output resolution](render-post.md#order).
 - **Lighting writes a new HDR texture**, because a pass cannot read and write the same one in this way.
 - Image effects are compute shaders. The window may not allow shader writes, so they write to a normal texture, and `copy_vs_ps` draws the last one to the target. `RendererPreview` does the same.
-- The scene stage runs [once per frame](render.md#scene-and-frame-packet), in the first renderer that draws the scene. Sky tables that depend on the camera are the exception.
+- The scene stage runs [once per frame](render.md#scene-and-frame-packet), in the first renderer that draws the scene. Sky tables belong to the renderer, because some depend on the camera.
 
 ## Shaders
 
@@ -86,7 +86,7 @@ File names end in the [stages they contain](shaders.md#shader-files).
 | Material templates | `material_gbuffer_vs_ps`, `material_forward_vs_ps`, `material_transparent_vs_ps` |
 | Surfaces | `decals_vs_ps`, `fake_lights_vs_ps` |
 | Light | `view_cells_cs`, `ambient_occlusion_cs`, `lighting_cs`, `reflections_cs`, `reflections_combine_cs` |
-| Air | `sky_tables_cs`, `sky_cs`, `cloud_noise_cs`, `clouds_cs`, `cloud_shadow_cs`, `fog_density_cs`, `fog_light_cs`, `fog_sum_cs`, `fog_apply_cs` |
+| Air | `sky_tables_cs`, `haze_cs`, `sky_tiles_cs`, `sky_cs`, `cloud_noise_cs`, `clouds_cs`, `cloud_shadow_cs`, `fog_density_cs`, `fog_light_cs`, `fog_sum_cs`, `fog_apply_cs` |
 | Image | `taa_cs`, `depth_of_field_cs`, `motion_blur_cs`, `flares_cs`, `flares_vs_ps`, `exposure_cs`, `bloom_cs`, `color_lut_cs`, `tonemap_cs`, `screen_effect_cs`, `copy_vs_ps` |
 | Particles | `vfx_spawn_cs`, `vfx_update_cs`, `vfx_arguments_cs`, `vfx_sort_cs` |
 | Development | `debug_view_cs`, `debug_texture_cs`, `debug_history_cs`, `debug_histogram_cs`, `debug_geometry_vs_ps`, `debug_draw_vs_ps`, `debug_ui_vs_ps` |
@@ -101,7 +101,7 @@ Shared includes hold the logic, so every renderer treats a surface in the same w
 | `surface`, `gbuffer` | `Surface`, packing and unpacking |
 | `brdf`, `lights`, `shadows`, `indirect` | Light calculation |
 | `motion`, `taa` | Motion of pixels and use of the previous image |
-| `atmosphere`, `fog_sample`, `particles`, `color`, `color_lut`, `exposure`, `filter`, `noise` | Helpers |
+| `sky`, `sky_tiles`, `clouds`, `phase`, `fog_sample`, `particles`, `color`, `color_lut`, `exposure`, `filter`, `noise` | Helpers |
 
 **Shaders contain no numbers that need tuning.** They receive them as parameters of the pass from [tweakables](#tuning).
 
@@ -115,7 +115,7 @@ Shared includes hold the logic, so every renderer treats a surface in the same w
 | Reflections, two copies | 8 MB |
 | Depth of the previous frame for particle collision. TAA keeps its own in the image | 8 MB |
 | Fog light, two copies | 15 MB |
-| Clouds | About 8 MB |
+| Clouds, two copies | 10 MB |
 | Exposure, visible instances | Below 0.1 MB |
 
 ## Debug tools

@@ -28,14 +28,15 @@ namespace wmoge::render::detail {
         rdg::RenderGraph&    graph,
         rhi::Device&         device,
         StringView           name,
-        const rhi::Extent3D& extent
+        const rhi::Extent3D& extent,
+        rhi::Format          format
     ) noexcept {
         for (rhi::TextureHandle& image : m_images) {
             if (!image) {
                 const auto texture = device.create_texture({
                     .name   = name,
                     .type   = extent.depth > 1 ? rhi::TextureType::Texture3D : rhi::TextureType::Texture2D,
-                    .format = LIGHT_FORMAT,
+                    .format = format,
                     .extent = extent,
                     .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::Writable,
                 });
@@ -71,6 +72,8 @@ namespace wmoge::render::detail {
     ViewHistory::~ViewHistory() {
         m_images.destroy(m_device);
         m_reflections.destroy(m_device);
+        m_clouds.destroy(m_device);
+        m_distances.destroy(m_device);
         m_fog.destroy(m_device);
         exposure_state.destroy(m_device);
         view.destroy(m_device);
@@ -88,6 +91,8 @@ namespace wmoge::render::detail {
         is_valid = false;
         m_images.drop();
         m_reflections.drop();
+        m_clouds.drop();
+        m_distances.drop();
         m_fog.drop();
     }
 
@@ -100,6 +105,8 @@ namespace wmoge::render::detail {
         drop();
         m_images.destroy(m_device);
         m_reflections.destroy(m_device);
+        m_clouds.destroy(m_device);
+        m_distances.destroy(m_device);
     }
 
     Status ViewHistory::import_images(rdg::RenderGraph& graph) noexcept {
@@ -109,6 +116,12 @@ namespace wmoge::render::detail {
     Status ViewHistory::import_reflections(rdg::RenderGraph& graph) noexcept {
         const rhi::Extent3D half{.width = (m_extent.width + 1) / 2, .height = (m_extent.height + 1) / 2};
         return m_reflections.import(graph, m_device, "reflection history", half);
+    }
+
+    Status ViewHistory::import_clouds(rdg::RenderGraph& graph) noexcept {
+        const rhi::Extent3D half{.width = (m_extent.width + 1) / 2, .height = (m_extent.height + 1) / 2};
+        WG_TRY(m_clouds.import(graph, m_device, "cloud history", half));
+        return m_distances.import(graph, m_device, "cloud distance history", half, rhi::Format::R16Float);
     }
 
     Status ViewHistory::import_fog(rdg::RenderGraph& graph, const Vec3u& grid_size) noexcept {
@@ -125,6 +138,8 @@ namespace wmoge::render::detail {
     void ViewHistory::end_frame() noexcept {
         m_images.end_frame();
         m_reflections.end_frame();
+        m_clouds.end_frame();
+        m_distances.end_frame();
         m_fog.end_frame();
     }
 

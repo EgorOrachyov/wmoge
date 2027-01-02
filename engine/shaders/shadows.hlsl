@@ -84,6 +84,29 @@ float sample_air_shadow(Texture2D<float> shadow_map, float size, ShadowTile tile
     return compare_shadow(shadow_map, clamp(tile.offset + place.xy * tile.scale, low, high), size, place.z);
 }
 
+// Part of the sunlight that passes the clouds. The texture has the right values around the camera and repeats them
+// farther away.
+float get_cloud_shadow(float3 position) {
+    const View  view   = get_view();
+    const float height = view.cloud_height - position.y;
+    if (view.cloud_shadow_scale <= 0.0 || height <= 0.0) {
+        return 1.0;
+    }
+
+    uint2 size;
+    cloud_shadow.GetDimensions(size.x, size.y);
+    const float2 place  = position.xz + view.sun_direction.xz * (height / max(view.sun_direction.y, 0.05));
+    const float2 texel  = frac(place * view.cloud_shadow_scale) * float2(size) - 0.5;
+    const int2   low    = int2(floor(texel));
+    const float2 part   = texel - float2(low);
+    const uint2  first  = uint2(low + int2(size)) % size;
+    const uint2  second = (first + 1) % size;
+    return lerp(
+        lerp(cloud_shadow[first], cloud_shadow[uint2(second.x, first.y)], part.x),
+        lerp(cloud_shadow[uint2(first.x, second.y)], cloud_shadow[second], part.x),
+        part.y);
+}
+
 float get_sun_shadow(float3 position, float3 normal, float2 pixel) {
     const LightInfo info = light_info[0];
     float3          place;

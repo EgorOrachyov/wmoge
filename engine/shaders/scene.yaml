@@ -20,6 +20,8 @@ structs:
     jitter: float2                # Offset of the image in parts of its size, different in every frame with TAA
     mip_bias: float               # Added to the mips of materials
     previous_exposure: float      # `exposure` of the previous image
+    cloud_height: float           # Meters
+    cloud_shadow_scale: float     # Repetitions of the shadow texture per meter. Zero without clouds
 
   Instance:
     world_from_local: float3x4
@@ -109,6 +111,8 @@ structs:
     falloff: float                # Meters above the base height after which the density falls to 37 %
     max_distance: float           # Meters
     anisotropy: float
+    haze_light: float3            # Lux above the air
+    haze_distance: float          # Meters along the view. Zero without haze
 
   # Part of the air that adds or removes fog.
   FogVolume:
@@ -140,3 +144,4 @@ bindings:
     shadow_atlas: Texture2D<float>          # Point and spot lights
     shadow_cascades: Texture2D<float>
     shadow_sampler: SamplerState
+    cloud_shadow: Texture2D<float>          # Seen from the sun, at the height of the clouds. It repeats

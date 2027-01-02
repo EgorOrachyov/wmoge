@@ -18,7 +18,7 @@ float3 add_fast_lights(FogInfo info, uint3 cell, float density) {
     float3       light      = 0.0;
     for (uint i = 0; i < FAST_SAMPLE_COUNT; ++i) {
         const float3 place = (float3(cell) + FAST_SAMPLES[i]) / info.grid_size;
-        const float3 ray   = get_fog_ray(place.xy);
+        const float3 ray   = get_view_ray(place.xy);
         AirPoint     air_point;
         air_point.distance   = get_fog_distance(info, place.z);
         air_point.position   = get_view().camera_position + ray * air_point.distance;
@@ -40,7 +40,7 @@ void fog_sum_cs(uint2 column : SV_DispatchThreadID) {
         return;
     }
 
-    const float ray_length    = length(get_fog_ray((float2(column) + 0.5) / info.grid_size.xy));
+    const float ray_length    = length(get_view_ray((float2(column) + 0.5) / info.grid_size.xy));
     float3      light         = 0.0;
     float       transmittance = 1.0;
     float       begin         = 0.0;

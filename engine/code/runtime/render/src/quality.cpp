@@ -31,6 +31,11 @@ namespace wmoge::render::detail {
         return COUNTS[static_cast<usize>(quality)];
     }
 
+    u32 get_cloud_step_count(Quality quality) noexcept {
+        constexpr u32 COUNTS[] = {24, 40, 64};
+        return COUNTS[static_cast<usize>(quality)];
+    }
+
     Vec3u get_fog_grid_size(Quality quality) noexcept {
         constexpr Vec3u SIZES[] = {{80, 45, 48}, {120, 68, 56}, {160, 90, 64}};
         return SIZES[static_cast<usize>(quality)];

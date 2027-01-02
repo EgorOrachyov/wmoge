@@ -117,6 +117,9 @@ add_subdirectory(engine/runtime)
 wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/ambient_occlusion_cs.yaml
     shaders/bloom_cs.yaml
+    shaders/cloud_noise_cs.yaml
+    shaders/cloud_shadow_cs.yaml
+    shaders/clouds_cs.yaml
     shaders/color_lut_cs.yaml
     shaders/copy_vs_ps.yaml
     shaders/cull_cs.yaml
@@ -126,6 +129,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/debug_geometry_vs_ps.yaml
     shaders/debug_histogram_cs.yaml
     shaders/debug_history_cs.yaml
+    shaders/debug_sky_cs.yaml
     shaders/debug_texture_cs.yaml
     shaders/debug_ui_vs_ps.yaml
     shaders/debug_view_cs.yaml
@@ -144,6 +148,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/fog_density_cs.yaml
     shaders/fog_light_cs.yaml
     shaders/fog_sum_cs.yaml
+    shaders/haze_cs.yaml
     shaders/light_groups_cs.yaml
     shaders/lighting_cs.yaml
     shaders/material_bake_cs.yaml
@@ -159,6 +164,10 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/screen_effect_cs.yaml
     shaders/shadow_clear_vs_ps.yaml
     shaders/shadow_vs_ps.yaml
+    shaders/sky.yaml
+    shaders/sky_cs.yaml
+    shaders/sky_tables_cs.yaml
+    shaders/sky_tiles_cs.yaml
     shaders/taa_cs.yaml
     shaders/tonemap_cs.yaml
     shaders/transparent_cull_cs.yaml

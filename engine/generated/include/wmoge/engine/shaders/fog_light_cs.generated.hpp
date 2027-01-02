@@ -81,7 +81,7 @@ namespace wmoge::shaders::fog_light_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x8bc70bafa96277db;
+    inline constexpr u64 INTERFACE_HASH = 0x646166faef518aae;
 
     inline constexpr shader::PassId LIGHT_PASS{
         .shader         = "fog_light_cs",
