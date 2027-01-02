@@ -3,6 +3,7 @@
 #include "color.hlsl"
 #include "focus.hlsl"
 #include "gbuffer.hlsl"
+#include "indirect.hlsl"
 #include "lights.hlsl"
 
 // Same values as DebugView.
@@ -23,6 +24,8 @@ static const uint VIEW_INDIRECT      = 14;
 static const uint VIEW_CASCADES      = 15;
 static const uint VIEW_LIGHT_COUNT   = 16;
 static const uint VIEW_FOCUS         = 17;
+static const uint VIEW_PROBES        = 18;
+static const uint VIEW_CUBEMAPS      = 19;
 
 // Different colors for neighboring numbers.
 float3 get_number_color(uint number) {
@@ -39,7 +42,7 @@ uint count_lights(float2 pixel, float3 position) {
     uint count = 0;
     if (light_info[0].light_count > 0) {
         const uint first_word = get_first_cell_word(get_cell(pixel, position));
-        for (uint word = 0; word < CELL_WORDS; ++word) {
+        for (uint word = 0; word < CELL_LIGHT_WORDS; ++word) {
             count += countbits(view_cells[first_word + word]);
         }
     }
@@ -94,7 +97,7 @@ float3 get_view_color(uint2 pixel, float pixel_depth) {
                           : 0.0;
         case VIEW_INDIRECT:
             return is_lit ? linear_to_srgb(
-                                light_indirectly(surface, make_surface_brdf(surface), to_viewer) * view.exposure)
+                                light_indirectly(surface, make_surface_brdf(surface), to_viewer, position, float2(pixel) + 0.5) * view.exposure)
                           : 0.0;
         case VIEW_CASCADES: {
             float3     place;
@@ -109,6 +112,18 @@ float3 get_view_color(uint2 pixel, float pixel_depth) {
             const float  radius = get_blur_radius(pixel_depth, constants.focus_strength, constants.focus_depth);
             const float3 color  = radius > 0.0 ? float3(0.1, 0.3, 1.0) : float3(1.0, 0.2, 0.1);
             return lerp(1.0, color, saturate(abs(radius) / 0.02)) * get_shape(surface.normal, to_viewer);
+        }
+        case VIEW_PROBES: {
+            const ProbeLight light =
+                get_probe_light(position, surface.normal, get_cell(float2(pixel) + 0.5, position));
+            return linear_to_srgb(get_diffuse_light(light, surface.normal) * view.exposure);
+        }
+        case VIEW_CUBEMAPS: {
+            // As if everything was a perfect mirror.
+            const uint3      cell  = get_cell(float2(pixel) + 0.5, position);
+            const ProbeLight light = get_probe_light(position, surface.normal, cell);
+            return linear_to_srgb(
+                get_mirrored_light(light, position, surface.normal, to_viewer, 0.0, cell) * view.exposure);
         }
         default:
             return 0.0;

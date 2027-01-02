@@ -175,6 +175,7 @@ namespace wmoge::render::detail {
         WG_PROFILE_SCOPE("VisibilityPass::add");
         m_visibility.import(main_frame.graph, "visibility");
         m_occluder_pyramid       = {};
+        m_finished_pyramid       = {};
         const ViewState* view    = &main_frame.view;
         bool             is_main = true;
 #if WG_ENABLE_NON_RETAIL
@@ -526,11 +527,16 @@ namespace wmoge::render::detail {
         add_step("write items", m_write_items, 0);
     }
 
-    ViewDraws VisibilityPass::hide_transparent(
-        const FrameBuild& frame,
-        const ViewDraws&  draws,
-        rdg::TextureRef   depth
-    ) const noexcept {
+    rdg::TextureRef VisibilityPass::get_pyramid(const FrameBuild& frame, rdg::TextureRef depth) noexcept {
+        if (!m_finished_pyramid) {
+            m_finished_pyramid = m_pyramid.add(frame, "depth pyramid", depth);
+        }
+
+        return m_finished_pyramid;
+    }
+
+    ViewDraws
+    VisibilityPass::hide_transparent(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef depth) noexcept {
         if (draws.commands.empty() || !m_occluder_pyramid) {
             return draws;
         }
@@ -538,9 +544,9 @@ namespace wmoge::render::detail {
         // A frozen view has no finished depth, so its occluders must be enough.
         rdg::TextureRef pyramid = m_occluder_pyramid;
 #if WG_ENABLE_NON_RETAIL
-        pyramid = m_is_frozen ? pyramid : m_pyramid.add(frame, "depth pyramid", depth);
+        pyramid = m_is_frozen ? pyramid : get_pyramid(frame, depth);
 #else
-        pyramid = m_pyramid.add(frame, "depth pyramid", depth);
+        pyramid = get_pyramid(frame, depth);
 #endif
 
         const auto count  = static_cast<u32>(draws.commands.size());

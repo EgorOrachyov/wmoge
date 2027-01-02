@@ -58,22 +58,47 @@ bool reaches(Light light, CellBounds cell) {
     return from_border <= cell.radius && along >= -cell.radius && along <= light.range + cell.radius;
 }
 
+bool touches(float3x4 local_from_world, float3 half_size, CellBounds cell) {
+    const float3 center = mul(local_from_world, float4(cell.center, 1.0));
+    const float3 beyond = max(abs(center) - half_size, 0.0);
+    return dot(beyond, beyond) <= cell.radius * cell.radius;
+}
+
 [numthreads(4, 4, 4)]
 void view_cells_cs(uint3 cell : SV_DispatchThreadID) {
     if (any(cell >= CELL_COUNT)) {
         return;
     }
 
-    const CellBounds bounds      = get_cell_bounds(cell);
-    const uint       light_count = light_info[0].light_count;
-    const uint       first_word  = get_first_cell_word(cell);
-    for (uint word = 0; word < CELL_WORDS; ++word) {
-        const uint end  = min((word + 1) * 32, light_count);
+    const CellBounds bounds     = get_cell_bounds(cell);
+    const LightInfo  info       = light_info[0];
+    const uint       first_word = get_first_cell_word(cell);
+    uint             word       = 0;
+    for (; word < CELL_LIGHT_WORDS; ++word) {
+        const uint end  = min((word + 1) * 32, info.light_count);
         uint       bits = 0;
         for (uint i = word * 32; i < end; ++i) {
             bits |= reaches(lights[i], bounds) ? 1u << (i % 32) : 0;
         }
 
         cells[first_word + word] = bits;
+    }
+
+    for (word = 0; word < 2; ++word) {
+        const uint volume_end     = min((word + 1) * 32, info.volume_count);
+        const uint reflection_end = min((word + 1) * 32, info.reflection_count);
+        uint2      bits           = 0;
+        for (uint i = word * 32; i < volume_end; ++i) {
+            const ProbeVolume volume = probe_volumes[i];
+            bits.x |= touches(volume.local_from_world, volume.half_size + PROBE_OFFSET, bounds) ? 1u << (i % 32) : 0;
+        }
+
+        for (uint k = word * 32; k < reflection_end; ++k) {
+            const ReflectionProbe probe = reflection_probes[k];
+            bits.y |= touches(probe.local_from_world, probe.half_size, bounds) ? 1u << (k % 32) : 0;
+        }
+
+        cells[first_word + CELL_VOLUME_WORD + word]     = bits.x;
+        cells[first_word + CELL_REFLECTION_WORD + word] = bits.y;
     }
 }

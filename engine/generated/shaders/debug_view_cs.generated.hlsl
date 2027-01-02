@@ -19,4 +19,11 @@ struct Params {
 [[vk::binding(4, 2)]] Texture2D<float4> gbuffer_light;
 [[vk::binding(5, 2)]] Texture2D<uint> gbuffer_object;
 [[vk::binding(6, 2)]] Texture2D<float> depth;
-[[vk::image_format("rgb10a2")]] [[vk::binding(7, 2)]] RWTexture2D<float4> output;
+[[vk::binding(7, 2)]] StructuredBuffer<ProbeVolume> probe_volumes;
+[[vk::binding(8, 2)]] StructuredBuffer<ReflectionProbe> reflection_probes;
+[[vk::binding(9, 2)]] Texture3D<float4> probes_red;
+[[vk::binding(10, 2)]] Texture3D<float4> probes_green;
+[[vk::binding(11, 2)]] Texture3D<float4> probes_blue;
+[[vk::binding(12, 2)]] TextureCubeArray<float4> reflection_cubemaps;
+[[vk::binding(13, 2)]] SamplerState linear_clamp;
+[[vk::image_format("rgb10a2")]] [[vk::binding(14, 2)]] RWTexture2D<float4> output;

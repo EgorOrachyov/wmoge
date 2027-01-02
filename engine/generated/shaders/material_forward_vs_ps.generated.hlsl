@@ -7,3 +7,10 @@
 #define SHADING_UNLIT 1
 
 [[vk::binding(0, 2)]] StructuredBuffer<DrawItem> draws;
+[[vk::binding(1, 2)]] StructuredBuffer<ProbeVolume> probe_volumes;
+[[vk::binding(2, 2)]] StructuredBuffer<ReflectionProbe> reflection_probes;
+[[vk::binding(3, 2)]] Texture3D<float4> probes_red;
+[[vk::binding(4, 2)]] Texture3D<float4> probes_green;
+[[vk::binding(5, 2)]] Texture3D<float4> probes_blue;
+[[vk::binding(6, 2)]] TextureCubeArray<float4> reflection_cubemaps;
+[[vk::binding(7, 2)]] SamplerState linear_clamp;

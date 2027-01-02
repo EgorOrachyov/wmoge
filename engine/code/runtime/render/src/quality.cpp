@@ -26,4 +26,9 @@ namespace wmoge::render::detail {
         return {.slice_count = 3, .step_count = 5};
     }
 
+    u32 get_reflection_step_count(Quality quality) noexcept {
+        constexpr u32 COUNTS[] = {0, 32, 64};
+        return COUNTS[static_cast<usize>(quality)];
+    }
+
 } // namespace wmoge::render::detail

@@ -76,6 +76,7 @@ namespace wmoge::render {
         WG_TRY(m_fake_lights.initialize());
         WG_TRY(m_occlusion.initialize(pipelines));
         WG_TRY(m_lighting.initialize(pipelines));
+        WG_TRY(m_reflections.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
         WG_TRY(m_depth_of_field.initialize(pipelines));
         WG_TRY(m_motion_blur.initialize(pipelines));
@@ -148,6 +149,7 @@ namespace wmoge::render {
             .extent        = extent,
             .output_extent = output_extent,
             .lights        = {},
+            .indirect      = {},
         };
 
         // Visibility
@@ -163,12 +165,22 @@ namespace wmoge::render {
 
         // Light
         WG_TRY(m_shadows.add(frame, visible));
-        const auto lights = m_view_cells.add(frame, m_shadows, uses_taa);
-        WG_TRY(lights.status());
-        frame.lights = lights.value();
+        const auto cells = m_view_cells.add(frame, m_shadows, uses_taa);
+        WG_TRY(cells.status());
+        frame.lights   = cells.value().lights;
+        frame.indirect = cells.value().indirect;
 
         const rdg::TextureRef occlusion = m_occlusion.add(frame, gbuffer, post_process->ambient_occlusion, uses_taa);
-        const rdg::TextureRef light     = m_lighting.add(frame, gbuffer, occlusion);
+        const bool uses_image = ReflectionsPass::uses_image(m_system.live_settings, post_process->reflections);
+        const ReflectionsPass::Inputs surfaces{
+            .light     = m_lighting.add(frame, gbuffer, occlusion),
+            .occlusion = occlusion,
+            .pyramid   = uses_image ? m_visibility.get_pyramid(frame, gbuffer.depth) : rdg::TextureRef(),
+        };
+        const auto reflections =
+            m_reflections.add(frame, gbuffer, surfaces, post_process->reflections, uses_taa, m_history);
+        WG_TRY(reflections.status());
+        const rdg::TextureRef light = reflections.value().light;
 
         // Air
         const ViewDraws       transparent = m_visibility.hide_transparent(frame, visible.transparent, gbuffer.depth);
@@ -240,6 +252,7 @@ namespace wmoge::render {
             {.name = "depth", .texture = gbuffer.depth},
             {.name = "occluders", .texture = m_visibility.get_occluders(), .mip_count = DepthPyramidPass::MIP_COUNT},
             {.name = "ambient occlusion", .texture = occlusion},
+            {.name = "reflections", .texture = reflections.value().image},
             {.name = "reactive mask", .texture = reactive},
             {.name = "antialiased light", .texture = smooth},
             {.name = "near blur", .texture = focus.near_part},

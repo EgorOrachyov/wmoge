@@ -125,6 +125,11 @@ namespace wmoge::simulation {
                 mix(value.ambient_occlusion.radius, other.ambient_occlusion.radius, weight);
             }
 
+            if (groups.has(PostProcessFlags::Reflections)) {
+                take(value.reflections.screen_space, other.reflections.screen_space, weight);
+                mix(value.reflections.max_roughness, other.reflections.max_roughness, weight);
+            }
+
             if (groups.has(PostProcessFlags::DepthOfField)) {
                 mix_focus(value.depth_of_field, other.depth_of_field, weight);
             }

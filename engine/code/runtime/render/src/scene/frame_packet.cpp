@@ -197,6 +197,34 @@ namespace wmoge::render {
         return set_object(m_flares, flare, desc);
     }
 
+    Result<ProbeVolumeHandle> PacketWriter::add_probe_volume(const ProbeVolumeDesc& desc) noexcept {
+        return add_object<ProbeVolume>(*m_handles, "max_probe_volumes", [&](ProbeVolumeHandle handle) {
+            return set_probe_volume(handle, desc);
+        });
+    }
+
+    Status PacketWriter::remove_probe_volume(ProbeVolumeHandle volume) noexcept {
+        return remove_object(m_probe_volumes, volume);
+    }
+
+    Status PacketWriter::set_probe_volume(ProbeVolumeHandle volume, const ProbeVolumeDesc& desc) noexcept {
+        return set_object(m_probe_volumes, volume, desc);
+    }
+
+    Result<ReflectionProbeHandle> PacketWriter::add_reflection_probe(const ReflectionProbeDesc& desc) noexcept {
+        return add_object<ReflectionProbe>(*m_handles, "max_reflection_probes", [&](ReflectionProbeHandle handle) {
+            return set_reflection_probe(handle, desc);
+        });
+    }
+
+    Status PacketWriter::remove_reflection_probe(ReflectionProbeHandle probe) noexcept {
+        return remove_object(m_reflection_probes, probe);
+    }
+
+    Status PacketWriter::set_reflection_probe(ReflectionProbeHandle probe, const ReflectionProbeDesc& desc) noexcept {
+        return set_object(m_reflection_probes, probe, desc);
+    }
+
     Status
     PacketWriter::set_material_parameter(Handle<MaterialInstance> material, StringId name, const Vec4& value) noexcept {
         return push(m_parameters, {.material = material, .name = name, .value = value});
@@ -216,10 +244,12 @@ namespace wmoge::render {
         m_transforms.clear();
         m_customs.clear();
         m_flags.clear();
-        m_lights      = {};
-        m_decals      = {};
-        m_fake_lights = {};
-        m_flares      = {};
+        m_lights            = {};
+        m_decals            = {};
+        m_fake_lights       = {};
+        m_flares            = {};
+        m_probe_volumes     = {};
+        m_reflection_probes = {};
         m_parameters.clear();
         m_textures.clear();
     }
@@ -240,6 +270,7 @@ namespace wmoge::render {
         m_memory.reset(m_memory.get_storage());
         m_sun.reset();
         m_environment.reset();
+        m_light_groups.reset();
         m_view.reset();
         m_screen_effects = {};
 #if WG_ENABLE_NON_RETAIL

@@ -47,7 +47,7 @@ namespace wmoge::shaders::material_gbuffer_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x8535cdfa29dc8f35;
+    inline constexpr u64 INTERFACE_HASH = 0x64ddfd3774cc9a6d;
 
     inline constexpr shader::PassId GBUFFER_PASS{
         .shader         = "material_gbuffer_vs_ps",

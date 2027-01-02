@@ -23,11 +23,32 @@ namespace wmoge::shaders::material_forward_vs_ps {
     /** @brief Bindings for CommandBuffer::bind_resources(2, ...). */
     struct Set2 {
         shader::BufferRange draws;
+        shader::BufferRange probe_volumes;
+        shader::BufferRange reflection_probes;
+        rhi::TextureViewHandle probes_red;
+        rhi::TextureViewHandle probes_green;
+        rhi::TextureViewHandle probes_blue;
+        rhi::TextureViewHandle reflection_cubemaps;
+        rhi::SamplerHandle linear_clamp;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 1> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 8> get_bindings() const noexcept {
             WG_ASSERT(draws.buffer, "Set the binding 'draws'");
+            WG_ASSERT(probe_volumes.buffer, "Set the binding 'probe_volumes'");
+            WG_ASSERT(reflection_probes.buffer, "Set the binding 'reflection_probes'");
+            WG_ASSERT(probes_red, "Set the binding 'probes_red'");
+            WG_ASSERT(probes_green, "Set the binding 'probes_green'");
+            WG_ASSERT(probes_blue, "Set the binding 'probes_blue'");
+            WG_ASSERT(reflection_cubemaps, "Set the binding 'reflection_cubemaps'");
+            WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
             return {{
                 rhi::make_buffer_binding(0, draws.buffer, draws.offset, draws.size),
+                rhi::make_buffer_binding(1, probe_volumes.buffer, probe_volumes.offset, probe_volumes.size),
+                rhi::make_buffer_binding(2, reflection_probes.buffer, reflection_probes.offset, reflection_probes.size),
+                rhi::make_texture_binding(3, probes_red),
+                rhi::make_texture_binding(4, probes_green),
+                rhi::make_texture_binding(5, probes_blue),
+                rhi::make_texture_binding(6, reflection_cubemaps),
+                rhi::make_sampler_binding(7, linear_clamp),
             }};
         }
     };
@@ -46,7 +67,7 @@ namespace wmoge::shaders::material_forward_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x3bc81315ca8d9f25;
+    inline constexpr u64 INTERFACE_HASH = 0x422c2c93e51a6f55;
 
     inline constexpr shader::PassId FORWARD_PASS{
         .shader         = "material_forward_vs_ps",

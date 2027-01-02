@@ -110,13 +110,17 @@ namespace wmoge::render::detail {
         Transparent,
     };
 
-    /** @brief Record draws with the pipelines of one pass. The pass declares them with `ViewDraws::read`. */
+    /**
+     * @brief Record draws with the pipelines of one pass. The pass declares them with `ViewDraws::read`.
+     * @param indirect Used by passes that light surfaces, which also have to declare it.
+     */
     void record_draws(
         rdg::PassContext&           context,
         const RenderSystemState&    system,
         const ViewDraws&            draws,
         DrawPass                    pass,
-        const shaders::scene::Set1& common
+        const shaders::scene::Set1& common,
+        const IndirectSet&          indirect
     ) noexcept;
 
     /** @brief Record all draws with one pipeline that declares the bindings of a material pass. */
@@ -147,17 +151,23 @@ namespace wmoge::render::detail {
         DrawPass          draw_pass,
         Function&&        declare_targets
     ) noexcept {
+        const IndirectSet indirect = frame.get_indirect_set();
+        const bool        is_lit   = draw_pass == DrawPass::Forward || draw_pass == DrawPass::Transparent;
         frame.graph.add_pass(
             name,
             [&](rdg::PassBuilder& pass) {
                 declare_targets(pass);
+                if (is_lit) {
+                    indirect.read(pass, rhi::ShaderStage::Pixel);
+                }
+
                 draws.read(pass);
                 pass.read_index(frame.system.geometry.get_buffer(GeometryStream::Indices).ref);
                 frame.read_common_set(pass);
             },
-            [&system = frame.system, draws, draw_pass, common = frame.get_common_set()](rdg::PassContext& context) {
-                record_draws(context, system, draws, draw_pass, common);
-            }
+            [&system = frame.system, draws, draw_pass, indirect, common = frame.get_common_set()](
+                rdg::PassContext& context
+            ) { record_draws(context, system, draws, draw_pass, common, indirect); }
         );
     }
 

@@ -1,11 +1,22 @@
-// Cells that divide the space in front of the camera. Each one has a bit for every light that reaches it.
+// Cells that divide the space in front of the camera. Each one has a bit for everything that reaches it.
 #pragma once
 
 #include "scene.hlsl"
 
 // Also in view_cells_pass_internal.hpp.
 static const uint3 CELL_COUNT = uint3(32, 18, 32);
-static const uint  CELL_WORDS = 8; // 256 lights
+static const uint  CELL_WORDS = 12;
+
+// First words of the objects in a cell.
+static const uint CELL_LIGHT_WORDS     = 8; // 256 lights
+static const uint CELL_VOLUME_WORD     = 8; // 64 probe volumes
+static const uint CELL_REFLECTION_WORD = 10; // 64 reflection probes
+
+// Keeps the position of a wall away from the light behind it.
+static const float PROBE_OFFSET = 0.1; // Meters.
+
+// Roughest mip of the cubemaps.
+static const float CUBEMAP_LAST_MIP = 6.0;
 
 // Borders of the slices in meters. The first slice begins at the camera and the last one never ends.
 static const float FIRST_CELL_END  = 0.5;

@@ -37,6 +37,39 @@ namespace wmoge::render::detail {
         ShadowTexture       cascades;
     };
 
+    /** @brief Visible boxes with baked light. Missing parts get placeholders that shaders do not read. */
+    struct IndirectInputs {
+        shader::BufferRange volumes;
+        shader::BufferRange reflections;
+        rdg::TextureRef     probes[3]; ///< Red, green and blue.
+        rdg::TextureRef     cubemaps;
+    };
+
+    /** @brief Bindings of indirect light, which several shaders declare in set 2 with the same names. */
+    struct IndirectSet {
+        IndirectInputs     inputs;
+        rhi::SamplerHandle sampler;
+
+        void read(rdg::PassBuilder& pass, Flags<rhi::ShaderStage> stages) const {
+            for (const rdg::TextureRef texture : inputs.probes) {
+                pass.read(texture, stages);
+            }
+
+            pass.read(inputs.cubemaps, stages);
+        }
+
+        template<typename Set>
+        void fill(rdg::PassContext& context, Set& set) const noexcept {
+            set.probe_volumes       = inputs.volumes;
+            set.reflection_probes   = inputs.reflections;
+            set.probes_red          = context.get_view(inputs.probes[0]);
+            set.probes_green        = context.get_view(inputs.probes[1]);
+            set.probes_blue         = context.get_view(inputs.probes[2]);
+            set.reflection_cubemaps = context.get_view(inputs.cubemaps);
+            set.linear_clamp        = sampler;
+        }
+    };
+
     /** @brief Inputs of all effects while a renderer adds its passes. */
     struct FrameBuild {
         rdg::RenderGraph&  graph;
@@ -46,6 +79,7 @@ namespace wmoge::render::detail {
         rhi::Extent3D      extent;        ///< Pixels of the rendered scene.
         rhi::Extent3D      output_extent; ///< Pixels of the target.
         LightInputs        lights;        ///< Empty in passes before the shadows.
+        IndirectInputs     indirect;      ///< Empty like the lights.
 
         [[nodiscard]] Vec2 get_output_size() const noexcept {
             return {static_cast<f32>(output_extent.width), static_cast<f32>(output_extent.height)};
@@ -60,6 +94,7 @@ namespace wmoge::render::detail {
                 .extent        = extent,
                 .output_extent = output_extent,
                 .lights        = lights,
+                .indirect      = indirect,
             };
         }
 
@@ -69,12 +104,20 @@ namespace wmoge::render::detail {
         /** @brief Fill the common binding set. */
         [[nodiscard]] shaders::scene::Set1 get_common_set() const noexcept;
 
+        /** @brief Return the bindings of indirect light with placeholders for everything missing. */
+        [[nodiscard]] IndirectSet get_indirect_set() const noexcept;
+
         /** @brief Declare the reads of the common binding set. */
         void read_common_set(
             rdg::PassBuilder&       pass,
             Flags<rhi::ShaderStage> stages = rhi::ShaderStage::Vertex | rhi::ShaderStage::Pixel
         ) const noexcept;
     };
+
+    /** @brief Return the size of an effect that calculates one of four pixels. */
+    [[nodiscard]] constexpr rhi::Extent3D get_half_extent(const rhi::Extent3D& extent) noexcept {
+        return {.width = (extent.width + 1) / 2, .height = (extent.height + 1) / 2};
+    }
 
     /** @brief Copy data into the memory of the current frame. */
     [[nodiscard]] Result<shader::BufferRange> copy_to_frame(rhi::Device& device, Span<const byte> data) noexcept;

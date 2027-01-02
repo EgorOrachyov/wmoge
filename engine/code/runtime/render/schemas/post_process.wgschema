@@ -23,6 +23,14 @@ struct AmbientOcclusion {
     radius:   f32 = 0.6 [range(0.05, 5), unit("m")];
 }
 
+/// What smooth surfaces mirror.
+struct Reflections {
+    /// Show what is visible in the image. Otherwise, only cubemaps and light probes.
+    screen_space:  bool = true;
+    /// Rougher surfaces use only cubemaps.
+    max_roughness: f32 = 0.5 [range(0, 1)];
+}
+
 struct Exposure {
     mode:         ExposureMode = Fixed;
     /// EV100 in the mode Fixed. About 15 in sunlight, 7 in a lit room and 0 at night.
@@ -92,6 +100,7 @@ struct ToneMapping {
 struct PostProcessSettings {
     anti_aliasing:        AntiAliasing = Taa;
     ambient_occlusion:    AmbientOcclusion;
+    reflections:          Reflections;
     depth_of_field:       DepthOfField;
     motion_blur:          MotionBlur;
     exposure:             Exposure;

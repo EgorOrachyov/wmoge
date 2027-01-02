@@ -24,6 +24,12 @@ struct RendererSettings [settings("render")] {
     /// Decals drawn in one view. Those with a low priority disappear first.
     max_visible_decals: u32 = 1024 [range(1, 65535)];
     max_flares: u32 = 1024 [range(1, 65535)];
+    /// Light probes of all loaded volumes of one scene. Each one takes 24 bytes. Rounded up to a power of two.
+    max_probes: u32 = 262144 [range(8, 16777216)];
+    /// Boxes with baked light in one scene. At most 64 are visible at once.
+    max_probe_volumes: u32 = 1024 [range(1, 65535)];
+    /// Rooms with a baked reflection in one scene. 64 take 34 MB. At most 64 are visible at once.
+    max_reflection_probes: u32 = 64 [range(2, 256)];
     /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
     shadow_atlas_size: u32 = 4096 [range(1024, 16384)];
     /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.
@@ -37,6 +43,8 @@ struct RendererSettings [settings("render")] {
     render_scale: f32 = 1.0 [range(0.5, 2), user, live];
     ambient_occlusion: Quality = High [user, live];
     shadow_quality: Quality = High [user, live];
+    /// Low uses only cubemaps, without reflections of the image.
+    reflection_quality: Quality = High [user, live];
     motion_blur: bool = true [user, live];
     film_grain: bool = true [user, live];
     /// Each step below High halves the size of the textures.

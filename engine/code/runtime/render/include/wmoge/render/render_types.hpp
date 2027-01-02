@@ -19,6 +19,7 @@ namespace wmoge::render {
 
     class Decal;
     class LensFlare;
+    class LightProbes;
     class ScreenEffect;
     class Material;
     class MaterialInstance;
@@ -32,15 +33,19 @@ namespace wmoge::render {
     struct Flare;
     struct Instance;
     struct Light;
+    struct ProbeVolume;
+    struct ReflectionProbe;
 
     // Objects of one scene.
-    using DecalHandle     = Handle<DecalInstance>;
-    using FakeLightHandle = Handle<FakeLight>;
-    using FlareHandle     = Handle<Flare>;
-    using InstanceHandle  = Handle<Instance>; ///< Mesh instance.
-    using LightHandle     = Handle<Light>;    ///< Point or spot light.
-    using RendererHandle  = Handle<Renderer>;
-    using SceneHandle     = Handle<RenderScene>;
+    using DecalHandle           = Handle<DecalInstance>;
+    using FakeLightHandle       = Handle<FakeLight>;
+    using FlareHandle           = Handle<Flare>;
+    using InstanceHandle        = Handle<Instance>; ///< Mesh instance.
+    using LightHandle           = Handle<Light>;    ///< Point or spot light.
+    using ProbeVolumeHandle     = Handle<ProbeVolume>;
+    using ReflectionProbeHandle = Handle<ReflectionProbe>;
+    using RendererHandle        = Handle<Renderer>;
+    using SceneHandle           = Handle<RenderScene>;
 
     /** @brief How the vertices of an instance move. Materials never move vertices. */
     enum class Deformation : u8 {
@@ -200,6 +205,42 @@ namespace wmoge::render {
         f32               cone_angle = 3.15f; ///< Radians from the direction. Viewers outside see no flare.
 
         friend bool operator==(const FlareDesc&, const FlareDesc&) noexcept = default;
+    };
+
+    /** @brief Box with baked light, usually one for each room. Without any, the light of the environment applies. */
+    struct ProbeVolumeDesc {
+        Handle<LightProbes> probes;
+        Affine3             transform; ///< Maps a cube with an edge length of one around the origin to the box.
+        i32                 priority       = 0;    ///< Higher ones cover others.
+        f32                 blend_distance = 0.5f; ///< Meters. Width of the soft border inside the box.
+
+        friend bool operator==(const ProbeVolumeDesc&, const ProbeVolumeDesc&) noexcept = default;
+    };
+
+    /** @brief Box of a room with a cubemap that was made in its center. */
+    struct ReflectionProbeDesc {
+        Handle<Texture> cubemap;               ///< Baked relative to the light in the center.
+        Affine3         transform;             ///< Maps a cube with an edge length of one around the origin to the box.
+        f32             blend_distance = 0.5f; ///< Meters. Width of the soft border inside the box.
+        i8              priority       = 0;    ///< Higher ones cover others.
+
+        friend bool operator==(const ReflectionProbeDesc&, const ReflectionProbeDesc&) noexcept = default;
+    };
+
+    /** @brief Factors for the baked light of each group. Black switches a group off. Real lights do not follow. */
+    struct LightGroups {
+        static constexpr u32 COUNT      = 8; ///< With the sky, which is the last one and follows the environment.
+        static constexpr u32 LAMP_COUNT = COUNT - 1;
+
+        Color colors[LAMP_COUNT] = {
+            {1.0f, 1.0f, 1.0f},
+            {1.0f, 1.0f, 1.0f},
+            {1.0f, 1.0f, 1.0f},
+            {1.0f, 1.0f, 1.0f},
+            {1.0f, 1.0f, 1.0f},
+            {1.0f, 1.0f, 1.0f},
+            {1.0f, 1.0f, 1.0f},
+        };
     };
 
     /** @brief Light and air of the whole world. */

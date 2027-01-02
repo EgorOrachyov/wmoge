@@ -37,6 +37,7 @@ namespace wmoge::render::detail {
         bool                shows_bounds  = false;
         bool                shows_lights  = false;
         bool                shows_effects = false;
+        bool                shows_probes  = false;
 
         // Written by the last main renderer of the frame.
         FixedArray<DebugTexture, 64> textures;
@@ -48,6 +49,8 @@ namespace wmoge::render::detail {
     /** @brief Show the tweakables of one effect. Each function is next to its tweakables. */
     void draw_view_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_baked_light_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_reflection_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_decal_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_fake_light_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_focus_tuning(debug_ui::DebugPanel& panel) noexcept;

@@ -10,7 +10,7 @@
 
 namespace wmoge::render::detail {
 
-    /** @brief Lights the G-buffer. The result is HDR light with exposure. */
+    /** @brief Lights the G-buffer. The result is HDR light with exposure, still without reflections. */
     class LightingPass {
     public:
         Status initialize(PipelineCache& pipelines) noexcept;

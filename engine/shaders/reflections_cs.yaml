@@ -1,0 +1,34 @@
+# Reflections of what is visible in the image, at half resolution.
+shader: reflections_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    size: uint2                   # Pixels of the output
+    step_count: uint              # Longest way through the depth pyramid
+    noise_frame: uint             # Changes the rays in every frame with TAA
+    max_roughness: float          # Rougher surfaces have no reflection of the image
+    thickness: float              # Meters. Rays farther behind a surface pass it
+    blend: float                  # Part of the new image on rough surfaces
+    has_history: uint
+
+constants: Params
+
+bindings:
+  set2:
+    gbuffer_normal: Texture2D<float4>
+    gbuffer_surface: Texture2D<float4>
+    gbuffer_motion: Texture2D<float4>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+    depth_pyramid: Texture2D<float2>
+    source: Texture2D<float4>     # Light of the image, or the result of `trace`
+    history: Texture2D<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  trace:
+    compute: trace_cs
+  smooth:
+    compute: smooth_cs

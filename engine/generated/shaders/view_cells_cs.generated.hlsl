@@ -3,4 +3,6 @@
 
 #include "scene.generated.hlsl"
 
-[[vk::binding(0, 2)]] RWStructuredBuffer<uint> cells;
+[[vk::binding(0, 2)]] StructuredBuffer<ProbeVolume> probe_volumes;
+[[vk::binding(1, 2)]] StructuredBuffer<ReflectionProbe> reflection_probes;
+[[vk::binding(2, 2)]] RWStructuredBuffer<uint> cells;

@@ -10,6 +10,9 @@
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/material_forward_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/material_gbuffer_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/material_transparent_vs_ps.generated.hpp>
 #include <wmoge/engine/shaders/shadow_vs_ps.generated.hpp>
 #include <wmoge/math/intersection.hpp>
 
@@ -328,7 +331,7 @@ namespace wmoge::render::detail {
                                      : draws.items;
         }
 
-        /** @brief All material passes declare the same bindings, so both sets stay bound when the pipeline changes. */
+        /** @brief All pipelines of one pass declare the same bindings, so the sets stay bound when they change. */
         void bind_material_sets(
             rhi::CommandBuffer&         commands,
             rdg::PassContext&           context,
@@ -336,7 +339,25 @@ namespace wmoge::render::detail {
             const shaders::scene::Set1& common
         ) noexcept {
             static_assert(sizeof(shaders::depth_vs_ps::Set2) == sizeof(shader::BufferRange));
+            static_assert(sizeof(shaders::material_gbuffer_vs_ps::Set2) == sizeof(shader::BufferRange));
             const shaders::depth_vs_ps::Set2 resources{.draws = get_items(context, draws)};
+            commands.bind_resources(1, common.get_bindings());
+            commands.bind_resources(2, resources.get_bindings());
+        }
+
+        /** @brief Bind the sets of passes that light surfaces. */
+        void bind_lit_material_sets(
+            rhi::CommandBuffer&         commands,
+            rdg::PassContext&           context,
+            const ViewDraws&            draws,
+            const shaders::scene::Set1& common,
+            const IndirectSet&          indirect
+        ) noexcept {
+            using Set = shaders::material_forward_vs_ps::Set2;
+            static_assert(sizeof(shaders::material_transparent_vs_ps::Set2) == sizeof(Set));
+            Set resources{};
+            indirect.fill(context, resources);
+            resources.draws = get_items(context, draws);
             commands.bind_resources(1, common.get_bindings());
             commands.bind_resources(2, resources.get_bindings());
         }
@@ -358,7 +379,8 @@ namespace wmoge::render::detail {
         const RenderSystemState&    system,
         const ViewDraws&            draws,
         DrawPass                    pass,
-        const shaders::scene::Set1& common
+        const shaders::scene::Set1& common,
+        const IndirectSet&          indirect
     ) noexcept {
         const auto get_pipeline = [&](Handle<Material> handle) {
             const MaterialRecord& material = system.materials.get(handle);
@@ -376,7 +398,11 @@ namespace wmoge::render::detail {
             return get_depth_pipeline(material, system.pipelines.depth_opaque, system.pipelines.depth_cutout);
         };
         record_all(context, system, draws, get_pipeline, [&](rhi::CommandBuffer& commands) {
-            bind_material_sets(commands, context, draws, common);
+            if (pass == DrawPass::Forward || pass == DrawPass::Transparent) {
+                bind_lit_material_sets(commands, context, draws, common, indirect);
+            } else {
+                bind_material_sets(commands, context, draws, common);
+            }
         });
     }
 

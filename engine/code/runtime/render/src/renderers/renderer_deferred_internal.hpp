@@ -19,6 +19,7 @@
 #include "../passes/lighting_pass_internal.hpp"
 #include "../passes/motion_blur_pass_internal.hpp"
 #include "../passes/output_passes_internal.hpp"
+#include "../passes/reflections_pass_internal.hpp"
 #include "../passes/screen_effect_pass_internal.hpp"
 #include "../passes/shadow_pass_internal.hpp"
 #include "../passes/taa_pass_internal.hpp"
@@ -60,6 +61,7 @@ namespace wmoge::render {
         detail::FakeLightPass        m_fake_lights;
         detail::AmbientOcclusionPass m_occlusion;
         detail::LightingPass         m_lighting;
+        detail::ReflectionsPass      m_reflections;
         detail::TaaPass              m_taa;
         detail::DepthOfFieldPass     m_depth_of_field;
         detail::MotionBlurPass       m_motion_blur;

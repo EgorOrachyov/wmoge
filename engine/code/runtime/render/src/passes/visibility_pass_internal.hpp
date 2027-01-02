@@ -53,7 +53,10 @@ namespace wmoge::render::detail {
 
         /** @brief Empty the draws of transparent objects behind the finished depth. */
         [[nodiscard]] ViewDraws
-        hide_transparent(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef depth) const noexcept;
+        hide_transparent(const FrameBuild& frame, const ViewDraws& draws, rdg::TextureRef depth) noexcept;
+
+        /** @brief Return the pyramid of the finished depth, which all effects of a frame share. */
+        [[nodiscard]] rdg::TextureRef get_pyramid(const FrameBuild& frame, rdg::TextureRef depth) noexcept;
 
         /** @brief Depth pyramid of the occluders in the current frame. Null while the CPU culls. */
         [[nodiscard]] rdg::TextureRef get_occluders() const noexcept { return m_occluder_pyramid; }
@@ -98,6 +101,7 @@ namespace wmoge::render::detail {
         rhi::ComputePipelineHandle m_write_items;
         shader::BufferRange        m_cull_views; ///< The camera, then the shadows.
         rdg::TextureRef            m_occluder_pyramid;
+        rdg::TextureRef            m_finished_pyramid; ///< Null until an effect needs it.
         bool                       m_is_valid = false; ///< The visibility of the last frame exists.
 
 #if WG_ENABLE_NON_RETAIL

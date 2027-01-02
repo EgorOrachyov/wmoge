@@ -153,27 +153,29 @@ namespace wmoge::render::detail {
             .focus_strength = inputs.focus.strength,
             .focus_depth    = inputs.focus.focus_depth,
         };
+        const IndirectSet indirect = frame.get_indirect_set();
         frame.graph.add_pass(
             "debug view",
             [&](rdg::PassBuilder& pass) {
                 gbuffer.read(pass, rhi::ShaderStage::Compute);
+                indirect.read(pass, rhi::ShaderStage::Compute);
                 pass.read(gbuffer.motion, rhi::ShaderStage::Compute);
                 pass.write(output, rhi::ShaderStage::Compute);
                 frame.read_common_set(pass, rhi::ShaderStage::Compute);
             },
-            [pipeline = m_surface, params, gbuffer, output, extent = frame.extent, common = frame.get_common_set()](
+            [=, pipeline = m_surface, extent = frame.extent, common = frame.get_common_set()](
                 rdg::PassContext& context
             ) {
-                const surface_shader::Set2 resources{
-                    .gbuffer_color   = context.get_view(gbuffer.color),
-                    .gbuffer_normal  = context.get_view(gbuffer.normal),
-                    .gbuffer_surface = context.get_view(gbuffer.surface),
-                    .gbuffer_motion  = context.get_view(gbuffer.motion),
-                    .gbuffer_light   = context.get_view(gbuffer.light),
-                    .gbuffer_object  = context.get_view(gbuffer.object),
-                    .depth           = context.get_view(gbuffer.depth),
-                    .output          = context.get_view(output),
-                };
+                surface_shader::Set2 resources{};
+                indirect.fill(context, resources);
+                resources.gbuffer_color   = context.get_view(gbuffer.color);
+                resources.gbuffer_normal  = context.get_view(gbuffer.normal);
+                resources.gbuffer_surface = context.get_view(gbuffer.surface);
+                resources.gbuffer_motion  = context.get_view(gbuffer.motion);
+                resources.gbuffer_light   = context.get_view(gbuffer.light);
+                resources.gbuffer_object  = context.get_view(gbuffer.object);
+                resources.depth           = context.get_view(gbuffer.depth);
+                resources.output          = context.get_view(output);
                 run_image_shader(context, pipeline, extent, &common, resources, params);
             }
         );

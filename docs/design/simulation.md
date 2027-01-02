@@ -190,7 +190,7 @@ The systems of `wmoge.render_collect` run at the end of `frame`. They are ordina
 | --- | --- | --- |
 | `WorldScene` | Application, before the first frame | The render scene that the systems fill. Without one, they do nothing |
 | `ActiveCamera` | Game code | [Camera entity](#cameras) and a mark for cuts |
-| `WorldLook` | Game code | Sky and the post-process settings outside of all [volumes](#post-process-volumes) |
+| `WorldLook` | Game code | Sky, [light groups](render-gi.md#light-groups) and the post-process settings outside of all [volumes](#post-process-volumes) |
 | `CameraLook` | `blend_post_process` | Post-process settings at the position of the camera |
 | `ScreenEffects` | Game code | Active [screen effects](render-post.md#screen-effects) with their strength and parameters |
 

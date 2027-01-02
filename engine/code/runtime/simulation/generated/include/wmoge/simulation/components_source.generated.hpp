@@ -648,39 +648,44 @@ namespace wmoge::schema_tools {
                 .initial = "1",
             },
             {
-                .name    = "DepthOfField",
+                .name    = "Reflections",
                 .type    = &value_u32,
                 .initial = "2",
             },
             {
-                .name    = "MotionBlur",
+                .name    = "DepthOfField",
                 .type    = &value_u32,
                 .initial = "4",
             },
             {
-                .name    = "Exposure",
+                .name    = "MotionBlur",
                 .type    = &value_u32,
                 .initial = "8",
             },
             {
-                .name    = "Bloom",
+                .name    = "Exposure",
                 .type    = &value_u32,
                 .initial = "16",
             },
             {
-                .name    = "Sparkles",
+                .name    = "Bloom",
                 .type    = &value_u32,
                 .initial = "32",
             },
             {
-                .name    = "ToneMapping",
+                .name    = "Sparkles",
                 .type    = &value_u32,
                 .initial = "64",
             },
             {
+                .name    = "ToneMapping",
+                .type    = &value_u32,
+                .initial = "128",
+            },
+            {
                 .name          = "Lens",
                 .type          = &value_u32,
-                .initial       = "128",
+                .initial       = "256",
                 .documentation = " Chromatic aberration, vignette and film grain.\n",
             },
         };

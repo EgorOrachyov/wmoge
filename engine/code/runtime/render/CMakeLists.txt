@@ -16,6 +16,8 @@ wmoge_add_module(
         src/assets/effect_assets_internal.hpp
         src/assets/geometry.cpp
         src/assets/geometry_internal.hpp
+        src/assets/light_probes.cpp
+        src/assets/light_probes_internal.hpp
         src/assets/material_loader.cpp
         src/assets/material_loader_internal.hpp
         src/assets/materials.cpp
@@ -73,6 +75,8 @@ wmoge_add_module(
         src/passes/motion_blur_pass_internal.hpp
         src/passes/output_passes.cpp
         src/passes/output_passes_internal.hpp
+        src/passes/reflections_pass.cpp
+        src/passes/reflections_pass_internal.hpp
         src/passes/screen_effect_pass.cpp
         src/passes/screen_effect_pass_internal.hpp
         src/passes/shadow_pass.cpp
@@ -104,12 +108,16 @@ wmoge_add_module(
         src/scene/draw_groups_internal.hpp
         src/scene/frame_packet.cpp
         src/scene/handle_table_internal.hpp
+        src/scene/probe_atlas.cpp
+        src/scene/probe_atlas_internal.hpp
         src/scene/record_upload.cpp
         src/scene/record_upload_internal.hpp
         src/scene/render_scene.cpp
         src/scene/scene_lights.cpp
         src/scene/scene_lights_internal.hpp
         src/scene/scene_objects_internal.hpp
+        src/scene/scene_probes.cpp
+        src/scene/scene_probes_internal.hpp
         src/scene/scene_state.cpp
         src/scene/scene_state_internal.hpp
         src/scene/shadow_cache.cpp
@@ -128,10 +136,12 @@ target_include_directories(wmoge_module_render PRIVATE "${wmoge_SOURCE_DIR}/engi
 
 if(WG_BUILD_TESTS)
     add_executable(wmoge_render_tests
+        tests/probe_atlas_test.cpp
         tests/render_system_test.cpp
         tests/shadow_cache_test.cpp
         # These parts are internal and not exported from the shared engine.
         src/passes/shadow_views.cpp
+        src/scene/probe_atlas.cpp
         src/scene/scene_lights.cpp
         src/scene/shadow_cache.cpp)
     target_include_directories(wmoge_render_tests PRIVATE "${wmoge_SOURCE_DIR}/engine/generated/include")

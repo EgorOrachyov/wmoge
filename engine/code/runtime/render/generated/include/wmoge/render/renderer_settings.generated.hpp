@@ -45,6 +45,12 @@ namespace wmoge::render {
         /// Decals drawn in one view. Those with a low priority disappear first.
         ::wmoge::u32 max_visible_decals = 1024;
         ::wmoge::u32 max_flares         = 1024;
+        /// Light probes of all loaded volumes of one scene. Each one takes 24 bytes. Rounded up to a power of two.
+        ::wmoge::u32 max_probes = 262144;
+        /// Boxes with baked light in one scene. At most 64 are visible at once.
+        ::wmoge::u32 max_probe_volumes = 1024;
+        /// Rooms with a baked reflection in one scene. 64 take 34 MB. At most 64 are visible at once.
+        ::wmoge::u32 max_reflection_probes = 64;
         /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
         ::wmoge::u32 shadow_atlas_size = 4096;
         /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.
@@ -58,14 +64,16 @@ namespace wmoge::render {
         ::wmoge::f32             render_scale      = 1.0f;
         ::wmoge::render::Quality ambient_occlusion = ::wmoge::render::Quality::High;
         ::wmoge::render::Quality shadow_quality    = ::wmoge::render::Quality::High;
-        bool                     motion_blur       = true;
-        bool                     film_grain        = true;
+        /// Low uses only cubemaps, without reflections of the image.
+        ::wmoge::render::Quality reflection_quality = ::wmoge::render::Quality::High;
+        bool                     motion_blur        = true;
+        bool                     film_grain         = true;
         /// Each step below High halves the size of the textures.
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
-        ::wmoge::byte            _padding[3]{};
+        ::wmoge::byte            _padding[2]{};
     };
 
-    static_assert(sizeof(RendererSettings) == 84);
+    static_assert(sizeof(RendererSettings) == 96);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -81,17 +89,21 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, max_decals) == 40);
     static_assert(offsetof(RendererSettings, max_visible_decals) == 44);
     static_assert(offsetof(RendererSettings, max_flares) == 48);
-    static_assert(offsetof(RendererSettings, shadow_atlas_size) == 52);
-    static_assert(offsetof(RendererSettings, max_shadow_tiles_per_frame) == 56);
-    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 60);
-    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 64);
-    static_assert(offsetof(RendererSettings, packet_memory_mb) == 68);
-    static_assert(offsetof(RendererSettings, render_scale) == 72);
-    static_assert(offsetof(RendererSettings, ambient_occlusion) == 76);
-    static_assert(offsetof(RendererSettings, shadow_quality) == 77);
-    static_assert(offsetof(RendererSettings, motion_blur) == 78);
-    static_assert(offsetof(RendererSettings, film_grain) == 79);
-    static_assert(offsetof(RendererSettings, texture_quality) == 80);
+    static_assert(offsetof(RendererSettings, max_probes) == 52);
+    static_assert(offsetof(RendererSettings, max_probe_volumes) == 56);
+    static_assert(offsetof(RendererSettings, max_reflection_probes) == 60);
+    static_assert(offsetof(RendererSettings, shadow_atlas_size) == 64);
+    static_assert(offsetof(RendererSettings, max_shadow_tiles_per_frame) == 68);
+    static_assert(offsetof(RendererSettings, geometry_memory_mb) == 72);
+    static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 76);
+    static_assert(offsetof(RendererSettings, packet_memory_mb) == 80);
+    static_assert(offsetof(RendererSettings, render_scale) == 84);
+    static_assert(offsetof(RendererSettings, ambient_occlusion) == 88);
+    static_assert(offsetof(RendererSettings, shadow_quality) == 89);
+    static_assert(offsetof(RendererSettings, reflection_quality) == 90);
+    static_assert(offsetof(RendererSettings, motion_blur) == 91);
+    static_assert(offsetof(RendererSettings, film_grain) == 92);
+    static_assert(offsetof(RendererSettings, texture_quality) == 93);
 
 } // namespace wmoge::render
 
@@ -99,7 +111,7 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[24];
+        extern const Field fields_RendererSettings[28];
         extern const Type  types[2];
 
     } // namespace generated::render::renderer_settings

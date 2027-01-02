@@ -10,6 +10,7 @@
 #include "handle_table_internal.hpp"
 #include "scene_lights_internal.hpp"
 #include "scene_objects_internal.hpp"
+#include "scene_probes_internal.hpp"
 #include "slot_allocator_internal.hpp"
 
 #include <wmoge/debug_draw/debug_draw.hpp>
@@ -48,6 +49,8 @@ namespace wmoge::render::detail {
 
         void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
         void set_environment(const Environment& environment) noexcept { m_environment = environment; }
+
+        void set_light_groups(const LightGroups& groups) noexcept { m_light_groups = groups; }
 
         /** @brief Remove an object of an earlier packet. Others stay unchanged. */
         void remove_instance(InstanceHandle handle) noexcept;
@@ -94,6 +97,10 @@ namespace wmoge::render::detail {
         [[nodiscard]] const SceneObjects<FakeLightDesc>& get_fake_lights() const noexcept { return m_fake_lights; }
         [[nodiscard]] SceneObjects<FlareDesc>& get_flares() noexcept { return m_flares; }
         [[nodiscard]] const SceneObjects<FlareDesc>& get_flares() const noexcept { return m_flares; }
+        [[nodiscard]] SceneVolumes& get_volumes() noexcept { return m_volumes; }
+        [[nodiscard]] const SceneVolumes& get_volumes() const noexcept { return m_volumes; }
+        [[nodiscard]] SceneReflections& get_reflections() noexcept { return m_reflections; }
+        [[nodiscard]] const SceneReflections& get_reflections() const noexcept { return m_reflections; }
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
@@ -129,6 +136,8 @@ namespace wmoge::render::detail {
         SceneObjects<DecalInstanceDesc> m_decals;
         SceneObjects<FakeLightDesc>     m_fake_lights;
         SceneObjects<FlareDesc>         m_flares;
+        SceneVolumes                    m_volumes;
+        SceneReflections                m_reflections;
 
         // Entries are selected by the index of the handle.
         Array<shaders::scene::Instance> m_instances; ///< Copy of the table on the GPU.
@@ -146,6 +155,7 @@ namespace wmoge::render::detail {
         PersistentBuffer m_slot_buffer;
         DirectionalLight m_sun;
         Environment      m_environment;
+        LightGroups      m_light_groups;
         u64              m_uploaded_bytes = 0;
     };
 

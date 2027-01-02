@@ -47,6 +47,8 @@ namespace wmoge::render::detail {
           m_decals(allocator),
           m_fake_lights(allocator),
           m_flares(allocator),
+          m_volumes(allocator, system),
+          m_reflections(allocator, system),
           m_instances(allocator),
           m_records(allocator),
           m_spheres(allocator),
@@ -65,6 +67,8 @@ namespace wmoge::render::detail {
         }
 
         m_lights.destroy(m_system.device);
+        m_volumes.destroy();
+        m_reflections.destroy();
         m_groups.destroy_buffers(m_system.device);
         m_instance_buffer.destroy(m_system.device);
         m_slot_buffer.destroy(m_system.device);
@@ -83,6 +87,10 @@ namespace wmoge::render::detail {
         WG_TRY(m_fake_lights.initialize(settings.max_fake_lights));
         WG_TRY(m_handles.flares.initialize(settings.max_flares));
         WG_TRY(m_flares.initialize(settings.max_flares));
+        WG_TRY(m_handles.probe_volumes.initialize(settings.max_probe_volumes));
+        WG_TRY(m_volumes.initialize(settings));
+        WG_TRY(m_handles.reflection_probes.initialize(settings.max_reflection_probes));
+        WG_TRY(m_reflections.initialize(settings));
         WG_TRY(m_groups.initialize(m_system.device, settings));
         WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_records.try_reserve(count, WG_ALLOC_META("render instances")));
@@ -322,6 +330,16 @@ namespace wmoge::render::detail {
         m_slot_buffer.import(graph, "material slots");
         m_uploaded_bytes = m_system.materials.upload(graph, m_system.pipelines.upload, m_system.textures);
 
+        const auto to_light = [](const Color& color, f32 scale) { return Vec3(color.r, color.g, color.b) * scale; };
+        GroupLight light;
+        for (u32 i = 0; i < LightGroups::LAMP_COUNT; ++i) {
+            light[i] = to_light(m_light_groups.colors[i], 1.0f);
+        }
+
+        light.back() = to_light(m_environment.ambient_color, m_environment.ambient_intensity);
+        m_volumes.update(graph, light);
+        m_reflections.update(graph);
+
         // Whole instances follow the transforms, because they contain the same new values.
         upload_removals(graph);
         upload_transforms(graph);
@@ -460,15 +478,18 @@ namespace wmoge::render::detail {
 
     SceneStats SceneState::get_stats() const noexcept {
         return {
-            .instance_count   = m_instance_count,
-            .light_count      = m_lights.get_count(),
-            .fake_light_count = m_fake_lights.get_count(),
-            .decal_count      = m_decals.get_count(),
-            .flare_count      = m_flares.get_count(),
-            .waiting_count    = static_cast<u32>(m_waiting.size()),
-            .draw_set_count   = m_groups.get_set_count(),
-            .draw_group_count = m_groups.get_group_count(),
-            .uploaded_bytes   = m_uploaded_bytes,
+            .instance_count         = m_instance_count,
+            .light_count            = m_lights.get_count(),
+            .fake_light_count       = m_fake_lights.get_count(),
+            .decal_count            = m_decals.get_count(),
+            .flare_count            = m_flares.get_count(),
+            .probe_volume_count     = m_volumes.get_count(),
+            .reflection_probe_count = m_reflections.get_count(),
+            .updated_volume_count   = m_volumes.get_update_count(),
+            .waiting_count          = static_cast<u32>(m_waiting.size()),
+            .draw_set_count         = m_groups.get_set_count(),
+            .draw_group_count       = m_groups.get_group_count(),
+            .uploaded_bytes         = m_uploaded_bytes,
         };
     }
 

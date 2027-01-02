@@ -55,6 +55,7 @@ namespace wmoge::render::test {
         m_post_process.ambient_occlusion.strength = 0.0f;
         m_post_process.bloom.strength             = 0.0f;
         m_post_process.sparkles.strength          = 0.0f;
+        m_post_process.reflections.screen_space   = false;
         m_post_process.exposure.ev                = 0.0f;
         ASSERT_TRUE(log::initialize({m_allocator, m_sink}));
         std::ifstream file(std::filesystem::path(WG_TEST_SHADERS), std::ios::binary);

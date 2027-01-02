@@ -84,6 +84,8 @@ namespace wmoge::render::detail {
         constexpr u32  WAITING_FRAMES = 4;  ///< More than any device keeps in flight.
         constexpr auto SHADER_STAGES  = rhi::ShaderStage::Pixel | rhi::ShaderStage::Compute;
 
+        constexpr u32 EMPTY_CUBEMAP_LAYERS = 12; ///< Shaders expect an array.
+
     } // namespace
 
     Textures::Textures(Allocator& allocator, rhi::Device& device, rhi::Uploader& uploader) noexcept
@@ -109,11 +111,31 @@ namespace wmoge::render::detail {
                                                     : "flat normal",
                 .format = rhi::Format::Rgba8Unorm,
                 .extent = {.width = 1, .height = 1},
-                .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::RenderTarget,
+                .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::RenderTarget | rhi::TextureUsage::CopySource,
             });
             WG_TRY(texture.status());
             *replacement = texture.value();
         }
+
+        const auto volume = m_device.create_texture({
+            .name   = "empty volume",
+            .type   = rhi::TextureType::Texture3D,
+            .format = rhi::Format::Rgba8Unorm,
+            .extent = {.width = 1, .height = 1},
+            .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::CopyDestination,
+        });
+        WG_TRY(volume.status());
+        m_volume            = volume.value();
+        const auto cubemaps = m_device.create_texture({
+            .name        = "empty cubemaps",
+            .type        = rhi::TextureType::Cube,
+            .format      = rhi::Format::Rgba8Unorm,
+            .extent      = {.width = 1, .height = 1},
+            .layer_count = EMPTY_CUBEMAP_LAYERS,
+            .usage       = rhi::TextureUsage::Sampled | rhi::TextureUsage::CopyDestination,
+        });
+        WG_TRY(cubemaps.status());
+        m_cubemaps = cubemaps.value();
 
         constexpr rhi::AddressMode MODES[WRAP_COUNT] = {
             rhi::AddressMode::Repeat,
@@ -160,7 +182,7 @@ namespace wmoge::render::detail {
             m_device.destroy(retired.texture);
         }
 
-        for (const rhi::TextureHandle texture : {m_white, m_black, m_flat}) {
+        for (const rhi::TextureHandle texture : {m_white, m_black, m_flat, m_volume, m_cubemaps}) {
             if (texture) {
                 m_device.destroy(texture);
             }
@@ -455,8 +477,10 @@ namespace wmoge::render::detail {
             .before_stages = m_needs_clear ? Flags<rhi::ShaderStage>() : SHADER_STAGES,
             .after_stages  = SHADER_STAGES,
         };
-        m_white_ref = graph.import_texture("white", m_white, desc);
-        m_black_ref = graph.import_texture("black", m_black, desc);
+        m_white_ref    = graph.import_texture("white", m_white, desc);
+        m_black_ref    = graph.import_texture("black", m_black, desc);
+        m_volume_ref   = graph.import_texture("empty volume", m_volume, desc);
+        m_cubemaps_ref = graph.import_texture("empty cubemaps", m_cubemaps, desc);
         if (!m_needs_clear) {
             return;
         }
@@ -474,6 +498,24 @@ namespace wmoge::render::detail {
             [](rdg::PassContext&) {}
         );
 
+        graph.add_pass(
+            "fill replacements",
+            [&](rdg::PassBuilder& pass) {
+                pass.copy_source(m_black_ref);
+                pass.copy_destination(m_volume_ref);
+                pass.copy_destination(m_cubemaps_ref);
+            },
+            [black = m_black, volume = m_volume, cubemaps = m_cubemaps](rdg::PassContext& context) {
+                rhi::CommandBuffer& commands = context.get_command_buffer();
+                commands.copy_texture({.source = {.texture = black}, .destination = volume});
+                for (u32 layer = 0; layer < EMPTY_CUBEMAP_LAYERS; ++layer) {
+                    commands.copy_texture(
+                        {.source = {.texture = black}, .destination = cubemaps, .destination_base_layer = layer}
+                    );
+                }
+            }
+        );
+
         // Materials of this frame already use them through the table, which the graph cannot see.
         graph.add_pass(
             "show replacements",
@@ -481,10 +523,31 @@ namespace wmoge::render::detail {
                 pass.read(m_white_ref, SHADER_STAGES);
                 pass.read(m_black_ref, SHADER_STAGES);
                 pass.read(flat, SHADER_STAGES);
+                pass.read(m_volume_ref, SHADER_STAGES);
+                pass.read(m_cubemaps_ref, SHADER_STAGES);
                 pass.keep();
             },
             [](rdg::PassContext&) {}
         );
+    }
+
+    rdg::TextureRef Textures::import(rdg::RenderGraph& graph, Handle<Texture> texture) noexcept {
+        TextureRecord& record = m_textures.get(texture);
+        if (!record.ref || record.ref_frame != m_frame) {
+            record.ref_frame = m_frame;
+            record.ref       = graph.import_texture(
+                "texture",
+                record.texture,
+                {
+                    .before        = rhi::ResourceState::ShaderRead,
+                    .after         = rhi::ResourceState::ShaderRead,
+                    .before_stages = SHADER_STAGES,
+                    .after_stages  = SHADER_STAGES,
+                }
+            );
+        }
+
+        return record.ref;
     }
 
     void Textures::add_copy_pass(rdg::RenderGraph& graph, TextureChange& change) noexcept {
@@ -494,17 +557,8 @@ namespace wmoge::render::detail {
         const u32             count   = record.desc.mips - first;
         const u32             old_mip = first - record.first_mip;
         const u32             new_mip = first - change.first_mip;
-        const rdg::TextureRef old     = graph.import_texture(
-            "old texture",
-            record.texture,
-            {
-                .before        = rhi::ResourceState::ShaderRead,
-                .after         = rhi::ResourceState::ShaderRead,
-                .before_stages = SHADER_STAGES,
-                .after_stages  = SHADER_STAGES,
-            }
-        );
-        const rdg::TextureRef target = graph.import_texture(
+        const rdg::TextureRef old     = import(graph, change.owner);
+        const rdg::TextureRef target  = graph.import_texture(
             "new texture",
             change.texture,
             {

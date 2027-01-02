@@ -40,6 +40,10 @@ namespace wmoge::render {
             m_state.set_environment(*packet.m_environment);
         }
 
+        if (packet.m_light_groups) {
+            m_state.set_light_groups(*packet.m_light_groups);
+        }
+
         const auto for_each_change = [&](auto list, auto&& visit) {
             for (const PacketWriter& writer : packet.m_writers) {
                 (writer.*list).for_each(visit);
@@ -89,6 +93,8 @@ namespace wmoge::render {
         apply_objects(&PacketWriter::m_decals, m_state.get_decals());
         apply_objects(&PacketWriter::m_fake_lights, m_state.get_fake_lights());
         apply_objects(&PacketWriter::m_flares, m_state.get_flares());
+        apply_objects(&PacketWriter::m_probe_volumes, m_state.get_volumes());
+        apply_objects(&PacketWriter::m_reflection_probes, m_state.get_reflections());
 
         // Objects added and removed in the same packet did not exist before.
         for_each_change(&PacketWriter::m_removed, [&](const auto& change) { m_state.remove_new_instance(change); });

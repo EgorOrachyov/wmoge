@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Atmosphere](render-atmosphere.md) · [GI](render-gi.md) · [Materials](render-materials.md) · [Post-processing](render-post.md) · [RDG](rdg.md)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — Approved design, implemented except fog volumes in the view cells. See [decisions](#decisions).
 
 This document covers units, the G-buffer, decals, direct lights, shadows and reflections. The main target is a [detailed, enclosed environment](../../README.md#project-goals) with many small lights.
 
@@ -204,15 +204,17 @@ struct ReflectionProbeDesc {
 
 | Step of `reflections_cs` | Work |
 | --- | --- |
-| Trace | Half resolution, rays through the depth pyramid, only for fairly smooth surfaces |
+| Trace | Half resolution, rays through the depth pyramid, only for surfaces up to `max_roughness` |
 | Filter | Use neighbors and the previous frame |
 | Combine | SSR where it found something, otherwise the cubemap |
 
-- Without SSR, only the last step runs.
+- Without SSR, only the last step runs, the shader `reflections_combine_cs`. Low `reflection_quality` or `screen_space = false` switch SSR off.
+- Without TAA, the filter uses no previous frame and the noise stands still.
 - Cubemaps are corrected by the box of the room, so reflections sit in the right place.
 - The component `ReflectionProbe` of a static node gives position and box. [Baking](render-gi.md#baking) fills in the cubemap.
 - They are stored relative to their own light and multiplied by the current [probe light](render-gi.md). When the light goes out, the reflection becomes dark too.
-- Up to 64 loaded cubemaps of 256 × 256 share one array, about 34 MB.
+- Up to `max_reflection_probes` loaded cubemaps of 256 × 256 share one array. 64 take about 34 MB.
+- Without a cubemap, surfaces mirror the probe light.
 - Transparent objects use only the cubemap.
 - **There are no real mirrors.** They need a second view of the scene.
 

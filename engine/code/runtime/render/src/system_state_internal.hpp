@@ -8,6 +8,7 @@
 
 #include "assets/effect_assets_internal.hpp"
 #include "assets/geometry_internal.hpp"
+#include "assets/light_probes_internal.hpp"
 #include "assets/material_loader_internal.hpp"
 #include "assets/materials_internal.hpp"
 #include "assets/mesh_loader_internal.hpp"
@@ -28,6 +29,7 @@ namespace wmoge::render::detail {
     /** @brief Pipelines that do not depend on a material. */
     struct EnginePipelines {
         UploadPipelines             upload;
+        rhi::ComputePipelineHandle  light_groups;
         rhi::GraphicsPipelineHandle depth_opaque[2]; ///< One-sided, then two-sided.
         rhi::GraphicsPipelineHandle depth_cutout[2];
         rhi::GraphicsPipelineHandle shadow_opaque[2];
@@ -82,6 +84,7 @@ namespace wmoge::render::detail {
         Textures                textures;
         Materials               materials;
         EffectAssets            effects;
+        LightProbeAssets        light_probes;
         ScreenEffects           screen_effects;
         EnginePipelines         pipelines;
         MeshLoader              mesh_loader;
@@ -91,6 +94,7 @@ namespace wmoge::render::detail {
         EffectLoader<Decal>     decal_loader;
         EffectLoader<LensFlare> lens_flare_loader;
         ScreenEffectLoader      screen_effect_loader;
+        LightProbesLoader       light_probes_loader;
         Streaming               streaming;
 #if WG_ENABLE_NON_RETAIL
         DebugUiPass debug_ui_pass;

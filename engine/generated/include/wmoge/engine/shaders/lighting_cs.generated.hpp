@@ -29,10 +29,16 @@ namespace wmoge::shaders::lighting_cs {
         rhi::TextureViewHandle gbuffer_object;
         rhi::TextureViewHandle depth;
         rhi::TextureViewHandle ambient_occlusion;
+        shader::BufferRange probe_volumes;
+        shader::BufferRange reflection_probes;
+        rhi::TextureViewHandle probes_red;
+        rhi::TextureViewHandle probes_green;
+        rhi::TextureViewHandle probes_blue;
+        rhi::TextureViewHandle reflection_cubemaps;
         rhi::SamplerHandle linear_clamp;
         rhi::TextureViewHandle output;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 9> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 15> get_bindings() const noexcept {
             WG_ASSERT(gbuffer_color, "Set the binding 'gbuffer_color'");
             WG_ASSERT(gbuffer_normal, "Set the binding 'gbuffer_normal'");
             WG_ASSERT(gbuffer_surface, "Set the binding 'gbuffer_surface'");
@@ -40,6 +46,12 @@ namespace wmoge::shaders::lighting_cs {
             WG_ASSERT(gbuffer_object, "Set the binding 'gbuffer_object'");
             WG_ASSERT(depth, "Set the binding 'depth'");
             WG_ASSERT(ambient_occlusion, "Set the binding 'ambient_occlusion'");
+            WG_ASSERT(probe_volumes.buffer, "Set the binding 'probe_volumes'");
+            WG_ASSERT(reflection_probes.buffer, "Set the binding 'reflection_probes'");
+            WG_ASSERT(probes_red, "Set the binding 'probes_red'");
+            WG_ASSERT(probes_green, "Set the binding 'probes_green'");
+            WG_ASSERT(probes_blue, "Set the binding 'probes_blue'");
+            WG_ASSERT(reflection_cubemaps, "Set the binding 'reflection_cubemaps'");
             WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
             WG_ASSERT(output, "Set the binding 'output'");
             return {{
@@ -50,8 +62,14 @@ namespace wmoge::shaders::lighting_cs {
                 rhi::make_texture_binding(4, gbuffer_object),
                 rhi::make_texture_binding(5, depth),
                 rhi::make_texture_binding(6, ambient_occlusion),
-                rhi::make_sampler_binding(7, linear_clamp),
-                rhi::make_writable_texture_binding(8, output),
+                rhi::make_buffer_binding(7, probe_volumes.buffer, probe_volumes.offset, probe_volumes.size),
+                rhi::make_buffer_binding(8, reflection_probes.buffer, reflection_probes.offset, reflection_probes.size),
+                rhi::make_texture_binding(9, probes_red),
+                rhi::make_texture_binding(10, probes_green),
+                rhi::make_texture_binding(11, probes_blue),
+                rhi::make_texture_binding(12, reflection_cubemaps),
+                rhi::make_sampler_binding(13, linear_clamp),
+                rhi::make_writable_texture_binding(14, output),
             }};
         }
     };
@@ -59,7 +77,7 @@ namespace wmoge::shaders::lighting_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x6687c3e12bb589c3;
+    inline constexpr u64 INTERFACE_HASH = 0x4654939b4fcbdc94;
 
     inline constexpr shader::PassId LIGHTING_PASS{
         .shader         = "lighting_cs",

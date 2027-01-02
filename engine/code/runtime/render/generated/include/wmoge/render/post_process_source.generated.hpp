@@ -51,6 +51,7 @@ namespace wmoge::render {
     struct PostProcessSettingsSource {
         ::wmoge::render::AntiAliasing      anti_aliasing = ::wmoge::render::AntiAliasing::Taa;
         ::wmoge::render::AmbientOcclusion  ambient_occlusion{};
+        ::wmoge::render::Reflections       reflections{};
         ::wmoge::render::DepthOfField      depth_of_field{};
         ::wmoge::render::MotionBlur        motion_blur{};
         ::wmoge::render::Exposure          exposure{};
@@ -88,6 +89,9 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::render::MotionBlur>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::render::Reflections>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept;
@@ -346,6 +350,26 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr MemberDescription members_Reflections[] = {
+            {
+                .name          = "screen_space",
+                .type          = &value_bool,
+                .initial       = "true",
+                .documentation = " Show what is visible in the image. Otherwise, only cubemaps and light probes.\n",
+                .offset        = offsetof(::wmoge::render::Reflections, screen_space),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "max_roughness",
+                .type          = &value_f32,
+                .initial       = "0.5",
+                .attributes    = "range(0, 1)",
+                .documentation = " Rougher surfaces use only cubemaps.\n",
+                .offset        = offsetof(::wmoge::render::Reflections, max_roughness),
+                .cooked_field  = 0,
+            },
+        };
+
         inline constexpr MemberDescription members_Sparkles[] = {
             {
                 .name                = "shape",
@@ -443,6 +467,13 @@ namespace wmoge::schema_tools {
             .target = &description_of<::wmoge::render::AmbientOcclusion>,
         };
 
+        inline constexpr ValueDescription value_wmoge_render_Reflections{
+            .kind   = ValueKind::Struct,
+            .name   = "wmoge.render.Reflections",
+            .size   = sizeof(::wmoge::render::Reflections),
+            .target = &description_of<::wmoge::render::Reflections>,
+        };
+
         inline constexpr ValueDescription value_wmoge_render_DepthOfField{
             .kind   = ValueKind::Struct,
             .name   = "wmoge.render.DepthOfField",
@@ -491,7 +522,7 @@ namespace wmoge::schema_tools {
                 .type         = &value_wmoge_render_AntiAliasing,
                 .initial      = "Taa",
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, anti_aliasing),
-                .cooked_field = 10,
+                .cooked_field = 11,
             },
             {
                 .name         = "ambient_occlusion",
@@ -500,42 +531,48 @@ namespace wmoge::schema_tools {
                 .cooked_field = 0,
             },
             {
+                .name         = "reflections",
+                .type         = &value_wmoge_render_Reflections,
+                .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, reflections),
+                .cooked_field = 1,
+            },
+            {
                 .name         = "depth_of_field",
                 .type         = &value_wmoge_render_DepthOfField,
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, depth_of_field),
-                .cooked_field = 1,
+                .cooked_field = 2,
             },
             {
                 .name         = "motion_blur",
                 .type         = &value_wmoge_render_MotionBlur,
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, motion_blur),
-                .cooked_field = 2,
+                .cooked_field = 3,
             },
             {
                 .name         = "exposure",
                 .type         = &value_wmoge_render_Exposure,
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, exposure),
-                .cooked_field = 3,
+                .cooked_field = 4,
             },
             {
                 .name                = "bloom",
                 .type                = &value_wmoge_render_Bloom,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, bloom),
-                .cooked_field        = 4,
+                .cooked_field        = 5,
                 .contains_asset_refs = true,
             },
             {
                 .name                = "sparkles",
                 .type                = &value_wmoge_render_Sparkles,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, sparkles),
-                .cooked_field        = 5,
+                .cooked_field        = 6,
                 .contains_asset_refs = true,
             },
             {
                 .name                = "tone_mapping",
                 .type                = &value_wmoge_render_ToneMapping,
                 .offset              = offsetof(::wmoge::render::PostProcessSettingsSource, tone_mapping),
-                .cooked_field        = 6,
+                .cooked_field        = 7,
                 .contains_asset_refs = true,
             },
             {
@@ -545,7 +582,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 0.1)",
                 .documentation = " Shift of red and blue in the corners as a part of the image.\n",
                 .offset        = offsetof(::wmoge::render::PostProcessSettingsSource, chromatic_aberration),
-                .cooked_field  = 7,
+                .cooked_field  = 8,
             },
             {
                 .name          = "vignette",
@@ -554,7 +591,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 1)",
                 .documentation = " Darkness of the corners.\n",
                 .offset        = offsetof(::wmoge::render::PostProcessSettingsSource, vignette),
-                .cooked_field  = 8,
+                .cooked_field  = 9,
             },
             {
                 .name         = "film_grain",
@@ -562,7 +599,7 @@ namespace wmoge::schema_tools {
                 .initial      = "0.0",
                 .attributes   = "range(0, 1)",
                 .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, film_grain),
-                .cooked_field = 9,
+                .cooked_field = 10,
             },
         };
 
@@ -618,6 +655,14 @@ namespace wmoge::schema_tools {
                 .members       = members_MotionBlur,
                 .object        = &object_ops<::wmoge::render::MotionBlur>,
                 .cooked        = &schema::type_of<::wmoge::render::MotionBlur>,
+            },
+            {
+                .name          = "wmoge.render.Reflections",
+                .kind          = "struct",
+                .documentation = " What smooth surfaces mirror.\n",
+                .members       = members_Reflections,
+                .object        = &object_ops<::wmoge::render::Reflections>,
+                .cooked        = &schema::type_of<::wmoge::render::Reflections>,
             },
             {
                 .name                = "wmoge.render.Sparkles",
@@ -691,23 +736,28 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::Reflections>() noexcept {
         return generated::render::post_process::descriptions[7];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
+    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
         return generated::render::post_process::descriptions[8];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
         return generated::render::post_process::descriptions[9];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
         return generated::render::post_process::descriptions[10];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
+        return generated::render::post_process::descriptions[11];
     }
 
 } // namespace wmoge::schema_tools

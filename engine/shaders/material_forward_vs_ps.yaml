@@ -5,6 +5,13 @@ include: [scene.yaml]
 bindings:
   set2:
     draws: StructuredBuffer<DrawItem>
+    probe_volumes: StructuredBuffer<ProbeVolume>
+    reflection_probes: StructuredBuffer<ReflectionProbe>
+    probes_red: Texture3D<float4>
+    probes_green: Texture3D<float4>
+    probes_blue: Texture3D<float4>
+    reflection_cubemaps: TextureCubeArray<float4>
+    linear_clamp: SamplerState
 
 options:
   SHADING: [LIT, UNLIT]

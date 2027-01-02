@@ -474,22 +474,23 @@ namespace wmoge::render::test {
             run_frame(render);
             EXPECT_EQ(memory::get_allocation_sequence(), allocations);
 
-            // Ambient occlusion, TAA and bloom with four sizes.
-            constexpr u32 ALL_COUNT = WG_ENABLE_NON_RETAIL ? 29 : 28;
+            // Ambient occlusion, reflections, TAA and bloom with four sizes.
+            constexpr u32 ALL_COUNT = WG_ENABLE_NON_RETAIL ? 34 : 33;
             EXPECT_EQ(m_graph->get_stats().pass_count, ALL_COUNT);
 
-            // Disabled effects add nothing. Occluders, depth pyramid, culling, the lists of draws, G-buffer, lighting, tone mapping, copy and the
-            // reader of the image. Other builds than Shipping read counters back.
+            // Disabled effects add nothing. Occluders, depth pyramid, culling, the lists of draws, G-buffer, lighting,
+            // cubemaps, tone mapping, copy and the reader of the image. Other builds than Shipping read counters back.
             post_process.anti_aliasing              = AntiAliasing::None;
             post_process.ambient_occlusion.strength = 0.0f;
             post_process.bloom.strength             = 0.0f;
+            post_process.reflections.screen_space   = false;
             run_frame(render);
-            constexpr u32 PASS_COUNT = WG_ENABLE_NON_RETAIL ? 18 : 17;
+            constexpr u32 PASS_COUNT = WG_ENABLE_NON_RETAIL ? 19 : 18;
             EXPECT_EQ(m_graph->get_stats().pass_count, PASS_COUNT);
 #if WG_ENABLE_NON_RETAIL
             m_system->get_debug_view().view = DebugView::BaseColor;
             run_frame(render);
-            EXPECT_EQ(m_graph->get_stats().pass_count, PASS_COUNT - 1) << "Nothing uses the light";
+            EXPECT_EQ(m_graph->get_stats().pass_count, PASS_COUNT - 2) << "Nothing uses the light";
 #endif
         }
 

@@ -22,15 +22,18 @@ namespace wmoge::render {
     } // namespace detail
 
     struct SceneStats {
-        u32 instance_count   = 0;
-        u32 light_count      = 0; ///< Without the sun.
-        u32 fake_light_count = 0;
-        u32 decal_count      = 0;
-        u32 flare_count      = 0;
-        u32 waiting_count    = 0; ///< Instances that wait for the upload budget.
-        u32 draw_set_count   = 0;
-        u32 draw_group_count = 0;
-        u64 uploaded_bytes   = 0; ///< By the last packet.
+        u32 instance_count         = 0;
+        u32 light_count            = 0; ///< Without the sun.
+        u32 fake_light_count       = 0;
+        u32 decal_count            = 0;
+        u32 flare_count            = 0;
+        u32 probe_volume_count     = 0;
+        u32 reflection_probe_count = 0;
+        u32 updated_volume_count   = 0; ///< Volumes whose light the last packet changed.
+        u32 waiting_count          = 0; ///< Instances that wait for the upload budget.
+        u32 draw_set_count         = 0;
+        u32 draw_group_count       = 0;
+        u64 uploaded_bytes         = 0; ///< By the last packet.
     };
 
     /**

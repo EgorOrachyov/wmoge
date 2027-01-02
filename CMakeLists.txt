@@ -139,6 +139,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/flares.yaml
     shaders/flares_cs.yaml
     shaders/flares_vs_ps.yaml
+    shaders/light_groups_cs.yaml
     shaders/lighting_cs.yaml
     shaders/material_bake_cs.yaml
     shaders/material_forward_vs_ps.yaml
@@ -146,6 +147,8 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/material_transparent_vs_ps.yaml
     shaders/motion_blur_cs.yaml
     shaders/occluders_cs.yaml
+    shaders/reflections_combine_cs.yaml
+    shaders/reflections_cs.yaml
     shaders/scene.yaml
     shaders/scene_update_cs.yaml
     shaders/screen_effect_cs.yaml

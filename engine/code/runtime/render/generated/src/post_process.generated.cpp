@@ -70,6 +70,13 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 4, .size = 4, .alignment = 4},
         };
 
+        extern constexpr Field fields_Reflections[] = {
+            // max_roughness: f32
+            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            // screen_space: bool
+            {.kind = Kind::Value, .offset = 4, .size = 1, .alignment = 1},
+        };
+
         extern constexpr Field fields_Sparkles[] = {
             // shape: ref<wmoge.render.Texture>
             {
@@ -120,10 +127,19 @@ namespace wmoge::schema {
                 .target    = StringId::from_string("wmoge.render.AmbientOcclusion"),
                 .children  = fields_AmbientOcclusion,
             },
-            // depth_of_field: wmoge.render.DepthOfField
+            // reflections: wmoge.render.Reflections
             {
                 .kind      = Kind::Record,
                 .offset    = 8,
+                .size      = 8,
+                .alignment = 4,
+                .target    = StringId::from_string("wmoge.render.Reflections"),
+                .children  = fields_Reflections,
+            },
+            // depth_of_field: wmoge.render.DepthOfField
+            {
+                .kind      = Kind::Record,
+                .offset    = 16,
                 .size      = 16,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.DepthOfField"),
@@ -132,7 +148,7 @@ namespace wmoge::schema {
             // motion_blur: wmoge.render.MotionBlur
             {
                 .kind      = Kind::Record,
-                .offset    = 24,
+                .offset    = 32,
                 .size      = 8,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.MotionBlur"),
@@ -141,7 +157,7 @@ namespace wmoge::schema {
             // exposure: wmoge.render.Exposure
             {
                 .kind      = Kind::Record,
-                .offset    = 32,
+                .offset    = 40,
                 .size      = 28,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Exposure"),
@@ -150,7 +166,7 @@ namespace wmoge::schema {
             // bloom: wmoge.render.Bloom
             {
                 .kind      = Kind::Record,
-                .offset    = 60,
+                .offset    = 68,
                 .size      = 20,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Bloom"),
@@ -159,7 +175,7 @@ namespace wmoge::schema {
             // sparkles: wmoge.render.Sparkles
             {
                 .kind      = Kind::Record,
-                .offset    = 80,
+                .offset    = 88,
                 .size      = 20,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Sparkles"),
@@ -168,22 +184,22 @@ namespace wmoge::schema {
             // tone_mapping: wmoge.render.ToneMapping
             {
                 .kind      = Kind::Record,
-                .offset    = 100,
+                .offset    = 108,
                 .size      = 20,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.ToneMapping"),
                 .children  = fields_ToneMapping,
             },
             // chromatic_aberration: f32
-            {.kind = Kind::Value, .offset = 120, .size = 4, .alignment = 4},
-            // vignette: f32
-            {.kind = Kind::Value, .offset = 124, .size = 4, .alignment = 4},
-            // film_grain: f32
             {.kind = Kind::Value, .offset = 128, .size = 4, .alignment = 4},
+            // vignette: f32
+            {.kind = Kind::Value, .offset = 132, .size = 4, .alignment = 4},
+            // film_grain: f32
+            {.kind = Kind::Value, .offset = 136, .size = 4, .alignment = 4},
             // anti_aliasing: wmoge.render.AntiAliasing
             {
                 .kind      = Kind::Value,
-                .offset    = 132,
+                .offset    = 140,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.AntiAliasing"),
@@ -239,6 +255,13 @@ namespace wmoge::schema {
                 .fields    = fields_MotionBlur,
             },
             {
+                .id        = StringId::from_string("wmoge.render.Reflections"),
+                .layout    = 0x5897674d88a60292,
+                .size      = 8,
+                .alignment = 4,
+                .fields    = fields_Reflections,
+            },
+            {
                 .id        = StringId::from_string("wmoge.render.Sparkles"),
                 .layout    = 0x64770bf9b7fcfc3c,
                 .size      = 20,
@@ -260,8 +283,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.PostProcessSettings"),
-                .layout    = 0x5f19da09f821bb7d,
-                .size      = 136,
+                .layout    = 0xe53d91257d7cb26a,
+                .size      = 144,
                 .alignment = 4,
                 .fields    = fields_PostProcessSettings,
             },
@@ -305,23 +328,28 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::render::Sparkles>() noexcept {
+    const Type& type_of<::wmoge::render::Reflections>() noexcept {
         return generated::render::post_process::types[7];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::ToneCurve>() noexcept {
+    const Type& type_of<::wmoge::render::Sparkles>() noexcept {
         return generated::render::post_process::types[8];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::ToneMapping>() noexcept {
+    const Type& type_of<::wmoge::render::ToneCurve>() noexcept {
         return generated::render::post_process::types[9];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::PostProcessSettings>() noexcept {
+    const Type& type_of<::wmoge::render::ToneMapping>() noexcept {
         return generated::render::post_process::types[10];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::PostProcessSettings>() noexcept {
+        return generated::render::post_process::types[11];
     }
 
 } // namespace wmoge::schema

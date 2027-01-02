@@ -1,0 +1,26 @@
+# Adds reflections to the light of all opaque surfaces.
+shader: reflections_combine_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    gbuffer_color: Texture2D<float4>
+    gbuffer_normal: Texture2D<float4>
+    gbuffer_surface: Texture2D<float4>
+    gbuffer_object: Texture2D<uint>
+    depth: Texture2D<float>
+    ambient_occlusion: Texture2D<float>
+    light: Texture2D<float4>
+    reflections: Texture2D<float4>          # Half resolution. Alpha tells how much of the cubemap it replaces
+    probe_volumes: StructuredBuffer<ProbeVolume>
+    reflection_probes: StructuredBuffer<ReflectionProbe>
+    probes_red: Texture3D<float4>
+    probes_green: Texture3D<float4>
+    probes_blue: Texture3D<float4>
+    reflection_cubemaps: TextureCubeArray<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  combine:
+    compute: reflections_combine_cs

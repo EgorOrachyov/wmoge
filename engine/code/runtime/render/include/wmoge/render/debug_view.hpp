@@ -36,6 +36,8 @@ namespace wmoge::render {
         ShadowCascades,  ///< Each cascade has its own color.
         LightsPerCell,   ///< From blue for one light to red for many.
         Focus,           ///< Blue behind the focus, red in front of it.
+        ProbeLight,      ///< Light that a white surface gets from probes.
+        Cubemaps,        ///< As if everything was a perfect mirror.
         RejectedHistory, ///< Red where TAA does not use the last image.
         Histogram,       ///< Brightness of the image, if the exposure is automatic.
         Overdraw,        ///< Pixels that are drawn often are bright.
@@ -46,28 +48,10 @@ namespace wmoge::render {
 
     [[nodiscard]] constexpr StringView to_string(DebugView view) noexcept {
         constexpr StringView NAMES[] = {
-            "Off",
-            "Base color",
-            "Normal",
-            "Roughness",
-            "Metallic",
-            "Specular",
-            "Occlusion",
-            "Emission",
-            "Shading model",
-            "Instance",
-            "Draw set",
-            "Motion",
-            "Depth",
-            "Direct light",
-            "Indirect light",
-            "Shadow cascades",
-            "Lights per cell",
-            "Focus",
-            "Rejected history",
-            "Histogram",
-            "Overdraw",
-            "Wireframe",
+            "Off",         "Base color",   "Normal",           "Roughness",       "Metallic",        "Specular",
+            "Occlusion",   "Emission",     "Shading model",    "Instance",        "Draw set",        "Motion",
+            "Depth",       "Direct light", "Indirect light",   "Shadow cascades", "Lights per cell", "Focus",
+            "Probe light", "Cubemaps",     "Rejected history", "Histogram",       "Overdraw",        "Wireframe",
             "Texture",
         };
         static_assert(sizeof(NAMES) / sizeof(StringView) == static_cast<usize>(DebugView::Count));

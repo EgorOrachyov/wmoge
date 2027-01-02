@@ -141,6 +141,7 @@ component Flare {
 /// Groups of image settings.
 flags PostProcessFlags : u32 {
     AmbientOcclusion,
+    Reflections,
     DepthOfField,
     MotionBlur,
     Exposure,

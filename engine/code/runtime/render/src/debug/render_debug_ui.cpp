@@ -136,6 +136,7 @@ namespace wmoge::render {
             RenderSystemState& state = m_system.get_state();
             panel.checkbox("Show bounds", state.debug.shows_bounds);
             panel.checkbox("Show decals, fake lights and flares", state.debug.shows_effects);
+            panel.checkbox("Show probes", state.debug.shows_probes);
             panel.checkbox("Cull on the CPU", state.debug.view.culls_on_cpu);
             panel.checkbox("Freeze culling", state.debug.view.is_culling_frozen);
             const EffectCounters& effects = state.debug.effects;
@@ -154,6 +155,16 @@ namespace wmoge::render {
                 panel.value("Decals", "{} of {}", stats.decal_count, state.settings.max_decals);
                 panel.value("Fake lights", "{} of {}", stats.fake_light_count, state.settings.max_fake_lights);
                 panel.value("Flares", "{} of {}", stats.flare_count, state.settings.max_flares);
+                const ProbeAtlas& atlas = entry->scene.get_state().get_volumes().get_atlas();
+                panel.value("Probe volumes", "{} of {}", stats.probe_volume_count, state.settings.max_probe_volumes);
+                panel.value("Changed probe volumes", stats.updated_volume_count);
+                panel.value("Light probes", "{} of {}", atlas.get_probe_count(), state.settings.max_probes);
+                panel.value(
+                    "Reflection probes",
+                    "{} of {}",
+                    stats.reflection_probe_count,
+                    state.settings.max_reflection_probes
+                );
                 panel.value("Uploaded", "{:.2f} MiB", to_mebibytes(stats.uploaded_bytes));
             });
         }
@@ -218,6 +229,9 @@ namespace wmoge::render {
             panel.heading("Ambient occlusion");
             panel.slider("Strength", image.ambient_occlusion.strength, 0.0f, 4.0f);
             panel.slider("Radius, m", image.ambient_occlusion.radius, 0.05f, 5.0f);
+            panel.heading("Reflections");
+            panel.checkbox("Of the image", image.reflections.screen_space);
+            panel.slider("Largest roughness", image.reflections.max_roughness, 0.0f, 1.0f);
             panel.heading("Exposure");
             bool is_automatic = image.exposure.mode == ExposureMode::Automatic;
             if (panel.checkbox("Automatic", is_automatic)) {
@@ -274,6 +288,8 @@ namespace wmoge::render {
             draw_view_tuning(panel);
             draw_visibility_tuning(panel);
             panel.heading("Effects");
+            draw_baked_light_tuning(panel);
+            draw_reflection_tuning(panel);
             draw_decal_tuning(panel);
             draw_fake_light_tuning(panel);
             draw_flare_tuning(panel);

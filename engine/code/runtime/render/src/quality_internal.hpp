@@ -22,4 +22,7 @@ namespace wmoge::render::detail {
 
     [[nodiscard]] AmbientOcclusionQuality get_ambient_occlusion_quality(Quality quality) noexcept;
 
+    /** @brief Return the longest way of a reflected ray through the image, or zero to use only cubemaps. */
+    [[nodiscard]] u32 get_reflection_step_count(Quality quality) noexcept;
+
 } // namespace wmoge::render::detail

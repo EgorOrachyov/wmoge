@@ -80,6 +80,23 @@ struct LightInfo {
     float bias;
     float atlas_size;
     float cascades_size;
+    uint volume_count;
+    uint reflection_count;
+};
+
+struct ProbeVolume {
+    row_major float3x4 local_from_world;
+    row_major float3x4 atlas_from_world;
+    float3 half_size;
+    float blend_distance;
+};
+
+struct ReflectionProbe {
+    row_major float3x4 local_from_world;
+    float3 half_size;
+    float blend_distance;
+    float3 position;
+    uint cubemap;
 };
 
 [[vk::binding(0, 1)]] StructuredBuffer<View> views;

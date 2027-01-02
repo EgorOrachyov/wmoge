@@ -62,6 +62,7 @@ wmoge.simulation.PostProcessFlags.DepthOfField
 wmoge.simulation.PostProcessFlags.Exposure
 wmoge.simulation.PostProcessFlags.Lens
 wmoge.simulation.PostProcessFlags.MotionBlur
+wmoge.simulation.PostProcessFlags.Reflections
 wmoge.simulation.PostProcessFlags.Sparkles
 wmoge.simulation.PostProcessFlags.ToneMapping
 wmoge.simulation.PostProcessVolume

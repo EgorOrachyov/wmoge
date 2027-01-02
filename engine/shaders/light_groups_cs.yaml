@@ -1,0 +1,22 @@
+# Adds the baked light of all groups of one probe volume with their current colors.
+shader: light_groups_cs
+
+structs:
+  Update:
+    light: float4[8]              # Color and brightness of each group in `values`
+    offset: uint3                 # Texels
+    group_count: uint
+    counts: uint3                 # Probes along the axes of the volume
+    axes: uint3                   # Axis of the texture for each axis of the volume
+
+bindings:
+  set1:
+    update: StructuredBuffer<Update>
+    values: ByteAddressBuffer     # Four half floats for each group, color and probe
+    red: { type: RWTexture3D<float4>, format: rgba16f }
+    green: { type: RWTexture3D<float4>, format: rgba16f }
+    blue: { type: RWTexture3D<float4>, format: rgba16f }
+
+passes:
+  add:
+    compute: light_groups_cs

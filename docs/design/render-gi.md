@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Lighting](render-lighting.md) · [LOD](render-lod.md) · [Assets](asset.md#derived-assets)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — Approved design, implemented. See [decisions](#decisions).
 
 **Direct light is calculated in real time. Only bounced light is baked**, into light probes. There are no lightmaps.
 
@@ -24,11 +24,11 @@ The node gives center and rotation, which is allowed only around the vertical ax
 | Light from the next room | Separate volumes. The blend zone lies inside the volume and is thinner than the wall. Let the volume reach into the wall by this distance, or the wall gets less light |
 | Probe inside a wall | Detected while baking and filled from valid neighbors |
 | Probe exactly on a wall | Moved 5 cm in front of it while baking |
-| Point close to a wall | Read slightly away from the surface |
+| Point close to a wall | Read 10 cm away from the surface |
 
 A pixel finds its volumes through the [view cells](render-lighting.md#view-cells) and uses at most two, those with the highest priority. An L-shaped room gets two overlapping volumes. Outside all volumes, the ambient light of the [environment](render-atmosphere.md#environment) applies.
 
-**One 3D atlas** holds the current light of all loaded volumes, limited by `max_probes`. The default of 262,144 takes about 6 MB.
+**One 3D atlas** per scene holds the current light of all loaded volumes, limited by `max_probes`. The default of 262,144 takes about 6 MB, allocated with the first volume. Without free space, a volume reports an error and its room gets the ambient light.
 
 ## Light groups
 
@@ -38,8 +38,9 @@ A pixel finds its volumes through the [view cells](render-lighting.md#view-cells
 current light = sum of group color × baked values of the group
 ```
 
-- A scene has up to 8 groups. The frame packet changes their color and brightness. This is exact, because light adds up.
-- `light_groups_cs` writes the sum into the three 3D textures of the atlas, only for volumes whose groups have changed. Materials, fog and particles read these textures.
+- A scene has up to 8 groups. `LightGroups` in the frame packet changes their color and brightness. This is exact, because light adds up.
+- Groups change only baked light. The game dims the real lights itself.
+- `light_groups_cs` writes the sum into the three 3D textures of the atlas, only for volumes whose groups have changed, up to 64 in one frame. Materials, fog and particles read these textures.
 - Glowing materials belong to the group of their `MeshRenderer`. Group 7 is the sky, baked with a brightness of one. The [environment](render-atmosphere.md#environment) gives its color.
 - 10,000 probes with 5 groups take about 1.2 MB.
 

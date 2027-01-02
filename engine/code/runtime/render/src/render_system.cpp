@@ -15,6 +15,7 @@
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
 #include <wmoge/engine/shaders/depth_vs_ps.generated.hpp>
+#include <wmoge/engine/shaders/light_groups_cs.generated.hpp>
 #include <wmoge/engine/shaders/scene_update_cs.generated.hpp>
 #include <wmoge/engine/shaders/shadow_vs_ps.generated.hpp>
 #include <wmoge/render/render_system.hpp>
@@ -84,6 +85,7 @@ namespace wmoge::render {
               textures(memory, gpu, uploader),
               materials(memory, gpu),
               effects(memory),
+              light_probes(memory, gpu, uploader),
               screen_effects(memory, gpu),
               mesh_loader(geometry),
               texture_loader(textures),
@@ -92,6 +94,7 @@ namespace wmoge::render {
               decal_loader(effects),
               lens_flare_loader(effects),
               screen_effect_loader(screen_effects),
+              light_probes_loader(light_probes),
               streaming(*this),
 #if WG_ENABLE_NON_RETAIL
               debug_ui_pass(*this),
@@ -109,6 +112,7 @@ namespace wmoge::render {
                 std::destroy_at(entry);
                 allocator.deallocate(entry);
             });
+            light_probes.shutdown();
             screen_effects.shutdown();
             materials.shutdown();
             textures.shutdown();
@@ -122,6 +126,7 @@ namespace wmoge::render {
             WG_TRY(textures.initialize(settings));
             WG_TRY(materials.initialize(settings));
             WG_TRY(effects.initialize());
+            WG_TRY(light_probes.initialize(settings));
             WG_TRY(screen_effects.initialize());
             if (shaders.empty() && device.get_caps().adapter_type == rhi::AdapterType::Null) {
                 return StatusCode::Ok;
@@ -145,6 +150,7 @@ namespace wmoge::render {
 
             WG_TRY(pipeline_cache.get(update_shader::COPY_PASS, pipelines.upload.copy));
             WG_TRY(pipeline_cache.get(update_shader::TRANSFORMS_PASS, pipelines.upload.transforms));
+            WG_TRY(pipeline_cache.get(shaders::light_groups_cs::ADD_PASS, pipelines.light_groups));
             for (usize i = 0; i < 2; ++i) {
                 const PipelineUse use{.state = i == 0 ? "one_sided" : "two_sided", .depth_format = DEPTH_FORMAT};
                 WG_TRY(pipeline_cache.get(depth_shader::OPAQUE_PASS, use, pipelines.depth_opaque[i]));
@@ -217,6 +223,7 @@ namespace wmoge::render {
         ++state.frame;
         state.upload_budget = state.geometry.update(graph, upload, budget, state.frame);
         state.textures.update(graph, state.frame);
+        state.light_probes.update();
         state.uploaded_bytes = budget - state.upload_budget + state.materials.update(graph, upload, state.textures);
         return StatusCode::Ok;
     }
@@ -228,6 +235,7 @@ namespace wmoge::render {
         WG_TRY(loaders.add<Decal>(m_state->decal_loader));
         WG_TRY(loaders.add<LensFlare>(m_state->lens_flare_loader));
         WG_TRY(loaders.add<ScreenEffect>(m_state->screen_effect_loader));
+        WG_TRY(loaders.add<LightProbes>(m_state->light_probes_loader));
         return loaders.add<MaterialInstance>(m_state->instance_loader);
     }
 
@@ -465,6 +473,14 @@ namespace wmoge::render {
 
     void RenderSystem::destroy_material_instance(Handle<MaterialInstance> instance) noexcept {
         m_state->materials.destroy_instance(instance);
+    }
+
+    Result<Handle<LightProbes>> RenderSystem::create_light_probes(const LightProbesData& data) noexcept {
+        return m_state->light_probes.create(data);
+    }
+
+    void RenderSystem::destroy_light_probes(Handle<LightProbes> probes) noexcept {
+        m_state->light_probes.destroy(probes);
     }
 
     Result<Handle<Decal>> RenderSystem::create_decal(const DecalDesc& desc) noexcept {

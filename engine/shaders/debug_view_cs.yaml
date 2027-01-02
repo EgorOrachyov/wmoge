@@ -20,6 +20,13 @@ bindings:
     gbuffer_light: Texture2D<float4>
     gbuffer_object: Texture2D<uint>
     depth: Texture2D<float>
+    probe_volumes: StructuredBuffer<ProbeVolume>
+    reflection_probes: StructuredBuffer<ReflectionProbe>
+    probes_red: Texture3D<float4>
+    probes_green: Texture3D<float4>
+    probes_blue: Texture3D<float4>
+    reflection_cubemaps: TextureCubeArray<float4>
+    linear_clamp: SamplerState
     output: { type: RWTexture2D<float4>, format: rgb10a2 }
 
 passes:

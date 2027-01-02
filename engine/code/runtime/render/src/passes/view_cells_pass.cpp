@@ -20,12 +20,14 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
+#include <utility>
 
 namespace wmoge::render::detail {
 
     namespace {
 
         WG_TWEAKABLE(bool, ARE_LIGHTS_ENABLED, true);
+        WG_TWEAKABLE(bool, IS_BAKED_LIGHT_ENABLED, true);      ///< Otherwise, the light of the environment applies.
         WG_TWEAKABLE(f32, SHADOW_BIAS, 1.5f, 0.0f, 10.0f);     ///< Texels.
         WG_TWEAKABLE(f32, SHADOW_SOFTNESS, 1.5f, 0.0f, 10.0f); ///< Radius of the filter in texels.
 
@@ -34,8 +36,8 @@ namespace wmoge::render::detail {
         using shaders::scene::ShadowTile;
 
         // Also in cells.hlsl and scene.hlsl.
-        constexpr Vec3u CELL_COUNT        = {32, 18, 32};
-        constexpr u32   CELL_WORDS        = MAX_VISIBLE_LIGHTS / 32;
+        constexpr Vec3u CELL_COUNT = {32, 18, 32};
+        constexpr u32   CELL_WORDS = (MAX_VISIBLE_LIGHTS + MAX_VISIBLE_VOLUMES + MAX_VISIBLE_REFLECTION_PROBES) / 32;
         constexpr u32   CELL_GROUP_SIZE   = 4;
         constexpr u32   LIGHT_SPOT        = 1 << 0;
         constexpr u32   LIGHT_HAS_SHADOW  = 1 << 1;
@@ -45,6 +47,24 @@ namespace wmoge::render::detail {
         [[nodiscard]] Vec3 get_intensity(const LightDesc& desc) noexcept {
             const f32 angle = desc.type == LightType::Point ? 4.0f * std::numbers::pi_v<f32> : std::numbers::pi_v<f32>;
             return Vec3(desc.color.r, desc.color.g, desc.color.b) * (desc.intensity / angle);
+        }
+
+        /** @brief Return the lengths of the edges of a box. */
+        [[nodiscard]] Vec3 get_box_size(const Affine3& transform) noexcept {
+            const auto get_length = [&](usize axis) {
+                return math::length(Vec3(transform[0][axis], transform[1][axis], transform[2][axis]));
+            };
+            return {get_length(0), get_length(1), get_length(2)};
+        }
+
+        /** @brief Return the map to meters from the center along the axes of the box. */
+        [[nodiscard]] Affine3 get_local_from_world(const Affine3& transform, const Vec3& size) noexcept {
+            Affine3 result = math::inverse(transform);
+            for (usize axis = 0; axis < 3; ++axis) {
+                result[axis] = result[axis] * size[axis];
+            }
+
+            return result;
         }
 
     } // namespace
@@ -77,6 +97,10 @@ namespace wmoge::render::detail {
     }
 
 #if WG_ENABLE_NON_RETAIL
+    void draw_baked_light_tuning(debug_ui::DebugPanel& panel) noexcept {
+        panel.tweakable(IS_BAKED_LIGHT_ENABLED);
+    }
+
     void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept {
         panel.tweakable(ARE_LIGHTS_ENABLED);
         panel.tweakable(SHADOW_BIAS);
@@ -89,7 +113,7 @@ namespace wmoge::render::detail {
     }
 
     Status ViewCellsPass::initialize() noexcept {
-        WG_TRY(m_system.pipeline_cache.get(shaders::view_cells_cs::LIGHTS_PASS, m_pipeline));
+        WG_TRY(m_system.pipeline_cache.get(shaders::view_cells_cs::FILL_PASS, m_pipeline));
         const u64 count = u64{CELL_COUNT.x} * CELL_COUNT.y * CELL_COUNT.z * CELL_WORDS;
         return m_cells.create(m_system.device, "view cells", count * sizeof(u32));
     }
@@ -155,6 +179,117 @@ namespace wmoge::render::detail {
         m_system.debug.lights.visible = static_cast<u32>(m_lights.size());
         m_system.debug.lights.dropped = found - static_cast<u32>(m_lights.size());
 #endif
+    }
+
+    template<typename Record>
+    ViewCellsPass::VisibleVolumes
+    ViewCellsPass::select_boxes(const FrameBuild& frame, Span<const Record> records, bool& has_dropped) noexcept {
+        // Smaller boxes cover larger ones, because they describe their place better.
+        const auto is_first = [](const VisibleBox& a, const VisibleBox& b) {
+            return a.priority != b.priority ? a.priority > b.priority
+                   : a.radius != b.radius   ? a.radius < b.radius
+                                            : a.index < b.index;
+        };
+        VisibleVolumes result;
+        for (u32 i = 0; i < records.size(); ++i) {
+            const Record& record = records[i];
+            if (!record.is_visible) {
+                continue;
+            }
+
+            const f32    radius = math::length(get_box_size(record.desc.transform)) * 0.5f;
+            const Sphere bounds{.center = record.desc.transform.get_translation(), .radius = radius};
+            if (!math::overlaps(frame.view.frustum, bounds) || !math::try_inverse(record.desc.transform)) {
+                continue;
+            }
+
+            const VisibleBox box{.index = i, .priority = record.desc.priority, .radius = radius};
+            if (result.full()) {
+                has_dropped = true;
+                if (!is_first(box, result.back())) {
+                    continue;
+                }
+
+                result.pop_back();
+            }
+
+            result.push_back(box);
+            for (usize k = result.size() - 1; k > 0 && is_first(result[k], result[k - 1]); --k) {
+                std::swap(result[k], result[k - 1]);
+            }
+        }
+
+        return result;
+    }
+
+    Status ViewCellsPass::copy_boxes(const FrameBuild& frame, IndirectInputs& out) noexcept {
+        m_volume_count     = 0;
+        m_reflection_count = 0;
+        if (!IS_BAKED_LIGHT_ENABLED) {
+            return StatusCode::Ok;
+        }
+
+        bool                 has_dropped = false;
+        const SceneVolumes&  volumes     = frame.scene.get_volumes();
+        const VisibleVolumes selected    = select_boxes(frame, volumes.get_volumes(), has_dropped);
+        FixedArray<shaders::scene::ProbeVolume, MAX_VISIBLE_VOLUMES> gpu_volumes;
+        for (const VisibleBox& box : selected) {
+            const ProbeVolumeRecord& volume    = volumes.get_volumes()[box.index];
+            const Affine3&           transform = volume.desc.transform;
+            const Vec3               size      = get_box_size(transform);
+            gpu_volumes.push_back({
+                .local_from_world = get_local_from_world(transform, size),
+                .atlas_from_world =
+                    volumes.get_atlas().get_atlas_from_unit(*volume.place, volume.counts) * math::inverse(transform),
+                .half_size      = size * 0.5f,
+                .blend_distance = volume.desc.blend_distance,
+            });
+        }
+
+        if (!gpu_volumes.empty()) {
+            const auto range = copy_to_frame(m_system.device, std::as_bytes(gpu_volumes.as_span()));
+            WG_TRY(range.status());
+            out.volumes = range.value();
+            for (u32 i = 0; i < 3; ++i) {
+                out.probes[i] = volumes.get_texture(i);
+            }
+        }
+
+        const SceneReflections& reflections = frame.scene.get_reflections();
+        const VisibleVolumes    probes      = select_boxes(frame, reflections.get_probes(), has_dropped);
+        FixedArray<shaders::scene::ReflectionProbe, MAX_VISIBLE_REFLECTION_PROBES> gpu_probes;
+        for (const VisibleBox& box : probes) {
+            const ReflectionProbeDesc& desc = reflections.get_probes()[box.index].desc;
+            const Vec3                 size = get_box_size(desc.transform);
+            gpu_probes.push_back({
+                .local_from_world = get_local_from_world(desc.transform, size),
+                .half_size        = size * 0.5f,
+                .blend_distance   = desc.blend_distance,
+                .position         = desc.transform.get_translation(),
+                .cubemap          = box.index,
+            });
+        }
+
+        if (!gpu_probes.empty()) {
+            const auto range = copy_to_frame(m_system.device, std::as_bytes(gpu_probes.as_span()));
+            WG_TRY(range.status());
+            out.reflections = range.value();
+            out.cubemaps    = reflections.get_texture();
+        }
+
+        m_volume_count     = static_cast<u32>(gpu_volumes.size());
+        m_reflection_count = static_cast<u32>(gpu_probes.size());
+        if (has_dropped && !m_has_dropped_boxes) {
+            WG_LOG_WARNING(
+                LOG_RENDER,
+                "Too many probe volumes or reflection probes are visible. Only the {} most important ones of each "
+                "apply",
+                MAX_VISIBLE_VOLUMES
+            );
+        }
+
+        m_has_dropped_boxes = has_dropped;
+        return StatusCode::Ok;
     }
 
     Status ViewCellsPass::copy_lights(
@@ -225,14 +360,16 @@ namespace wmoge::render::detail {
         }
 
         const LightInfo info{
-            .light_count   = static_cast<u32>(shining.size()),
-            .cascade_count = static_cast<u32>(cascades.size()),
-            .sample_count  = get_shadow_sample_count(m_system.live_settings.shadow_quality),
-            .noise_frame   = uses_taa ? m_system.frame : 0,
-            .softness      = SHADOW_SOFTNESS,
-            .bias          = SHADOW_BIAS + SHADOW_SOFTNESS,
-            .atlas_size    = static_cast<f32>(scene.get_atlas_size()),
-            .cascades_size = static_cast<f32>(ShadowPass::CASCADES_SIZE),
+            .light_count      = static_cast<u32>(shining.size()),
+            .cascade_count    = static_cast<u32>(cascades.size()),
+            .sample_count     = get_shadow_sample_count(m_system.live_settings.shadow_quality),
+            .noise_frame      = uses_taa ? m_system.frame : 0,
+            .softness         = SHADOW_SOFTNESS,
+            .bias             = SHADOW_BIAS + SHADOW_SOFTNESS,
+            .atlas_size       = static_cast<f32>(scene.get_atlas_size()),
+            .cascades_size    = static_cast<f32>(ShadowPass::CASCADES_SIZE),
+            .volume_count     = m_volume_count,
+            .reflection_count = m_reflection_count,
         };
         const auto info_range = copy_to_frame(device, info);
         WG_TRY(info_range.status());
@@ -270,17 +407,19 @@ namespace wmoge::render::detail {
         return StatusCode::Ok;
     }
 
-    Result<LightInputs> ViewCellsPass::add(const FrameBuild& frame, const ShadowPass& shadows, bool uses_taa) noexcept {
-        LightInputs inputs;
-        WG_TRY(copy_lights(frame, shadows, uses_taa, inputs));
-        if (m_shining_count > 0) {
+    Result<CellInputs> ViewCellsPass::add(const FrameBuild& frame, const ShadowPass& shadows, bool uses_taa) noexcept {
+        CellInputs inputs;
+        WG_TRY(copy_boxes(frame, inputs.indirect));
+        WG_TRY(copy_lights(frame, shadows, uses_taa, inputs.lights));
+        if (m_shining_count + m_volume_count + m_reflection_count > 0) {
             m_cells.import(frame.graph, "view cells");
 
             // The pass itself reads the lights, but not the cells.
             FrameBuild cells_frame = frame;
-            cells_frame.lights     = {.info = inputs.info, .lights = inputs.lights};
+            cells_frame.lights     = {.info = inputs.lights.info, .lights = inputs.lights.lights};
+            cells_frame.indirect   = inputs.indirect;
             add_cells_pass(cells_frame);
-            inputs.cells = m_cells;
+            inputs.lights.cells = m_cells;
         }
 
         return inputs;
@@ -295,9 +434,14 @@ namespace wmoge::render::detail {
             },
             [pipeline = m_pipeline,
              cells    = m_cells.handle,
+             indirect = frame.get_indirect_set().inputs,
              common   = frame.get_common_set()](rdg::PassContext& context) {
-                const shaders::view_cells_cs::Set2 resources{.cells = {.buffer = cells}};
-                constexpr Vec3u                    GROUPS = {
+                const shaders::view_cells_cs::Set2 resources{
+                    .probe_volumes     = indirect.volumes,
+                    .reflection_probes = indirect.reflections,
+                    .cells             = {.buffer = cells},
+                };
+                constexpr Vec3u GROUPS = {
                     (CELL_COUNT.x + CELL_GROUP_SIZE - 1) / CELL_GROUP_SIZE,
                     (CELL_COUNT.y + CELL_GROUP_SIZE - 1) / CELL_GROUP_SIZE,
                     (CELL_COUNT.z + CELL_GROUP_SIZE - 1) / CELL_GROUP_SIZE,

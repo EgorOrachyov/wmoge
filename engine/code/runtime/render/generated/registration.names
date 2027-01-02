@@ -98,6 +98,7 @@ wmoge.render.PostProcessSettings.depth_of_field
 wmoge.render.PostProcessSettings.exposure
 wmoge.render.PostProcessSettings.film_grain
 wmoge.render.PostProcessSettings.motion_blur
+wmoge.render.PostProcessSettings.reflections
 wmoge.render.PostProcessSettings.sparkles
 wmoge.render.PostProcessSettings.tone_mapping
 wmoge.render.PostProcessSettings.vignette
@@ -105,6 +106,9 @@ wmoge.render.Quality
 wmoge.render.Quality.High
 wmoge.render.Quality.Low
 wmoge.render.Quality.Medium
+wmoge.render.Reflections
+wmoge.render.Reflections.max_roughness
+wmoge.render.Reflections.screen_space
 wmoge.render.RendererSettings
 wmoge.render.RendererSettings.ambient_occlusion
 wmoge.render.RendererSettings.film_grain
@@ -118,6 +122,9 @@ wmoge.render.RendererSettings.max_lights
 wmoge.render.RendererSettings.max_material_instances
 wmoge.render.RendererSettings.max_materials
 wmoge.render.RendererSettings.max_meshes
+wmoge.render.RendererSettings.max_probe_volumes
+wmoge.render.RendererSettings.max_probes
+wmoge.render.RendererSettings.max_reflection_probes
 wmoge.render.RendererSettings.max_shadow_tiles_per_frame
 wmoge.render.RendererSettings.max_textures
 wmoge.render.RendererSettings.max_transparent_draws
@@ -125,6 +132,7 @@ wmoge.render.RendererSettings.max_visible_decals
 wmoge.render.RendererSettings.max_visible_draws
 wmoge.render.RendererSettings.motion_blur
 wmoge.render.RendererSettings.packet_memory_mb
+wmoge.render.RendererSettings.reflection_quality
 wmoge.render.RendererSettings.render_scale
 wmoge.render.RendererSettings.shadow_atlas_size
 wmoge.render.RendererSettings.shadow_quality

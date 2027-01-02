@@ -62,6 +62,24 @@ namespace wmoge::render::detail {
         };
     }
 
+    IndirectSet FrameBuild::get_indirect_set() const noexcept {
+        IndirectSet               result{.inputs = indirect, .sampler = system.textures.get_linear_clamp()};
+        const shader::BufferRange unused = {.buffer = system.materials.get_buffer().handle};
+        for (shader::BufferRange* const range : {&result.inputs.volumes, &result.inputs.reflections}) {
+            *range = range->buffer ? *range : unused;
+        }
+
+        for (rdg::TextureRef& texture : result.inputs.probes) {
+            texture = texture ? texture : system.textures.get_empty_volume();
+        }
+
+        if (!result.inputs.cubemaps) {
+            result.inputs.cubemaps = system.textures.get_empty_cubemaps();
+        }
+
+        return result;
+    }
+
     rdg::TextureRef FrameBuild::create_image(rdg::GraphName name, rhi::Format format) const noexcept {
         return graph.create_texture(name, {.format = format, .extent = extent});
     }

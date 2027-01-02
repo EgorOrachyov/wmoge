@@ -126,6 +126,21 @@ namespace wmoge::render {
     static_assert(offsetof(MotionBlur, shutter_time) == 0);
     static_assert(offsetof(MotionBlur, max_radius) == 4);
 
+    /// What smooth surfaces mirror.
+    struct Reflections {
+        /// Rougher surfaces use only cubemaps.
+        ::wmoge::f32 max_roughness = 0.5f;
+        /// Show what is visible in the image. Otherwise, only cubemaps and light probes.
+        bool          screen_space = true;
+        ::wmoge::byte _padding[3]{};
+    };
+
+    static_assert(sizeof(Reflections) == 8);
+    static_assert(alignof(Reflections) == 4);
+    static_assert(std::is_trivially_copyable_v<Reflections>);
+    static_assert(offsetof(Reflections, max_roughness) == 0);
+    static_assert(offsetof(Reflections, screen_space) == 4);
+
     /// Stars around small bright parts of the image, such as lamps and candles.
     struct Sparkles {
         /// Without a texture, a star with four rays.
@@ -175,6 +190,7 @@ namespace wmoge::render {
     /// Look of the image, given anew for every frame.
     struct PostProcessSettings {
         ::wmoge::render::AmbientOcclusion ambient_occlusion{};
+        ::wmoge::render::Reflections      reflections{};
         ::wmoge::render::DepthOfField     depth_of_field{};
         ::wmoge::render::MotionBlur       motion_blur{};
         ::wmoge::render::Exposure         exposure{};
@@ -190,20 +206,21 @@ namespace wmoge::render {
         ::wmoge::byte                 _padding[3]{};
     };
 
-    static_assert(sizeof(PostProcessSettings) == 136);
+    static_assert(sizeof(PostProcessSettings) == 144);
     static_assert(alignof(PostProcessSettings) == 4);
     static_assert(std::is_trivially_copyable_v<PostProcessSettings>);
     static_assert(offsetof(PostProcessSettings, ambient_occlusion) == 0);
-    static_assert(offsetof(PostProcessSettings, depth_of_field) == 8);
-    static_assert(offsetof(PostProcessSettings, motion_blur) == 24);
-    static_assert(offsetof(PostProcessSettings, exposure) == 32);
-    static_assert(offsetof(PostProcessSettings, bloom) == 60);
-    static_assert(offsetof(PostProcessSettings, sparkles) == 80);
-    static_assert(offsetof(PostProcessSettings, tone_mapping) == 100);
-    static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 120);
-    static_assert(offsetof(PostProcessSettings, vignette) == 124);
-    static_assert(offsetof(PostProcessSettings, film_grain) == 128);
-    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 132);
+    static_assert(offsetof(PostProcessSettings, reflections) == 8);
+    static_assert(offsetof(PostProcessSettings, depth_of_field) == 16);
+    static_assert(offsetof(PostProcessSettings, motion_blur) == 32);
+    static_assert(offsetof(PostProcessSettings, exposure) == 40);
+    static_assert(offsetof(PostProcessSettings, bloom) == 68);
+    static_assert(offsetof(PostProcessSettings, sparkles) == 88);
+    static_assert(offsetof(PostProcessSettings, tone_mapping) == 108);
+    static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 128);
+    static_assert(offsetof(PostProcessSettings, vignette) == 132);
+    static_assert(offsetof(PostProcessSettings, film_grain) == 136);
+    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 140);
 
 } // namespace wmoge::render
 
@@ -216,10 +233,11 @@ namespace wmoge::schema {
         extern const Field fields_DepthOfField[4];
         extern const Field fields_Exposure[7];
         extern const Field fields_MotionBlur[2];
+        extern const Field fields_Reflections[2];
         extern const Field fields_Sparkles[4];
         extern const Field fields_ToneMapping[4];
-        extern const Field fields_PostProcessSettings[11];
-        extern const Type  types[11];
+        extern const Field fields_PostProcessSettings[12];
+        extern const Type  types[12];
 
     } // namespace generated::render::post_process
 
@@ -243,6 +261,9 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::MotionBlur>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Reflections>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Sparkles>() noexcept;

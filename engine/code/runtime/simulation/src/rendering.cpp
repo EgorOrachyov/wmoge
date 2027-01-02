@@ -207,6 +207,17 @@ namespace wmoge::simulation {
             .remove = &render::PacketWriter::remove_flare,
         };
 
+        constexpr ObjectCalls<render::ProbeVolumeHandle, render::ProbeVolumeDesc> PROBE_VOLUME_CALLS{
+            .add    = &render::PacketWriter::add_probe_volume,
+            .set    = &render::PacketWriter::set_probe_volume,
+            .remove = &render::PacketWriter::remove_probe_volume,
+        };
+        constexpr ObjectCalls<render::ReflectionProbeHandle, render::ReflectionProbeDesc> REFLECTION_PROBE_CALLS{
+            .add    = &render::PacketWriter::add_reflection_probe,
+            .set    = &render::PacketWriter::set_reflection_probe,
+            .remove = &render::PacketWriter::remove_reflection_probe,
+        };
+
         /** @brief Send the values of an object if they differ from the last ones. The writer logs its failures. */
         template<typename Companion, typename Calls, typename Desc>
         void send_object(render::PacketWriter& writer, const Calls& calls, Companion& sent, const Desc& desc) noexcept {
@@ -425,6 +436,77 @@ namespace wmoge::simulation {
             });
         }
 
+        /** @brief Return the box of a probe. Like in baking, the scale of the entity has no effect. */
+        [[nodiscard]] Affine3 get_probe_box(const world::Transform& transform, const Vec3& size) noexcept {
+            return math::to_affine({
+                .translation = transform.value.translation,
+                .rotation    = transform.value.rotation,
+                .scale       = size,
+            });
+        }
+
+        void collect_probe_volumes(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<ProbeVolume>,
+                ecs::Read<world::Transform>,
+                ecs::Write<RenderProbeVolume>,
+                ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const ProbeVolume& volume, const world::Transform& transform, RenderProbeVolume& sent) {
+                if (!volume.probes.handle()) {
+                    remove_object(writer, PROBE_VOLUME_CALLS, sent);
+                    return;
+                }
+
+                const render::ProbeVolumeDesc desc{
+                    .probes         = volume.probes.handle(),
+                    .transform      = get_probe_box(transform, volume.size),
+                    .priority       = volume.priority,
+                    .blend_distance = volume.blend_distance,
+                };
+                send_object(writer, PROBE_VOLUME_CALLS, sent, desc);
+            });
+        }
+
+        void collect_reflection_probes(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<ReflectionProbe>,
+                ecs::Read<world::Transform>,
+                ecs::Write<RenderReflectionProbe>,
+                ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each(
+                [&](const ReflectionProbe& probe, const world::Transform& transform, RenderReflectionProbe& sent) {
+                    if (!probe.cubemap.handle()) {
+                        remove_object(writer, REFLECTION_PROBE_CALLS, sent);
+                        return;
+                    }
+
+                    const render::ReflectionProbeDesc desc{
+                        .cubemap        = probe.cubemap.handle(),
+                        .transform      = get_probe_box(transform, probe.size),
+                        .blend_distance = probe.blend_distance,
+                        .priority       = probe.priority,
+                    };
+                    send_object(writer, REFLECTION_PROBE_CALLS, sent, desc);
+                }
+            );
+        }
+
         void send_screen_effects(render::FramePacket& packet, const ScreenEffects& effects) noexcept {
             FixedArray<render::ActiveScreenEffect, ScreenEffects::MAX_EFFECTS> active;
             for (const ScreenEffects::Effect& effect : effects.effects) {
@@ -463,6 +545,7 @@ namespace wmoge::simulation {
 
             render::FramePacket& packet = scene->get_write_packet();
             packet.set_environment(query.read_data<WorldLook>().environment);
+            packet.set_light_groups(query.read_data<WorldLook>().light_groups);
 
             auto&             active    = query.write_data<ActiveCamera>();
             auto&             history   = query.write_data<CameraHistory>();
@@ -527,6 +610,10 @@ namespace wmoge::simulation {
         registry.add_component<FakeLight>({.companions = {ecs::component<RenderFakeLight>()}});
         registry.add_component<RenderFlare>({.track_removal = true});
         registry.add_component<Flare>({.companions = {ecs::component<RenderFlare>()}});
+        registry.add_component<RenderProbeVolume>({.track_removal = true});
+        registry.add_component<ProbeVolume>({.companions = {ecs::component<RenderProbeVolume>()}});
+        registry.add_component<RenderReflectionProbe>({.track_removal = true});
+        registry.add_component<ReflectionProbe>({.companions = {ecs::component<RenderReflectionProbe>()}});
         registry.add_component<RenderInstance>({.track_removal = true});
         registry.add_component<MeshRenderer>({.track_changes = true, .companions = {ecs::component<RenderInstance>()}});
         registry.add_world_data<WorldScene>();
@@ -551,6 +638,18 @@ namespace wmoge::simulation {
         registry.add("collect_fake_lights"_sid, &collect_fake_lights);
         registry.add("collect_removed_flares"_sid, &collect_removed_objects<RenderFlare, FLARE_CALLS>, SINGLE);
         registry.add("collect_flares"_sid, &collect_flares);
+        registry.add(
+            "collect_removed_probe_volumes"_sid,
+            &collect_removed_objects<RenderProbeVolume, PROBE_VOLUME_CALLS>,
+            SINGLE
+        );
+        registry.add("collect_probe_volumes"_sid, &collect_probe_volumes);
+        registry.add(
+            "collect_removed_reflection_probes"_sid,
+            &collect_removed_objects<RenderReflectionProbe, REFLECTION_PROBE_CALLS>,
+            SINGLE
+        );
+        registry.add("collect_reflection_probes"_sid, &collect_reflection_probes);
         registry.add("collect_camera"_sid, &collect_camera, {.parallel = ecs::Parallel::Single});
         registry.add("collect_debug_draw"_sid, &collect_debug_draw, {.parallel = ecs::Parallel::Single});
     }

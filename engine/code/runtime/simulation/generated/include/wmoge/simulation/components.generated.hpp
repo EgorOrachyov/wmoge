@@ -250,14 +250,15 @@ namespace wmoge::simulation {
     /// Groups of image settings.
     enum class PostProcessFlags : ::wmoge::u32 {
         AmbientOcclusion = 1,
-        DepthOfField     = 2,
-        MotionBlur       = 4,
-        Exposure         = 8,
-        Bloom            = 16,
-        Sparkles         = 32,
-        ToneMapping      = 64,
+        Reflections      = 2,
+        DepthOfField     = 4,
+        MotionBlur       = 8,
+        Exposure         = 16,
+        Bloom            = 32,
+        Sparkles         = 64,
+        ToneMapping      = 128,
         /// Chromatic aberration, vignette and film grain.
-        Lens = 128,
+        Lens = 256,
     };
 
     static_assert(sizeof(PostProcessFlags) == 4);
@@ -282,7 +283,7 @@ namespace wmoge::simulation {
         ::wmoge::byte _padding[3]{};
     };
 
-    static_assert(sizeof(PostProcessVolume) == 164);
+    static_assert(sizeof(PostProcessVolume) == 172);
     static_assert(alignof(PostProcessVolume) == 4);
     static_assert(std::is_trivially_copyable_v<PostProcessVolume>);
     static_assert(offsetof(PostProcessVolume, size) == 0);
@@ -290,7 +291,7 @@ namespace wmoge::simulation {
     static_assert(offsetof(PostProcessVolume, blend_distance) == 16);
     static_assert(offsetof(PostProcessVolume, overrides) == 20);
     static_assert(offsetof(PostProcessVolume, settings) == 24);
-    static_assert(offsetof(PostProcessVolume, is_global) == 160);
+    static_assert(offsetof(PostProcessVolume, is_global) == 168);
 
     /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
     struct ProbeVolume {

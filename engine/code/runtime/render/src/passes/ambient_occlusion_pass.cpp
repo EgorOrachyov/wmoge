@@ -36,8 +36,8 @@ namespace wmoge::render::detail {
             return white;
         }
 
-        constexpr rhi::Format FORMAT = rhi::Format::R8Unorm;
-        const rhi::Extent3D   half{.width = (frame.extent.width + 1) / 2, .height = (frame.extent.height + 1) / 2};
+        constexpr rhi::Format FORMAT  = rhi::Format::R8Unorm;
+        const rhi::Extent3D   half    = get_half_extent(frame.extent);
         const auto            quality = get_ambient_occlusion_quality(frame.system.live_settings.ambient_occlusion);
         const auto            add_pass =
             [&](rdg::GraphName name, rhi::ComputePipelineHandle pipeline, rdg::TextureRef source, rhi::Extent3D size) {

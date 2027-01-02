@@ -75,11 +75,54 @@ namespace wmoge::render::detail {
             });
         }
 
+        /** @brief Green volumes are in use, orange ones wait for their data. Blue boxes are reflection probes. */
+        void draw_probes(const FrameBuild& frame, const debug_draw::DebugDraw& draw) noexcept {
+            constexpr f32  PROBE_RADIUS = 0.05f;
+            constexpr f32  MAX_DISTANCE = 10.0f; ///< Meters. Single probes farther away would hide everything.
+            constexpr Vec3 HALF_SIZE    = {0.5f, 0.5f, 0.5f};
+            for (const ProbeVolumeRecord& record : frame.scene.get_volumes().get_volumes()) {
+                if (!record.is_alive) {
+                    continue;
+                }
+
+                const debug_draw::DrawStyle style{
+                    .color = record.is_visible ? ColorSrgb8{120, 255, 140, 255} : ColorSrgb8{255, 150, 60, 255},
+                };
+                draw.box(record.desc.transform, HALF_SIZE, style);
+                const Vec3u counts = record.is_visible ? record.counts : Vec3u();
+                for (u32 i = 0; i < counts.x * counts.y * counts.z; ++i) {
+                    const Vec3u index        = {i % counts.x, i / counts.x % counts.y, i / (counts.x * counts.y)};
+                    const auto  get_position = [&](usize axis) {
+                        return counts[axis] > 1
+                                   ? static_cast<f32>(index[axis]) / static_cast<f32>(counts[axis] - 1) - 0.5f
+                                   : 0.0f;
+                    };
+                    const Vec3 position = math::transform_point(
+                        record.desc.transform,
+                        {get_position(0), get_position(1), get_position(2)}
+                    );
+                    if (math::length(position - frame.view.position) < MAX_DISTANCE) {
+                        draw.sphere(position, PROBE_RADIUS, style);
+                    }
+                }
+            }
+
+            for (const ReflectionProbeRecord& record : frame.scene.get_reflections().get_probes()) {
+                if (record.is_alive) {
+                    draw.box(
+                        record.desc.transform,
+                        HALF_SIZE,
+                        {.color = record.is_visible ? ColorSrgb8{90, 160, 255, 255} : ColorSrgb8{255, 150, 60, 255}}
+                    );
+                }
+            }
+        }
+
     } // namespace
 
     DebugShapes update_scene_shapes(const FrameBuild& frame) noexcept {
         const DebugState& debug = frame.system.debug;
-        if (!debug.shows_bounds && !debug.shows_lights && !debug.shows_effects) {
+        if (!debug.shows_bounds && !debug.shows_lights && !debug.shows_effects && !debug.shows_probes) {
             return {};
         }
 
@@ -105,6 +148,10 @@ namespace wmoge::render::detail {
 
         if (debug.shows_effects) {
             draw_effects(frame, draw);
+        }
+
+        if (debug.shows_probes) {
+            draw_probes(frame, draw);
         }
 
         return {.lines = draw.get_lines(), .shapes = draw.get_shapes(), .texts = draw.get_texts()};

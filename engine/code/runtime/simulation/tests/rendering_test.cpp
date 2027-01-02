@@ -43,6 +43,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace wmoge::simulation {
 
@@ -190,6 +191,10 @@ namespace wmoge::simulation {
                     {.name = "collect_fake_lights"},
                     {.name = "collect_removed_flares"},
                     {.name = "collect_flares"},
+                    {.name = "collect_removed_probe_volumes"},
+                    {.name = "collect_probe_volumes"},
+                    {.name = "collect_removed_reflection_probes"},
+                    {.name = "collect_reflection_probes"},
                     {.name = "blend_post_process"},
                     {.name = "collect_camera"},
                     {.name = "collect_debug_draw"},
@@ -431,6 +436,43 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_scene->get_stats().light_count, 0u);
             EXPECT_FALSE(get_at(spot).handle);
             EXPECT_EQ(m_sink.text, "");
+        }
+
+        TEST_F(RenderingTest, ProbesAreSentWithTheSizeOfTheirComponent) {
+            const std::vector<std::byte> values(8 * 3 * 8);
+            const u8                     groups[] = {0};
+            const auto                   probes   = m_system->create_light_probes({{2, 2, 2}, groups, values}).value();
+            const world::Transform       place{.value = {.translation = {1, 2, 3}, .scale = {9.0f, 9.0f, 9.0f}}};
+            ProbeVolume                  volume;
+            volume.probes     = schema::AssetRef<render::LightProbes>(probes);
+            volume.size       = {4.0f, 3.0f, 5.0f};
+            volume.priority   = 2;
+            const Entity room = m_world->create();
+            m_world->add(room, place);
+            m_world->add(room, volume);
+            const Entity    unbaked = m_world->create();
+            ReflectionProbe reflection;
+            reflection.size = {4.0f, 3.0f, 5.0f};
+            m_world->add(unbaked, place);
+            m_world->add(unbaked, reflection);
+            run_frame();
+            const auto& sent = *m_world->find<RenderProbeVolume>(room);
+            ASSERT_TRUE(sent.handle);
+            EXPECT_EQ(sent.desc.priority, 2);
+            EXPECT_EQ(sent.desc.transform[1], Vec4(0.0f, 3.0f, 0.0f, 2.0f)) << "The scale of the entity has no effect";
+            EXPECT_FALSE(m_world->find<RenderReflectionProbe>(unbaked)->handle);
+            m_world->get_data<WorldLook>().light_groups.colors[0] = {0.0f, 0.0f, 0.0f};
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().probe_volume_count, 1u);
+            EXPECT_EQ(m_scene->get_stats().reflection_probe_count, 0u);
+
+            m_world->edit<ProbeVolume>(room)->probes = {};
+            run_frame();
+            EXPECT_FALSE(m_world->find<RenderProbeVolume>(room)->handle);
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().probe_volume_count, 0u);
+            EXPECT_EQ(m_sink.text, "");
+            m_system->destroy_light_probes(probes);
         }
 
         TEST_F(RenderingTest, DecalsFakeLightsAndFlaresAreSentWhenTheyChange) {

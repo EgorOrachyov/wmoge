@@ -79,6 +79,23 @@ structs:
     bias: float                   # Distance that a surface moves toward the light, in texels
     atlas_size: float             # Texels
     cascades_size: float          # Texels
+    volume_count: uint            # Probe volumes, the most important one first
+    reflection_count: uint        # Reflection probes, the most important one first
+
+  # Box with baked light.
+  ProbeVolume:
+    local_from_world: float3x4    # Meters from the center, along the axes of the box
+    atlas_from_world: float3x4    # Coordinate in the textures with the current light
+    half_size: float3             # Meters
+    blend_distance: float         # Width of the soft border inside the box in meters
+
+  # Box of a room with its cubemap.
+  ReflectionProbe:
+    local_from_world: float3x4    # Meters from the center, along the axes of the box
+    half_size: float3             # Meters
+    blend_distance: float         # Width of the soft border inside the box in meters
+    position: float3              # From which the cubemap was made
+    cubemap: uint                 # Place in the array
 
 bindings:
   set1:

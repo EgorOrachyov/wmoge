@@ -194,7 +194,7 @@ namespace wmoge::render {
         /** @brief Replace all values of a light, at most once per packet. */
         WG_ENGINE_API Status set_light(LightHandle light, const LightDesc& desc) noexcept;
 
-        // Decals, fake lights and flares follow the same rules as lights.
+        // All other objects follow the same rules as lights.
 
         [[nodiscard]] WG_ENGINE_API Result<DecalHandle> add_decal(const DecalInstanceDesc& desc) noexcept;
         WG_ENGINE_API Status remove_decal(DecalHandle decal) noexcept;
@@ -207,6 +207,16 @@ namespace wmoge::render {
         [[nodiscard]] WG_ENGINE_API Result<FlareHandle> add_flare(const FlareDesc& desc) noexcept;
         WG_ENGINE_API Status remove_flare(FlareHandle flare) noexcept;
         WG_ENGINE_API Status set_flare(FlareHandle flare, const FlareDesc& desc) noexcept;
+
+        [[nodiscard]] WG_ENGINE_API Result<ProbeVolumeHandle> add_probe_volume(const ProbeVolumeDesc& desc) noexcept;
+        WG_ENGINE_API Status remove_probe_volume(ProbeVolumeHandle volume) noexcept;
+        WG_ENGINE_API Status set_probe_volume(ProbeVolumeHandle volume, const ProbeVolumeDesc& desc) noexcept;
+
+        [[nodiscard]] WG_ENGINE_API Result<ReflectionProbeHandle>
+        add_reflection_probe(const ReflectionProbeDesc& desc) noexcept;
+        WG_ENGINE_API Status remove_reflection_probe(ReflectionProbeHandle probe) noexcept;
+        WG_ENGINE_API Status
+        set_reflection_probe(ReflectionProbeHandle probe, const ReflectionProbeDesc& desc) noexcept;
 
         /**
          * @brief Change a parameter for everything that uses a material instance. Parameters with fewer numbers ignore
@@ -233,19 +243,21 @@ namespace wmoge::render {
         Status set_object(detail::ObjectChanges<T, Desc>& changes, Handle<T> handle, const Desc& desc) noexcept;
 
     private:
-        detail::PacketMemory*                                   m_memory  = nullptr;
-        detail::SceneHandles*                                   m_handles = nullptr;
-        detail::PacketList<detail::InstanceAdd>                 m_added;
-        detail::PacketList<InstanceHandle>                      m_removed;
-        detail::PacketList<detail::TransformChange>             m_transforms;
-        detail::PacketList<detail::CustomChange>                m_customs;
-        detail::PacketList<detail::FlagsChange>                 m_flags;
-        detail::ObjectChanges<Light, LightDesc>                 m_lights;
-        detail::ObjectChanges<DecalInstance, DecalInstanceDesc> m_decals;
-        detail::ObjectChanges<FakeLight, FakeLightDesc>         m_fake_lights;
-        detail::ObjectChanges<Flare, FlareDesc>                 m_flares;
-        detail::PacketList<detail::MaterialParameterChange>     m_parameters;
-        detail::PacketList<detail::MaterialTextureChange>       m_textures;
+        detail::PacketMemory*                                       m_memory  = nullptr;
+        detail::SceneHandles*                                       m_handles = nullptr;
+        detail::PacketList<detail::InstanceAdd>                     m_added;
+        detail::PacketList<InstanceHandle>                          m_removed;
+        detail::PacketList<detail::TransformChange>                 m_transforms;
+        detail::PacketList<detail::CustomChange>                    m_customs;
+        detail::PacketList<detail::FlagsChange>                     m_flags;
+        detail::ObjectChanges<Light, LightDesc>                     m_lights;
+        detail::ObjectChanges<DecalInstance, DecalInstanceDesc>     m_decals;
+        detail::ObjectChanges<FakeLight, FakeLightDesc>             m_fake_lights;
+        detail::ObjectChanges<Flare, FlareDesc>                     m_flares;
+        detail::ObjectChanges<ProbeVolume, ProbeVolumeDesc>         m_probe_volumes;
+        detail::ObjectChanges<ReflectionProbe, ReflectionProbeDesc> m_reflection_probes;
+        detail::PacketList<detail::MaterialParameterChange>         m_parameters;
+        detail::PacketList<detail::MaterialTextureChange>           m_textures;
         [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.
     };
 
@@ -284,6 +296,7 @@ namespace wmoge::render {
         /** @brief Keep the last value until the next call in any packet of the scene. */
         void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
         void set_environment(const Environment& environment) noexcept { m_environment = environment; }
+        void set_light_groups(const LightGroups& groups) noexcept { m_light_groups = groups; }
 
         /** @brief Draw the scene in this frame. Without a call, its view stays empty. */
         void set_view(const SceneView& view) noexcept { m_view = view; }
@@ -324,6 +337,7 @@ namespace wmoge::render {
         PacketWriter                   m_writers[MAX_WRITERS];
         Optional<DirectionalLight>     m_sun;
         Optional<Environment>          m_environment;
+        Optional<LightGroups>          m_light_groups;
         Optional<SceneView>            m_view;
         Span<const ActiveScreenEffect> m_screen_effects;
         bool                           m_is_applied = true; ///< An applied or empty packet can be filled again.

@@ -148,7 +148,7 @@ namespace wmoge::shaders::flares_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xe0517ac4903a96c4;
+    inline constexpr u64 INTERFACE_HASH = 0x60d0b9ed1c76822d;
 
     inline constexpr shader::PassId MEASURE_PASS{
         .shader         = "flares_cs",

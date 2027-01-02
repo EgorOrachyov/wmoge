@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [Materials](render-materials.md) · [Simulation](simulation.md#post-process-volumes) · [Shaders](shaders.md#graph-shaders)
 
-**Status** — Approved design. Everything except reflections and FSR is implemented. See [decisions](#decisions).
+**Status** — Approved design. Everything except FSR is implemented. See [decisions](#decisions).
 
 Common effects are **built-in parts of `RendererDeferred`**, controlled by one struct. Projects add their own as [screen effects](#screen-effects). Simulation blends the settings of [volumes in the scene](simulation.md#post-process-volumes), for example one per room.
 

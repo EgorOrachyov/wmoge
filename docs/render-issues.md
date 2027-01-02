@@ -152,6 +152,21 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - This answers #23: a path tracer of our own in compute shaders, without ray tracing hardware. Hardware support would make it faster, but not better.
 - Measured on an RTX 3060 in Development, a room with 3,012 objects: 10,648 probes with 5 groups and 4,096 paths for each probe take 6.7 s and give 1.28 MB. Tracing needs 5.6 MB of GPU memory besides the scene. A reflection of 256 pixels takes 3.5 s, mostly for filtering and compressing on the CPU.
 
+### Probes and reflections (#144)
+
+- **Light groups change only baked light.** When the power fails, the game must dim the group and the lights of its lamps. A link from the group to the lights would avoid mistakes, but lights would then depend on `LightGroups`.
+- **Groups are numbers.** Names in the scene would be easier to read in scripts. They need a place in the scene file first.
+- **Volumes and reflections belong to one scene**, each with its own atlas. Two worlds with baked light need the memory twice.
+- **The atlas is never tidied up.** After many regions have been loaded and unloaded, a large volume may find no space although enough probes are free. The log reports it. Raise `max_probes` if it happens.
+- **More than 64 changed volumes are spread over several frames.** A fast change of the sky then arrives in waves.
+- **Cubemaps must have 256 × 256 pixels** with 7 mips, as baking creates them. Others are rejected.
+- **Reflections of the image work at half resolution** and only for what the camera sees. They end softly at its border. Thin objects can have gaps.
+- **Objects in motion leave a faint trace in rough reflections** for about 20 frames. Less would flicker.
+- **The filter trusts that the mirrored object stands still.** A moving object in a smooth floor is slightly blurred.
+- **Transparent objects and the forward path show only cubemaps**, as designed.
+- The thickness of surfaces (0.3 m) and the speed of the history are tweakables. Please check both with real rooms.
+- Measured on an RTX 3060 at 1024 × 1024 in Development: probe light 0.05 ms in the lighting and as much in the reflections, 61 visible volumes 0.2 ms together, a cubemap 0.03 ms, reflections of the image 0.23 ms. New group colors for 10,000 probes with 5 groups stay below 0.02 ms. Steady frames allocate no memory.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

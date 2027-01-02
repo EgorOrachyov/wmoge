@@ -1,11 +1,13 @@
-# Finds the lights that reach each cell of the view.
+# Finds the lights and baked boxes that reach each cell of the view.
 shader: view_cells_cs
 include: [scene.yaml]
 
 bindings:
   set2:
+    probe_volumes: StructuredBuffer<ProbeVolume>
+    reflection_probes: StructuredBuffer<ReflectionProbe>
     cells: RWStructuredBuffer<uint>
 
 passes:
-  lights:
+  fill:
     compute: view_cells_cs

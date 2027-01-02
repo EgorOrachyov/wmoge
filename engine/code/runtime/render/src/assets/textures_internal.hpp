@@ -45,6 +45,9 @@ namespace wmoge::render::detail {
         asset::AssetIndex asset        = asset::AssetIndex::Invalid; ///< Invalid for textures made by code.
         f32               wanted_scale = 0.0f;  ///< Largest number of texels across the whole texture needed recently.
         bool              has_changed  = false; ///< Since the materials were updated.
+
+        rdg::TextureRef ref; ///< Valid in the graph of `ref_frame`.
+        u32             ref_frame = 0;
     };
 
     /** @brief Textures with the mips that are loaded, and the samplers that materials use. */
@@ -104,9 +107,16 @@ namespace wmoge::render::detail {
             return m_device.get_default_view(m_black);
         }
 
+        /** @brief Return a loaded texture in the current graph. Scenes can share it. */
+        [[nodiscard]] rdg::TextureRef import(rdg::RenderGraph& graph, Handle<Texture> texture) noexcept;
+
         /** @brief Neutral inputs of passes in the current graph, one pixel large. */
         [[nodiscard]] rdg::TextureRef get_white() const noexcept { return m_white_ref; }
         [[nodiscard]] rdg::TextureRef get_black() const noexcept { return m_black_ref; }
+
+        /** @brief Textures of other types that replace missing ones. Shaders must not read them. */
+        [[nodiscard]] rdg::TextureRef get_empty_volume() const noexcept { return m_volume_ref; }
+        [[nodiscard]] rdg::TextureRef get_empty_cubemaps() const noexcept { return m_cubemaps_ref; }
 
         /** @brief Continue all changes. Textures marked with `has_changed` need new indices in the same frame. */
         void update(rdg::RenderGraph& graph, u32 frame) noexcept;
@@ -151,8 +161,12 @@ namespace wmoge::render::detail {
         rhi::TextureHandle                  m_white; ///< Replaces missing textures.
         rhi::TextureHandle                  m_black;
         rhi::TextureHandle                  m_flat; ///< Replaces missing normal maps.
+        rhi::TextureHandle                  m_volume;
+        rhi::TextureHandle                  m_cubemaps;
         rdg::TextureRef                     m_white_ref;
         rdg::TextureRef                     m_black_ref;
+        rdg::TextureRef                     m_volume_ref;
+        rdg::TextureRef                     m_cubemaps_ref;
         rhi::SamplerHandle                  m_samplers[FILTER_COUNT * WRAP_COUNT];
         u32                                 m_frame        = 0;
         bool                                m_has_changed  = false;

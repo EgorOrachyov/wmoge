@@ -38,6 +38,7 @@ namespace wmoge::simulation {
         static constexpr StringView NAME = "wmoge.simulation.WorldLook";
 
         render::Environment         environment;
+        render::LightGroups         light_groups; ///< Brightness of baked light. Dim the lamps themselves too.
         render::PostProcessSettings post_process; ///< Volumes change it.
     };
 
@@ -107,6 +108,22 @@ namespace wmoge::simulation {
 
         render::FlareHandle handle; ///< Null without an asset.
         render::FlareDesc   desc;   ///< Last values that were sent.
+    };
+
+    /** @brief Baked light in the render scene, a companion of ProbeVolume. */
+    struct RenderProbeVolume {
+        static constexpr StringView NAME = "wmoge.simulation.RenderProbeVolume";
+
+        render::ProbeVolumeHandle handle; ///< Null without baked light.
+        render::ProbeVolumeDesc   desc;   ///< Last values that were sent.
+    };
+
+    /** @brief Reflection of a room in the render scene, a companion of ReflectionProbe. */
+    struct RenderReflectionProbe {
+        static constexpr StringView NAME = "wmoge.simulation.RenderReflectionProbe";
+
+        render::ReflectionProbeHandle handle; ///< Null without a cubemap.
+        render::ReflectionProbeDesc   desc;   ///< Last values that were sent.
     };
 
 } // namespace wmoge::simulation

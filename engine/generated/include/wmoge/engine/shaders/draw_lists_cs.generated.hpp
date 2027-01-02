@@ -88,7 +88,7 @@ namespace wmoge::shaders::draw_lists_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x4d1e921b5d7076ff;
+    inline constexpr u64 INTERFACE_HASH = 0x9078e40f7b9e078e;
 
     inline constexpr shader::PassId SUM_BLOCKS_PASS{
         .shader         = "draw_lists_cs",

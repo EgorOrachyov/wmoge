@@ -14,52 +14,28 @@
 
 namespace wmoge::render::detail {
 
-    ViewHistory::~ViewHistory() {
-        for (const rhi::TextureHandle image : m_images) {
-            if (image) {
-                m_device.destroy(image);
-            }
-        }
-
-        exposure_state.destroy(m_device);
-        view.destroy(m_device);
-    }
-
-    Status ViewHistory::initialize() noexcept {
-        WG_TRY(
-            exposure_state
-                .create(m_device, "exposure", sizeof(shaders::exposure::ExposureState), rhi::BufferUsage::CopySource)
-        );
-        return view.create(m_device, "view", sizeof(shaders::scene::View));
-    }
-
-    void ViewHistory::drop() noexcept {
-        is_valid    = false;
-        m_has_image = false;
-    }
-
-    void ViewHistory::set_extent(const rhi::Extent3D& extent) noexcept {
-        if (extent == m_extent) {
-            return;
-        }
-
-        m_extent = extent;
+    void HistoryImages::destroy(rhi::Device& device) noexcept {
         drop();
         for (rhi::TextureHandle& image : m_images) {
             if (image) {
-                m_device.destroy(image);
+                device.destroy(image);
                 image = {};
             }
         }
     }
 
-    Status ViewHistory::import_images(rdg::RenderGraph& graph) noexcept {
+    Status HistoryImages::import(
+        rdg::RenderGraph&    graph,
+        rhi::Device&         device,
+        StringView           name,
+        const rhi::Extent3D& extent
+    ) noexcept {
         for (rhi::TextureHandle& image : m_images) {
             if (!image) {
-                const auto texture = m_device.create_texture({
-                    .name   = "image history",
+                const auto texture = device.create_texture({
+                    .name   = name,
                     .format = LIGHT_FORMAT,
-                    .extent = m_extent,
+                    .extent = extent,
                     .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::Writable,
                 });
                 WG_TRY(texture.status());
@@ -76,19 +52,65 @@ namespace wmoge::render::detail {
             .after_stages  = STAGES,
         };
         if (m_has_image) {
-            m_old_image = graph.import_texture("old image", m_images[1 - m_index], desc);
+            m_old = graph.import_texture(name, m_images[1 - m_index], desc);
         }
 
         desc.discard = true;
-        m_new_image  = graph.import_texture("new image", m_images[m_index], desc);
+        m_new        = graph.import_texture(name, m_images[m_index], desc);
         return StatusCode::Ok;
     }
 
-    void ViewHistory::end_frame() noexcept {
-        m_has_image = static_cast<bool>(m_new_image);
+    void HistoryImages::end_frame() noexcept {
+        m_has_image = static_cast<bool>(m_new);
         m_index     = m_has_image ? 1 - m_index : m_index;
-        m_old_image = {};
-        m_new_image = {};
+        m_old       = {};
+        m_new       = {};
+    }
+
+    ViewHistory::~ViewHistory() {
+        m_images.destroy(m_device);
+        m_reflections.destroy(m_device);
+        exposure_state.destroy(m_device);
+        view.destroy(m_device);
+    }
+
+    Status ViewHistory::initialize() noexcept {
+        WG_TRY(
+            exposure_state
+                .create(m_device, "exposure", sizeof(shaders::exposure::ExposureState), rhi::BufferUsage::CopySource)
+        );
+        return view.create(m_device, "view", sizeof(shaders::scene::View));
+    }
+
+    void ViewHistory::drop() noexcept {
+        is_valid = false;
+        m_images.drop();
+        m_reflections.drop();
+    }
+
+    void ViewHistory::set_extent(const rhi::Extent3D& extent) noexcept {
+        if (extent == m_extent) {
+            return;
+        }
+
+        m_extent = extent;
+        drop();
+        m_images.destroy(m_device);
+        m_reflections.destroy(m_device);
+    }
+
+    Status ViewHistory::import_images(rdg::RenderGraph& graph) noexcept {
+        return m_images.import(graph, m_device, "image history", m_extent);
+    }
+
+    Status ViewHistory::import_reflections(rdg::RenderGraph& graph) noexcept {
+        const rhi::Extent3D half{.width = (m_extent.width + 1) / 2, .height = (m_extent.height + 1) / 2};
+        return m_reflections.import(graph, m_device, "reflection history", half);
+    }
+
+    void ViewHistory::end_frame() noexcept {
+        m_images.end_frame();
+        m_reflections.end_frame();
     }
 
 } // namespace wmoge::render::detail

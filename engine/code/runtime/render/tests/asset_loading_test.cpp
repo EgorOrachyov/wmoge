@@ -26,6 +26,7 @@
 #include <wmoge/rdg/render_graph.hpp>
 #include <wmoge/reflection/asset_refs.hpp>
 #include <wmoge/render/effects_source.generated.hpp>
+#include <wmoge/render/light_probes_source.generated.hpp>
 #include <wmoge/render/material_source.generated.hpp>
 #include <wmoge/render/render_services.hpp>
 #include <wmoge/render/render_system.hpp>
@@ -335,6 +336,41 @@ namespace wmoge::render::test {
             asset::AssetGroup broken(*m_assets);
             EXPECT_FALSE(load(broken, {OTHER}));
             EXPECT_TRUE(has_message("more than 16 elements"));
+        }
+
+        TEST_F(AssetLoadingTest, LoadsLightProbes) {
+            LightProbesSource probes;
+            probes.counts    = {5, 4, 2};
+            probes.groups    = {1, 3, 7};
+            const usize size = 5 * 4 * 2 * 3 * 3 * 8;
+            add(OTHER, probes, {Bytes(size)});
+            add(MESH, probes, {Bytes(size - 8)});
+            probes.groups = {3, 1, 7};
+            add(DECAL, probes, {Bytes(size)});
+            RendererSettings settings;
+            settings.max_probes        = 64;
+            settings.max_probe_volumes = 4;
+            open(settings);
+            asset::AssetGroup group(*m_assets);
+            ASSERT_TRUE(load(group, {OTHER}));
+
+            const ProbeVolumeDesc desc{.probes = m_assets->get_handle<LightProbes>(find(OTHER))};
+            ASSERT_TRUE(m_scene->get_write_packet().get_writer().add_probe_volume(desc));
+            ASSERT_TRUE(run_until([&] { return m_scene->get_stats().updated_volume_count == 1; }));
+            EXPECT_EQ(m_scene->get_stats().probe_volume_count, 1u);
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().updated_volume_count, 0u);
+
+            // The texture has room for 64 probes, and one volume needs 40 of them.
+            ASSERT_TRUE(m_scene->get_write_packet().get_writer().add_probe_volume(desc));
+            run_frames(2);
+            EXPECT_TRUE(has_message("No space for a volume with 5 x 4 x 2 light probes"));
+            EXPECT_EQ(m_scene->get_stats().updated_volume_count, 0u);
+
+            for (const u8 id : {MESH, DECAL}) {
+                asset::AssetGroup broken(*m_assets);
+                EXPECT_FALSE(load(broken, {id})) << u32{id};
+            }
         }
 
         TEST_F(AssetLoadingTest, LoadsScreenEffects) {

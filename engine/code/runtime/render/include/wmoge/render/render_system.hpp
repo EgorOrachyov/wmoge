@@ -81,6 +81,13 @@ namespace wmoge::render {
         TextureWrap     wrap   = TextureWrap::Repeat;
     };
 
+    /** @brief Baked light of one volume in the form of the asset `LightProbes`. */
+    struct LightProbesData {
+        Vec3u            counts; ///< Probes along the axes of the volume.
+        Span<const u8>   groups; ///< In ascending order.
+        Span<const byte> values;
+    };
+
     /** @brief Differences between an instance and its material. */
     struct MaterialOverrides {
         struct Parameter {
@@ -218,6 +225,13 @@ namespace wmoge::render {
 
         /** @brief Remove a material instance after the removal of everything that uses it was applied. */
         WG_ENGINE_API void destroy_material_instance(Handle<MaterialInstance> instance) noexcept;
+
+        /** @brief Copy baked light. Volumes can use it at once and shine when its upload has finished. */
+        [[nodiscard]] WG_ENGINE_API Result<Handle<LightProbes>>
+        create_light_probes(const LightProbesData& data) noexcept;
+
+        /** @brief Remove baked light after the removal of all volumes that use it was applied. */
+        WG_ENGINE_API void destroy_light_probes(Handle<LightProbes> probes) noexcept;
 
         /** @brief Create a decal asset with textures of `create_texture`. */
         [[nodiscard]] WG_ENGINE_API Result<Handle<Decal>> create_decal(const DecalDesc& desc) noexcept;

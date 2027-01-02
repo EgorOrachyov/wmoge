@@ -12,6 +12,31 @@
 
 namespace wmoge::render::detail {
 
+    /** @brief The last result of an effect and the one of the current frame. */
+    class HistoryImages {
+    public:
+        /** @brief Forget the last result. */
+        void drop() noexcept { m_has_image = false; }
+        void destroy(rhi::Device& device) noexcept;
+
+        /** @brief Add both images to the graph and create them first if necessary. */
+        Status
+        import(rdg::RenderGraph& graph, rhi::Device& device, StringView name, const rhi::Extent3D& extent) noexcept;
+
+        /** @brief Finish a frame. The new image becomes the old one if it was imported. */
+        void end_frame() noexcept;
+
+        [[nodiscard]] rdg::TextureRef get_old() const noexcept { return m_old; }
+        [[nodiscard]] rdg::TextureRef get_new() const noexcept { return m_new; }
+
+    private:
+        rhi::TextureHandle m_images[2];
+        u32                m_index     = 0; ///< Image to write.
+        bool               m_has_image = false;
+        rdg::TextureRef    m_old;
+        rdg::TextureRef    m_new;
+    };
+
     /**
      * @brief What a renderer remembers about its earlier images.
      * Without textures and buffers, it can also serve for a single image.
@@ -34,16 +59,20 @@ namespace wmoge::render::detail {
         /** @brief Use another size. Drops the history if it changed. */
         void set_extent(const rhi::Extent3D& extent) noexcept;
 
-        /** @brief Add both images to the graph and create them first if necessary. */
+        /** @brief Add the images to the graph and create them first if necessary. */
         Status import_images(rdg::RenderGraph& graph) noexcept;
+        Status import_reflections(rdg::RenderGraph& graph) noexcept;
 
         /** @brief Return the previous image with depth as alpha, or null if there is none. */
-        [[nodiscard]] rdg::TextureRef get_old_image() const noexcept { return m_old_image; }
+        [[nodiscard]] rdg::TextureRef get_old_image() const noexcept { return m_images.get_old(); }
 
         /** @brief Return the image that the current frame writes. */
-        [[nodiscard]] rdg::TextureRef get_new_image() const noexcept { return m_new_image; }
+        [[nodiscard]] rdg::TextureRef get_new_image() const noexcept { return m_images.get_new(); }
 
-        /** @brief Finish a frame. The new image becomes the old one if it was imported. */
+        /** @brief Return the previous reflections at half resolution, or null if there are none. */
+        [[nodiscard]] rdg::TextureRef get_old_reflections() const noexcept { return m_reflections.get_old(); }
+        [[nodiscard]] rdg::TextureRef get_new_reflections() const noexcept { return m_reflections.get_new(); }
+
         void end_frame() noexcept;
 
     public:
@@ -56,13 +85,10 @@ namespace wmoge::render::detail {
         PersistentBuffer view;           ///< `View` with an exposure that only the GPU knows.
 
     private:
-        rhi::Device&       m_device;
-        rhi::Extent3D      m_extent;
-        rhi::TextureHandle m_images[2];
-        u32                m_index     = 0; ///< Image to write.
-        bool               m_has_image = false;
-        rdg::TextureRef    m_old_image;
-        rdg::TextureRef    m_new_image;
+        rhi::Device&  m_device;
+        rhi::Extent3D m_extent;
+        HistoryImages m_images;
+        HistoryImages m_reflections;
     };
 
 } // namespace wmoge::render::detail

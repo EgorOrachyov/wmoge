@@ -22,31 +22,30 @@ namespace wmoge::render::detail {
 
     rdg::TextureRef
     LightingPass::add(const FrameBuild& frame, const GBuffer& gbuffer, rdg::TextureRef occlusion) const noexcept {
-        const rdg::TextureRef light = frame.create_image("light", LIGHT_FORMAT);
+        const rdg::TextureRef light    = frame.create_image("light", LIGHT_FORMAT);
+        const IndirectSet     indirect = frame.get_indirect_set();
         frame.graph.add_pass(
             "lighting",
             [&](rdg::PassBuilder& pass) {
                 gbuffer.read(pass, rhi::ShaderStage::Compute);
                 pass.read(occlusion, rhi::ShaderStage::Compute);
                 pass.write(light, rhi::ShaderStage::Compute);
+                indirect.read(pass, rhi::ShaderStage::Compute);
                 frame.read_common_set(pass, rhi::ShaderStage::Compute);
             },
-            [=,
-             pipeline = m_pipeline,
-             sampler  = frame.system.textures.get_linear_clamp(),
-             extent   = frame.extent,
-             common   = frame.get_common_set()](rdg::PassContext& context) {
-                const shader::Set2 resources{
-                    .gbuffer_color     = context.get_view(gbuffer.color),
-                    .gbuffer_normal    = context.get_view(gbuffer.normal),
-                    .gbuffer_surface   = context.get_view(gbuffer.surface),
-                    .gbuffer_light     = context.get_view(gbuffer.light),
-                    .gbuffer_object    = context.get_view(gbuffer.object),
-                    .depth             = context.get_view(gbuffer.depth),
-                    .ambient_occlusion = context.get_view(occlusion),
-                    .linear_clamp      = sampler,
-                    .output            = context.get_view(light),
-                };
+            [=, pipeline = m_pipeline, extent = frame.extent, common = frame.get_common_set()](
+                rdg::PassContext& context
+            ) {
+                shader::Set2 resources{};
+                indirect.fill(context, resources);
+                resources.gbuffer_color     = context.get_view(gbuffer.color);
+                resources.gbuffer_normal    = context.get_view(gbuffer.normal);
+                resources.gbuffer_surface   = context.get_view(gbuffer.surface);
+                resources.gbuffer_light     = context.get_view(gbuffer.light);
+                resources.gbuffer_object    = context.get_view(gbuffer.object);
+                resources.depth             = context.get_view(gbuffer.depth);
+                resources.ambient_occlusion = context.get_view(occlusion);
+                resources.output            = context.get_view(light);
                 run_image_shader(context, pipeline, extent, &common, resources);
             }
         );

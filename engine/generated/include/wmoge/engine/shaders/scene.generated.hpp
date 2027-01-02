@@ -160,9 +160,11 @@ namespace wmoge::shaders::scene {
         f32 bias = 0;
         f32 atlas_size = 0;
         f32 cascades_size = 0;
+        u32 volume_count = 0;
+        u32 reflection_count = 0;
     };
 
-    static_assert(sizeof(LightInfo) == 32);
+    static_assert(sizeof(LightInfo) == 40);
     static_assert(offsetof(LightInfo, light_count) == 0);
     static_assert(offsetof(LightInfo, cascade_count) == 4);
     static_assert(offsetof(LightInfo, sample_count) == 8);
@@ -171,6 +173,36 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(LightInfo, bias) == 20);
     static_assert(offsetof(LightInfo, atlas_size) == 24);
     static_assert(offsetof(LightInfo, cascades_size) == 28);
+    static_assert(offsetof(LightInfo, volume_count) == 32);
+    static_assert(offsetof(LightInfo, reflection_count) == 36);
+
+    struct ProbeVolume {
+        ::wmoge::Affine3 local_from_world;
+        ::wmoge::Affine3 atlas_from_world;
+        ::wmoge::Vec3 half_size;
+        f32 blend_distance = 0;
+    };
+
+    static_assert(sizeof(ProbeVolume) == 112);
+    static_assert(offsetof(ProbeVolume, local_from_world) == 0);
+    static_assert(offsetof(ProbeVolume, atlas_from_world) == 48);
+    static_assert(offsetof(ProbeVolume, half_size) == 96);
+    static_assert(offsetof(ProbeVolume, blend_distance) == 108);
+
+    struct ReflectionProbe {
+        ::wmoge::Affine3 local_from_world;
+        ::wmoge::Vec3 half_size;
+        f32 blend_distance = 0;
+        ::wmoge::Vec3 position;
+        u32 cubemap = 0;
+    };
+
+    static_assert(sizeof(ReflectionProbe) == 80);
+    static_assert(offsetof(ReflectionProbe, local_from_world) == 0);
+    static_assert(offsetof(ReflectionProbe, half_size) == 48);
+    static_assert(offsetof(ReflectionProbe, blend_distance) == 60);
+    static_assert(offsetof(ReflectionProbe, position) == 64);
+    static_assert(offsetof(ReflectionProbe, cubemap) == 76);
 
     // Binding sets
 
