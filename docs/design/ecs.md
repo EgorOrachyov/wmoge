@@ -144,6 +144,10 @@ Systems without a later `sync` in their list can still record commands. `World::
 
 **Removal.** Some components refer to objects elsewhere, such as a render instance or physics body. If registered with `track_removal`, `sync` keeps their last values in a list. Each reader has its own position in it, so nothing is lost when several ticks run in one frame. Readers declare `Removed<T>` and call `query.each_removed<T>`.
 
+### Inactive worlds
+
+In an [inactive world](runtime.md#api), only systems with `SystemOptions::runs_inactive` run. Use it for readers of `Removed<T>` that free objects elsewhere, such as in the renderer. All other systems keep their position and continue from there when the world is active again.
+
 ## Changes
 
 `Changed<T>` selects what was written since the system last ran.

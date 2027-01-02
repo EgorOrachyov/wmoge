@@ -67,7 +67,7 @@ asset Decal {
 ```cpp
 struct DecalInstanceDesc {
     Handle<Decal>  decal;
-    Affine3        transform;                  // Cube with an edge length of one that projects the decal
+    Affine3        transform;                  // Cube with an edge length of one that projects the decal. Relative to the target if there is one
     f32            opacity;
     f32            fade_angle;                 // Radians. Fades on steep surfaces
     i8             priority;
@@ -81,7 +81,7 @@ struct DecalInstanceDesc {
 - The angle comes from the depth of neighboring pixels, so normal maps do not change it.
 - **One engine shader with fixed features.** Decals have no graphs in the first version.
 - They affect only surfaces with `ReceiveDecals`, which is on for static objects. Otherwise a stain on the floor would slide over a character.
-- `target` suits a bullet hole in a door. Simulation moves both together.
+- `target` suits a bullet hole in a door. The decal keeps its place on the target and follows it without any work of the game.
 - The game decides how long a decal lives and fades it with `opacity`.
 - Decals do not appear on transparent objects or in `RendererPreview`.
 - Wounds on skinned characters need another method. Use the `custom` value of the instance first.

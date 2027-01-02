@@ -100,6 +100,7 @@ version: 1
 data:
   name: Night Shift
   plugins: [rhi_vulkan, encounters]   # Dependencies are added automatically
+  renderers: [deferred]               # Cooking compiles materials only for these. All if empty
 ```
 
 `app` owns this schema, because Shipping reads the cooked form. The tool `wmoge_project_cooker` converts the file, together with the [frame and system lists](runtime.md#files) and the [actions of the player](input.md#files), and leaves out plugins that exist [only for development](plugin.md#development-parts). The [options sample](../development.md#projects) shows both ways.

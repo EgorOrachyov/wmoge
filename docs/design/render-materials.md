@@ -118,9 +118,21 @@ asset MaterialInstance {
 | `Forward` | Per material | No | Yes |
 | `Transparent` | Per material | Yes | Yes |
 
-Each renderer lists its passes. Cooking compiles only those needed by the renderers of the game. Development builds add those of the editor.
+Each renderer lists its passes. Cooking compiles only those needed by the renderers of the game, which the [project](app.md#project) names in `renderers`. Without the list, it compiles all. Development builds add those of the editor.
 
-**Pipelines are created while loading.** A material is ready only when all its pipelines exist, so no frame waits for one. A graph has [two pipelines per pass](render-geometry.md#draw-groups), plus one for particles. Use few graphs with many instances.
+**Pipelines are created while loading.** A material is ready only when all its pipelines exist, so no frame waits for one. A graph has [up to four pipelines per pass](render-geometry.md#draw-groups), plus one for particles. Use few graphs with many instances.
+
+### Pipelines at the start of the game
+
+The driver compiles each pipeline when it is created for the first time. This can take longer than loading the rest of a level, so a packaged game does it once for everything:
+
+1. The [manifest](asset.md#cooked-data) of the packages contains all materials and screen effects of the game.
+2. The application loads the saved [cache of the driver](rhi.md#shaders-and-pipelines) before it creates the device.
+3. `PipelineWarmup` loads them in small groups and creates their pipelines in background jobs. It reports the progress, so the game can show it.
+4. The pipelines are released again. Levels create theirs from the cache of the driver, which is fast. Memory therefore does not grow with the size of the game.
+5. The application saves the cache of the driver together with a key made of game build, graphics card and driver. **Later starts with the same key skip the work.**
+
+A failure never stops the game. Missing, damaged or outdated cache files are ignored, and materials that cannot be loaded are reported in the log. In Development, the cache of the driver is saved as well, but the files of a project are not a complete list, so nothing is created in advance.
 
 ## Textures
 
@@ -159,3 +171,4 @@ asset Texture {
 | Fixed output structure | One graph works in every renderer | Free outputs tie graphs to one pipeline |
 | Fixed instance size | One buffer with simple indexing. Small materials waste some memory | Variable sizes save memory but need an allocator and byte offsets |
 | Pipelines while loading | No hitches during play. Loading takes longer | Creating them on first use causes visible stalls |
+| All pipelines once at the first start | Levels load fast from then on, and updates repeat the work. The first start takes longer | Keeping all pipelines in memory loads slightly faster but grows with every material. Compiling with each level makes its first visit slow |

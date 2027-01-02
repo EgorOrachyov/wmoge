@@ -35,7 +35,7 @@ WG_TRY(m_runtime.execute_frame(time.elapsed));
 | `start(services)` | Reads the [files](#files), freezes the registries of systems and frame jobs and builds all graphs. Systems receive the services |
 | `create_world(kind, desc)` | Finds the [lists](#system-lists) of this kind, creates the world through [`WorldManager`](world.md#worlds) and prepares its job graphs |
 | `destroy_world(world)` | Releases the job graphs, then the world |
-| `set_active(world, is_active)` | An inactive world runs no systems and costs nothing, such as a hidden preview |
+| `set_active(world, is_active)` | An inactive world, such as a hidden preview, costs almost nothing. Only a few systems of `frame` run to [report removed objects](simulation.md#collecting-for-rendering). Its time stands still |
 | `execute_frame(time)` | Runs the frame graph. Returns when simulation and rendering are finished |
 | `get_job_stats(name)` | Timings of a job in the last frame |
 
@@ -87,7 +87,7 @@ The branches run at the same time and must not share data that changes.
 | --- | --- |
 | Scene packet | Two per render scene. Simulation writes one while rendering reads the other. `render_begin` swaps them |
 | [UI packet](ui.md#packet-ownership) | Two per UI context. Publish at `render_begin` even when no world is active. The UI producer and rendering workers use opposite packets |
-| Packet memory | Each owner alternates its own arenas. Keep data alive through the last reader and upload copy |
+| Packet memory | Scene packets take pages from [one pool](render.md#scene-and-frame-packet), and each UI context alternates its own arenas. Keep data alive through the last reader and upload copy |
 | Components and world data | Rendering never reads them. Everything it needs, including cameras and [debug draw](debug-draw.md#into-the-frame-packet), is in the packet |
 | [Live settings and tweakables](debug-ui.md#values-that-can-change) | Change only in `begin_frame` or between frames. Background tasks use copies |
 | Assets | Change only in `update_assets` |

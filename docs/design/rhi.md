@@ -137,7 +137,7 @@ A draw or dispatch receives up to 128 bytes of root constants, usually indices a
 
 - Creating a pipeline compiles driver code and can take many milliseconds. Do it during loading or in [background tasks](jobs.md#background-tasks), never at the first draw.
 - The RHI creates what it is asked for. `render` decides which variants exist and avoids duplicates.
-- The driver's pipeline cache is exposed as bytes. The application loads it before `initialize` and saves it through [IO](io.md). The driver validates it, and invalid data is ignored.
+- The driver's pipeline cache is exposed as bytes. The application loads it before `initialize` and saves it through [IO](io.md) after the [pipelines of the game](render-materials.md#pipelines-at-the-start-of-the-game) were created. The driver validates it, and invalid data is ignored.
 
 Viewports, winding and depth follow the [math conventions](math.md#conventions). The backend hides the Vulkan differences.
 

@@ -61,7 +61,7 @@ frame:
 | `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals, name of the light group of its emission | M08 |
 | `Light` | Fields of [`LightDesc`](render-lighting.md#lights). [What is baked](render-gi.md#light-groups) and the name of its light group. Fog follows with its effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
-| `Decal`, `FakeLight`, `Flare` | Fields of the matching [render](render-lighting.md#decals) descriptor. The scale of the entity is the size of a decal. A decal whose target does not exist is not drawn | M08 |
+| `Decal`, `FakeLight`, `Flare` | Fields of the matching [render](render-lighting.md#decals) descriptor. The scale of the entity is the size of a decal. Simulation stores the place of a decal on its `target` when either is first drawn or the decal itself is moved. From then on, it follows the target. A decal whose target does not exist is not drawn | M08 |
 | [`ProbeVolume`](render-gi.md#probe-volumes), [`ReflectionProbe`](render-lighting.md#reflections) | Box of a room. Cooking adds the baked light | M08 |
 | `FogVolume` | Fields of the matching render descriptor | M08, with the effect |
 
@@ -200,7 +200,9 @@ The systems of `wmoge.render_collect` run at the end of `frame`. They are ordina
 | `ScreenEffects` | Game code | Active [screen effects](render-post.md#screen-effects) with their strength and parameters |
 
 - Each world with rendering has its own render scene. A headless world leaves out the group.
-- **Destroy a world before its render scene.** An inactive world collects nothing, so its removed objects stay in the scene until it is active again.
+- **Destroy a world before its render scene.**
+- **An inactive world still reports removed objects.** Systems registered with [`runs_inactive`](ecs.md#inactive-worlds) still run there, so regions can unload and free their meshes. Other changes wait until the world is active again.
+- If a packet is full, objects keep what was last sent. They are compared again in the next frames until everything has arrived.
 - The strongest directional light is the sun. Others of this type are ignored.
 - An object uses `DrawTransform` if it has one, otherwise `Transform`.
 - [Static objects](world.md#static-objects) are written once with the flag `Static` and cost nothing afterwards.

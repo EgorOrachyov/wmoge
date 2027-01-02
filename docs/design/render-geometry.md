@@ -146,6 +146,7 @@ flowchart LR
 5,000 rocks, 1 submesh, 3 LODs, 40 material instances → 3 commands
 ```
 
+- **Mirrored instances**, whose transform has a negative scale, have draw groups of their own, because their triangles wind the other way. One-sided materials draw them with a second pipeline that hides the other side. Two-sided materials need only the flag of the instance to turn the normal.
 - **A draw set** lists all groups of one mesh with its material graphs. Instances with the same combination share it and store only its number. Sets and groups change only when new combinations appear.
 - Groups are sorted by pipeline. **The CPU issues one indirect draw per pipeline** and pass.
 - Skinned instances join groups like others, because each one stores where its vertices are.
@@ -153,9 +154,9 @@ flowchart LR
 
 | Pass | Pipelines |
 | --- | --- |
-| Occluder depth | 2: one- and two-sided |
-| Shadow, picking, depth of `RendererPreview` | 8 each: opaque or cutout, one- or two-sided, foliage or not |
-| G-buffer, forward, transparent | 2 per material graph: foliage or not. One more for [particles](render-materials.md#material) |
+| Occluder depth | 3: one-sided, mirrored, two-sided |
+| Shadow, picking, depth of `RendererPreview` | 12 each: opaque or cutout, one-sided, mirrored or two-sided, foliage or not |
+| G-buffer, forward, transparent | 2 per two-sided material graph: foliage or not. 4 per one-sided graph, because each also exists mirrored. One more for [particles](render-materials.md#material) |
 
 ### Draw lists
 
@@ -223,7 +224,7 @@ Decide with measurements on real scenes.
 | Instanced indirect draws per group | Few commands even for many equal objects | One command per visible submesh is simpler but creates thousands of commands |
 | Lists built by count, sum and write | Memory follows what is visible, and one run serves the camera and all shadow tiles. Three steps instead of one | Reserved ranges per group and view need one step but memory for the worst case |
 | Occluders and one test | Every object is tested and drawn once. Some hidden pixels are shaded in the G-buffer | Drawing everything in two rounds hides more but doubles the depth and G-buffer passes |
-| Vertex format as a branch | 2 pipelines per material graph and pass instead of one for each format | Pipelines per format avoid the branch but multiply loading time |
+| Vertex format as a branch | 2 or 4 pipelines per material graph and pass instead of one for each format | Pipelines per format avoid the branch but multiply loading time |
 | Transparent objects sorted on the CPU | Exact order with simple code. Cost grows with their number | Sorting on the GPU scales better but makes order across pipelines hard |
 | Small common set | All material passes share one binding, and it fits the limit of 16. Shaders repeat rarely used bindings in set 2 | Everything about the scene in set 1 exceeds the limit and mixes reading with writing |
 | Persistent GPU scene | Cost follows changes, not scene size | Rebuilding instance data every frame is simple but wastes bandwidth |

@@ -114,7 +114,7 @@ struct MeshInstanceDesc {
 
 **One instance type covers all meshes.** The instance chooses its [deformation](render-geometry.md#deformation), and the mesh only states what data it has.
 
-A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so its contents live [until the end of the next frame](runtime.md#shared-data). Each packet owns an arena of `packet_memory_mb`, which is reset when the packet is filled again.
+A `FramePacket` contains arrays of added, changed and removed objects, transforms, bones with their bounds, lights, decals, fog volumes, flares, light group values and [effects](render-vfx.md#instances). It also holds the camera, the [environment](render-atmosphere.md#environment), post-process settings, active screen effects and the shapes of [debug draw](#debug-draw). **Each scene has two packets.** Simulation fills one while rendering reads the other, so its contents live [until the end of the next frame](runtime.md#shared-data). **All packets take their memory in pages from one pool** of up to `packet_memory_mb` and return it when they are filled again. Small scenes therefore need little memory, and the pool grows only to the largest need so far. If it is full, simulation sends the missing changes again in the next frames, and the log names the setting.
 
 1. **Collect.** ECS systems visit changed chunks in parallel. Each job writes into its own block, without locks or merging.
 2. **Begin.** `RenderSystem::begin_frame(graph)` uploads geometry and materials, which all scenes share.
@@ -131,6 +131,7 @@ WG_TRY(preview_renderer.render(preview_context));
 - A new object receives its handle at once and appears when the packet is applied. Handles are managed apart from the data that rendering reads, and are reused only after their removal was applied.
 - Samples without `runtime` can fill and apply a packet in the same frame.
 - **Apply every packet**, even if nothing is drawn, for example while the window is minimized. Changes would be lost otherwise.
+- **Create and destroy meshes, textures and materials only between frames**, as the asset system does. Debug and Development check this.
 - At most one transform per instance and packet. Debug and Development check this.
 - Assets must be [ready](asset.md#records-and-handles) before an instance uses them and stay loaded until its removal was applied, which [delayed release](asset.md#lifetime-and-memory) ensures. The scene does not retain them.
 - `editor_id` exists only for scenes created for the editor and never reaches the GPU. Picking reads the instance index from the GPU, for opaque objects from the [G-buffer](render-lighting.md#g-buffer), and looks up the ID on the CPU.
@@ -286,7 +287,7 @@ struct RendererSettings [settings("render")] {
     geometry_memory_mb:     u32 = 512;
     deformed_memory_mb:     u32 = 64;
     upload_mb_per_frame:    u32 = 8;
-    packet_memory_mb:       u32 = 16;                     // For each of the two packets of a scene
+    packet_memory_mb:       u32 = 128;                    // Limit for the packets of all scenes
     anti_aliasing:          AntiAliasing = Taa [user, live];   // None, Taa, Fsr
     render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
     shadow_quality:         Quality = High [user, live];
@@ -303,6 +304,8 @@ struct RendererSettings [settings("render")] {
 
 `RenderSystemDesc::live_settings` points to the source of the live fields.
 
+`get_frame_data_size(settings)` returns the memory for data that the CPU writes in each frame. Pass it to the [device](rhi.md), so higher limits also get a larger budget.
+
 All limits come from [configuration](config.md) and never grow while running. World streaming keeps the working set within them. The editor uses larger values, except for `max_instances`.
 
 ## Failures
@@ -312,7 +315,7 @@ All limits come from [configuration](config.md) and never grow while running. Wo
 | Limit of instances, materials or lights reached | The object is not added, `OutOfCapacity` and an error naming the setting |
 | Geometry memory full | Finer LODs are not loaded. Base parts that do not fit fail to load |
 | Skinned instance without a skin, too few bones or missing skin weights | Programming error, checked in Debug and Development |
-| Graph cannot be built | `render` returns the status and the frame clears its target |
+| Graph cannot be built | `render` returns the status and the frame clears its target. The scene sends the data of this frame again |
 | Pass of the debug UI or debug draw cannot be added | Logged once, the frame continues without it |
 | Device lost | [Shut down normally](rhi.md#device-loss) |
 
