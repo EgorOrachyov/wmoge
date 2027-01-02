@@ -163,7 +163,9 @@ namespace wmoge::render::test {
             m_scene->get_write_packet().set_light_groups(groups);
             const Image dark = render(m_renderer);
             dark.save("light_groups_off");
+#if WG_ENABLE_NON_RETAIL
             EXPECT_EQ(m_system->get_light_counters().updated_lights, 0u) << "Shadows stay as they are";
+#endif
             for (const f32 y : {-1.0f, 0.2f, 1.2f}) {
                 EXPECT_GT(get_at(bright, 1.0f, y).r, 50) << y;
                 EXPECT_EQ(get_at(dark, 1.0f, y).r, 0) << y;
