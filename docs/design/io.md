@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`io` is one L1 runtime module under `engine/code/runtime/io/` and depends on `core`, `di` and `platform`. It owns every file handle in the engine. It maps virtual paths to native ones and performs budgeted asynchronous reads and safe file replacement. Public headers live under `include/wmoge/io/` and use namespace `wmoge::io`.
+`io` is one L1 runtime module under `engine/runtime/io/` and depends on `core`, `di` and `platform`. It owns every file handle in the engine. It maps virtual paths to native ones and performs budgeted asynchronous reads and safe file replacement. Public headers live under `include/wmoge/io/` and use namespace `wmoge::io`.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |

@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`ecs` is one L2 runtime module under `engine/code/runtime/ecs/` and depends on `core` and `di`. It stores entities and components, and defines how systems access them. Public headers use namespace `wmoge::ecs`. Examples omit it for the access words.
+`ecs` is one L2 runtime module under `engine/runtime/ecs/` and depends on `core` and `di`. It stores entities and components, and defines how systems access them. Public headers use namespace `wmoge::ecs`. Examples omit it for the access words.
 
 | Object | Answers | Number |
 | --- | --- | --- |

@@ -55,8 +55,8 @@ This is the target layout. Create directories only when needed.
 | `cmake/`, `scripts/` | CMake helpers and development automation |
 | `deps/` | Third-party dependencies and notices |
 | `docs/` | Handbook, designs and branding under `icons/` and `media/` |
-| `engine/code/runtime/`, `engine/code/dev/` | Runtime modules and reusable headless development modules |
-| `editor/code/`, `launcher/` | Editor host and APIs, generic game launcher |
+| `engine/runtime/`, `engine/dev/` | Runtime modules and reusable headless development modules |
+| `editor/`, `launcher/` | Editor host and APIs, generic game launcher |
 | `plugins/<domain>/<plugin>/` | Graphics, physics, audio, scripting, gameplay, importers, processors, baking and editor extensions |
 | `tools/` | Standalone utilities such as asset and shader compilers |
 | `templates/` | Starter projects for external games |
@@ -68,13 +68,12 @@ Keep project-wide CMake entry points and presets, formatting, static analysis an
 
 A **project** owns content, code or both. A **module** has one primary CMake target. Multiple modules can form [one shared library](architecture.md#modules-and-linkage). A **subsystem** is a logical responsibility that can span modules or share a module with related functionality.
 
-Use the following optional directories. A content-only game can omit `code/` and CMake files entirely and use the prebuilt launcher. External games can also [build native plugins](development.md#workspace-and-external-games).
+Use the following optional directories. A content-only game can omit `runtime/`, `dev/` and CMake files entirely and use the prebuilt launcher. External games can also [build native plugins](development.md#workspace-and-external-games).
 
 ```text
 <project>/
 ├── assets/
-├── code/
-│   ├── CMakeLists.txt
+├── runtime/
 │   └── <module>/
 │       ├── include/wmoge/<module>/
 │       ├── src/
@@ -84,20 +83,21 @@ Use the following optional directories. A content-only game can omit `code/` and
 │       │   └── src/
 │       ├── tests/
 │       └── CMakeLists.txt
+├── dev/
 ├── config/
-├── runtime/
+├── frame/
 ├── input/
 ├── sources/
 ├── shaders/
 └── CMakeLists.txt
 ```
 
-- Keep modules flat within each group regardless of [layer](architecture.md#runtime-layers). Engine and plugin projects group modules under `code/runtime/` or `code/dev/`, e.g. `engine/code/runtime/core/`, `engine/code/dev/cooking/` and `plugins/graphics/rhi_vulkan/code/runtime/rhi_vulkan/`. Other projects use `code/<module>/`, e.g. `editor/code/editor_api/`.
+- Keep modules flat within each group regardless of [layer](architecture.md#runtime-layers). Projects group modules under `runtime/` or `dev/`, without a common folder for code, e.g. `engine/runtime/core/`, `engine/dev/cooking/` and `plugins/graphics/rhi_vulkan/runtime/rhi_vulkan/`. Modules of the editor are directly in `editor/`, e.g. `editor/editor_api/`, and those of editor plugins in `editor/` below the plugin.
 - Use singular module names with conventional exceptions such as `jobs`. Core can contain `memory/` and `containers/`.
 - Keep public headers flat by default. Introduce subdirectories when useful and mirror them in `src/`. Private headers live with implementations.
 - Each module has one CMake file and one primary [internal target](design/build-system.md#02-modules-and-validation), e.g. `wmoge_module_core` with alias `wmoge::core`. Optional local test executables use `wmoge_core_tests`.
 - Split modules for meaningful responsibilities, independent reuse or testing, optional features, substantial dependencies, platform implementations or compilation boundaries. Keep the dependency graph acyclic.
-- Keep original external files in `sources/`, engine-native assets in `assets/`, settings in `config/`, [frame and world lists](design/runtime.md#files) in `runtime/`, [actions and layouts](design/input.md#files) in `input/`, [collision layers](design/physics.md#layers) in `physics/` and [buses and controls](design/audio.md#files) in `audio/`. Place the game's `.wgame` descriptor at its project root. Follow the [asset design](design/asset.md#import-and-editing) for import and editing.
+- Keep original external files in `sources/`, engine-native assets in `assets/`, settings in `config/`, [frame and world lists](design/runtime.md#files) in `frame/`, [actions and layouts](design/input.md#files) in `input/`, [collision layers](design/physics.md#layers) in `physics/` and [buses and controls](design/audio.md#files) in `audio/`. Place the game's `.wgame` descriptor at its project root. Follow the [asset design](design/asset.md#import-and-editing) for import and editing.
 - Keep shader sources and shared CPU/GPU headers in `shaders/` for includes, permutations, reflection and C++ code generation.
 - Commit [portable generated C++](design/build-system.md#07-generated-code-and-retail-isolation) under each owning module's `generated/` directory. Keep build-specific outputs under `build/<preset>/` and project caches, cooked assets, derived data, logs, profiling and temporary files under `.wmoge/`. Ignore these two output trees in Git.
 

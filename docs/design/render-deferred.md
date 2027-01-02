@@ -9,7 +9,7 @@ This document covers the inside of `render`: folders, the pattern of an effect, 
 ## Structure
 
 ```text
-engine/code/runtime/render/
+engine/runtime/render/
 ├── include/wmoge/render/   RenderSystem, RenderScene, Renderer, FramePacket, assets, settings
 └── src/
     ├── scene/       GPU buffers, handles, packets, uploads, draw groups, lights

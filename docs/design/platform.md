@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`platform` is one L1 runtime module under `engine/code/runtime/platform/` and depends on `core` and `di`. It wraps operating system facilities for Windows, Linux and macOS. Public headers live under `include/wmoge/platform/` and use namespace `wmoge::platform`. They never include OS or GLFW headers.
+`platform` is one L1 runtime module under `engine/runtime/platform/` and depends on `core` and `di`. It wraps operating system facilities for Windows, Linux and macOS. Public headers live under `include/wmoge/platform/` and use namespace `wmoge::platform`. They never include OS or GLFW headers.
 
 | Header | Responsibility |
 | --- | --- |

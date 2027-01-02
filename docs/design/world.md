@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`world` turns scene and prefab files into running worlds. It loads and unloads parts of a scene, spawns prefabs and remembers the state of selected objects. It is an L4 runtime module under `engine/code/runtime/world/` with the namespace `wmoge::world`. It depends on `core`, `di`, `math`, `ecs`, `jobs`, `asset`, `schema`, `serialization` and `save`.
+`world` turns scene and prefab files into running worlds. It loads and unloads parts of a scene, spawns prefabs and remembers the state of selected objects. It is an L4 runtime module under `engine/runtime/world/` with the namespace `wmoge::world`. It depends on `core`, `di`, `math`, `ecs`, `jobs`, `asset`, `schema`, `serialization` and `save`.
 
 | Term | File | Meaning |
 | --- | --- | --- |

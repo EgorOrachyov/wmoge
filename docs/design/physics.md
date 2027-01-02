@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`physics` moves bodies and characters and answers questions such as "what does this ray hit". It is an L3 runtime module under `engine/code/runtime/physics/` with the namespace `wmoge::physics`. It depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset` and `schema`.
+`physics` moves bodies and characters and answers questions such as "what does this ray hit". It is an L3 runtime module under `engine/runtime/physics/` with the namespace `wmoge::physics`. It depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset` and `schema`.
 
 | Concern | Owner |
 | --- | --- |

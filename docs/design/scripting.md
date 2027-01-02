@@ -14,7 +14,7 @@ Scripts connect the parts of a game: an encounter, a puzzle, a door with a code.
 | `script_api` | L4 | `scripting`, `simulation`, `world`, `ecs` and the L3 modules it offers | Component, system and [APIs](#native-functions) of the engine |
 | `script_tools` | Development | `schema_tools`, `cooking` | Compiler, `wmoge_script_tool` |
 
-The code is under `engine/code/runtime/scripting/` with the namespace `wmoge::scripting`, and the other modules accordingly. A game without scripts leaves them out.
+The code is under `engine/runtime/scripting/` with the namespace `wmoge::scripting`, and the other modules accordingly. A game without scripts leaves them out.
 
 | First version | Later |
 | --- | --- |
@@ -157,7 +157,7 @@ sequence open_slowly(door: entity, setup: DoorSetup) { ... }
 **APIs live in their own modules.** `audio`, `render` and the others know nothing about scripts. A plugin that offers functions to scripts has such a module too.
 
 ```text
-// engine/code/runtime/script_api/schemas/audio_api.wgschema
+// engine/runtime/script_api/schemas/audio_api.wgschema
 api audio {
     func  set_music(name: string_id);
     func  is_playing(target: entity) -> bool [pure];

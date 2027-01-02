@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`rhi` is one L1 runtime module under `engine/code/runtime/rhi/` and depends on `core` and `di`. It defines how the engine talks to the GPU. The Vulkan backend is the plugin `plugins/graphics/rhi_vulkan/`. Public headers live under `include/wmoge/rhi/` and use namespace `wmoge::rhi`. They never include Vulkan headers.
+`rhi` is one L1 runtime module under `engine/runtime/rhi/` and depends on `core` and `di`. It defines how the engine talks to the GPU. The Vulkan backend is the plugin `plugins/graphics/rhi_vulkan/`. Public headers live under `include/wmoge/rhi/` and use namespace `wmoge::rhi`. They never include Vulkan headers.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |

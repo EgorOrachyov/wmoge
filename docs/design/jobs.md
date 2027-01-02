@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`jobs` is one L1 runtime module under `engine/code/runtime/jobs/` and depends on `core`, `di` and `platform`. It owns the worker threads and runs two kinds of work on separate groups of workers. Public headers live under `include/wmoge/jobs/` and use namespace `wmoge::jobs`.
+`jobs` is one L1 runtime module under `engine/runtime/jobs/` and depends on `core`, `di` and `platform`. It owns the worker threads and runs two kinds of work on separate groups of workers. Public headers live under `include/wmoge/jobs/` and use namespace `wmoge::jobs`.
 
 | Work | Form | Goal | Use |
 | --- | --- | --- | --- |

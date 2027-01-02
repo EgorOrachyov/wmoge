@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`serialization` is one small L2 runtime module under `engine/code/runtime/serialization/`. It turns bytes from files into checked data and back. It depends on `core` and `schema`. Public headers live under `include/wmoge/serialization/` and use namespace `wmoge::serialization`.
+`serialization` is one small L2 runtime module under `engine/runtime/serialization/`. It turns bytes from files into checked data and back. It depends on `core` and `schema`. Public headers live under `include/wmoge/serialization/` and use namespace `wmoge::serialization`.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |

@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`audio` starts sounds by name, mixes them and reports when they end. It is an L3 runtime module under `engine/code/runtime/audio/` with the namespace `wmoge::audio`. It depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `io`, `jobs`, `asset` and `schema`.
+`audio` starts sounds by name, mixes them and reports when they end. It is an L3 runtime module under `engine/runtime/audio/` with the namespace `wmoge::audio`. It depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `io`, `jobs`, `asset` and `schema`.
 
 | Concern | Owner |
 | --- | --- |

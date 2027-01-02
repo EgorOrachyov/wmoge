@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`config` is one small L2 runtime module under `engine/code/runtime/config/`. It holds typed settings, reads them from simple text and saves the options of the player. [Save games](save.md) are separate. It depends on `core`, `di`, `io` and `schema`, and on `platform` for the UTF-8 check. Public headers live under `include/wmoge/config/` and use namespace `wmoge::config`.
+`config` is one small L2 runtime module under `engine/runtime/config/`. It holds typed settings, reads them from simple text and saves the options of the player. [Save games](save.md) are separate. It depends on `core`, `di`, `io` and `schema`, and on `platform` for the UTF-8 check. Public headers live under `include/wmoge/config/` and use namespace `wmoge::config`.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |

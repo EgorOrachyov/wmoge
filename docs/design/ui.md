@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`ui` owns retained widgets, layout and placement for the game. It is an L3 runtime module under `engine/code/runtime/ui/` with the namespace `wmoge::ui`. It depends on `core`, `di`, `math`, `asset`, `input`, `localization` and `text`.
+`ui` owns retained widgets, layout and placement for the game. It is an L3 runtime module under `engine/runtime/ui/` with the namespace `wmoge::ui`. It depends on `core`, `di`, `math`, `asset`, `input`, `localization` and `text`.
 
 The module never queries ECS or submits GPU commands. Editor presentation and debug UI remain separate.
 

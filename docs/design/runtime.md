@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`runtime` decides **when** something runs: the jobs of a frame, the systems of each world and the steps of time. It is an L4 runtime module under `engine/code/runtime/runtime/` with the namespace `wmoge::runtime`. It depends on `core`, `di`, `platform`, `io`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `schema`, `serialization`, `config`, `ecs` and `world`.
+`runtime` decides **when** something runs: the jobs of a frame, the systems of each world and the steps of time. It is an L4 runtime module under `engine/runtime/runtime/` with the namespace `wmoge::runtime`. It depends on `core`, `di`, `platform`, `io`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `schema`, `serialization`, `config`, `ecs` and `world`.
 
 | Concern | Owner |
 | --- | --- |
@@ -107,7 +107,7 @@ WG_TRY(runtime.execute_frame(real_time));
 WG_TRY(renderer.end_frame());                // Returns the first error of the jobs
 ```
 
-A size of zero stands for a minimized window. Packets are then still applied, so no change is lost, but nothing is drawn. `runtime/frame.yaml` contains both branches, `runtime/frame_headless.yaml` only simulation.
+A size of zero stands for a minimized window. Packets are then still applied, so no change is lost, but nothing is drawn. `frame/frame.yaml` contains both branches, `frame/frame_headless.yaml` only simulation.
 
 ### Delay
 
@@ -144,12 +144,12 @@ These are only different lists. The code has no special cases. Playing in the ed
 
 | File | Contents |
 | --- | --- |
-| `runtime/frame.yaml` | Jobs of the frame. Programs can name another file, such as `runtime/frame_headless.yaml` |
-| `runtime/worlds/game.yaml` | The three lists of one kind of world, which has the name of the file |
-| `runtime/groups/transforms.yaml` | One [system group](#system-groups) |
+| `frame/frame.yaml` | Jobs of the frame. Programs can name another file, such as `frame/frame_headless.yaml` |
+| `frame/worlds/game.yaml` | The three lists of one kind of world, which has the name of the file |
+| `frame/groups/transforms.yaml` | One [system group](#system-groups) |
 
 ```yaml
-# runtime/frame.yaml, shortened
+# frame/frame.yaml, shortened
 graph: frame
 jobs:
   - name: begin_frame
@@ -174,14 +174,14 @@ jobs:
 - Changes need a restart, not a rebuild.
 - The runtime [has no YAML parser](app.md#project). The executable supplies the loader, as for the project: `project::YamlRuntimeLoader` reads YAML, and Shipping uses `CookedRuntimeLoader`. `runtime` owns the schemas.
 - `wmoge_project_cooker` writes all frames and kinds of worlds of a project to one [cooked file](serialization.md#cooked-files), `runtime.wgcooked`, with all groups already replaced.
-- The engine files are in `engine/runtime/`. The build copies them to `runtime/` beside the executables.
+- The engine files are in `engine/frame/`. The build copies them to `frame/` beside the executables.
 
 ### System groups
 
 **A group is a named part of a list**, so a game does not repeat every engine system:
 
 ```yaml
-# runtime/groups/transforms.yaml
+# frame/groups/transforms.yaml
 group: wmoge.transforms
 systems:
   - destroy_orphans
@@ -190,7 +190,7 @@ systems:
 ```
 
 ```yaml
-# runtime/worlds/game.yaml, shortened
+# frame/worlds/game.yaml, shortened
 world: game
 logic:
   - group: wmoge.begin_logic
@@ -260,7 +260,7 @@ Both belong to the project, not to the player.
 | M07 | `logic` list in `ecs` and `WorldGraph`, files and groups, frame graph with the simulation branch, time, several worlds, update of the debug UI |
 | M08 | Rendering branch, two packets, delayed removal of assets |
 
-`runtime::register_debug_ui` adds the panels of settings, frame times, jobs, memory and worlds. The engine supplies `runtime/frame_headless.yaml`. It does not contain the jobs of [`save`](save.md), because not every program saves. `runtime/frame.yaml` follows with the rendering branch. Groups and kinds of worlds belong to [`simulation`](simulation.md).
+`runtime::register_debug_ui` adds the panels of settings, frame times, jobs, memory and worlds. The engine supplies `frame/frame_headless.yaml`. It does not contain the jobs of [`save`](save.md), because not every program saves. `frame/frame.yaml` follows with the rendering branch. Groups and kinds of worlds belong to [`simulation`](simulation.md).
 
 ## Decisions
 

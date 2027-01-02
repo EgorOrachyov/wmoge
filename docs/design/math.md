@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`math` is one L0 runtime module under `engine/code/runtime/math/` and depends only on `core`. It owns spatial conventions, value types, basic geometry, color values, random numbers and SIMD. Public headers live flat under `include/wmoge/math/`.
+`math` is one L0 runtime module under `engine/runtime/math/` and depends only on `core`. It owns spatial conventions, value types, basic geometry, color values, random numbers and SIMD. Public headers live flat under `include/wmoge/math/`.
 
 Place value types such as `Vec3` and `Transform` in `wmoge`, functions in `wmoge::math` and vector registers in `wmoge::simd`. Values own no storage. No math operation allocates, logs, locks or reads mutable global state.
 

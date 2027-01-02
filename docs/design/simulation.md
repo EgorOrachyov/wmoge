@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation and audio. It is an L4 runtime module under `engine/code/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `debug_draw`, `runtime`, `world`, `ecs` and the L3 modules it connects.
+`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation and audio. It is an L4 runtime module under `engine/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `debug_draw`, `runtime`, `world`, `ecs` and the L3 modules it connects.
 
 | Concern | Owner |
 | --- | --- |
@@ -20,7 +20,7 @@
 ## Order of a frame
 
 ```yaml
-# runtime/worlds/game.yaml
+# frame/worlds/game.yaml
 world: game
 logic:
   - group: wmoge.begin_logic      # Lifetime
@@ -50,7 +50,7 @@ frame:
 - Game systems belong before `wmoge.animation_logic`, so animation and physics react in the same frame.
 - Groups of modules that a game does not use are left out.
 - The edit world runs `wmoge.transforms` and `wmoge.begin_tick` in its `frame` list, because it has no logic and no ticks. Objects are then drawn where they are. Instead of `wmoge.physics`, it runs `wmoge.physics_edit`, which moves bodies to the `Transform` changed by the editor.
-- The engine supplies the kinds `game`, `headless`, `edit` and `preview` in `runtime/worlds/`. `simulation::register_types` adds the components and systems.
+- The engine supplies the kinds `game`, `headless`, `edit` and `preview` in `frame/worlds/`. `simulation::register_types` adds the components and systems.
 
 ## Components
 

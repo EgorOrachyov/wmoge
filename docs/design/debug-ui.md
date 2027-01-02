@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`debug_ui` is a text menu inside the running game. It shows statistics, changes values and triggers actions, with a keyboard or a gamepad. It is one L1 runtime module under `engine/code/runtime/debug_ui/` with the namespace `wmoge::debug_ui` and depends on `core`, `math`, `di` and `platform`.
+`debug_ui` is a text menu inside the running game. It shows statistics, changes values and triggers actions, with a keyboard or a gamepad. It is one L1 runtime module under `engine/runtime/debug_ui/` with the namespace `wmoge::debug_ui` and depends on `core`, `math`, `di` and `platform`.
 
 | Concern | Owner |
 | --- | --- |

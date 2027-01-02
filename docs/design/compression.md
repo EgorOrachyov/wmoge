@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`compression` is one L1 runtime module under `engine/code/runtime/compression/` and depends only on `core`. It compresses and decompresses independent blocks of memory. Public headers live under `include/wmoge/compression/` and use namespace `wmoge::compression`. Codec headers stay private.
+`compression` is one L1 runtime module under `engine/runtime/compression/` and depends only on `core`. It compresses and decompresses independent blocks of memory. Public headers live under `include/wmoge/compression/` and use namespace `wmoge::compression`. Codec headers stay private.
 
 | Header | Contents |
 | --- | --- |

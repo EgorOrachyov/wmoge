@@ -2,11 +2,11 @@ wmoge_add_plugin(
     NAME fsr DOMAIN runtime
     MODULES fsr
     PUBLIC_HEADERS
-        code/runtime/fsr/include/wmoge/fsr/fsr_upscaler.hpp
+        runtime/fsr/include/wmoge/fsr/fsr_upscaler.hpp
     PRIVATE_SOURCES
-        code/runtime/fsr/src/fsr_plugin.cpp
-        code/runtime/fsr/src/fsr_upscaler.cpp
-        code/runtime/fsr/src/fsr_upscaler_internal.hpp
+        runtime/fsr/src/fsr_plugin.cpp
+        runtime/fsr/src/fsr_upscaler.cpp
+        runtime/fsr/src/fsr_upscaler_internal.hpp
     MODULE_DEPS core debug_ui plugin rdg render rhi shader
 )
 target_include_directories(wmoge_plugin_fsr PRIVATE generated/include)
@@ -23,7 +23,7 @@ wmoge_add_shaders(fsr DIRECTORY . INCLUDES ../../../deps/fidelityfx/gpu DECLARAT
     shaders/fsr_sharpen_cs.yaml)
 
 if(WG_BUILD_TESTS)
-    set(_render_tests "${wmoge_SOURCE_DIR}/engine/code/runtime/render/tests")
+    set(_render_tests "${wmoge_SOURCE_DIR}/engine/runtime/render/tests")
     add_executable(wmoge_fsr_tests tests/fsr_test.cpp "${_render_tests}/image_test.cpp")
     target_include_directories(wmoge_fsr_tests PRIVATE "${_render_tests}")
     target_compile_definitions(wmoge_fsr_tests PRIVATE

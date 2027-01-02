@@ -1,0 +1,58 @@
+namespace wmoge.runtime;
+
+/// Same values as `jobs::Priority`.
+enum JobPriority : u8 { High, Normal, Low }
+
+/// Same values as `ecs::Parallel`.
+enum SystemParallel : u8 { Single, Archetypes, Chunks, Entities }
+
+struct FrameJob {
+    name: string [required];
+    /// Jobs that complete first.
+    after: array<string>;
+    grain: optional<u32>;
+    priority: optional<JobPriority>;
+}
+
+/// Contents of `frame/frame.yaml` and other files with the jobs of a frame.
+struct FrameFile {
+    /// For diagnostics.
+    graph: string [required];
+    jobs: array<FrameJob> [required];
+}
+
+struct ListEntry {
+    /// Registered system or `sync`.
+    name: string;
+    /// Takes the place of the name and is replaced by the systems of the group.
+    group: string [editor_only];
+    parallel: optional<SystemParallel>;
+    grain: optional<u32>;
+}
+
+/// Contents of `frame/worlds/<kind>.yaml`.
+struct WorldFile {
+    /// The kind.
+    world: string [required];
+    logic: array<ListEntry>;
+    tick: array<ListEntry>;
+    frame: array<ListEntry>;
+}
+
+/// Contents of a file in `frame/groups/`.
+struct GroupFile {
+    group: string [required];
+    systems: array<ListEntry> [required];
+}
+
+struct FrameData {
+    /// Path of the original file, which programs select.
+    path: string;
+    file: FrameFile;
+}
+
+/// All frame files and kinds of worlds of a cooked project.
+struct RuntimeData {
+    frames: array<FrameData>;
+    worlds: array<WorldFile>;
+}

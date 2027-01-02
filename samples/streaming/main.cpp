@@ -253,7 +253,7 @@ namespace {
         return is_ok ? StatusCode::Ok : StatusCode::CorruptData;
     }
 
-    /** @brief The order of these systems is in `runtime/worlds/streaming.yaml`. */
+    /** @brief The order of these systems is in `frame/worlds/streaming.yaml`. */
     void register_systems(ecs::Registry& registry) {
         simulation::register_types(registry);
         registry.add_component<Walker>({.companions = {ecs::component<simulation::DrawTransform>()}});
@@ -463,7 +463,7 @@ namespace {
         project::YamlRuntimeLoader loader;
         runtime::register_services(
             services,
-            {.loader = &loader, .files = {.frame = "runtime/frame.yaml", .worlds = WORLDS}, .log_lists = true}
+            {.loader = &loader, .files = {.frame = "frame/frame.yaml", .worlds = WORLDS}, .log_lists = true}
         );
         Viewer viewer(allocator);
         WG_TRY(viewer.add_services(services, files, has_window));

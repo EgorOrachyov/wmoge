@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`debug_draw` shows lines, simple shapes and text at positions in a world, such as the vision cone of an enemy or a collision shape. It is one small L1 runtime module under `engine/code/runtime/debug_draw/` with the namespace `wmoge::debug_draw`. It depends only on `core` and `math`, so physics, animation and navigation can draw without knowing ECS or `render`.
+`debug_draw` shows lines, simple shapes and text at positions in a world, such as the vision cone of an enemy or a collision shape. It is one small L1 runtime module under `engine/runtime/debug_draw/` with the namespace `wmoge::debug_draw`. It depends only on `core` and `math`, so physics, animation and navigation can draw without knowing ECS or `render`.
 
 | Concern | Owner |
 | --- | --- |

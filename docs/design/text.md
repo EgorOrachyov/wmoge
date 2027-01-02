@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`text` measures and lays out UTF-8 text for widgets, subtitles and world labels. It is an L3 runtime module under `engine/code/runtime/text/` with the namespace `wmoge::text`. It depends on `core`, `di`, `math` and `asset`.
+`text` measures and lays out UTF-8 text for widgets, subtitles and world labels. It is an L3 runtime module under `engine/runtime/text/` with the namespace `wmoge::text`. It depends on `core`, `di`, `math` and `asset`.
 
 The module has no ECS, UI, localization or GPU dependency. The [debug font](render.md#shader) remains self-contained.
 

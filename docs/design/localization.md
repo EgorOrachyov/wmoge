@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`localization` resolves messages for UI, dialogue, subtitles and scripts. It is an L3 runtime module under `engine/code/runtime/localization/` with the namespace `wmoge::localization`. It depends on `core`, `di`, `asset` and `config`.
+`localization` resolves messages for UI, dialogue, subtitles and scripts. It is an L3 runtime module under `engine/runtime/localization/` with the namespace `wmoge::localization`. It depends on `core`, `di`, `asset` and `config`.
 
 The module has no dependency on ECS, input, glyphs or rendering.
 

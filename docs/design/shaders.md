@@ -10,8 +10,8 @@ Engine shaders are written in HLSL. Users author materials, VFX, screen effects 
 
 | Part | Location | Depends on | Responsibility |
 | --- | --- | --- | --- |
-| `shader` | L2 runtime module, `engine/code/runtime/shader/` | `core`, `rhi` | Read compiled shaders and select variants |
-| `shader_tools` | Development module, `engine/code/dev/shader_tools/` | `shader`, `platform`, `io`, `jobs` as needed | Parse declarations, generate code, compile and cache |
+| `shader` | L2 runtime module, `engine/runtime/shader/` | `core`, `rhi` | Read compiled shaders and select variants |
+| `shader_tools` | Development module, `engine/dev/shader_tools/` | `shader`, `platform`, `io`, `jobs` as needed | Parse declarations, generate code, compile and cache |
 | `wmoge_shader_compiler` | Command-line tool | `shader_tools` | Build engine shaders and generated files |
 
 The build, the cooking tool and the editor share `shader_tools`, so all of them produce the same results.

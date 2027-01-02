@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`core` is one L0 runtime module under `engine/code/runtime/core/`. It has no engine dependencies. Public headers live under `include/wmoge/core/` and share namespace `wmoge`. Use the same API in the engine, plugins, tools and external games. Export compiled entry points through `WG_ENGINE_API`. [Dependency decisions](../dependencies.md#core-integrations) cover the selected integrations.
+`core` is one L0 runtime module under `engine/runtime/core/`. It has no engine dependencies. Public headers live under `include/wmoge/core/` and share namespace `wmoge`. Use the same API in the engine, plugins, tools and external games. Export compiled entry points through `WG_ENGINE_API`. [Dependency decisions](../dependencies.md#core-integrations) cover the selected integrations.
 
 Core supplies values, storage, generic ownership and diagnostics. Keep native memory, debugger, emergency output and termination primitives private under `src/`, apart from the [`report_emergency`](#errors-and-emergency-diagnostics) entry point. Public OS services, clocks and threads belong to Platform, scheduling to Jobs, math and SIMD to Math, service composition to DI and GPU instrumentation to RHI. Resource owners decide residency, retention and retirement.
 

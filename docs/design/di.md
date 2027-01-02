@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`di` is one L0 runtime module under `engine/code/runtime/di/` and depends only on `core`. It composes long-lived application services at startup. It turns registrations into a validated graph, constructs the required services, then initializes them and unwinds in reverse. Public headers live under `include/wmoge/di/` and use namespace `wmoge::di`.
+`di` is one L0 runtime module under `engine/runtime/di/` and depends only on `core`. It composes long-lived application services at startup. It turns registrations into a validated graph, constructs the required services, then initializes them and unwinds in reverse. Public headers live under `include/wmoge/di/` and use namespace `wmoge::di`.
 
 The [architecture](../architecture.md#dependencies-and-registration) defines composition rules and constructor conventions. This document defines the API that enforces them. Resolution ends with initialization, so DI has no per-frame cost and offers no runtime lookup.
 

@@ -20,7 +20,7 @@ This document defines the contract of `render` and how a frame works. The other 
 
 ## Scope and dependencies
 
-`render` is one L3 runtime module under `engine/code/runtime/render/` and depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `schema`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
+`render` is one L3 runtime module under `engine/runtime/render/` and depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset`, `schema`, `shader`, `rhi` and `rdg`. It uses namespace `wmoge::render`. **It knows nothing about ECS.** Others tell it what changed, so the game, editor, previews and samples use the same renderer.
 
 | Concern | Owner |
 | --- | --- |

@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`input` turns keys, buttons, sticks and mouse movement into **actions** of the game. It is one L3 runtime module under `engine/code/runtime/input/` with the namespace `wmoge::input`. It depends on `core`, `di`, `math`, `platform`, `io`, `schema`, `serialization` and `config`.
+`input` turns keys, buttons, sticks and mouse movement into **actions** of the game. It is one L3 runtime module under `engine/runtime/input/` with the namespace `wmoge::input`. It depends on `core`, `di`, `math`, `platform`, `io`, `schema`, `serialization` and `config`.
 
 | Module | Knows |
 | --- | --- |

@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`animation` chooses clips, blends them and calculates the pose of a character. It is an L3 runtime module under `engine/code/runtime/animation/` with the namespace `wmoge::animation`. It depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset` and `schema`.
+`animation` chooses clips, blends them and calculates the pose of a character. It is an L3 runtime module under `engine/runtime/animation/` with the namespace `wmoge::animation`. It depends on `core`, `di`, `math`, `debug_draw`, `debug_ui`, `jobs`, `asset` and `schema`.
 
 | Concern | Owner |
 | --- | --- |

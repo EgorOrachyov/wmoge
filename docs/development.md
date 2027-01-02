@@ -51,7 +51,7 @@ The first start with a package [creates all pipelines](design/render-materials.m
 
 ### Schema generation
 
-List a module's `.wgschema` files in `SCHEMAS`. Use the [schema language](design/schema.md#language). Import files of the same module in quotes, relative to the importing file, and files of [other modules](design/schema.md#imports) as `<module/path.wgschema>`. See the [fixture](../engine/code/dev/schema_tools/schemas/sample.wgschema).
+List a module's `.wgschema` files in `SCHEMAS`. Use the [schema language](design/schema.md#language). Import files of the same module in quotes, relative to the importing file, and files of [other modules](design/schema.md#imports) as `<module/path.wgschema>`. See the [fixture](../engine/dev/schema_tools/schemas/sample.wgschema).
 
 ```sh
 cmake --build --preset windows-msvc-x64-development --target wmoge_generate
@@ -120,7 +120,7 @@ build/windows-msvc-x64-development/bin/wmoge_sample_options --project samples/op
 
 The second run starts with the stored volume. The sample keeps its data in the user folders of the OS under `WMOGE Options Sample`.
 
-The [streaming sample](../samples/streaming/main.cpp) cooks a small [scene](design/world.md) and walks through it. The order of its systems is in [`runtime/worlds/streaming.yaml`](../samples/streaming/runtime/worlds/streaming.yaml). Regions load before their door opens and unload behind the visitor, who carries a lamp and the camera as children. It prints every change, the time to add and unload a large region, and memory leaks. `--entities` sets the size of that region.
+The [streaming sample](../samples/streaming/main.cpp) cooks a small [scene](design/world.md) and walks through it. The order of its systems is in [`frame/worlds/streaming.yaml`](../samples/streaming/frame/worlds/streaming.yaml). Regions load before their door opens and unload behind the visitor, who carries a lamp and the camera as children. It prints every change, the time to add and unload a large region, and memory leaks. `--entities` sets the size of that region.
 
 ```powershell
 build/windows-msvc-x64-development/bin/wmoge_sample_streaming --project samples/streaming --entities 20000

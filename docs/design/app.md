@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`app` is one small L4 runtime module under `engine/code/runtime/app/`. It starts a program in a fixed order, runs its loop and shuts it down. It depends on `core`, `di`, `platform`, `io`, `plugin`, `schema`, `serialization` and `config`. Public headers live under `include/wmoge/app/` and use namespace `wmoge::app`.
+`app` is one small L4 runtime module under `engine/runtime/app/`. It starts a program in a fixed order, runs its loop and shuts it down. It depends on `core`, `di`, `platform`, `io`, `plugin`, `schema`, `serialization` and `config`. Public headers live under `include/wmoge/app/` and use namespace `wmoge::app`.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |

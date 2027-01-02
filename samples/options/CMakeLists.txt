@@ -14,7 +14,7 @@ set_target_properties(wmoge_exe_sample_options PROPERTIES OUTPUT_NAME wmoge_samp
 # The program uses only the interface of the plugin, which it loads in shared builds.
 target_include_directories(wmoge_exe_sample_options PRIVATE
     generated/include
-    plugins/sample_mixer/code/runtime/sample_mixer/include)
+    plugins/sample_mixer/runtime/sample_mixer/include)
 target_link_libraries(wmoge_exe_sample_options PRIVATE wmoge::engine wmoge_compiler)
 foreach(module project serialization_tools reflection schema_tools)
     if(TARGET wmoge::${module})

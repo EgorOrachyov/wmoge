@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`save` writes and reads save games. It is a small L2 runtime module under `engine/code/runtime/save/` with the namespace `wmoge::save`. It depends on `core`, `di`, `io`, `jobs`, `compression`, `schema`, `serialization` and `config`.
+`save` writes and reads save games. It is a small L2 runtime module under `engine/runtime/save/` with the namespace `wmoge::save`. It depends on `core`, `di`, `io`, `jobs`, `compression`, `schema`, `serialization` and `config`.
 
 The module owns the file format, slots, autosaves and background work. **It knows neither worlds nor facts nor scripts.** Each system contributes its own [section](#sections).
 

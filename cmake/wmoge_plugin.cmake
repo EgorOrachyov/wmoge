@@ -1,5 +1,5 @@
 # Declare a plugin library, linked by the applications that select it. Dependencies are private unless named public.
-# Each entry of MODULES is a folder code/<domain>/<module> below the plugin root with its own include and src folders.
+# Each entry of MODULES is a folder <domain>/<module> below the plugin root with its own include and src folders.
 # PUBLIC_HEADERS, PRIVATE_SOURCES, SCHEMAS and RUNTIME_FILES are relative to the plugin root, which also contains
 # <name>.wgplugin.
 function(wmoge_add_plugin)
@@ -49,7 +49,7 @@ function(wmoge_add_plugin)
 
     set(bases "")
     foreach(module IN LISTS p_MODULES)
-        set(base "${CMAKE_CURRENT_SOURCE_DIR}/code/${p_DOMAIN}/${module}")
+        set(base "${CMAKE_CURRENT_SOURCE_DIR}/${p_DOMAIN}/${module}")
         if(NOT IS_DIRECTORY "${base}")
             message(FATAL_ERROR "${p_NAME}: missing module folder ${base}")
         endif()
@@ -58,10 +58,10 @@ function(wmoge_add_plugin)
             list(APPEND bases "${base}/include")
         endif()
         set(schemas ${p_SCHEMAS})
-        list(FILTER schemas INCLUDE REGEX "^code/${p_DOMAIN}/${module}/schemas/.+\\.wgschema$")
+        list(FILTER schemas INCLUDE REGEX "^${p_DOMAIN}/${module}/schemas/.+\\.wgschema$")
         if(schemas)
             list(REMOVE_ITEM p_SCHEMAS ${schemas})
-            list(TRANSFORM schemas REPLACE "^code/${p_DOMAIN}/${module}/" "")
+            list(TRANSFORM schemas REPLACE "^${p_DOMAIN}/${module}/" "")
             wmoge_schema_inputs(${module} "${base}" ${schemas} DEPS ${schema_deps}
                 EXPORT "WG_${upper}_API=wmoge/${p_NAME}/export.hpp")
             target_include_directories(${id} PUBLIC "${base}/generated/include")
@@ -73,7 +73,7 @@ function(wmoge_add_plugin)
         endif()
     endforeach()
     if(p_SCHEMAS)
-        message(FATAL_ERROR "${p_NAME}: expected .wgschema files under code/${p_DOMAIN}/<module>/schemas/: ${p_SCHEMAS}")
+        message(FATAL_ERROR "${p_NAME}: expected .wgschema files under ${p_DOMAIN}/<module>/schemas/: ${p_SCHEMAS}")
     endif()
     if(p_PUBLIC_HEADERS)
         target_sources(${id} PUBLIC FILE_SET HEADERS BASE_DIRS ${bases} FILES ${p_PUBLIC_HEADERS})

@@ -45,25 +45,24 @@ flowchart LR
 wmoge/
 ├── CMakeLists.txt                 Build the workspace and export the engine package
 ├── engine/
-│   ├── code/
-│   │   ├── runtime/              core, jobs, ecs, rhi, render, world, app, ...
-│   │   └── dev/                  scene_tools, asset_tools, cooking, ddc, ...
+│   ├── runtime/                  core, jobs, ecs, rhi, render, world, app, ...
+│   ├── dev/                      scene_tools, asset_tools, cooking, ddc, ...
 │   ├── assets/                   Shared engine content
-│   ├── runtime/                  Standard frame, world lists and system groups
+│   ├── frame/                    Standard frame, world lists and system groups
 │   └── shaders/                  Engine shaders and shared CPU/GPU declarations
 ├── plugins/
 │   ├── graphics/rhi_vulkan/      Implements the engine RHI
 │   ├── gameplay/inventory/       Reusable game systems
 │   ├── importers/mesh_importer/  Import support for editor and CLI
 │   └── editor/ui_imgui/          Implements editor presentation contracts
-├── editor/code/                  editor_api, editor_ui and editor host
+├── editor/                       editor_api, editor_ui and editor host
 ├── tools/                        Headless compilers and content CLI
 ├── launcher/                     Generic game executable
 ├── samples/                      Runnable projects for validation
 └── templates/                    Starting points for separate game repositories
 ```
 
-The editor and command-line tools share `engine/code/dev/` so both can cook the same scene without opening an editor window. The editor also hosts runtime worlds for preview and play. The launcher uses runtime modules and selected runtime plugins. Editor UI, importers and cooking code stay out of retail builds.
+The editor and command-line tools share `engine/dev/` so both can cook the same scene without opening an editor window. The editor also hosts runtime worlds for preview and play. The launcher uses runtime modules and selected runtime plugins. Editor UI, importers and cooking code stay out of retail builds.
 
 ### Separate game repository
 
@@ -71,7 +70,7 @@ The editor and command-line tools share `engine/code/dev/` so both can cook the 
 night_shift/
 ├── night_shift.wgame             Project descriptor and plugin selection
 ├── config/                       Game settings
-├── runtime/                      World lists, optional frame and system groups
+├── frame/                        World lists, optional frame and system groups
 ├── input/                        Actions and layouts of keys
 ├── sources/                      Original meshes, textures and audio
 ├── assets/                       Scenes, prefabs, materials and script libraries
@@ -79,8 +78,8 @@ night_shift/
 ├── CMakeLists.txt                Optional native build against installed WMOGE
 ├── plugins/gameplay/encounters/  Optional game-specific extension
 │   ├── encounters.wgplugin       Identity, modules and dependencies
-│   ├── code/runtime/             Encounter components and systems
-│   └── code/dev/                 Optional encounter authoring tools
+│   ├── runtime/                  Encounter components and systems
+│   └── dev/                      Optional encounter authoring tools
 └── .wmoge/                       Local cache and cooked outputs, ignored by Git
 ```
 
@@ -159,7 +158,7 @@ Headless development modules serve tools and editor plugins alike. Keep editor U
 
 Provide standalone schema, shader and script compilers and a unified content CLI. Start with a local filesystem DDC. Allow later shared caching and separate worker processes for isolation.
 
-Keep `editor/code/` small. Use `editor_api` for extensions, `editor_ui` for presentation contracts and `editor` for the host application. Put inspectors, asset browsers, scene and material editors, importers and baking extensions in plugins. Use an MVVM-style separation. Editor logic exposes data, state and commands through object-oriented presentation contracts. Only the replaceable `plugins/editor/ui_imgui/` backend uses Dear ImGui or immediate-mode calls.
+Keep `editor/` small. Use `editor_api` for extensions, `editor_ui` for presentation contracts and `editor` for the host application. Put inspectors, asset browsers, scene and material editors, importers and baking extensions in plugins. Use an MVVM-style separation. Editor logic exposes data, state and commands through object-oriented presentation contracts. Only the replaceable `plugins/editor/ui_imgui/` backend uses Dear ImGui or immediate-mode calls.
 
 ## Object model
 

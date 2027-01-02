@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`rdg` is one L3 runtime module under `engine/code/runtime/rdg/` and depends on `core` and `rhi`. A render graph describes the GPU work of one frame as a list of passes and the resources they use. From that list it derives barriers, resource lifetimes and unused passes. Public headers live under `include/wmoge/rdg/` and use namespace `wmoge::rdg`.
+`rdg` is one L3 runtime module under `engine/runtime/rdg/` and depends on `core` and `rhi`. A render graph describes the GPU work of one frame as a list of passes and the resources they use. From that list it derives barriers, resource lifetimes and unused passes. Public headers live under `include/wmoge/rdg/` and use namespace `wmoge::rdg`.
 
 | Header | Type | Responsibility |
 | --- | --- | --- |
