@@ -763,6 +763,40 @@ namespace wmoge::rdg::test {
             m_device->destroy(output);
         }
 
+        TEST_F(SmallDeviceTest, KeepsTheFirstPassesAfterFailure) {
+            const auto output = create_texture(
+                rhi::TextureUsage::RenderTarget | rhi::TextureUsage::Sampled | rhi::TextureUsage::CopyDestination
+            );
+            const ImportDesc import{.after = ResourceState::ShaderRead, .after_stages = PIXEL};
+            ASSERT_TRUE(m_device->begin_frame());
+            m_graph->begin();
+            const TextureRef target = m_graph->import_texture("output", output, import);
+            const TextureRef first  = m_graph->create_texture("first", COLOR);
+            const TextureRef second = m_graph->create_texture("second", COLOR);
+            add_pass("#upload", [&](PassBuilder& pass) { pass.copy_destination(target); });
+            const u32 kept = m_graph->get_pass_count();
+            add_pass("#large", [&](PassBuilder& pass) {
+                pass.write(first, COMPUTE);
+                pass.write(second, COMPUTE);
+                pass.copy_destination(target);
+            });
+            EXPECT_EQ(m_graph->compile(), StatusCode::OutOfCapacity);
+
+            m_graph->restore(kept);
+            EXPECT_EQ(m_graph->get_pass_count(), 1u);
+            add_pass("#clear", [&](PassBuilder& pass) { pass.render_target(0, target, LoadOp::Load); });
+            ASSERT_TRUE(m_graph->compile());
+            m_graph->record_all(0);
+            EXPECT_TRUE(m_graph->submit());
+            m_device->end_frame();
+            EXPECT_TRUE(has_run("#upload"));
+            EXPECT_FALSE(has_run("#large"));
+            const auto barriers = get_barriers("#clear");
+            ASSERT_EQ(barriers.size(), 1u);
+            EXPECT_EQ(barriers[0].before, ResourceState::CopyDestination);
+            m_device->destroy(output);
+        }
+
         class LostDeviceTest : public RenderGraphTest {
         protected:
             void SetUp() override { initialize(1, 64); }

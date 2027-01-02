@@ -141,7 +141,8 @@ namespace wmoge::render {
 
         rhi::TextureHandle m_image; ///< Null if nothing is drawn in this frame.
         std::atomic<u32>   m_next_batch{0};
-        bool               m_is_compiled = false;
+        u32                m_upload_pass_count = 0; ///< At the start of the graph. They always run.
+        bool               m_is_compiled       = false;
 #if WG_ENABLE_NON_RETAIL
         debug_ui::DebugMenu* m_debug_menu;
         bool                 m_has_debug_ui_failed = false; ///< Reported already.

@@ -134,9 +134,19 @@ namespace wmoge::rdg {
 
         /**
          * @brief Remove unused passes, create temporary resources and compute all barriers.
-         * After a failure nothing can be recorded, but a smaller graph can begin in the same frame.
+         * After a failure nothing can be recorded, but a smaller graph can begin in the same frame, or `restore` keeps a
+         * part of this one.
          */
         WG_ENGINE_API Status compile(const CompileDesc& desc = {}) noexcept;
+
+        /** @brief Passes added to the current graph. */
+        [[nodiscard]] u32 get_pass_count() const noexcept { return m_pass_count; }
+
+        /**
+         * @brief Continue a graph that could not be compiled with only its first passes. References stay valid, and
+         * imported resources still reach their final states. Use it to keep uploads that the owner regards as done.
+         */
+        WG_ENGINE_API void restore(u32 pass_count) noexcept;
 
         [[nodiscard]] u32 get_batch_count() const noexcept { return m_batch_count; }
 
@@ -173,6 +183,7 @@ namespace wmoge::rdg {
         enum class State : u8 {
             Idle,
             Building,
+            Failed, ///< Not compiled, but the passes still exist.
             Compiled,
         };
 
@@ -209,6 +220,7 @@ namespace wmoge::rdg {
         detail::TransitionList    m_final_transitions;
         Span<const rhi::Barrier>  m_final_barriers; ///< Move imported resources to their `after` state.
         u32                       m_batch_count = 0;
+        u32                       m_pass_count  = 0;
         RenderGraphStats          m_stats;
     };
 

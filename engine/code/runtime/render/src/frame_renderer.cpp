@@ -165,6 +165,7 @@ namespace wmoge::render {
         m_graph.begin();
         check(m_system.begin_frame(m_graph));
         check(m_system.apply_packets(m_graph));
+        m_upload_pass_count = m_graph.get_pass_count();
     }
 
     void FrameRenderer::prepare() noexcept {
@@ -188,14 +189,12 @@ namespace wmoge::render {
             return;
         }
 
-        const auto import_image = [&] {
-            return m_graph.import_texture(
-                "window",
-                m_image,
-                {.before = rhi::ResourceState::Undefined, .after = rhi::ResourceState::Present}
-            );
-        };
-        const auto add_clear_pass = [&](rdg::TextureRef target) {
+        const rdg::TextureRef target = m_graph.import_texture(
+            "window",
+            m_image,
+            {.before = rhi::ResourceState::Undefined, .after = rhi::ResourceState::Present}
+        );
+        const auto add_clear_pass = [&] {
             m_graph.add_pass(
                 "clear window",
                 [&](rdg::PassBuilder& pass) { pass.render_target(0, target, rhi::LoadOp::Clear); },
@@ -203,25 +202,23 @@ namespace wmoge::render {
             );
         };
 
-        const rdg::TextureRef target = import_image();
-        Status                status = add_window_passes(target);
-        if (!status) {
-            add_clear_pass(target);
+        if (!add_window_passes(target)) {
+            add_clear_pass();
         }
 
 #if WG_ENABLE_NON_RETAIL
         add_debug_ui(target);
 #endif
-        status        = m_graph.compile(desc);
-        m_is_compiled = status.is_ok();
-        if (!status) {
-            // The image must still be presented. Uploads of this frame are lost.
+        if (const Status status = m_graph.compile(desc); status) {
+            m_is_compiled = true;
+        } else {
+            // The image must still be presented, and scenes regard their uploads as done.
             WG_LOG_ERROR(LOG_RENDER, "Cannot draw this frame: {}", status);
-            m_graph.begin();
-            add_clear_pass(import_image());
-            status        = m_graph.compile();
-            m_is_compiled = status.is_ok();
-            check(status);
+            m_graph.restore(m_upload_pass_count);
+            add_clear_pass();
+            const Status restored = m_graph.compile();
+            m_is_compiled         = restored.is_ok();
+            check(restored);
         }
     }
 

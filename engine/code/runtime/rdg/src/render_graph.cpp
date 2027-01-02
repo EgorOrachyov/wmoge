@@ -148,7 +148,55 @@ namespace wmoge::rdg {
         m_final_transitions = {};
         m_final_barriers    = {};
         m_batch_count       = 0;
+        m_pass_count        = 0;
         m_stats             = {};
+    }
+
+    void RenderGraph::restore(u32 pass_count) noexcept {
+        WG_VERIFY(m_state == State::Failed, "Only a graph that could not be compiled can be restored");
+        WG_VERIFY(pass_count <= m_pass_count, "The graph has fewer passes");
+        m_last_pass     = nullptr;
+        m_pass_count    = pass_count;
+        PassNode** link = &m_first_pass;
+        for (; pass_count > 0; --pass_count) {
+            m_last_pass = *link;
+            link        = &m_last_pass->next;
+        }
+
+        *link = nullptr;
+
+        // Forget all results of the failed compilation.
+        for (PassNode* pass = m_first_pass; pass != nullptr; pass = pass->next) {
+            pass->is_used     = false;
+            pass->transitions = {};
+            pass->barriers    = {};
+            for (UseNode* use = pass->first_use; use != nullptr; use = use->next) {
+                use->view        = {};
+                use->next_reader = nullptr;
+            }
+        }
+
+        for (ResourceNode* resource = m_first_resource; resource != nullptr; resource = resource->next) {
+            resource->is_reused         = false;
+            resource->has_parts         = false;
+            resource->pool_index        = 0;
+            resource->first_pass        = nullptr;
+            resource->last_pass         = nullptr;
+            resource->last_reader       = nullptr;
+            resource->cells             = nullptr;
+            resource->cell_mips         = 1;
+            resource->cell_layers       = 1;
+            resource->buffer_desc.usage = {};
+            if (!resource->is_imported) {
+                resource->texture            = {};
+                resource->buffer             = {};
+                resource->texture_desc.usage = {};
+            }
+        }
+
+        m_final_transitions = {};
+        m_stats             = {};
+        m_state             = State::Building;
     }
 
     TextureRef RenderGraph::create_texture(GraphName name, const TextureDesc& desc) noexcept {
@@ -260,6 +308,7 @@ namespace wmoge::rdg {
         pass->previous                                              = m_last_pass;
         (m_last_pass != nullptr ? m_last_pass->next : m_first_pass) = pass;
         m_last_pass                                                 = pass;
+        ++m_pass_count;
         return *pass;
     }
 
@@ -351,7 +400,7 @@ namespace wmoge::rdg {
         WG_VERIFY(desc.max_batch_count != 0, "A graph needs at least one batch");
         const Status status = detail::Compiler(*this).run(desc.max_batch_count);
         if (!status) {
-            m_state = State::Idle;
+            m_state = State::Failed;
             return status;
         }
 
