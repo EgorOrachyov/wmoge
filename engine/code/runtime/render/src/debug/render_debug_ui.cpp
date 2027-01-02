@@ -137,6 +137,7 @@ namespace wmoge::render {
             panel.checkbox("Show bounds", state.debug.shows_bounds);
             panel.checkbox("Show decals, fake lights and flares", state.debug.shows_effects);
             panel.checkbox("Show probes", state.debug.shows_probes);
+            panel.checkbox("Show fog volumes", state.debug.shows_fog);
             panel.checkbox("Cull on the CPU", state.debug.view.culls_on_cpu);
             panel.checkbox("Freeze culling", state.debug.view.is_culling_frozen);
             const EffectCounters& effects = state.debug.effects;
@@ -165,6 +166,7 @@ namespace wmoge::render {
                     stats.reflection_probe_count,
                     state.settings.max_reflection_probes
                 );
+                panel.value("Fog volumes", "{} of {}", stats.fog_volume_count, state.settings.max_fog_volumes);
                 panel.value("Uploaded", "{:.2f} MiB", to_mebibytes(stats.uploaded_bytes));
             });
         }
@@ -290,6 +292,7 @@ namespace wmoge::render {
             panel.heading("Effects");
             draw_baked_light_tuning(panel);
             draw_reflection_tuning(panel);
+            draw_fog_tuning(panel);
             draw_decal_tuning(panel);
             draw_fake_light_tuning(panel);
             draw_flare_tuning(panel);

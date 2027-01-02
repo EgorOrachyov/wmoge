@@ -12,6 +12,9 @@ static const uint LIGHT_SPOT        = 1 << 0;
 static const uint LIGHT_HAS_SHADOW  = 1 << 1;
 static const uint LIGHT_HAS_PATTERN = 1 << 2;
 
+static const uint FOG_IS_SPHERE = 1 << 0;
+static const uint FOG_REMOVES   = 1 << 1;
+
 static const uint VERTEX_FORMAT_STATIC_COLOR_UV2 = 1;
 
 View get_view() {

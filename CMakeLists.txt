@@ -122,6 +122,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/cull_cs.yaml
     shaders/culling.yaml
     shaders/debug_draw_vs_ps.yaml
+    shaders/debug_fog_cs.yaml
     shaders/debug_geometry_vs_ps.yaml
     shaders/debug_histogram_cs.yaml
     shaders/debug_history_cs.yaml
@@ -139,6 +140,10 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/flares.yaml
     shaders/flares_cs.yaml
     shaders/flares_vs_ps.yaml
+    shaders/fog_apply_cs.yaml
+    shaders/fog_density_cs.yaml
+    shaders/fog_light_cs.yaml
+    shaders/fog_sum_cs.yaml
     shaders/light_groups_cs.yaml
     shaders/lighting_cs.yaml
     shaders/material_bake_cs.yaml

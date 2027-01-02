@@ -62,6 +62,7 @@ namespace wmoge::render {
         detail::AmbientOcclusionPass m_occlusion;
         detail::LightingPass         m_lighting;
         detail::ReflectionsPass      m_reflections;
+        detail::FogPass              m_fog;
         detail::TaaPass              m_taa;
         detail::DepthOfFieldPass     m_depth_of_field;
         detail::MotionBlurPass       m_motion_blur;

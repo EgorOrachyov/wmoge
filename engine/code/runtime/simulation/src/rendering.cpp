@@ -217,6 +217,11 @@ namespace wmoge::simulation {
             .set    = &render::PacketWriter::set_reflection_probe,
             .remove = &render::PacketWriter::remove_reflection_probe,
         };
+        constexpr ObjectCalls<render::FogVolumeHandle, render::FogVolumeDesc> FOG_VOLUME_CALLS{
+            .add    = &render::PacketWriter::add_fog_volume,
+            .set    = &render::PacketWriter::set_fog_volume,
+            .remove = &render::PacketWriter::remove_fog_volume,
+        };
 
         /** @brief Send the values of an object if they differ from the last ones. The writer logs its failures. */
         template<typename Companion, typename Calls, typename Desc>
@@ -257,6 +262,9 @@ namespace wmoge::simulation {
         }
 
         [[nodiscard]] render::LightDesc to_light(const Light& light, const wmoge::Transform& placement) noexcept {
+            render::LightFlags flags;
+            flags |= light.cast_shadows ? render::LightFlags(render::LightFlag::CastShadow) : render::LightFlags();
+            flags |= light.fast_in_fog ? render::LightFlags(render::LightFlag::FastInFog) : render::LightFlags();
             return {
                 .type          = light.type == LightType::Spot ? render::LightType::Spot : render::LightType::Point,
                 .position      = placement.translation,
@@ -269,7 +277,8 @@ namespace wmoge::simulation {
                 .outer_angle   = light.outer_angle,
                 .source_radius = light.source_radius,
                 .pattern       = light.pattern.handle(),
-                .flags = light.cast_shadows ? render::LightFlags(render::LightFlag::CastShadow) : render::LightFlags(),
+                .fog_intensity = light.fog_intensity,
+                .flags         = flags,
             };
         }
 
@@ -507,6 +516,44 @@ namespace wmoge::simulation {
             );
         }
 
+        void collect_fog_volumes(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<FogVolume>,
+                ecs::Read<world::Transform>,
+                ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Write<RenderFogVolume>,
+                ecs::ReadWorld<WorldScene>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const FogVolume&        volume,
+                           const world::Transform& transform,
+                           const DrawTransform*    drawn,
+                           RenderFogVolume&        sent) {
+                wmoge::Transform box = drawn ? drawn->value : transform.value;
+                box.scale            = box.scale * volume.size;
+                const render::FogVolumeDesc desc{
+                    .shape          = static_cast<render::FogShape>(volume.shape),
+                    .blend          = static_cast<render::FogBlend>(volume.blend),
+                    .transform      = math::to_affine(box),
+                    .density        = volume.density,
+                    .edge_falloff   = volume.edge_falloff,
+                    .albedo         = volume.albedo,
+                    .emission       = volume.emission,
+                    .anisotropy     = volume.anisotropy,
+                    .noise_scale    = volume.noise_scale,
+                    .noise_amount   = volume.noise_amount,
+                    .noise_velocity = volume.noise_velocity,
+                };
+                send_object(writer, FOG_VOLUME_CALLS, sent, desc);
+            });
+        }
+
         void send_screen_effects(render::FramePacket& packet, const ScreenEffects& effects) noexcept {
             FixedArray<render::ActiveScreenEffect, ScreenEffects::MAX_EFFECTS> active;
             for (const ScreenEffects::Effect& effect : effects.effects) {
@@ -614,6 +661,8 @@ namespace wmoge::simulation {
         registry.add_component<ProbeVolume>({.companions = {ecs::component<RenderProbeVolume>()}});
         registry.add_component<RenderReflectionProbe>({.track_removal = true});
         registry.add_component<ReflectionProbe>({.companions = {ecs::component<RenderReflectionProbe>()}});
+        registry.add_component<RenderFogVolume>({.track_removal = true});
+        registry.add_component<FogVolume>({.companions = {ecs::component<RenderFogVolume>()}});
         registry.add_component<RenderInstance>({.track_removal = true});
         registry.add_component<MeshRenderer>({.track_changes = true, .companions = {ecs::component<RenderInstance>()}});
         registry.add_world_data<WorldScene>();
@@ -650,6 +699,12 @@ namespace wmoge::simulation {
             SINGLE
         );
         registry.add("collect_reflection_probes"_sid, &collect_reflection_probes);
+        registry.add(
+            "collect_removed_fog_volumes"_sid,
+            &collect_removed_objects<RenderFogVolume, FOG_VOLUME_CALLS>,
+            SINGLE
+        );
+        registry.add("collect_fog_volumes"_sid, &collect_fog_volumes);
         registry.add("collect_camera"_sid, &collect_camera, {.parallel = ecs::Parallel::Single});
         registry.add("collect_debug_draw"_sid, &collect_debug_draw, {.parallel = ecs::Parallel::Single});
     }

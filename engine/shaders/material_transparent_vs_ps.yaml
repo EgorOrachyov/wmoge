@@ -12,15 +12,18 @@ bindings:
     probes_blue: Texture3D<float4>
     reflection_cubemaps: TextureCubeArray<float4>
     linear_clamp: SamplerState
+    fog_info: StructuredBuffer<FogInfo>
+    fog_grid: Texture3D<float4>
 
 options:
   SHADING: [LIT, UNLIT]
+  BLENDING: [ALPHA, ADDITIVE]
 
 passes:
   transparent:
     vertex: material_vs
     pixel: transparent_ps
-    options: [SHADING]
+    options: [SHADING, BLENDING]
     states:
       alpha_one_sided: { depth: read, blend: premultiplied }
       alpha_two_sided: { cull: none, depth: read, blend: premultiplied }

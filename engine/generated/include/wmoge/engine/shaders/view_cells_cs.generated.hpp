@@ -24,16 +24,19 @@ namespace wmoge::shaders::view_cells_cs {
     struct Set2 {
         shader::BufferRange probe_volumes;
         shader::BufferRange reflection_probes;
+        shader::BufferRange fog_volumes;
         shader::BufferRange cells;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 3> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 4> get_bindings() const noexcept {
             WG_ASSERT(probe_volumes.buffer, "Set the binding 'probe_volumes'");
             WG_ASSERT(reflection_probes.buffer, "Set the binding 'reflection_probes'");
+            WG_ASSERT(fog_volumes.buffer, "Set the binding 'fog_volumes'");
             WG_ASSERT(cells.buffer, "Set the binding 'cells'");
             return {{
                 rhi::make_buffer_binding(0, probe_volumes.buffer, probe_volumes.offset, probe_volumes.size),
                 rhi::make_buffer_binding(1, reflection_probes.buffer, reflection_probes.offset, reflection_probes.size),
-                rhi::make_writable_buffer_binding(2, cells.buffer, cells.offset, cells.size),
+                rhi::make_buffer_binding(2, fog_volumes.buffer, fog_volumes.offset, fog_volumes.size),
+                rhi::make_writable_buffer_binding(3, cells.buffer, cells.offset, cells.size),
             }};
         }
     };
@@ -41,7 +44,7 @@ namespace wmoge::shaders::view_cells_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xa8de007010cfb0b;
+    inline constexpr u64 INTERFACE_HASH = 0x6a154ff14aeaf00a;
 
     inline constexpr shader::PassId FILL_PASS{
         .shader         = "view_cells_cs",

@@ -86,7 +86,9 @@ namespace wmoge::render::detail {
                 transparent_shader::TRANSPARENT_PASS,
                 {
                     .option_index = transparent_shader::get_transparent_variant(
-                        {.shading = static_cast<transparent_shader::Shading>(traits.shading)}
+                        {.shading  = static_cast<transparent_shader::Shading>(traits.shading),
+                         .blending = traits.blend == BlendMode::Additive ? transparent_shader::Blending::Additive
+                                                                         : transparent_shader::Blending::Alpha}
                     ),
                     .state         = get_transparent_state(traits),
                     .color_formats = FORMATS,

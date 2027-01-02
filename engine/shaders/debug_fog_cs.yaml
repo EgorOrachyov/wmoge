@@ -1,0 +1,15 @@
+# Shows only the fog. Development only.
+shader: debug_fog_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    fog_info: StructuredBuffer<FogInfo>
+    fog_grid: Texture3D<float4>
+    linear_clamp: SamplerState
+    depth: Texture2D<float>
+    output: { type: RWTexture2D<float4>, format: rgb10a2 }
+
+passes:
+  view:
+    compute: debug_fog_cs

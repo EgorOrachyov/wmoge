@@ -1,0 +1,20 @@
+# Writes height fog and fog volumes into the grid.
+shader: fog_density_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    frame: uint                   # Changes the place of the samples
+
+constants: Params
+
+bindings:
+  set2:
+    fog_info: StructuredBuffer<FogInfo>
+    fog_volumes: StructuredBuffer<FogVolume>
+    media: { type: RWTexture3D<float4>, format: rgba16f }     # Scattered and lost part of the light per meter
+    emission: { type: RWTexture3D<float4>, format: rgba16f }  # Nits per meter, then the anisotropy
+
+passes:
+  density:
+    compute: fog_density_cs

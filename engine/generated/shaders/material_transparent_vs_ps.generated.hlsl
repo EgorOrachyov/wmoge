@@ -6,6 +6,9 @@
 #define SHADING_LIT 0
 #define SHADING_UNLIT 1
 
+#define BLENDING_ALPHA 0
+#define BLENDING_ADDITIVE 1
+
 [[vk::binding(0, 2)]] StructuredBuffer<DrawItem> draws;
 [[vk::binding(1, 2)]] StructuredBuffer<ProbeVolume> probe_volumes;
 [[vk::binding(2, 2)]] StructuredBuffer<ReflectionProbe> reflection_probes;
@@ -14,3 +17,5 @@
 [[vk::binding(5, 2)]] Texture3D<float4> probes_blue;
 [[vk::binding(6, 2)]] TextureCubeArray<float4> reflection_cubemaps;
 [[vk::binding(7, 2)]] SamplerState linear_clamp;
+[[vk::binding(8, 2)]] StructuredBuffer<FogInfo> fog_info;
+[[vk::binding(9, 2)]] Texture3D<float4> fog_grid;

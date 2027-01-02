@@ -6,6 +6,7 @@ bindings:
   set2:
     probe_volumes: StructuredBuffer<ProbeVolume>
     reflection_probes: StructuredBuffer<ReflectionProbe>
+    fog_volumes: StructuredBuffer<FogVolume>
     cells: RWStructuredBuffer<uint>
 
 passes:

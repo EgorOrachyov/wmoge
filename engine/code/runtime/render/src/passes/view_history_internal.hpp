@@ -9,6 +9,7 @@
 #include "../scene/record_upload_internal.hpp"
 
 #include <wmoge/math/mat.hpp>
+#include <wmoge/math/vec.hpp>
 
 namespace wmoge::render::detail {
 
@@ -62,6 +63,7 @@ namespace wmoge::render::detail {
         /** @brief Add the images to the graph and create them first if necessary. */
         Status import_images(rdg::RenderGraph& graph) noexcept;
         Status import_reflections(rdg::RenderGraph& graph) noexcept;
+        Status import_fog(rdg::RenderGraph& graph, const Vec3u& grid_size) noexcept;
 
         /** @brief Return the previous image with depth as alpha, or null if there is none. */
         [[nodiscard]] rdg::TextureRef get_old_image() const noexcept { return m_images.get_old(); }
@@ -72,6 +74,10 @@ namespace wmoge::render::detail {
         /** @brief Return the previous reflections at half resolution, or null if there are none. */
         [[nodiscard]] rdg::TextureRef get_old_reflections() const noexcept { return m_reflections.get_old(); }
         [[nodiscard]] rdg::TextureRef get_new_reflections() const noexcept { return m_reflections.get_new(); }
+
+        /** @brief Return the light in each cell of the previous fog, or null if there is none. */
+        [[nodiscard]] rdg::TextureRef get_old_fog() const noexcept { return m_fog.get_old(); }
+        [[nodiscard]] rdg::TextureRef get_new_fog() const noexcept { return m_fog.get_new(); }
 
         void end_frame() noexcept;
 
@@ -89,6 +95,8 @@ namespace wmoge::render::detail {
         rhi::Extent3D m_extent;
         HistoryImages m_images;
         HistoryImages m_reflections;
+        HistoryImages m_fog;
+        Vec3u         m_fog_size;
     };
 
 } // namespace wmoge::render::detail

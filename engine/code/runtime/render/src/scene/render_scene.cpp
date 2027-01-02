@@ -95,6 +95,7 @@ namespace wmoge::render {
         apply_objects(&PacketWriter::m_flares, m_state.get_flares());
         apply_objects(&PacketWriter::m_probe_volumes, m_state.get_volumes());
         apply_objects(&PacketWriter::m_reflection_probes, m_state.get_reflections());
+        apply_objects(&PacketWriter::m_fog_volumes, m_state.get_fog_volumes());
 
         // Objects added and removed in the same packet did not exist before.
         for_each_change(&PacketWriter::m_removed, [&](const auto& change) { m_state.remove_new_instance(change); });

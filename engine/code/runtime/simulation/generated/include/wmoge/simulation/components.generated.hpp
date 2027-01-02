@@ -146,6 +146,67 @@ namespace wmoge::simulation {
     static_assert(offsetof(Flare, intensity) == 24);
     static_assert(offsetof(Flare, cone_angle) == 28);
 
+    enum class FogBlend : ::wmoge::u8 {
+        Add = 0,
+        /// Clears the fog of the world and of all larger volumes, for example in a room.
+        Remove = 1,
+    };
+
+    static_assert(sizeof(FogBlend) == 1);
+    static_assert(alignof(FogBlend) == 1);
+    static_assert(std::is_trivially_copyable_v<FogBlend>);
+
+    enum class FogShape : ::wmoge::u8 {
+        Box    = 0,
+        Sphere = 1,
+    };
+
+    static_assert(sizeof(FogShape) == 1);
+    static_assert(alignof(FogShape) == 1);
+    static_assert(std::is_trivially_copyable_v<FogShape>);
+
+    /// Part of the air with its own fog. Smaller volumes apply after larger ones.
+    struct FogVolume {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.simulation.FogVolume";
+
+        /// Box around the entity, whose scale enlarges it. A sphere fills it.
+        ::wmoge::Vec3 size{};
+        /// Part of the light that is lost per meter. At 0.1, 37 % remain after 10 m.
+        ::wmoge::f32 density = 0.1f;
+        /// Width of the soft border inside the volume.
+        ::wmoge::f32 edge_falloff = 0.5f;
+        /// Color of the scattered light. Black without a value, which looks like dark smoke.
+        ::wmoge::Color albedo{};
+        /// Light of the fog itself in nits per meter.
+        ::wmoge::Color emission{};
+        /// Zero scatters light evenly, higher values mostly forward.
+        ::wmoge::f32 anisotropy = 0.3f;
+        /// Size of the clouds in the fog.
+        ::wmoge::f32 noise_scale = 1.0f;
+        /// From zero for even fog to one.
+        ::wmoge::f32                  noise_amount{};
+        ::wmoge::Vec3                 noise_velocity{};
+        ::wmoge::simulation::FogShape shape{};
+        ::wmoge::simulation::FogBlend blend{};
+        ::wmoge::byte                 _padding[2]{};
+    };
+
+    static_assert(sizeof(FogVolume) == 80);
+    static_assert(alignof(FogVolume) == 4);
+    static_assert(std::is_trivially_copyable_v<FogVolume>);
+    static_assert(offsetof(FogVolume, size) == 0);
+    static_assert(offsetof(FogVolume, density) == 12);
+    static_assert(offsetof(FogVolume, edge_falloff) == 16);
+    static_assert(offsetof(FogVolume, albedo) == 20);
+    static_assert(offsetof(FogVolume, emission) == 36);
+    static_assert(offsetof(FogVolume, anisotropy) == 52);
+    static_assert(offsetof(FogVolume, noise_scale) == 56);
+    static_assert(offsetof(FogVolume, noise_amount) == 60);
+    static_assert(offsetof(FogVolume, noise_velocity) == 64);
+    static_assert(offsetof(FogVolume, shape) == 76);
+    static_assert(offsetof(FogVolume, blend) == 77);
+
     /// Destroys the entity after some time.
     struct Lifetime {
         /// Full schema name, which identifies the component.
@@ -200,14 +261,19 @@ namespace wmoge::simulation {
         ::wmoge::f32 source_radius = 0.02f;
         /// Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.
         ::wmoge::schema::AssetRef<::wmoge::render::Texture> pattern{};
-        ::wmoge::simulation::LightType                      type         = ::wmoge::simulation::LightType::Point;
-        bool                                                cast_shadows = false;
-        ::wmoge::simulation::LightBake                      bake         = ::wmoge::simulation::LightBake::Indirect;
+        /// Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.
+        ::wmoge::f32                   fog_intensity = 1.0f;
+        ::wmoge::simulation::LightType type          = ::wmoge::simulation::LightType::Point;
+        bool                           cast_shadows  = false;
+        ::wmoge::simulation::LightBake bake          = ::wmoge::simulation::LightBake::Indirect;
         /// Lights of one group change their baked light together. Group 7 is the sky.
         ::wmoge::u8 light_group{};
+        /// Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.
+        bool          fast_in_fog{};
+        ::wmoge::byte _padding[3]{};
     };
 
-    static_assert(sizeof(Light) == 48);
+    static_assert(sizeof(Light) == 56);
     static_assert(alignof(Light) == 4);
     static_assert(std::is_trivially_copyable_v<Light>);
     static_assert(offsetof(Light, color) == 0);
@@ -217,10 +283,12 @@ namespace wmoge::simulation {
     static_assert(offsetof(Light, outer_angle) == 28);
     static_assert(offsetof(Light, source_radius) == 32);
     static_assert(offsetof(Light, pattern) == 36);
-    static_assert(offsetof(Light, type) == 44);
-    static_assert(offsetof(Light, cast_shadows) == 45);
-    static_assert(offsetof(Light, bake) == 46);
-    static_assert(offsetof(Light, light_group) == 47);
+    static_assert(offsetof(Light, fog_intensity) == 44);
+    static_assert(offsetof(Light, type) == 48);
+    static_assert(offsetof(Light, cast_shadows) == 49);
+    static_assert(offsetof(Light, bake) == 50);
+    static_assert(offsetof(Light, light_group) == 51);
+    static_assert(offsetof(Light, fast_in_fog) == 52);
 
     /// Object made of a mesh.
     struct MeshRenderer {
@@ -353,13 +421,14 @@ namespace wmoge::schema {
         extern const Field fields_DrawTransform[3];
         extern const Field fields_FakeLight[6];
         extern const Field fields_Flare[4];
+        extern const Field fields_FogVolume[11];
         extern const Field fields_Lifetime[1];
-        extern const Field fields_Light[11];
+        extern const Field fields_Light[13];
         extern const Field fields_MeshRenderer[6];
         extern const Field fields_PostProcessVolume[6];
         extern const Field fields_ProbeVolume[5];
         extern const Field fields_ReflectionProbe[4];
-        extern const Type  types[15];
+        extern const Type  types[18];
 
     } // namespace generated::simulation::components
 
@@ -380,6 +449,15 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Flare>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::FogBlend>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::FogShape>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::FogVolume>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::simulation::Lifetime>() noexcept;

@@ -187,10 +187,10 @@ namespace wmoge::render::detail {
 
             const auto buffer = copy_to_frame(m_system.device, m_frozen_view.gpu);
             WG_TRY(buffer.status());
-            m_frozen_view.buffer    = buffer.value();
-            m_frozen_view.no_lights = main_frame.view.no_lights;
-            view                    = &m_frozen_view;
-            is_main                 = false;
+            m_frozen_view.buffer  = buffer.value();
+            m_frozen_view.no_info = main_frame.view.no_info;
+            view                  = &m_frozen_view;
+            is_main               = false;
         }
 
         m_is_frozen             = debug.is_culling_frozen;

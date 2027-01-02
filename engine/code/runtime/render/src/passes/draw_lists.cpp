@@ -346,16 +346,20 @@ namespace wmoge::render::detail {
         }
 
         /** @brief Bind the sets of passes that light surfaces. */
+        template<typename Set>
         void bind_lit_material_sets(
             rhi::CommandBuffer&         commands,
             rdg::PassContext&           context,
             const ViewDraws&            draws,
             const shaders::scene::Set1& common,
-            const IndirectSet&          indirect
+            const IndirectSet&          indirect,
+            const FogSet&               fog
         ) noexcept {
-            using Set = shaders::material_forward_vs_ps::Set2;
-            static_assert(sizeof(shaders::material_transparent_vs_ps::Set2) == sizeof(Set));
             Set resources{};
+            if constexpr (requires { resources.fog_grid; }) {
+                fog.fill(context, resources);
+            }
+
             indirect.fill(context, resources);
             resources.draws = get_items(context, draws);
             commands.bind_resources(1, common.get_bindings());
@@ -380,7 +384,8 @@ namespace wmoge::render::detail {
         const ViewDraws&            draws,
         DrawPass                    pass,
         const shaders::scene::Set1& common,
-        const IndirectSet&          indirect
+        const IndirectSet&          indirect,
+        const FogSet&               fog
     ) noexcept {
         const auto get_pipeline = [&](Handle<Material> handle) {
             const MaterialRecord& material = system.materials.get(handle);
@@ -398,8 +403,12 @@ namespace wmoge::render::detail {
             return get_depth_pipeline(material, system.pipelines.depth_opaque, system.pipelines.depth_cutout);
         };
         record_all(context, system, draws, get_pipeline, [&](rhi::CommandBuffer& commands) {
-            if (pass == DrawPass::Forward || pass == DrawPass::Transparent) {
-                bind_lit_material_sets(commands, context, draws, common, indirect);
+            if (pass == DrawPass::Forward) {
+                using Set = shaders::material_forward_vs_ps::Set2;
+                bind_lit_material_sets<Set>(commands, context, draws, common, indirect, fog);
+            } else if (pass == DrawPass::Transparent) {
+                using Set = shaders::material_transparent_vs_ps::Set2;
+                bind_lit_material_sets<Set>(commands, context, draws, common, indirect, fog);
             } else {
                 bind_material_sets(commands, context, draws, common);
             }

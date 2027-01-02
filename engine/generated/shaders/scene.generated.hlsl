@@ -61,7 +61,7 @@ struct Light {
     uint first_tile;
     uint pattern;
     float pattern_scale;
-    uint padding;
+    float fog_intensity;
 };
 
 struct ShadowTile {
@@ -73,6 +73,7 @@ struct ShadowTile {
 
 struct LightInfo {
     uint light_count;
+    uint fast_light_count;
     uint cascade_count;
     uint sample_count;
     uint noise_frame;
@@ -82,6 +83,7 @@ struct LightInfo {
     float cascades_size;
     uint volume_count;
     uint reflection_count;
+    uint fog_volume_count;
 };
 
 struct ProbeVolume {
@@ -97,6 +99,32 @@ struct ReflectionProbe {
     float blend_distance;
     float3 position;
     uint cubemap;
+};
+
+struct FogInfo {
+    float3 grid_size;
+    float grid_distance;
+    float3 albedo;
+    float density;
+    float base_height;
+    float falloff;
+    float max_distance;
+    float anisotropy;
+};
+
+struct FogVolume {
+    row_major float3x4 local_from_world;
+    float3 half_size;
+    float edge_falloff;
+    float3 albedo;
+    float density;
+    float3 emission;
+    float anisotropy;
+    float3 noise_offset;
+    float noise_frequency;
+    float noise_amount;
+    uint flags;
+    float2 padding;
 };
 
 [[vk::binding(0, 1)]] StructuredBuffer<View> views;

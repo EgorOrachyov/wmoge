@@ -159,7 +159,9 @@ namespace wmoge::material_tools {
                         .shader       = "material_transparent_vs_ps",
                         .pass         = "transparent",
                         .option_index = transparent::get_transparent_variant(
-                            {.shading = static_cast<transparent::Shading>(material.shading)}
+                            {.shading  = static_cast<transparent::Shading>(material.shading),
+                             .blending = material.blend == BlendMode::Additive ? transparent::Blending::Additive
+                                                                               : transparent::Blending::Alpha}
                         ),
                     });
                 }

@@ -29,6 +29,7 @@ namespace wmoge::render {
         u32 flare_count            = 0;
         u32 probe_volume_count     = 0;
         u32 reflection_probe_count = 0;
+        u32 fog_volume_count       = 0;
         u32 updated_volume_count   = 0; ///< Volumes whose light the last packet changed.
         u32 waiting_count          = 0; ///< Instances that wait for the upload budget.
         u32 draw_set_count         = 0;

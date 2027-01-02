@@ -118,11 +118,33 @@ namespace wmoge::render::detail {
             }
         }
 
+        /** @brief White volumes add fog, green ones remove it. */
+        void draw_fog(const FrameBuild& frame, const debug_draw::DebugDraw& draw) noexcept {
+            frame.scene.get_fog_volumes().for_each([&](u32, const FogVolumeDesc& desc) {
+                const debug_draw::DrawStyle style{
+                    .color =
+                        desc.blend == FogBlend::Add ? ColorSrgb8{230, 230, 230, 255} : ColorSrgb8{120, 255, 140, 255},
+                };
+                draw.box(desc.transform, {0.5f, 0.5f, 0.5f}, style);
+                if (desc.shape == FogShape::Sphere) {
+                    const Affine3& box    = desc.transform;
+                    f32            radius = 0.0f;
+                    for (usize axis = 0; axis < 3; ++axis) {
+                        const f32 size = math::length(Vec3(box[0][axis], box[1][axis], box[2][axis]));
+                        radius         = axis == 0 ? size * 0.5f : std::min(radius, size * 0.5f);
+                    }
+
+                    draw.sphere(box.get_translation(), radius, style);
+                }
+            });
+        }
+
     } // namespace
 
     DebugShapes update_scene_shapes(const FrameBuild& frame) noexcept {
         const DebugState& debug = frame.system.debug;
-        if (!debug.shows_bounds && !debug.shows_lights && !debug.shows_effects && !debug.shows_probes) {
+        if (!debug.shows_bounds && !debug.shows_lights && !debug.shows_effects && !debug.shows_probes
+            && !debug.shows_fog) {
             return {};
         }
 
@@ -152,6 +174,10 @@ namespace wmoge::render::detail {
 
         if (debug.shows_probes) {
             draw_probes(frame, draw);
+        }
+
+        if (debug.shows_fog) {
+            draw_fog(frame, draw);
         }
 
         return {.lines = draw.get_lines(), .shapes = draw.get_shapes(), .texts = draw.get_texts()};

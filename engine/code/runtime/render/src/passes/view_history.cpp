@@ -34,6 +34,7 @@ namespace wmoge::render::detail {
             if (!image) {
                 const auto texture = device.create_texture({
                     .name   = name,
+                    .type   = extent.depth > 1 ? rhi::TextureType::Texture3D : rhi::TextureType::Texture2D,
                     .format = LIGHT_FORMAT,
                     .extent = extent,
                     .usage  = rhi::TextureUsage::Sampled | rhi::TextureUsage::Writable,
@@ -70,6 +71,7 @@ namespace wmoge::render::detail {
     ViewHistory::~ViewHistory() {
         m_images.destroy(m_device);
         m_reflections.destroy(m_device);
+        m_fog.destroy(m_device);
         exposure_state.destroy(m_device);
         view.destroy(m_device);
     }
@@ -86,6 +88,7 @@ namespace wmoge::render::detail {
         is_valid = false;
         m_images.drop();
         m_reflections.drop();
+        m_fog.drop();
     }
 
     void ViewHistory::set_extent(const rhi::Extent3D& extent) noexcept {
@@ -108,9 +111,21 @@ namespace wmoge::render::detail {
         return m_reflections.import(graph, m_device, "reflection history", half);
     }
 
+    Status ViewHistory::import_fog(rdg::RenderGraph& graph, const Vec3u& grid_size) noexcept {
+        if (grid_size != m_fog_size) {
+            m_fog_size = grid_size;
+            m_fog.drop();
+            m_fog.destroy(m_device);
+        }
+
+        const rhi::Extent3D extent{.width = grid_size.x, .height = grid_size.y, .depth = grid_size.z};
+        return m_fog.import(graph, m_device, "fog history", extent);
+    }
+
     void ViewHistory::end_frame() noexcept {
         m_images.end_frame();
         m_reflections.end_frame();
+        m_fog.end_frame();
     }
 
 } // namespace wmoge::render::detail

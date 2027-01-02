@@ -68,13 +68,14 @@ namespace wmoge::render::detail {
               fake_lights(allocator),
               flares(allocator),
               probe_volumes(allocator),
-              reflection_probes(allocator) {}
+              reflection_probes(allocator),
+              fog_volumes(allocator) {}
 
         /** @brief Return the table of one kind of object. */
         template<typename T>
         [[nodiscard]] HandleTable<T>& get() noexcept {
             return std::get<HandleTable<T>&>(
-                std::tie(instances, lights, decals, fake_lights, flares, probe_volumes, reflection_probes)
+                std::tie(instances, lights, decals, fake_lights, flares, probe_volumes, reflection_probes, fog_volumes)
             );
         }
 
@@ -85,6 +86,7 @@ namespace wmoge::render::detail {
         HandleTable<Flare>           flares;
         HandleTable<ProbeVolume>     probe_volumes;
         HandleTable<ReflectionProbe> reflection_probes;
+        HandleTable<FogVolume>       fog_volumes;
     };
 
 } // namespace wmoge::render::detail

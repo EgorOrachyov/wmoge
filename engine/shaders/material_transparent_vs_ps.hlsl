@@ -1,5 +1,6 @@
 #include "material_transparent_vs_ps.generated.hlsl"
 
+#include "fog.hlsl"
 #include "indirect.hlsl"
 #include "lights.hlsl"
 #include "material_vertex.hlsl"
@@ -29,8 +30,16 @@ TransparentOutput transparent_ps(MaterialVaryings varyings, bool is_front : SV_I
     const float3 luminance = light_surface(surface, varyings.world_position, varyings.position.xy) + surface.emission;
 #endif
 
+    const float2 uv    = varyings.position.xy * get_view().pixel_size;
+    const Fog    fog   = get_fog(uv, get_view_distance(varyings.world_position));
+    float3       light = luminance * (get_view().exposure * fog.transmittance);
+#if BLENDING == BLENDING_ALPHA
+    // Additive surfaces do not hide the fog behind them, which is already in the image.
+    light += fog.light;
+#endif
+
     TransparentOutput output;
-    output.light    = float4(luminance * get_view().exposure * surface.opacity, surface.opacity);
+    output.light    = float4(light * surface.opacity, surface.opacity);
     output.reactive = surface.opacity;
     return output;
 }

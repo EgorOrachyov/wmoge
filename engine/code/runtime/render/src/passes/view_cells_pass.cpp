@@ -37,11 +37,14 @@ namespace wmoge::render::detail {
 
         // Also in cells.hlsl and scene.hlsl.
         constexpr Vec3u CELL_COUNT = {32, 18, 32};
-        constexpr u32   CELL_WORDS = (MAX_VISIBLE_LIGHTS + MAX_VISIBLE_VOLUMES + MAX_VISIBLE_REFLECTION_PROBES) / 32;
-        constexpr u32   CELL_GROUP_SIZE   = 4;
-        constexpr u32   LIGHT_SPOT        = 1 << 0;
-        constexpr u32   LIGHT_HAS_SHADOW  = 1 << 1;
-        constexpr u32   LIGHT_HAS_PATTERN = 1 << 2;
+        constexpr u32   CELL_WORDS =
+            (MAX_VISIBLE_LIGHTS + MAX_VISIBLE_VOLUMES + MAX_VISIBLE_REFLECTION_PROBES + MAX_VISIBLE_FOG_VOLUMES) / 32;
+        constexpr u32 CELL_GROUP_SIZE   = 4;
+        constexpr u32 LIGHT_SPOT        = 1 << 0;
+        constexpr u32 LIGHT_HAS_SHADOW  = 1 << 1;
+        constexpr u32 LIGHT_HAS_PATTERN = 1 << 2;
+        constexpr u32 FOG_IS_SPHERE     = 1 << 0;
+        constexpr u32 FOG_REMOVES       = 1 << 1;
 
         /** @brief Return the light in candela. A cone shines as strongly as a lamp that sends all its light forward. */
         [[nodiscard]] Vec3 get_intensity(const LightDesc& desc) noexcept {
@@ -75,6 +78,7 @@ namespace wmoge::render::detail {
         light.range         = desc.range;
         light.intensity     = get_intensity(desc);
         light.source_radius = desc.source_radius;
+        light.fog_intensity = desc.fog_intensity;
         if (desc.type == LightType::Spot) {
             const LightAxes axes  = get_light_axes(desc.direction, desc.up);
             const f32       outer = std::cos(desc.outer_angle);
@@ -181,15 +185,30 @@ namespace wmoge::render::detail {
 #endif
     }
 
+    void ViewCellsPass::insert_box(const VisibleBox& box, VisibleVolumes& volumes, bool& has_dropped) noexcept {
+        const auto is_first = [](const VisibleBox& a, const VisibleBox& b) {
+            return a.priority != b.priority ? a.priority > b.priority
+                   : a.order != b.order     ? a.order < b.order
+                                            : a.index < b.index;
+        };
+        if (volumes.full()) {
+            has_dropped = true;
+            if (!is_first(box, volumes.back())) {
+                return;
+            }
+
+            volumes.pop_back();
+        }
+
+        volumes.push_back(box);
+        for (usize i = volumes.size() - 1; i > 0 && is_first(volumes[i], volumes[i - 1]); --i) {
+            std::swap(volumes[i], volumes[i - 1]);
+        }
+    }
+
     template<typename Record>
     ViewCellsPass::VisibleVolumes
     ViewCellsPass::select_boxes(const FrameBuild& frame, Span<const Record> records, bool& has_dropped) noexcept {
-        // Smaller boxes cover larger ones, because they describe their place better.
-        const auto is_first = [](const VisibleBox& a, const VisibleBox& b) {
-            return a.priority != b.priority ? a.priority > b.priority
-                   : a.radius != b.radius   ? a.radius < b.radius
-                                            : a.index < b.index;
-        };
         VisibleVolumes result;
         for (u32 i = 0; i < records.size(); ++i) {
             const Record& record = records[i];
@@ -203,20 +222,8 @@ namespace wmoge::render::detail {
                 continue;
             }
 
-            const VisibleBox box{.index = i, .priority = record.desc.priority, .radius = radius};
-            if (result.full()) {
-                has_dropped = true;
-                if (!is_first(box, result.back())) {
-                    continue;
-                }
-
-                result.pop_back();
-            }
-
-            result.push_back(box);
-            for (usize k = result.size() - 1; k > 0 && is_first(result[k], result[k - 1]); --k) {
-                std::swap(result[k], result[k - 1]);
-            }
+            // Smaller boxes cover larger ones, because they describe their place better.
+            insert_box({.index = i, .priority = record.desc.priority, .order = radius}, result, has_dropped);
         }
 
         return result;
@@ -292,6 +299,71 @@ namespace wmoge::render::detail {
         return StatusCode::Ok;
     }
 
+    Status ViewCellsPass::copy_fog_volumes(const FrameBuild& frame, FogVolumes& out) noexcept {
+        m_fog_count                                      = 0;
+        const f32                          grid_distance = get_fog_distance();
+        const SceneObjects<FogVolumeDesc>& scene         = frame.scene.get_fog_volumes();
+        if (grid_distance <= 0.0f) {
+            return StatusCode::Ok;
+        }
+
+        // Large volumes come first, because smaller ones change their fog.
+        bool           has_dropped = false;
+        VisibleVolumes visible;
+        scene.for_each([&](u32 index, const FogVolumeDesc& desc) {
+            const Sphere bounds{
+                .center = desc.transform.get_translation(),
+                .radius = math::length(get_box_size(desc.transform)) * 0.5f,
+            };
+            const Vec3 in_view = math::transform_point(frame.view.gpu.view_from_world, bounds.center);
+            if (-in_view.z - bounds.radius < grid_distance && math::overlaps(frame.view.frustum, bounds)
+                && math::try_inverse(desc.transform)) {
+                insert_box({.index = index, .order = -bounds.radius}, visible, has_dropped);
+            }
+        });
+        const auto to_vec3 = [](const Color& color) { return Vec3(color.r, color.g, color.b); };
+        FixedArray<shaders::scene::FogVolume, MAX_VISIBLE_FOG_VOLUMES> volumes;
+        for (const VisibleBox& box : visible) {
+            const FogVolumeDesc& desc      = scene.get(box.index);
+            const Vec3           size      = get_box_size(desc.transform);
+            const f32            frequency = 1.0f / std::max(desc.noise_scale, 0.01f);
+            out.has_fog                    = out.has_fog || desc.blend == FogBlend::Add;
+            volumes.push_back({
+                .local_from_world = get_local_from_world(desc.transform, size),
+                .half_size        = size * 0.5f,
+                .edge_falloff     = desc.edge_falloff,
+                .albedo           = to_vec3(desc.albedo),
+                .density          = std::max(desc.density, 0.0f),
+                .emission         = to_vec3(desc.emission),
+                .anisotropy       = desc.anisotropy,
+                .noise_offset     = desc.noise_velocity * (frame.view.gpu.time * frequency),
+                .noise_frequency  = frequency,
+                .noise_amount     = desc.noise_amount,
+                .flags            = (desc.shape == FogShape::Sphere ? FOG_IS_SPHERE : 0)
+                                    | (desc.blend == FogBlend::Remove ? FOG_REMOVES : 0),
+                .padding          = {},
+            });
+        }
+
+        if (!volumes.empty()) {
+            const auto range = copy_to_frame(m_system.device, std::as_bytes(volumes.as_span()));
+            WG_TRY(range.status());
+            out.volumes = range.value();
+        }
+
+        m_fog_count = static_cast<u32>(volumes.size());
+        if (has_dropped && !m_has_dropped_fog) {
+            WG_LOG_WARNING(
+                LOG_RENDER,
+                "Too many fog volumes are visible. Only the {} largest ones apply",
+                MAX_VISIBLE_FOG_VOLUMES
+            );
+        }
+
+        m_has_dropped_fog = has_dropped;
+        return StatusCode::Ok;
+    }
+
     Status ViewCellsPass::copy_lights(
         const FrameBuild& frame,
         const ShadowPass& shadows,
@@ -315,6 +387,10 @@ namespace wmoge::render::detail {
             }
         }
 
+        // Shaders expect lights without a history in fog at the start.
+        const auto others   = std::ranges::partition(shining, [&](const VisibleLight& visible) {
+            return scene.get_lights()[visible.light].desc.flags.has(LightFlag::FastInFog);
+        });
         const auto allocate = [&](usize size, shader::BufferRange& range, void*& data) -> Status {
             const auto memory = device.allocate_frame_data(size);
             WG_TRY(memory.status());
@@ -361,6 +437,7 @@ namespace wmoge::render::detail {
 
         const LightInfo info{
             .light_count      = static_cast<u32>(shining.size()),
+            .fast_light_count = static_cast<u32>(shining.size() - others.size()),
             .cascade_count    = static_cast<u32>(cascades.size()),
             .sample_count     = get_shadow_sample_count(m_system.live_settings.shadow_quality),
             .noise_frame      = uses_taa ? m_system.frame : 0,
@@ -370,6 +447,7 @@ namespace wmoge::render::detail {
             .cascades_size    = static_cast<f32>(ShadowPass::CASCADES_SIZE),
             .volume_count     = m_volume_count,
             .reflection_count = m_reflection_count,
+            .fog_volume_count = m_fog_count,
         };
         const auto info_range = copy_to_frame(device, info);
         WG_TRY(info_range.status());
@@ -410,22 +488,23 @@ namespace wmoge::render::detail {
     Result<CellInputs> ViewCellsPass::add(const FrameBuild& frame, const ShadowPass& shadows, bool uses_taa) noexcept {
         CellInputs inputs;
         WG_TRY(copy_boxes(frame, inputs.indirect));
+        WG_TRY(copy_fog_volumes(frame, inputs.fog));
         WG_TRY(copy_lights(frame, shadows, uses_taa, inputs.lights));
-        if (m_shining_count + m_volume_count + m_reflection_count > 0) {
+        if (m_shining_count + m_volume_count + m_reflection_count + m_fog_count > 0) {
             m_cells.import(frame.graph, "view cells");
 
             // The pass itself reads the lights, but not the cells.
             FrameBuild cells_frame = frame;
             cells_frame.lights     = {.info = inputs.lights.info, .lights = inputs.lights.lights};
             cells_frame.indirect   = inputs.indirect;
-            add_cells_pass(cells_frame);
+            add_cells_pass(cells_frame, inputs.fog);
             inputs.lights.cells = m_cells;
         }
 
         return inputs;
     }
 
-    void ViewCellsPass::add_cells_pass(const FrameBuild& frame) const noexcept {
+    void ViewCellsPass::add_cells_pass(const FrameBuild& frame, const FogVolumes& fog) const noexcept {
         frame.graph.add_pass(
             "view cells",
             [&](rdg::PassBuilder& pass) {
@@ -435,10 +514,12 @@ namespace wmoge::render::detail {
             [pipeline = m_pipeline,
              cells    = m_cells.handle,
              indirect = frame.get_indirect_set().inputs,
+             volumes  = fog.volumes.buffer ? fog.volumes : frame.view.no_info,
              common   = frame.get_common_set()](rdg::PassContext& context) {
                 const shaders::view_cells_cs::Set2 resources{
                     .probe_volumes     = indirect.volumes,
                     .reflection_probes = indirect.reflections,
+                    .fog_volumes       = volumes,
                     .cells             = {.buffer = cells},
                 };
                 constexpr Vec3u GROUPS = {

@@ -24,7 +24,7 @@ namespace wmoge::render::detail {
         f32                  size_scale = 1.0f; ///< Part of the image height per radius at a distance of one meter.
         shader::BufferRange  buffer;            ///< Contains `gpu`.
         rdg::BufferRef       buffer_ref;        ///< Null for a buffer in frame memory.
-        shader::BufferRange  no_lights;         ///< `LightInfo` for passes without lights.
+        shader::BufferRange  no_info;           ///< Zeros instead of `LightInfo` and `FogInfo`.
     };
 
     /** @brief Lights and shadows that the common binding set contains. Missing ones get placeholders. */
@@ -43,6 +43,12 @@ namespace wmoge::render::detail {
         shader::BufferRange reflections;
         rdg::TextureRef     probes[3]; ///< Red, green and blue.
         rdg::TextureRef     cubemaps;
+    };
+
+    /** @brief The finished fog. Empty without any. */
+    struct FogInputs {
+        shader::BufferRange info;
+        rdg::TextureRef     grid;
     };
 
     /** @brief Bindings of indirect light, which several shaders declare in set 2 with the same names. */
@@ -70,6 +76,21 @@ namespace wmoge::render::detail {
         }
     };
 
+    /** @brief Bindings of fog, which several shaders declare in set 2 with the same names. */
+    struct FogSet {
+        FogInputs          inputs;
+        rhi::SamplerHandle sampler;
+
+        void read(rdg::PassBuilder& pass, Flags<rhi::ShaderStage> stages) const { pass.read(inputs.grid, stages); }
+
+        template<typename Set>
+        void fill(rdg::PassContext& context, Set& set) const noexcept {
+            set.fog_info     = inputs.info;
+            set.fog_grid     = context.get_view(inputs.grid);
+            set.linear_clamp = sampler;
+        }
+    };
+
     /** @brief Inputs of all effects while a renderer adds its passes. */
     struct FrameBuild {
         rdg::RenderGraph&  graph;
@@ -80,6 +101,7 @@ namespace wmoge::render::detail {
         rhi::Extent3D      output_extent; ///< Pixels of the target.
         LightInputs        lights;        ///< Empty in passes before the shadows.
         IndirectInputs     indirect;      ///< Empty like the lights.
+        FogInputs          fog;           ///< Empty in passes before the fog.
 
         [[nodiscard]] Vec2 get_output_size() const noexcept {
             return {static_cast<f32>(output_extent.width), static_cast<f32>(output_extent.height)};
@@ -95,6 +117,7 @@ namespace wmoge::render::detail {
                 .output_extent = output_extent,
                 .lights        = lights,
                 .indirect      = indirect,
+                .fog           = fog,
             };
         }
 
@@ -106,6 +129,9 @@ namespace wmoge::render::detail {
 
         /** @brief Return the bindings of indirect light with placeholders for everything missing. */
         [[nodiscard]] IndirectSet get_indirect_set() const noexcept;
+
+        /** @brief Return the bindings of the fog, which is clear air if there is none. */
+        [[nodiscard]] FogSet get_fog_set() const noexcept;
 
         /** @brief Declare the reads of the common binding set. */
         void read_common_set(

@@ -24,6 +24,11 @@ namespace wmoge::render::detail {
         WG_TWEAKABLE(bool, IS_SUN_ENABLED, true);
         WG_TWEAKABLE(bool, IS_AMBIENT_ENABLED, true);
 
+        /** @brief Zeros for shaders that expect one of these structs. */
+        struct NoInfo {
+            byte zeros[std::max(sizeof(shaders::scene::LightInfo), sizeof(shaders::scene::FogInfo))] = {};
+        };
+
         [[nodiscard]] Vec3 to_vec3(const Color& color, f32 scale) noexcept {
             return Vec3(color.r, color.g, color.b) * scale;
         }
@@ -52,7 +57,7 @@ namespace wmoge::render::detail {
             .instances       = {.buffer = scene.get_instance_buffer().handle},
             .material_slots  = {.buffer = scene.get_slot_buffer().handle},
             .materials       = {.buffer = system.materials.get_buffer().handle},
-            .light_info      = lights.info.buffer ? lights.info : view.no_lights,
+            .light_info      = lights.info.buffer ? lights.info : view.no_info,
             .lights          = get_range(lights.lights),
             .view_cells      = get_range({.buffer = lights.cells.handle}),
             .shadow_tiles    = get_range(lights.tiles),
@@ -75,6 +80,15 @@ namespace wmoge::render::detail {
 
         if (!result.inputs.cubemaps) {
             result.inputs.cubemaps = system.textures.get_empty_cubemaps();
+        }
+
+        return result;
+    }
+
+    FogSet FrameBuild::get_fog_set() const noexcept {
+        FogSet result{.inputs = fog, .sampler = system.textures.get_linear_clamp()};
+        if (!result.inputs.grid) {
+            result.inputs = {.info = view.no_info, .grid = system.textures.get_empty_volume()};
         }
 
         return result;
@@ -237,10 +251,10 @@ namespace wmoge::render::detail {
 
         const auto buffer = copy_to_frame(system.device, out_view.gpu);
         WG_TRY(buffer.status());
-        out_view.buffer      = buffer.value();
-        const auto no_lights = copy_to_frame(system.device, shaders::scene::LightInfo{});
-        WG_TRY(no_lights.status());
-        out_view.no_lights = no_lights.value();
+        out_view.buffer    = buffer.value();
+        const auto no_info = copy_to_frame(system.device, NoInfo{});
+        WG_TRY(no_info.status());
+        out_view.no_info = no_info.value();
         if (is_automatic || history.has_state_exposure) {
             history.exposure_state.import(context.graph, "exposure");
         }

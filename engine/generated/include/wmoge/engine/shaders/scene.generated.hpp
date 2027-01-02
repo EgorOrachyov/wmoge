@@ -119,7 +119,7 @@ namespace wmoge::shaders::scene {
         u32 first_tile = 0;
         u32 pattern = 0;
         f32 pattern_scale = 0;
-        u32 padding = 0;
+        f32 fog_intensity = 0;
     };
 
     static_assert(sizeof(Light) == 96);
@@ -136,7 +136,7 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(Light, first_tile) == 80);
     static_assert(offsetof(Light, pattern) == 84);
     static_assert(offsetof(Light, pattern_scale) == 88);
-    static_assert(offsetof(Light, padding) == 92);
+    static_assert(offsetof(Light, fog_intensity) == 92);
 
     struct ShadowTile {
         ::wmoge::Mat4 clip_from_world;
@@ -153,6 +153,7 @@ namespace wmoge::shaders::scene {
 
     struct LightInfo {
         u32 light_count = 0;
+        u32 fast_light_count = 0;
         u32 cascade_count = 0;
         u32 sample_count = 0;
         u32 noise_frame = 0;
@@ -162,19 +163,22 @@ namespace wmoge::shaders::scene {
         f32 cascades_size = 0;
         u32 volume_count = 0;
         u32 reflection_count = 0;
+        u32 fog_volume_count = 0;
     };
 
-    static_assert(sizeof(LightInfo) == 40);
+    static_assert(sizeof(LightInfo) == 48);
     static_assert(offsetof(LightInfo, light_count) == 0);
-    static_assert(offsetof(LightInfo, cascade_count) == 4);
-    static_assert(offsetof(LightInfo, sample_count) == 8);
-    static_assert(offsetof(LightInfo, noise_frame) == 12);
-    static_assert(offsetof(LightInfo, softness) == 16);
-    static_assert(offsetof(LightInfo, bias) == 20);
-    static_assert(offsetof(LightInfo, atlas_size) == 24);
-    static_assert(offsetof(LightInfo, cascades_size) == 28);
-    static_assert(offsetof(LightInfo, volume_count) == 32);
-    static_assert(offsetof(LightInfo, reflection_count) == 36);
+    static_assert(offsetof(LightInfo, fast_light_count) == 4);
+    static_assert(offsetof(LightInfo, cascade_count) == 8);
+    static_assert(offsetof(LightInfo, sample_count) == 12);
+    static_assert(offsetof(LightInfo, noise_frame) == 16);
+    static_assert(offsetof(LightInfo, softness) == 20);
+    static_assert(offsetof(LightInfo, bias) == 24);
+    static_assert(offsetof(LightInfo, atlas_size) == 28);
+    static_assert(offsetof(LightInfo, cascades_size) == 32);
+    static_assert(offsetof(LightInfo, volume_count) == 36);
+    static_assert(offsetof(LightInfo, reflection_count) == 40);
+    static_assert(offsetof(LightInfo, fog_volume_count) == 44);
 
     struct ProbeVolume {
         ::wmoge::Affine3 local_from_world;
@@ -203,6 +207,56 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(ReflectionProbe, blend_distance) == 60);
     static_assert(offsetof(ReflectionProbe, position) == 64);
     static_assert(offsetof(ReflectionProbe, cubemap) == 76);
+
+    struct FogInfo {
+        ::wmoge::Vec3 grid_size;
+        f32 grid_distance = 0;
+        ::wmoge::Vec3 albedo;
+        f32 density = 0;
+        f32 base_height = 0;
+        f32 falloff = 0;
+        f32 max_distance = 0;
+        f32 anisotropy = 0;
+    };
+
+    static_assert(sizeof(FogInfo) == 48);
+    static_assert(offsetof(FogInfo, grid_size) == 0);
+    static_assert(offsetof(FogInfo, grid_distance) == 12);
+    static_assert(offsetof(FogInfo, albedo) == 16);
+    static_assert(offsetof(FogInfo, density) == 28);
+    static_assert(offsetof(FogInfo, base_height) == 32);
+    static_assert(offsetof(FogInfo, falloff) == 36);
+    static_assert(offsetof(FogInfo, max_distance) == 40);
+    static_assert(offsetof(FogInfo, anisotropy) == 44);
+
+    struct FogVolume {
+        ::wmoge::Affine3 local_from_world;
+        ::wmoge::Vec3 half_size;
+        f32 edge_falloff = 0;
+        ::wmoge::Vec3 albedo;
+        f32 density = 0;
+        ::wmoge::Vec3 emission;
+        f32 anisotropy = 0;
+        ::wmoge::Vec3 noise_offset;
+        f32 noise_frequency = 0;
+        f32 noise_amount = 0;
+        u32 flags = 0;
+        ::wmoge::Vec2 padding;
+    };
+
+    static_assert(sizeof(FogVolume) == 128);
+    static_assert(offsetof(FogVolume, local_from_world) == 0);
+    static_assert(offsetof(FogVolume, half_size) == 48);
+    static_assert(offsetof(FogVolume, edge_falloff) == 60);
+    static_assert(offsetof(FogVolume, albedo) == 64);
+    static_assert(offsetof(FogVolume, density) == 76);
+    static_assert(offsetof(FogVolume, emission) == 80);
+    static_assert(offsetof(FogVolume, anisotropy) == 92);
+    static_assert(offsetof(FogVolume, noise_offset) == 96);
+    static_assert(offsetof(FogVolume, noise_frequency) == 108);
+    static_assert(offsetof(FogVolume, noise_amount) == 112);
+    static_assert(offsetof(FogVolume, flags) == 116);
+    static_assert(offsetof(FogVolume, padding) == 120);
 
     // Binding sets
 

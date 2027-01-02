@@ -5,12 +5,13 @@
 
 // Also in view_cells_pass_internal.hpp.
 static const uint3 CELL_COUNT = uint3(32, 18, 32);
-static const uint  CELL_WORDS = 12;
+static const uint  CELL_WORDS = 14;
 
 // First words of the objects in a cell.
 static const uint CELL_LIGHT_WORDS     = 8; // 256 lights
 static const uint CELL_VOLUME_WORD     = 8; // 64 probe volumes
 static const uint CELL_REFLECTION_WORD = 10; // 64 reflection probes
+static const uint CELL_FOG_WORD        = 12; // 64 fog volumes
 
 // Keeps the position of a wall away from the light behind it.
 static const float PROBE_OFFSET = 0.1; // Meters.

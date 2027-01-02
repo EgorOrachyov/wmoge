@@ -218,6 +218,10 @@ namespace wmoge::render {
         WG_ENGINE_API Status
         set_reflection_probe(ReflectionProbeHandle probe, const ReflectionProbeDesc& desc) noexcept;
 
+        [[nodiscard]] WG_ENGINE_API Result<FogVolumeHandle> add_fog_volume(const FogVolumeDesc& desc) noexcept;
+        WG_ENGINE_API Status remove_fog_volume(FogVolumeHandle volume) noexcept;
+        WG_ENGINE_API Status set_fog_volume(FogVolumeHandle volume, const FogVolumeDesc& desc) noexcept;
+
         /**
          * @brief Change a parameter for everything that uses a material instance. Parameters with fewer numbers ignore
          * the others. The last change of a packet wins if they come from the same writer.
@@ -256,6 +260,7 @@ namespace wmoge::render {
         detail::ObjectChanges<Flare, FlareDesc>                     m_flares;
         detail::ObjectChanges<ProbeVolume, ProbeVolumeDesc>         m_probe_volumes;
         detail::ObjectChanges<ReflectionProbe, ReflectionProbeDesc> m_reflection_probes;
+        detail::ObjectChanges<FogVolume, FogVolumeDesc>             m_fog_volumes;
         detail::PacketList<detail::MaterialParameterChange>         m_parameters;
         detail::PacketList<detail::MaterialTextureChange>           m_textures;
         [[maybe_unused]] byte m_padding[64]; ///< Keeps threads from writing to the same cache line.

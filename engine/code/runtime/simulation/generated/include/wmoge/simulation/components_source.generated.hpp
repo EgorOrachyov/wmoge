@@ -72,6 +72,10 @@ namespace wmoge::simulation {
         ::wmoge::simulation::LightBake                            bake         = ::wmoge::simulation::LightBake::Indirect;
         /// Lights of one group change their baked light together. Group 7 is the sky.
         ::wmoge::u8 light_group{};
+        /// Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.
+        ::wmoge::f32 fog_intensity = 1.0f;
+        /// Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.
+        bool fast_in_fog{};
     };
 
     /// Object made of a mesh.
@@ -146,6 +150,15 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::simulation::FlareSource>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::FogBlend>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::FogShape>() noexcept;
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::FogVolume>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept;
@@ -425,6 +438,135 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr MemberDescription members_FogBlend[] = {
+            {
+                .name    = "Add",
+                .type    = &value_u8,
+                .initial = "0",
+            },
+            {
+                .name          = "Remove",
+                .type          = &value_u8,
+                .initial       = "1",
+                .documentation = " Clears the fog of the world and of all larger volumes, for example in a room.\n",
+            },
+        };
+
+        inline constexpr MemberDescription members_FogShape[] = {
+            {.name = "Box", .type = &value_u8, .initial = "0"},
+            {.name = "Sphere", .type = &value_u8, .initial = "1"},
+        };
+
+        inline constexpr ValueDescription value_Vec3{
+            .kind    = ValueKind::Math,
+            .name    = "Vec3",
+            .size    = sizeof(::wmoge::Vec3),
+            .count   = 3,
+            .element = &value_f32,
+        };
+
+        inline constexpr ValueDescription value_wmoge_simulation_FogShape{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.simulation.FogShape",
+            .size   = sizeof(::wmoge::simulation::FogShape),
+            .target = &description_of<::wmoge::simulation::FogShape>,
+        };
+
+        inline constexpr ValueDescription value_wmoge_simulation_FogBlend{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.simulation.FogBlend",
+            .size   = sizeof(::wmoge::simulation::FogBlend),
+            .target = &description_of<::wmoge::simulation::FogBlend>,
+        };
+
+        inline constexpr MemberDescription members_FogVolume[] = {
+            {
+                .name          = "size",
+                .type          = &value_Vec3,
+                .attributes    = "unit(\"m\")",
+                .documentation = " Box around the entity, whose scale enlarges it. A sphere fills it.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, size),
+                .cooked_field  = 0,
+            },
+            {
+                .name         = "shape",
+                .type         = &value_wmoge_simulation_FogShape,
+                .offset       = offsetof(::wmoge::simulation::FogVolume, shape),
+                .cooked_field = 9,
+            },
+            {
+                .name         = "blend",
+                .type         = &value_wmoge_simulation_FogBlend,
+                .offset       = offsetof(::wmoge::simulation::FogVolume, blend),
+                .cooked_field = 10,
+            },
+            {
+                .name          = "density",
+                .type          = &value_f32,
+                .initial       = "0.1",
+                .attributes    = "min(0)",
+                .documentation = " Part of the light that is lost per meter. At 0.1, 37 % remain after 10 m.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, density),
+                .cooked_field  = 1,
+            },
+            {
+                .name          = "edge_falloff",
+                .type          = &value_f32,
+                .initial       = "0.5",
+                .attributes    = "min(0), unit(\"m\")",
+                .documentation = " Width of the soft border inside the volume.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, edge_falloff),
+                .cooked_field  = 2,
+            },
+            {
+                .name          = "albedo",
+                .type          = &value_Color,
+                .documentation = " Color of the scattered light. Black without a value, which looks like dark smoke.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, albedo),
+                .cooked_field  = 3,
+            },
+            {
+                .name          = "emission",
+                .type          = &value_Color,
+                .documentation = " Light of the fog itself in nits per meter.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, emission),
+                .cooked_field  = 4,
+            },
+            {
+                .name          = "anisotropy",
+                .type          = &value_f32,
+                .initial       = "0.3",
+                .attributes    = "range(-0.95, 0.95)",
+                .documentation = " Zero scatters light evenly, higher values mostly forward.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, anisotropy),
+                .cooked_field  = 5,
+            },
+            {
+                .name          = "noise_scale",
+                .type          = &value_f32,
+                .initial       = "1",
+                .attributes    = "min(0.01), unit(\"m\")",
+                .documentation = " Size of the clouds in the fog.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, noise_scale),
+                .cooked_field  = 6,
+            },
+            {
+                .name          = "noise_amount",
+                .type          = &value_f32,
+                .attributes    = "range(0, 1)",
+                .documentation = " From zero for even fog to one.\n",
+                .offset        = offsetof(::wmoge::simulation::FogVolume, noise_amount),
+                .cooked_field  = 7,
+            },
+            {
+                .name         = "noise_velocity",
+                .type         = &value_Vec3,
+                .attributes   = "unit(\"m/s\")",
+                .offset       = offsetof(::wmoge::simulation::FogVolume, noise_velocity),
+                .cooked_field = 8,
+            },
+        };
+
         inline constexpr MemberDescription members_Lifetime[] = {
             {
                 .name          = "remaining",
@@ -482,7 +624,7 @@ namespace wmoge::schema_tools {
                 .type         = &value_wmoge_simulation_LightType,
                 .initial      = "Point",
                 .offset       = offsetof(::wmoge::simulation::LightSource, type),
-                .cooked_field = 7,
+                .cooked_field = 8,
             },
             {
                 .name          = "color",
@@ -547,14 +689,14 @@ namespace wmoge::schema_tools {
                 .type         = &value_bool,
                 .initial      = "false",
                 .offset       = offsetof(::wmoge::simulation::LightSource, cast_shadows),
-                .cooked_field = 8,
+                .cooked_field = 9,
             },
             {
                 .name         = "bake",
                 .type         = &value_wmoge_simulation_LightBake,
                 .initial      = "Indirect",
                 .offset       = offsetof(::wmoge::simulation::LightSource, bake),
-                .cooked_field = 9,
+                .cooked_field = 10,
             },
             {
                 .name          = "light_group",
@@ -562,7 +704,23 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 6)",
                 .documentation = " Lights of one group change their baked light together. Group 7 is the sky.\n",
                 .offset        = offsetof(::wmoge::simulation::LightSource, light_group),
-                .cooked_field  = 10,
+                .cooked_field  = 11,
+            },
+            {
+                .name          = "fog_intensity",
+                .type          = &value_f32,
+                .initial       = "1",
+                .attributes    = "min(0)",
+                .documentation = " Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.\n",
+                .offset        = offsetof(::wmoge::simulation::LightSource, fog_intensity),
+                .cooked_field  = 7,
+            },
+            {
+                .name          = "fast_in_fog",
+                .type          = &value_bool,
+                .documentation = " Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.\n",
+                .offset        = offsetof(::wmoge::simulation::LightSource, fast_in_fog),
+                .cooked_field  = 12,
             },
         };
 
@@ -688,14 +846,6 @@ namespace wmoge::schema_tools {
                 .initial       = "256",
                 .documentation = " Chromatic aberration, vignette and film grain.\n",
             },
-        };
-
-        inline constexpr ValueDescription value_Vec3{
-            .kind    = ValueKind::Math,
-            .name    = "Vec3",
-            .size    = sizeof(::wmoge::Vec3),
-            .count   = 3,
-            .element = &value_f32,
         };
 
         inline constexpr ValueDescription value_i32{
@@ -899,6 +1049,26 @@ namespace wmoge::schema_tools {
                 .cooked              = &schema::type_of<::wmoge::simulation::Flare>,
             },
             {
+                .name    = "wmoge.simulation.FogBlend",
+                .kind    = "enum",
+                .members = members_FogBlend,
+                .cooked  = &schema::type_of<::wmoge::simulation::FogBlend>,
+            },
+            {
+                .name    = "wmoge.simulation.FogShape",
+                .kind    = "enum",
+                .members = members_FogShape,
+                .cooked  = &schema::type_of<::wmoge::simulation::FogShape>,
+            },
+            {
+                .name          = "wmoge.simulation.FogVolume",
+                .kind          = "component",
+                .documentation = " Part of the air with its own fog. Smaller volumes apply after larger ones.\n",
+                .members       = members_FogVolume,
+                .object        = &object_ops<::wmoge::simulation::FogVolume>,
+                .cooked        = &schema::type_of<::wmoge::simulation::FogVolume>,
+            },
+            {
                 .name          = "wmoge.simulation.Lifetime",
                 .kind          = "component",
                 .documentation = " Destroys the entity after some time.\n",
@@ -1006,48 +1176,63 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::FogBlend>() noexcept {
         return generated::simulation::components::descriptions[6];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::LightType>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::FogShape>() noexcept {
         return generated::simulation::components::descriptions[7];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::LightBake>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::FogVolume>() noexcept {
         return generated::simulation::components::descriptions[8];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::Lifetime>() noexcept {
         return generated::simulation::components::descriptions[9];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::LightType>() noexcept {
         return generated::simulation::components::descriptions[10];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::PostProcessFlags>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::LightBake>() noexcept {
         return generated::simulation::components::descriptions[11];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::LightSource>() noexcept {
         return generated::simulation::components::descriptions[12];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::ProbeVolumeSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::MeshRendererSource>() noexcept {
         return generated::simulation::components::descriptions[13];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::simulation::ReflectionProbeSource>() noexcept {
+    inline const Description& description_of<::wmoge::simulation::PostProcessFlags>() noexcept {
         return generated::simulation::components::descriptions[14];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::PostProcessVolumeSource>() noexcept {
+        return generated::simulation::components::descriptions[15];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::ProbeVolumeSource>() noexcept {
+        return generated::simulation::components::descriptions[16];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::simulation::ReflectionProbeSource>() noexcept {
+        return generated::simulation::components::descriptions[17];
     }
 
 } // namespace wmoge::schema_tools

@@ -60,7 +60,7 @@ structs:
     first_tile: uint              # In shadow_tiles
     pattern: uint                 # Texture in the low 16 bits, sampler in the high 16 bits
     pattern_scale: float          # One divided by the tangent of the outer angle
-    padding: uint
+    fog_intensity: float          # Multiplies the light that fog scatters
 
   # Shadow map of a spot light, of one side of a point light or of one cascade.
   ShadowTile:
@@ -72,6 +72,7 @@ structs:
   # Everything that the shadows and view cells need to know once.
   LightInfo:
     light_count: uint
+    fast_light_count: uint        # Lights without a history in fog. They are the first ones
     cascade_count: uint           # Cascades are the first entries of shadow_tiles
     sample_count: uint            # Per shadow
     noise_frame: uint             # Changes the samples in every frame with TAA
@@ -81,6 +82,7 @@ structs:
     cascades_size: float          # Texels
     volume_count: uint            # Probe volumes, the most important one first
     reflection_count: uint        # Reflection probes, the most important one first
+    fog_volume_count: uint        # The largest one first
 
   # Box with baked light.
   ProbeVolume:
@@ -96,6 +98,32 @@ structs:
     blend_distance: float         # Width of the soft border inside the box in meters
     position: float3              # From which the cubemap was made
     cubemap: uint                 # Place in the array
+
+  # Grid in front of the camera that contains fog, and the simple fog behind it.
+  FogInfo:
+    grid_size: float3             # Cells
+    grid_distance: float          # Meters along the view. Zero without any fog
+    albedo: float3
+    density: float                # Part of the light that is lost per meter below the base height
+    base_height: float            # Meters
+    falloff: float                # Meters above the base height after which the density falls to 37 %
+    max_distance: float           # Meters
+    anisotropy: float
+
+  # Part of the air that adds or removes fog.
+  FogVolume:
+    local_from_world: float3x4    # Meters from the center, along the axes of the box
+    half_size: float3             # Meters
+    edge_falloff: float           # Width of the soft border inside the box in meters
+    albedo: float3
+    density: float                # Part of the light that is lost per meter
+    emission: float3              # Nits per meter
+    anisotropy: float
+    noise_offset: float3          # Waves
+    noise_frequency: float        # Waves per meter
+    noise_amount: float
+    flags: uint                   # FOG_ flags
+    padding: float2
 
 bindings:
   set1:

@@ -1,0 +1,30 @@
+# Lights the fog of each cell and blends it with the previous frame.
+shader: fog_light_cs
+include: [scene.yaml]
+
+structs:
+  Params:
+    frame: uint                   # The same as for the density
+    blend: float                  # Part of the new light
+    has_history: uint
+
+constants: Params
+
+bindings:
+  set2:
+    fog_info: StructuredBuffer<FogInfo>
+    media: Texture3D<float4>
+    emission: Texture3D<float4>
+    history: Texture3D<float4>
+    probe_volumes: StructuredBuffer<ProbeVolume>
+    reflection_probes: StructuredBuffer<ReflectionProbe>
+    probes_red: Texture3D<float4>
+    probes_green: Texture3D<float4>
+    probes_blue: Texture3D<float4>
+    reflection_cubemaps: TextureCubeArray<float4>
+    linear_clamp: SamplerState
+    output: { type: RWTexture3D<float4>, format: rgba16f }    # Exposed light per meter, then the lost part per meter
+
+passes:
+  light:
+    compute: fog_light_cs

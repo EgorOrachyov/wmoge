@@ -101,6 +101,8 @@ namespace wmoge::render::detail {
         [[nodiscard]] const SceneVolumes& get_volumes() const noexcept { return m_volumes; }
         [[nodiscard]] SceneReflections& get_reflections() noexcept { return m_reflections; }
         [[nodiscard]] const SceneReflections& get_reflections() const noexcept { return m_reflections; }
+        [[nodiscard]] SceneObjects<FogVolumeDesc>& get_fog_volumes() noexcept { return m_fog_volumes; }
+        [[nodiscard]] const SceneObjects<FogVolumeDesc>& get_fog_volumes() const noexcept { return m_fog_volumes; }
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
@@ -138,6 +140,7 @@ namespace wmoge::render::detail {
         SceneObjects<FlareDesc>         m_flares;
         SceneVolumes                    m_volumes;
         SceneReflections                m_reflections;
+        SceneObjects<FogVolumeDesc>     m_fog_volumes;
 
         // Entries are selected by the index of the handle.
         Array<shaders::scene::Instance> m_instances; ///< Copy of the table on the GPU.

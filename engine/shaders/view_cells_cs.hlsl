@@ -87,7 +87,8 @@ void view_cells_cs(uint3 cell : SV_DispatchThreadID) {
     for (word = 0; word < 2; ++word) {
         const uint volume_end     = min((word + 1) * 32, info.volume_count);
         const uint reflection_end = min((word + 1) * 32, info.reflection_count);
-        uint2      bits           = 0;
+        const uint fog_end        = min((word + 1) * 32, info.fog_volume_count);
+        uint3      bits           = 0;
         for (uint i = word * 32; i < volume_end; ++i) {
             const ProbeVolume volume = probe_volumes[i];
             bits.x |= touches(volume.local_from_world, volume.half_size + PROBE_OFFSET, bounds) ? 1u << (i % 32) : 0;
@@ -98,7 +99,13 @@ void view_cells_cs(uint3 cell : SV_DispatchThreadID) {
             bits.y |= touches(probe.local_from_world, probe.half_size, bounds) ? 1u << (k % 32) : 0;
         }
 
+        for (uint n = word * 32; n < fog_end; ++n) {
+            const FogVolume volume = fog_volumes[n];
+            bits.z |= touches(volume.local_from_world, volume.half_size, bounds) ? 1u << (n % 32) : 0;
+        }
+
         cells[first_word + CELL_VOLUME_WORD + word]     = bits.x;
         cells[first_word + CELL_REFLECTION_WORD + word] = bits.y;
+        cells[first_word + CELL_FOG_WORD + word]        = bits.z;
     }
 }

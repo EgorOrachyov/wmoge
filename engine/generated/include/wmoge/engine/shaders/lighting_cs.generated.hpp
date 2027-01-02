@@ -77,7 +77,7 @@ namespace wmoge::shaders::lighting_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x4654939b4fcbdc94;
+    inline constexpr u64 INTERFACE_HASH = 0x440164146d89880b;
 
     inline constexpr shader::PassId LIGHTING_PASS{
         .shader         = "lighting_cs",

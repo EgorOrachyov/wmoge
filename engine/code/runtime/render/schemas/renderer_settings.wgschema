@@ -30,6 +30,8 @@ struct RendererSettings [settings("render")] {
     max_probe_volumes: u32 = 1024 [range(1, 65535)];
     /// Rooms with a baked reflection in one scene. 64 take 34 MB. At most 64 are visible at once.
     max_reflection_probes: u32 = 64 [range(2, 256)];
+    /// Parts of the air with their own fog in one scene. At most 64 are visible at once.
+    max_fog_volumes: u32 = 256 [range(1, 65535)];
     /// Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.
     shadow_atlas_size: u32 = 4096 [range(1024, 16384)];
     /// Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.
@@ -45,6 +47,7 @@ struct RendererSettings [settings("render")] {
     shadow_quality: Quality = High [user, live];
     /// Low uses only cubemaps, without reflections of the image.
     reflection_quality: Quality = High [user, live];
+    fog_quality: Quality = High [user, live];
     motion_blur: bool = true [user, live];
     film_grain: bool = true [user, live];
     /// Each step below High halves the size of the textures.

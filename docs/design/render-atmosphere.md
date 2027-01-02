@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [VFX](render-vfx.md)
 
-**Status** — Approved design. See [decisions](#decisions).
+**Status** — Approved design. Fog is implemented. See [decisions](#decisions).
 
 This document covers sky, clouds, fog and wind.
 
@@ -61,20 +61,20 @@ struct CloudSettings {
 
 ## Fog
 
-A 3D grid in front of the camera, also called froxels, collects fog and light. It has 160 × 90 × 64 cells at high quality, covers 64 m by default and takes about 37 MB. Beyond it, height fog and the haze of the sky continue.
+A 3D grid in front of the camera, also called froxels, collects fog and light. It has 160 × 90 × 64 cells at high quality, covers 64 m and takes about 37 MB. Cells near the camera are thinner. Beyond the grid, height fog and the haze of the sky continue from a formula, with light of the sun and the surroundings but without lamps and shadows. Clear air costs nothing.
 
 | Step | Work |
 | --- | --- |
-| Density | Write height fog and all fog volumes. The [view cells](render-lighting.md#view-cells) name the volumes |
-| Light | Add the lights of the cell with one shadow sample, probe light and emission. Light scatters mostly forward or evenly, as `anisotropy` says |
-| History | Blend with the previous frame to hide noise |
-| Sum | Add fast lights, then sum up light and density from front to back |
+| Density, `fog_density_cs` | Write height fog and all fog volumes. The [view cells](render-lighting.md#view-cells) name the volumes |
+| Light, `fog_light_cs` | Add the lights of the cell with one shadow sample, probe light and emission. Light scatters mostly forward or evenly, as `anisotropy` says |
+| History, `fog_light_cs` | Blend with the previous frame to hide noise. Works without TAA too |
+| Sum, `fog_sum_cs` | Add fast lights, then sum up light and density from front to back |
 
 `fog_apply_cs` applies the sum to opaque pixels, together with the haze. Transparent objects and particles read the grid themselves.
 
 ```cpp
 struct HeightFog {
-    f32   density;                             // 1/m at the base height
+    f32   density;                             // 1/m at the base height and below
     f32   base_height, falloff;                // Meters
     Color albedo;
     f32   anisotropy;                          // Forward scattering
@@ -84,7 +84,7 @@ struct HeightFog {
 struct FogVolumeDesc {
     FogShape shape;                            // Box, Sphere
     FogBlend blend;                            // Add, or Remove for clear rooms
-    Affine3  transform;
+    Affine3  transform;                        // Of a cube with an edge length of one
     f32      density;                          // 1/m
     f32      edge_falloff;                     // Meters
     Color    albedo;
@@ -95,8 +95,12 @@ struct FogVolumeDesc {
 };
 ```
 
+- **Smaller volumes apply after larger ones.** So `Remove` clears a room, and a small volume can still put steam into it. At most 64 volumes are visible at once, the largest ones first.
 - **Fast lights such as a flashlight** would leave a trail in the history. Lights with `FastInFog` are added after it, with more samples.
 - Lights without shadows shine through walls, which is clearly visible in fog. Reduce their `fog_intensity`.
+- The component `FogVolume` places volumes in a scene. `WorldLook` contains the height fog.
+- Additive objects get dimmer in fog, but never add fog themselves.
+- Flares and sparkles get dimmer too.
 - Fine or very thin fog looks soft, because the grid is coarse.
 
 ## Wind

@@ -67,6 +67,23 @@ uint find_cascade(float3 position, out float3 place) {
     return cascade;
 }
 
+// Shadows end gently in the distance.
+float fade_sun_shadow(float shadow, uint cascade, float3 place) {
+    if (cascade + 1 < light_info[0].cascade_count) {
+        return shadow;
+    }
+
+    const float2 border = abs(place.xy - 0.5) * 2.0;
+    return lerp(shadow, 1.0, smoothstep(0.8, 0.98, max(border.x, border.y)));
+}
+
+// Air cannot shade itself, so it needs no bias.
+float sample_air_shadow(Texture2D<float> shadow_map, float size, ShadowTile tile, float3 place) {
+    const float2 low  = tile.offset + 1.0 / size;
+    const float2 high = tile.offset + tile.scale - 1.0 / size;
+    return compare_shadow(shadow_map, clamp(tile.offset + place.xy * tile.scale, low, high), size, place.z);
+}
+
 float get_sun_shadow(float3 position, float3 normal, float2 pixel) {
     const LightInfo info = light_info[0];
     float3          place;
@@ -79,13 +96,20 @@ float get_sun_shadow(float3 position, float3 normal, float2 pixel) {
     place = get_shadow_place(tile, apply_shadow_bias(position, normal, get_view().sun_direction, tile.texel_size));
     const float shadow =
         sample_shadow(shadow_cascades, info.cascades_size, tile, place, get_shadow_rotation(pixel));
-    if (cascade + 1 < info.cascade_count) {
-        return shadow;
+    return fade_sun_shadow(shadow, cascade, place);
+}
+
+// Shadow of the sun in the air from a single sample.
+float get_sun_shadow_in_air(float3 position) {
+    float3     place;
+    const uint cascade = find_cascade(position, place);
+    if (cascade >= light_info[0].cascade_count) {
+        return 1.0;
     }
 
-    // Shadows end gently in the distance.
-    const float2 border = abs(place.xy - 0.5) * 2.0;
-    return lerp(shadow, 1.0, smoothstep(0.8, 0.98, max(border.x, border.y)));
+    const float shadow =
+        sample_air_shadow(shadow_cascades, light_info[0].cascades_size, shadow_tiles[cascade], place);
+    return fade_sun_shadow(shadow, cascade, place);
 }
 
 // Side of a point light in the order +x, -x, +y, -y, +z, -z.
@@ -106,4 +130,11 @@ float get_light_shadow(Light light, float3 position, float3 normal, float3 to_li
     const ShadowTile tile     = shadow_tiles[light.first_tile + side];
     return sample_shadow(
         shadow_atlas, light_info[0].atlas_size, tile, get_shadow_place(tile, receiver), get_shadow_rotation(pixel));
+}
+
+// Shadow of a point or spot light in the air from a single sample.
+float get_light_shadow_in_air(Light light, float3 position) {
+    const uint       side = (light.flags & LIGHT_SPOT) != 0 ? 0 : get_light_side(position - light.position);
+    const ShadowTile tile = shadow_tiles[light.first_tile + side];
+    return sample_air_shadow(shadow_atlas, light_info[0].atlas_size, tile, get_shadow_place(tile, position));
 }

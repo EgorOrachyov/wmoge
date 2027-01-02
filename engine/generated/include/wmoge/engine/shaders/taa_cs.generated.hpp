@@ -68,7 +68,7 @@ namespace wmoge::shaders::taa_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x8129905bbdabdc6b;
+    inline constexpr u64 INTERFACE_HASH = 0xa10a2de4d58a6e6a;
 
     inline constexpr shader::PassId TAA_PASS{
         .shader         = "taa_cs",

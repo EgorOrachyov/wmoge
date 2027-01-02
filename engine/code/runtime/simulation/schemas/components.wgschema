@@ -71,6 +71,10 @@ component Light {
     bake:          LightBake = Indirect;
     /// Lights of one group change their baked light together. Group 7 is the sky.
     light_group:   u8 [range(0, 6)];
+    /// Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.
+    fog_intensity: f32 = 1 [min(0)];
+    /// Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.
+    fast_in_fog:   bool;
 }
 
 /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
@@ -96,6 +100,37 @@ component ReflectionProbe {
     priority:       i8;
     /// Filled in by cooking.
     cubemap:        ref<wmoge.render.Texture>;
+}
+
+enum FogShape : u8 { Box, Sphere }
+
+enum FogBlend : u8 {
+    Add,
+    /// Clears the fog of the world and of all larger volumes, for example in a room.
+    Remove,
+}
+
+/// Part of the air with its own fog. Smaller volumes apply after larger ones.
+component FogVolume {
+    /// Box around the entity, whose scale enlarges it. A sphere fills it.
+    size:           Vec3 [unit("m")];
+    shape:          FogShape;
+    blend:          FogBlend;
+    /// Part of the light that is lost per meter. At 0.1, 37 % remain after 10 m.
+    density:        f32 = 0.1 [min(0)];
+    /// Width of the soft border inside the volume.
+    edge_falloff:   f32 = 0.5 [unit("m"), min(0)];
+    /// Color of the scattered light. Black without a value, which looks like dark smoke.
+    albedo:         Color;
+    /// Light of the fog itself in nits per meter.
+    emission:       Color;
+    /// Zero scatters light evenly, higher values mostly forward.
+    anisotropy:     f32 = 0.3 [range(-0.95, 0.95)];
+    /// Size of the clouds in the fog.
+    noise_scale:    f32 = 1 [unit("m"), min(0.01)];
+    /// From zero for even fog to one.
+    noise_amount:   f32 [range(0, 1)];
+    noise_velocity: Vec3 [unit("m/s")];
 }
 
 /// Projects an image onto surfaces. The scale of the entity is the size of the box in meters, its z axis points away from

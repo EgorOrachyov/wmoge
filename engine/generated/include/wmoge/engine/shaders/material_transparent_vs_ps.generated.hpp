@@ -30,8 +30,10 @@ namespace wmoge::shaders::material_transparent_vs_ps {
         rhi::TextureViewHandle probes_blue;
         rhi::TextureViewHandle reflection_cubemaps;
         rhi::SamplerHandle linear_clamp;
+        shader::BufferRange fog_info;
+        rhi::TextureViewHandle fog_grid;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 8> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 10> get_bindings() const noexcept {
             WG_ASSERT(draws.buffer, "Set the binding 'draws'");
             WG_ASSERT(probe_volumes.buffer, "Set the binding 'probe_volumes'");
             WG_ASSERT(reflection_probes.buffer, "Set the binding 'reflection_probes'");
@@ -40,6 +42,8 @@ namespace wmoge::shaders::material_transparent_vs_ps {
             WG_ASSERT(probes_blue, "Set the binding 'probes_blue'");
             WG_ASSERT(reflection_cubemaps, "Set the binding 'reflection_cubemaps'");
             WG_ASSERT(linear_clamp, "Set the binding 'linear_clamp'");
+            WG_ASSERT(fog_info.buffer, "Set the binding 'fog_info'");
+            WG_ASSERT(fog_grid, "Set the binding 'fog_grid'");
             return {{
                 rhi::make_buffer_binding(0, draws.buffer, draws.offset, draws.size),
                 rhi::make_buffer_binding(1, probe_volumes.buffer, probe_volumes.offset, probe_volumes.size),
@@ -49,6 +53,8 @@ namespace wmoge::shaders::material_transparent_vs_ps {
                 rhi::make_texture_binding(5, probes_blue),
                 rhi::make_texture_binding(6, reflection_cubemaps),
                 rhi::make_sampler_binding(7, linear_clamp),
+                rhi::make_buffer_binding(8, fog_info.buffer, fog_info.offset, fog_info.size),
+                rhi::make_texture_binding(9, fog_grid),
             }};
         }
     };
@@ -60,14 +66,20 @@ namespace wmoge::shaders::material_transparent_vs_ps {
         Unlit,
     };
 
+    enum class Blending : u32 {
+        Alpha,
+        Additive,
+    };
+
     struct Options {
         shaders::material_transparent_vs_ps::Shading shading = shaders::material_transparent_vs_ps::Shading::Lit;
+        shaders::material_transparent_vs_ps::Blending blending = shaders::material_transparent_vs_ps::Blending::Alpha;
     };
 
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x23bbadf2b36b983f;
+    inline constexpr u64 INTERFACE_HASH = 0xe2616ee08b1166a9;
 
     inline constexpr shader::PassId TRANSPARENT_PASS{
         .shader         = "material_transparent_vs_ps",
@@ -78,7 +90,8 @@ namespace wmoge::shaders::material_transparent_vs_ps {
     // Option indices for ShaderLibrary::find_variant
 
     [[nodiscard]] constexpr u32 get_transparent_variant(const Options& options) noexcept {
-        return static_cast<u32>(options.shading);
+        return static_cast<u32>(options.shading)
+               + static_cast<u32>(options.blending) * 2u;
     }
 
 } // namespace wmoge::shaders::material_transparent_vs_ps

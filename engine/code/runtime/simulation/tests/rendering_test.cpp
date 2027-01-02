@@ -195,6 +195,8 @@ namespace wmoge::simulation {
                     {.name = "collect_probe_volumes"},
                     {.name = "collect_removed_reflection_probes"},
                     {.name = "collect_reflection_probes"},
+                    {.name = "collect_removed_fog_volumes"},
+                    {.name = "collect_fog_volumes"},
                     {.name = "blend_post_process"},
                     {.name = "collect_camera"},
                     {.name = "collect_debug_draw"},
@@ -473,6 +475,30 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_scene->get_stats().probe_volume_count, 0u);
             EXPECT_EQ(m_sink.text, "");
             m_system->destroy_light_probes(probes);
+        }
+
+        TEST_F(RenderingTest, FogIsSentWhenItChanges) {
+            FogVolume volume;
+            volume.size         = {4.0f, 3.0f, 5.0f};
+            volume.blend        = FogBlend::Remove;
+            volume.density      = 0.25f;
+            const Entity entity = m_world->create();
+            m_world->add(entity, world::Transform{.value = {.translation = {1, 2, 3}, .scale = {2.0f, 2.0f, 2.0f}}});
+            m_world->add(entity, volume);
+            run_frame();
+            const auto get_sent = [&]() -> const RenderFogVolume& { return *m_world->find<RenderFogVolume>(entity); };
+            ASSERT_TRUE(get_sent().handle);
+            EXPECT_EQ(get_sent().desc.blend, render::FogBlend::Remove);
+            EXPECT_EQ(get_sent().desc.transform[1], Vec4(0.0f, 6.0f, 0.0f, 2.0f));
+            m_world->edit<FogVolume>(entity)->density = 0.5f;
+            run_frame();
+            EXPECT_EQ(get_sent().desc.density, 0.5f);
+            EXPECT_EQ(m_scene->get_stats().fog_volume_count, 1u);
+            m_world->destroy(entity);
+            run_frame();
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().fog_volume_count, 0u);
+            EXPECT_EQ(m_sink.text, "");
         }
 
         TEST_F(RenderingTest, DecalsFakeLightsAndFlaresAreSentWhenTheyChange) {

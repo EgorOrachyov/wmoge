@@ -49,6 +49,7 @@ namespace wmoge::render::detail {
           m_flares(allocator),
           m_volumes(allocator, system),
           m_reflections(allocator, system),
+          m_fog_volumes(allocator),
           m_instances(allocator),
           m_records(allocator),
           m_spheres(allocator),
@@ -91,6 +92,8 @@ namespace wmoge::render::detail {
         WG_TRY(m_volumes.initialize(settings));
         WG_TRY(m_handles.reflection_probes.initialize(settings.max_reflection_probes));
         WG_TRY(m_reflections.initialize(settings));
+        WG_TRY(m_handles.fog_volumes.initialize(settings.max_fog_volumes));
+        WG_TRY(m_fog_volumes.initialize(settings.max_fog_volumes));
         WG_TRY(m_groups.initialize(m_system.device, settings));
         WG_TRY(m_instances.try_reserve(count, WG_ALLOC_META("render instances")));
         WG_TRY(m_records.try_reserve(count, WG_ALLOC_META("render instances")));
@@ -485,6 +488,7 @@ namespace wmoge::render::detail {
             .flare_count            = m_flares.get_count(),
             .probe_volume_count     = m_volumes.get_count(),
             .reflection_probe_count = m_reflections.get_count(),
+            .fog_volume_count       = m_fog_volumes.get_count(),
             .updated_volume_count   = m_volumes.get_update_count(),
             .waiting_count          = static_cast<u32>(m_waiting.size()),
             .draw_set_count         = m_groups.get_set_count(),

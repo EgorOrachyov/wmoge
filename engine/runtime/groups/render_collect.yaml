@@ -19,6 +19,8 @@ systems:
   - collect_probe_volumes
   - collect_removed_reflection_probes
   - collect_reflection_probes
+  - collect_removed_fog_volumes
+  - collect_fog_volumes
   # Game code can change the result in between, for example to focus on a monster.
   - blend_post_process
   - collect_camera

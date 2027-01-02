@@ -126,4 +126,12 @@ namespace wmoge::simulation {
         render::ReflectionProbeDesc   desc;   ///< Last values that were sent.
     };
 
+    /** @brief Fog in the render scene, a companion of FogVolume. */
+    struct RenderFogVolume {
+        static constexpr StringView NAME = "wmoge.simulation.RenderFogVolume";
+
+        render::FogVolumeHandle handle;
+        render::FogVolumeDesc   desc; ///< Last values that were sent.
+    };
+
 } // namespace wmoge::simulation

@@ -84,6 +84,43 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
         };
 
+        extern constexpr Field fields_FogVolume[] = {
+            // size: Vec3
+            {.kind = Kind::Value, .offset = 0, .size = 12, .alignment = 4},
+            // density: f32
+            {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
+            // edge_falloff: f32
+            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
+            // albedo: Color
+            {.kind = Kind::Value, .offset = 20, .size = 16, .alignment = 4},
+            // emission: Color
+            {.kind = Kind::Value, .offset = 36, .size = 16, .alignment = 4},
+            // anisotropy: f32
+            {.kind = Kind::Value, .offset = 52, .size = 4, .alignment = 4},
+            // noise_scale: f32
+            {.kind = Kind::Value, .offset = 56, .size = 4, .alignment = 4},
+            // noise_amount: f32
+            {.kind = Kind::Value, .offset = 60, .size = 4, .alignment = 4},
+            // noise_velocity: Vec3
+            {.kind = Kind::Value, .offset = 64, .size = 12, .alignment = 4},
+            // shape: wmoge.simulation.FogShape
+            {
+                .kind      = Kind::Value,
+                .offset    = 76,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.simulation.FogShape"),
+            },
+            // blend: wmoge.simulation.FogBlend
+            {
+                .kind      = Kind::Value,
+                .offset    = 77,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.simulation.FogBlend"),
+            },
+        };
+
         extern constexpr Field fields_Lifetime[] = {
             // remaining: f32
             {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
@@ -110,26 +147,30 @@ namespace wmoge::schema {
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Texture"),
             },
+            // fog_intensity: f32
+            {.kind = Kind::Value, .offset = 44, .size = 4, .alignment = 4},
             // type: wmoge.simulation.LightType
             {
                 .kind      = Kind::Value,
-                .offset    = 44,
+                .offset    = 48,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.simulation.LightType"),
             },
             // cast_shadows: bool
-            {.kind = Kind::Value, .offset = 45, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 49, .size = 1, .alignment = 1},
             // bake: wmoge.simulation.LightBake
             {
                 .kind      = Kind::Value,
-                .offset    = 46,
+                .offset    = 50,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.simulation.LightBake"),
             },
             // light_group: u8
-            {.kind = Kind::Value, .offset = 47, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 51, .size = 1, .alignment = 1},
+            // fast_in_fog: bool
+            {.kind = Kind::Value, .offset = 52, .size = 1, .alignment = 1},
         };
 
         constexpr Field element_MeshRenderer_materials[] = {
@@ -546,6 +587,25 @@ namespace wmoge::schema {
                 .fields    = fields_Flare,
             },
             {
+                .id        = StringId::from_string("wmoge.simulation.FogBlend"),
+                .layout    = 0x324b9ba67e1b7daa,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.FogShape"),
+                .layout    = 0xdd1d2447399c3017,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
+                .id        = StringId::from_string("wmoge.simulation.FogVolume"),
+                .layout    = 0x3155409c2af32c29,
+                .size      = 80,
+                .alignment = 4,
+                .fields    = fields_FogVolume,
+            },
+            {
                 .id        = StringId::from_string("wmoge.simulation.Lifetime"),
                 .layout    = 0xd047a3bf4d315bb9,
                 .size      = 4,
@@ -566,8 +626,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.Light"),
-                .layout    = 0x60b64a8be833b783,
-                .size      = 48,
+                .layout    = 0x34b20e2cb9d52901,
+                .size      = 56,
                 .alignment = 4,
                 .fields    = fields_Light,
             },
@@ -640,48 +700,63 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::Lifetime>() noexcept {
+    const Type& type_of<::wmoge::simulation::FogBlend>() noexcept {
         return generated::simulation::components::types[6];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::LightType>() noexcept {
+    const Type& type_of<::wmoge::simulation::FogShape>() noexcept {
         return generated::simulation::components::types[7];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::LightBake>() noexcept {
+    const Type& type_of<::wmoge::simulation::FogVolume>() noexcept {
         return generated::simulation::components::types[8];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::Light>() noexcept {
+    const Type& type_of<::wmoge::simulation::Lifetime>() noexcept {
         return generated::simulation::components::types[9];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
+    const Type& type_of<::wmoge::simulation::LightType>() noexcept {
         return generated::simulation::components::types[10];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::PostProcessFlags>() noexcept {
+    const Type& type_of<::wmoge::simulation::LightBake>() noexcept {
         return generated::simulation::components::types[11];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept {
+    const Type& type_of<::wmoge::simulation::Light>() noexcept {
         return generated::simulation::components::types[12];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::ProbeVolume>() noexcept {
+    const Type& type_of<::wmoge::simulation::MeshRenderer>() noexcept {
         return generated::simulation::components::types[13];
     }
 
     template<>
-    const Type& type_of<::wmoge::simulation::ReflectionProbe>() noexcept {
+    const Type& type_of<::wmoge::simulation::PostProcessFlags>() noexcept {
         return generated::simulation::components::types[14];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::PostProcessVolume>() noexcept {
+        return generated::simulation::components::types[15];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::ProbeVolume>() noexcept {
+        return generated::simulation::components::types[16];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::simulation::ReflectionProbe>() noexcept {
+        return generated::simulation::components::types[17];
     }
 
 } // namespace wmoge::schema

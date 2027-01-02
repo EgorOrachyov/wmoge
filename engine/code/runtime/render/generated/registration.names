@@ -112,11 +112,13 @@ wmoge.render.Reflections.screen_space
 wmoge.render.RendererSettings
 wmoge.render.RendererSettings.ambient_occlusion
 wmoge.render.RendererSettings.film_grain
+wmoge.render.RendererSettings.fog_quality
 wmoge.render.RendererSettings.geometry_memory_mb
 wmoge.render.RendererSettings.max_decals
 wmoge.render.RendererSettings.max_draw_groups
 wmoge.render.RendererSettings.max_fake_lights
 wmoge.render.RendererSettings.max_flares
+wmoge.render.RendererSettings.max_fog_volumes
 wmoge.render.RendererSettings.max_instances
 wmoge.render.RendererSettings.max_lights
 wmoge.render.RendererSettings.max_material_instances

@@ -65,6 +65,8 @@ wmoge_add_module(
         src/passes/fake_light_pass_internal.hpp
         src/passes/flare_pass.cpp
         src/passes/flare_pass_internal.hpp
+        src/passes/fog_pass.cpp
+        src/passes/fog_pass_internal.hpp
         src/passes/frame_build.cpp
         src/passes/frame_build_internal.hpp
         src/passes/gbuffer_pass.cpp

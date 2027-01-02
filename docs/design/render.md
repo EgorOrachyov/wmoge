@@ -280,6 +280,7 @@ struct RendererSettings [settings("render")] {
     max_probes:             u32 = 262144;
     max_probe_volumes:      u32 = 1024;
     max_reflection_probes:  u32 = 64;
+    max_fog_volumes:        u32 = 256;
     shadow_atlas_size:      u32 = 4096;
     max_shadow_tiles_per_frame: u32 = 16;
     geometry_memory_mb:     u32 = 512;
@@ -290,7 +291,7 @@ struct RendererSettings [settings("render")] {
     shadow_quality:         Quality = High [user, live];
     ambient_occlusion:      Quality = High [user, live];
     reflection_quality:     Quality = High [user, live];
-    fog_quality:            Quality = High [user];
+    fog_quality:            Quality = High [user, live];
     cloud_quality:          Quality = High [user];
     texture_quality:        Quality = High [user];
     motion_blur:            bool = true [user, live];

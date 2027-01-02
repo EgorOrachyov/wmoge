@@ -9,6 +9,7 @@
 #if WG_ENABLE_NON_RETAIL
 
     #include <wmoge/core/try.hpp>
+    #include <wmoge/engine/shaders/debug_fog_cs.generated.hpp>
     #include <wmoge/engine/shaders/debug_geometry_vs_ps.generated.hpp>
     #include <wmoge/engine/shaders/debug_histogram_cs.generated.hpp>
     #include <wmoge/engine/shaders/debug_history_cs.generated.hpp>
@@ -21,6 +22,7 @@ namespace wmoge::render::detail {
 
     namespace {
 
+        namespace fog_shader       = shaders::debug_fog_cs;
         namespace geometry_shader  = shaders::debug_geometry_vs_ps;
         namespace histogram_shader = shaders::debug_histogram_cs;
         namespace history_shader   = shaders::debug_history_cs;
@@ -33,6 +35,7 @@ namespace wmoge::render::detail {
 
     Status DebugViewPass::initialize(PipelineCache& pipelines) noexcept {
         WG_TRY(pipelines.get(surface_shader::VIEW_PASS, m_surface));
+        WG_TRY(pipelines.get(fog_shader::VIEW_PASS, m_fog));
         WG_TRY(pipelines.get(texture_shader::VIEW_PASS, m_texture));
         WG_TRY(pipelines.get(history_shader::VIEW_PASS, m_history));
         WG_TRY(pipelines.get(histogram_shader::VIEW_PASS, m_histogram));
@@ -65,11 +68,34 @@ namespace wmoge::render::detail {
             add_texture_view(frame, output);
         } else if (view == DebugView::RejectedHistory) {
             add_history_view(frame, inputs, output);
+        } else if (view == DebugView::Fog) {
+            add_fog_view(frame, inputs.gbuffer.depth, output);
         } else {
             add_surface_view(frame, inputs, output);
         }
 
         return output;
+    }
+
+    void
+    DebugViewPass::add_fog_view(const FrameBuild& frame, rdg::TextureRef depth, rdg::TextureRef output) const noexcept {
+        const FogSet fog = frame.get_fog_set();
+        frame.graph.add_pass(
+            "debug view",
+            [&](rdg::PassBuilder& pass) {
+                pass.read(depth, rhi::ShaderStage::Compute);
+                pass.write(output, rhi::ShaderStage::Compute);
+                fog.read(pass, rhi::ShaderStage::Compute);
+                frame.read_common_set(pass, rhi::ShaderStage::Compute);
+            },
+            [=, pipeline = m_fog, extent = frame.extent, common = frame.get_common_set()](rdg::PassContext& context) {
+                fog_shader::Set2 resources{};
+                fog.fill(context, resources);
+                resources.depth  = context.get_view(depth);
+                resources.output = context.get_view(output);
+                run_image_shader(context, pipeline, extent, &common, resources);
+            }
+        );
     }
 
     void DebugViewPass::add_history_view(

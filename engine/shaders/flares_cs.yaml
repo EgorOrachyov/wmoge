@@ -51,6 +51,9 @@ bindings:
     gbuffer_light: Texture2D<float4>
     gbuffer_object: Texture2D<uint>
     depth: Texture2D<float>
+    fog_info: StructuredBuffer<FogInfo>
+    fog_grid: Texture3D<float4>
+    linear_clamp: SamplerState
     sources: StructuredBuffer<FlareSource>
     elements: StructuredBuffer<GpuFlareElement>
     visibility: RWStructuredBuffer<FlareVisibility>

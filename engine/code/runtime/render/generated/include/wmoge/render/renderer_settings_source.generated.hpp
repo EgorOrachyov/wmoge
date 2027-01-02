@@ -199,13 +199,22 @@ namespace wmoge::schema_tools {
                 .cooked_field  = 15,
             },
             {
+                .name          = "max_fog_volumes",
+                .type          = &value_u32,
+                .initial       = "256",
+                .attributes    = "range(1, 65535)",
+                .documentation = " Parts of the air with their own fog in one scene. At most 64 are visible at once.\n",
+                .offset        = offsetof(::wmoge::render::RendererSettings, max_fog_volumes),
+                .cooked_field  = 16,
+            },
+            {
                 .name          = "shadow_atlas_size",
                 .type          = &value_u32,
                 .initial       = "4096",
                 .attributes    = "range(1024, 16384)",
                 .documentation = " Pixels per side of both textures with the shadows of point and spot lights. Rounded down to a power of two.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, shadow_atlas_size),
-                .cooked_field  = 16,
+                .cooked_field  = 17,
             },
             {
                 .name          = "max_shadow_tiles_per_frame",
@@ -214,7 +223,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 64)",
                 .documentation = " Shadows of point and spot lights drawn in one frame. A point light needs six tiles, which are always allowed.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, max_shadow_tiles_per_frame),
-                .cooked_field  = 17,
+                .cooked_field  = 18,
             },
             {
                 .name         = "geometry_memory_mb",
@@ -222,7 +231,7 @@ namespace wmoge::schema_tools {
                 .initial      = "512",
                 .attributes   = "range(1, 4096)",
                 .offset       = offsetof(::wmoge::render::RendererSettings, geometry_memory_mb),
-                .cooked_field = 18,
+                .cooked_field = 19,
             },
             {
                 .name          = "upload_mb_per_frame",
@@ -231,7 +240,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 256)",
                 .documentation = " Geometry and instances copied in one frame. Transforms are not limited.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, upload_mb_per_frame),
-                .cooked_field  = 19,
+                .cooked_field  = 20,
             },
             {
                 .name          = "packet_memory_mb",
@@ -240,7 +249,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(1, 1024)",
                 .documentation = " Changes of one scene collected for one frame.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, packet_memory_mb),
-                .cooked_field  = 20,
+                .cooked_field  = 21,
             },
             {
                 .name          = "render_scale",
@@ -249,7 +258,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "live, range(0.5, 2), user",
                 .documentation = " Pixels of the scene for each pixel of the target in both directions.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, render_scale),
-                .cooked_field  = 21,
+                .cooked_field  = 22,
             },
             {
                 .name         = "ambient_occlusion",
@@ -257,7 +266,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, ambient_occlusion),
-                .cooked_field = 22,
+                .cooked_field = 23,
             },
             {
                 .name         = "shadow_quality",
@@ -265,7 +274,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, shadow_quality),
-                .cooked_field = 23,
+                .cooked_field = 24,
             },
             {
                 .name          = "reflection_quality",
@@ -274,7 +283,15 @@ namespace wmoge::schema_tools {
                 .attributes    = "live, user",
                 .documentation = " Low uses only cubemaps, without reflections of the image.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, reflection_quality),
-                .cooked_field  = 24,
+                .cooked_field  = 25,
+            },
+            {
+                .name         = "fog_quality",
+                .type         = &value_wmoge_render_Quality,
+                .initial      = "High",
+                .attributes   = "live, user",
+                .offset       = offsetof(::wmoge::render::RendererSettings, fog_quality),
+                .cooked_field = 26,
             },
             {
                 .name         = "motion_blur",
@@ -282,7 +299,7 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, motion_blur),
-                .cooked_field = 25,
+                .cooked_field = 27,
             },
             {
                 .name         = "film_grain",
@@ -290,7 +307,7 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, film_grain),
-                .cooked_field = 26,
+                .cooked_field = 28,
             },
             {
                 .name          = "texture_quality",
@@ -299,7 +316,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "user",
                 .documentation = " Each step below High halves the size of the textures.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, texture_quality),
-                .cooked_field  = 27,
+                .cooked_field  = 29,
             },
         };
 

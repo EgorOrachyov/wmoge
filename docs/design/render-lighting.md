@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Atmosphere](render-atmosphere.md) · [GI](render-gi.md) · [Materials](render-materials.md) · [Post-processing](render-post.md) · [RDG](rdg.md)
 
-**Status** — Approved design, implemented except fog volumes in the view cells. See [decisions](#decisions).
+**Status** — Approved design, implemented. See [decisions](#decisions).
 
 This document covers units, the G-buffer, decals, direct lights, shadows and reflections. The main target is a [detailed, enclosed environment](../../README.md#project-goals) with many small lights.
 

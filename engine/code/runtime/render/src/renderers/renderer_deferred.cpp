@@ -77,6 +77,7 @@ namespace wmoge::render {
         WG_TRY(m_occlusion.initialize(pipelines));
         WG_TRY(m_lighting.initialize(pipelines));
         WG_TRY(m_reflections.initialize(pipelines));
+        WG_TRY(m_fog.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
         WG_TRY(m_depth_of_field.initialize(pipelines));
         WG_TRY(m_motion_blur.initialize(pipelines));
@@ -150,6 +151,7 @@ namespace wmoge::render {
             .output_extent = output_extent,
             .lights        = {},
             .indirect      = {},
+            .fog           = {},
         };
 
         // Visibility
@@ -180,9 +182,12 @@ namespace wmoge::render {
         const auto reflections =
             m_reflections.add(frame, gbuffer, surfaces, post_process->reflections, uses_taa, m_history);
         WG_TRY(reflections.status());
-        const rdg::TextureRef light = reflections.value().light;
 
         // Air
+        const auto fog = m_fog.add(frame, cells.value().fog, m_history);
+        WG_TRY(fog.status());
+        frame.fog                         = fog.value();
+        const rdg::TextureRef light       = m_fog.apply(frame, gbuffer.depth, reflections.value().light);
         const ViewDraws       transparent = m_visibility.hide_transparent(frame, visible.transparent, gbuffer.depth);
         const rdg::TextureRef reactive    = add_transparent_pass(frame, transparent, gbuffer.depth, light);
 

@@ -35,6 +35,7 @@ namespace wmoge::render {
     struct Light;
     struct ProbeVolume;
     struct ReflectionProbe;
+    struct FogVolume;
 
     // Objects of one scene.
     using DecalHandle           = Handle<DecalInstance>;
@@ -44,6 +45,7 @@ namespace wmoge::render {
     using LightHandle           = Handle<Light>;    ///< Point or spot light.
     using ProbeVolumeHandle     = Handle<ProbeVolume>;
     using ReflectionProbeHandle = Handle<ReflectionProbe>;
+    using FogVolumeHandle       = Handle<FogVolume>;
     using RendererHandle        = Handle<Renderer>;
     using SceneHandle           = Handle<RenderScene>;
 
@@ -138,6 +140,7 @@ namespace wmoge::render {
 
     enum class LightFlag : u8 {
         CastShadow = 1 << 0,
+        FastInFog  = 1 << 1, ///< Leaves no trail in fog while it moves. Costs more, so use it for flashlights.
     };
 
     using LightFlags = Flags<LightFlag>;
@@ -155,6 +158,7 @@ namespace wmoge::render {
         f32             outer_angle   = 0.6f;  ///< Radians between the axis and the end of the light.
         f32             source_radius = 0.0f;  ///< Meters. Larger sources have larger highlights.
         Handle<Texture> pattern;               ///< Optional shape of the beam, spot lights only.
+        f32             fog_intensity = 1.0f;  ///< Multiplies the light that fog scatters. Zero costs nothing.
         LightFlags      flags;
 
         friend bool operator==(const LightDesc&, const LightDesc&) noexcept = default;
@@ -243,10 +247,48 @@ namespace wmoge::render {
         };
     };
 
+    /** @brief Fog that becomes thinner with the height. */
+    struct HeightFog {
+        f32   density      = 0.0f;  ///< Part of the light that is lost per meter, at the base and below it.
+        f32   base_height  = 0.0f;  ///< Meters.
+        f32   falloff      = 10.0f; ///< Meters above the base after which 37 % of the density remain.
+        Color albedo       = {1.0f, 1.0f, 1.0f}; ///< Color of the scattered light.
+        f32   anisotropy   = 0.0f;               ///< From -1 to 1. Zero scatters evenly, higher values mostly forward.
+        f32   max_distance = 1000.0f;            ///< Meters. Behind it, nothing is added.
+    };
+
+    enum class FogShape : u8 {
+        Box,
+        Sphere, ///< Fills the box of the transform, so it can also be an ellipsoid.
+    };
+
+    enum class FogBlend : u8 {
+        Add,
+        Remove, ///< Clears height fog and all larger volumes, for example in rooms.
+    };
+
+    /** @brief Part of the air with its own fog. Smaller volumes apply after larger ones. */
+    struct FogVolumeDesc {
+        FogShape shape = FogShape::Box;
+        FogBlend blend = FogBlend::Add;
+        Affine3  transform;           ///< Maps a cube with an edge length of one.
+        f32      density      = 0.0f; ///< Part of the light that is lost per meter.
+        f32      edge_falloff = 0.5f; ///< Width of the soft border inside in meters.
+        Color    albedo       = {1.0f, 1.0f, 1.0f};
+        Color    emission     = {0.0f, 0.0f, 0.0f}; ///< Nits per meter.
+        f32      anisotropy   = 0.0f;
+        f32      noise_scale  = 1.0f; ///< Meters.
+        f32      noise_amount = 0.0f; ///< From zero for even fog to one.
+        Vec3     noise_velocity;      ///< Meters per second.
+
+        friend bool operator==(const FogVolumeDesc&, const FogVolumeDesc&) noexcept = default;
+    };
+
     /** @brief Light and air of the whole world. */
     struct Environment {
-        Color ambient_color     = {1.0f, 1.0f, 1.0f};
-        f32   ambient_intensity = 0.0f; ///< Nits from every direction.
+        Color     ambient_color     = {1.0f, 1.0f, 1.0f};
+        f32       ambient_intensity = 0.0f; ///< Nits from every direction.
+        HeightFog height_fog;
     };
 
     /** @brief Object made of a mesh and one material instance for each of its slots. */

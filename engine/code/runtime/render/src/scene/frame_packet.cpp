@@ -225,6 +225,20 @@ namespace wmoge::render {
         return set_object(m_reflection_probes, probe, desc);
     }
 
+    Result<FogVolumeHandle> PacketWriter::add_fog_volume(const FogVolumeDesc& desc) noexcept {
+        return add_object<FogVolume>(*m_handles, "max_fog_volumes", [&](FogVolumeHandle handle) {
+            return set_fog_volume(handle, desc);
+        });
+    }
+
+    Status PacketWriter::remove_fog_volume(FogVolumeHandle volume) noexcept {
+        return remove_object(m_fog_volumes, volume);
+    }
+
+    Status PacketWriter::set_fog_volume(FogVolumeHandle volume, const FogVolumeDesc& desc) noexcept {
+        return set_object(m_fog_volumes, volume, desc);
+    }
+
     Status
     PacketWriter::set_material_parameter(Handle<MaterialInstance> material, StringId name, const Vec4& value) noexcept {
         return push(m_parameters, {.material = material, .name = name, .value = value});
@@ -250,6 +264,7 @@ namespace wmoge::render {
         m_flares            = {};
         m_probe_volumes     = {};
         m_reflection_probes = {};
+        m_fog_volumes       = {};
         m_parameters.clear();
         m_textures.clear();
     }

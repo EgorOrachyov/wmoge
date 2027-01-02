@@ -2,6 +2,7 @@
 
 #include "color.hlsl"
 #include "flares.hlsl"
+#include "fog.hlsl"
 #include "gbuffer.hlsl"
 
 static const uint TILE_SIZE    = 16;
@@ -57,7 +58,11 @@ void measure_cs(uint2 tile : SV_DispatchThreadID) {
             part   = smoothstep(constants.threshold, constants.threshold * 2.0, get_luminance(source));
         }
 
-        color += get_hue(source) * part;
+        if (part > 0.0) {
+            const float distance = view.near_distance / max(depth[pixel], 1e-9);
+            color += get_hue(source) * (part * get_fog((float2(pixel) + 0.5) * view.pixel_size, distance).transmittance);
+        }
+
         place += uv * part;
         weight += part;
     }
@@ -153,7 +158,7 @@ void place_cs(uint index : SV_DispatchThreadID) {
         const float2 inside = smoothstep(0.0, 0.03, 0.5 - abs(center - 0.5));
         target              = inside.x * inside.y;
         if (target > 0.0) {
-            target *= measure_visibility(center, clip.w);
+            target *= measure_visibility(center, clip.w) * get_fog(center + view.jitter, clip.w).transmittance;
         }
     }
 

@@ -38,6 +38,7 @@ namespace wmoge::render::detail {
         bool                shows_lights  = false;
         bool                shows_effects = false;
         bool                shows_probes  = false;
+        bool                shows_fog     = false;
 
         // Written by the last main renderer of the frame.
         FixedArray<DebugTexture, 64> textures;
@@ -51,6 +52,7 @@ namespace wmoge::render::detail {
     void draw_light_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_baked_light_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_reflection_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_fog_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_decal_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_fake_light_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_focus_tuning(debug_ui::DebugPanel& panel) noexcept;

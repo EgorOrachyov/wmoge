@@ -35,7 +35,7 @@ namespace wmoge::shaders::debug_geometry_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xe0ac955b241849e0;
+    inline constexpr u64 INTERFACE_HASH = 0x25f4dc314268a14d;
 
     inline constexpr shader::PassId OVERDRAW_PASS{
         .shader         = "debug_geometry_vs_ps",

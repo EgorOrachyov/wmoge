@@ -167,6 +167,15 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - The thickness of surfaces (0.3 m) and the speed of the history are tweakables. Please check both with real rooms.
 - Measured on an RTX 3060 at 1024 × 1024 in Development: probe light 0.05 ms in the lighting and as much in the reflections, 61 visible volumes 0.2 ms together, a cubemap 0.03 ms, reflections of the image 0.23 ms. New group colors for 10,000 probes with 5 groups stay below 0.02 ms. Steady frames allocate no memory.
 
+### Fog (#145)
+
+- **`Remove` clears all larger volumes**, not only the height fog. The design left the order open. A priority could be added to the component later.
+- **Lamps do not light fog behind the grid**, more than 64 m away. Their beams fade with the end of the grid. Shadows of the sun end there too.
+- **Slow lights fade in fog for about half a second** when they are switched off. Lamps that flicker should set `fast_in_fog`.
+- **The narrow start of a beam looks a little jagged** up close, because a cell is larger than the beam there.
+- `fast_in_fog` costs about 0.25 ms for a flashlight, other lights almost nothing.
+- Measured on an RTX 3060 at 1024 × 1024 in Development, high quality: height fog with 8 shadowed lamps 0.28 ms, with the sun 0.32 ms, with 58 lights and 30 volumes with noise 0.39 ms, plus 0.025 ms for the view cells. The CPU needs 0.01 ms. Steady frames allocate no memory.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

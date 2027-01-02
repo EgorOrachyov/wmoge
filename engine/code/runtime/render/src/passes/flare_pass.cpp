@@ -206,11 +206,13 @@ namespace wmoge::render::detail {
             }
         );
 
-        const auto add_pass = [&](rdg::GraphName name, rhi::ComputePipelineHandle pipeline, const Vec3u& groups) {
+        const FogSet fog      = frame.get_fog_set();
+        const auto   add_pass = [&](rdg::GraphName name, rhi::ComputePipelineHandle pipeline, const Vec3u& groups) {
             graph.add_pass(
                 name,
                 [&](rdg::PassBuilder& pass) {
                     frame.read_common_set(pass, rhi::ShaderStage::Compute);
+                    fog.read(pass, rhi::ShaderStage::Compute);
                     for (const rdg::TextureRef texture : {inputs.light, gbuffer.light, gbuffer.object, gbuffer.depth}) {
                         pass.read(texture, rhi::ShaderStage::Compute);
                     }
@@ -225,19 +227,19 @@ namespace wmoge::render::detail {
                     const auto get_range = [&](rdg::BufferRef buffer) {
                         return shader::BufferRange{.buffer = context.get_buffer(buffer)};
                     };
-                    const flare_shader::Set2 resources{
-                        .light          = context.get_view(light),
-                        .gbuffer_light  = context.get_view(gbuffer.light),
-                        .gbuffer_object = context.get_view(gbuffer.object),
-                        .depth          = context.get_view(gbuffer.depth),
-                        .sources        = placed.sources,
-                        .elements       = placed.elements,
-                        .visibility     = {.buffer = visibility},
-                        .tiles          = get_range(tiles),
-                        .sprites        = get_range(sprites),
-                        .counter        = get_range(counter),
-                        .arguments      = get_range(arguments),
-                    };
+                    flare_shader::Set2 resources{};
+                    fog.fill(context, resources);
+                    resources.light          = context.get_view(light);
+                    resources.gbuffer_light  = context.get_view(gbuffer.light);
+                    resources.gbuffer_object = context.get_view(gbuffer.object);
+                    resources.depth          = context.get_view(gbuffer.depth);
+                    resources.sources        = placed.sources;
+                    resources.elements       = placed.elements;
+                    resources.visibility     = {.buffer = visibility};
+                    resources.tiles          = get_range(tiles);
+                    resources.sprites        = get_range(sprites);
+                    resources.counter        = get_range(counter);
+                    resources.arguments      = get_range(arguments);
                     run_shader(context, pipeline, groups, &common, resources, params);
                 }
             );

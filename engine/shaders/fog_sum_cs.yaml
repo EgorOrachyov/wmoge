@@ -1,0 +1,15 @@
+# Adds fast lights, then sums up the fog from the camera to each cell.
+shader: fog_sum_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    fog_info: StructuredBuffer<FogInfo>
+    media: Texture3D<float4>
+    emission: Texture3D<float4>
+    source: Texture3D<float4>                                 # Like the output of fog_light_cs
+    output: { type: RWTexture3D<float4>, format: rgba16f }    # Exposed light, then the part of the light that passes
+
+passes:
+  sum:
+    compute: fog_sum_cs
