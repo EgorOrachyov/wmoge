@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Materials](render-materials.md) · [LOD](render-lod.md) · [RHI](rhi.md#binding) · [Assets](asset.md)
 
-**Status** — Approved design. Static meshes, uploads, draw groups and culling on the GPU are implemented. See [decisions](#decisions).
+**Status** — Static meshes, uploads, draw groups and instance culling on the GPU are approved and implemented. The [meshlet extension](#meshlets) is proposed in [#184](https://github.com/EgorOrachyov/wmoge/issues/184). See [decisions](#decisions).
 
 This document covers meshes, the scene on the GPU, uploads, culling and drawing.
 
@@ -219,13 +219,43 @@ They need drawing from back to front, which the CPU prepares while the renderer 
 
 ## Meshlets
 
-Meshlets are small clusters of up to about 100 triangles. They allow culling parts of a large mesh. Add them later under the same contract.
+**A meshlet is a cluster of triangles within one submesh of one LOD.** A cliff can pass the instance tests even when only its top is visible. The GPU can then reject the clusters below the ridge without splitting the cliff into more instances or materials.
 
-- Cooking splits each submesh into meshlets and stores bounds and orientation for each.
-- The culling shader then tests meshlets after instances. GPUs with [mesh shaders](rhi.md#hardware-requirements) draw them directly. Others receive a compacted index list.
-- Nothing changes for instances, materials or draw groups. Meshes need cooking again.
+### Cooking and residency
 
-Decide with measurements on real scenes.
+Import and reimport use the same meshlet settings. After transforms, tangents and vertex splits are final, `mesh_tools` runs [meshoptimizer](../dependencies.md#asset-import) separately on each submesh. The vertex and triangle limits must fit the mesh shader output budget. Choose the limits by measuring representative meshes. Include the settings in the cook key and invalidate cached data when the builder or layout changes.
+
+| Owner | Cooked data |
+| --- | --- |
+| Submesh | First meshlet and count within its LOD. A zero count selects ordinary indexed drawing. |
+| Meshlet | Ranges in the vertex remap and triangle list, a local bounding sphere and a normal cone with an apex, axis and cutoff. Mark unusable cones explicitly. |
+| LOD part | Meshlet records, a remap from meshlet vertices to LOD vertices and triangles indexed into each meshlet's remap. Keep the original vertex streams and indices. |
+
+With the same inputs, settings and builder revision, repeated cooks must produce identical meshlet data. Expanding the remap must reproduce the source triangles with their winding, attributes and material slots.
+
+The loader checks ranges and indices before upload. Meshlet data becomes available with its LOD and stays alive until the last frame using it retires. No cluster depends on a finer LOD.
+
+### Visibility per view
+
+After [instance culling](#culling), the GPU tests the meshlets of each surviving instance and selected submesh. A shadow view uses the main view's LOD but tests its own casters, including those outside the camera. The occluder pass still draws whole submeshes to build depth before these tests.
+
+| Test | Reject a meshlet only when |
+| --- | --- |
+| Frustum | Its transformed bounds lie wholly outside a view plane. Account for nonuniform scale. |
+| Pixel | The conservative projection of its bounds covers no possible raster sample in the view's viewport. A cluster narrower than one pixel can still cover a sample. |
+| Backface cone for shadows | The cone proves that the shadow pass would cull every triangle. Use the light direction for directional lights and the light position for local lights. Respect mirrored winding and the pass's cull mode. |
+| Occlusion | The entire projected rectangle lies behind valid occluder depth. With reversed depth, the nearest point of the bounds must be strictly farther than the farthest depth across all covered pyramid texels. Shadow views skip this test. |
+
+Skip projection tests when the camera is inside the bounds or the near plane prevents a conservative projection. Skip cone tests for two-sided materials, invalid cones or transforms that invalidate the cone. Deformed geometry without conservative bounds uses the original draw path. Transparent draws keep their [sorted order](#transparent-objects).
+
+### Drawing visible meshlets
+
+Both paths consume the same visibility result. Each surviving meshlet retains its instance, material instance and [draw group](#draw-groups). Different instances in one group can expose different triangles.
+
+- With [mesh shaders](rhi.md#hardware-requirements), dispatch work for visible instance and meshlet pairs. Fetch attributes through the remap.
+- Otherwise, compact the visible triangles into an index buffer. Preserve the instance identity for each compacted range when issuing indirect indexed draws.
+
+Reserve temporary storage within the frame budget. If a group's output would overflow, draw that group once with its original indices and discard its partial meshlet output. Keep the [direct path](#direct-path) as a reference. Independent test switches, rejection counts and a view of surviving meshlets help compare both paths with instance culling alone.
 
 ## Decisions
 

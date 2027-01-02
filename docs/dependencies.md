@@ -46,6 +46,10 @@ The [text design](design/text.md) uses vendored FreeType 2 offline. Plan for [Ha
 
 `stb_image` from the existing `deps/stbimage` reads PNG, JPEG, TGA and HDR files in `texture_tools`. [MikkTSpace](https://github.com/mmikk/MikkTSpace) calculates [tangents](design/render-geometry.md#mesh) in `mesh_tools`. Both are used only by tools. `stb_image` checks neither the checksums of PNG files nor whether a file is cut off, so the adapter does both.
 
+**Proposed for [#184](https://github.com/EgorOrachyov/wmoge/issues/184).** Link [meshoptimizer](https://github.com/zeux/meshoptimizer) privately and statically into `mesh_tools` to build [meshlets](design/render-geometry.md#meshlets) and compute their bounds and normal cones. The cooker writes engine-owned records. The loader and renderer consume them without linking the library or exposing its types in asset schemas or public headers.
+
+The source revision is pending owner approval. Record the exact pin in [Core integrations](#core-integrations) and retain the upstream [MIT license](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md) with the sources when vendoring.
+
 ## Physics
 
 The [physics design](design/physics.md) uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics) under the MIT license, private to the plugin `physics_jolt` and its development part. The dependency is approved, starting from v5.7.0. Add the sources, their license and the exact pin with the implementation. Verify that all allocations go through its replaceable functions.
