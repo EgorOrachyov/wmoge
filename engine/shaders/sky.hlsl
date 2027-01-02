@@ -156,7 +156,12 @@ float2 get_sky_view_uv(float altitude, float cosine, float azimuth) {
     return to_texels(float2(sqrt(saturate(0.5 - 0.5 * azimuth)), v), SKY_VIEW_SIZE);
 }
 
-// Inverse of it. The result contains the cosine of the vertical angle and that of the azimuth.
+// Altitude of a camera in the tables.
+float get_altitude(float3 camera) {
+    return clamp(camera.y * 0.001, 0.001, AIR_HEIGHT * 0.5);
+}
+
+// Inverse of `get_sky_view_uv`. The result contains the cosine of the vertical angle and that of the azimuth.
 float2 get_sky_view_place(float altitude, float2 uv) {
     const float2 place   = from_texels(uv, SKY_VIEW_SIZE);
     const float  horizon = acos(get_horizon(altitude));

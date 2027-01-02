@@ -18,6 +18,7 @@ static const float PROBE_OFFSET = 0.1; // Meters.
 
 // Roughest mip of the cubemaps.
 static const float CUBEMAP_LAST_MIP = 6.0;
+static const float SKY_LAST_MIP     = 4.0;
 
 // Borders of the slices in meters. The first slice begins at the camera and the last one never ends.
 static const float FIRST_CELL_END  = 0.5;

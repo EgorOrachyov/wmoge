@@ -37,6 +37,7 @@ namespace wmoge::render::detail {
         ShadowTexture       atlas;
         ShadowTexture       cascades;
         PersistentTexture   cloud_shadow; ///< Of the sun.
+        PersistentTexture   sky_cubemap;  ///< Mirrored sky.
     };
 
     /** @brief Visible boxes with baked light. Missing parts get placeholders that shaders do not read. */
@@ -247,6 +248,7 @@ namespace wmoge::render::detail {
         f32           mip_bias                  = 0.0f;
         bool          allows_automatic_exposure = false; ///< Requires an initialized history.
         bool          has_cloud_shadow          = false; ///< `LightInputs` will contain it.
+        bool          has_sky_cubemap           = false; ///< `LightInputs` will contain it.
     };
 
     /** @brief Size of the repeating texture with the shadow of the clouds in meters. */

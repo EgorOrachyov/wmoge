@@ -70,7 +70,7 @@ namespace wmoge::shaders::decals_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xdebdb03bd2336fc8;
+    inline constexpr u64 INTERFACE_HASH = 0xeb3dd891fb257f69;
 
     inline constexpr shader::PassId DECALS_PASS{
         .shader         = "decals_vs_ps",

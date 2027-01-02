@@ -51,6 +51,7 @@ namespace wmoge::render::detail {
         rhi::ComputePipelineHandle  m_surface;
         rhi::ComputePipelineHandle  m_fog;
         rhi::ComputePipelineHandle  m_sky;
+        rhi::ComputePipelineHandle  m_sky_cubemap;
         rhi::ComputePipelineHandle  m_texture;
         rhi::ComputePipelineHandle  m_history;
         rhi::ComputePipelineHandle  m_histogram;

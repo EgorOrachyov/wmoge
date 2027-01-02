@@ -62,7 +62,7 @@ Fog get_fog(float2 uv, float distance) {
         const float transmittance = get_height_transmittance(
             info, view.camera_position + ray * info.grid_distance, view.camera_position + ray * end);
         const float3 light =
-            view.ambient_luminance
+            (view.ambient_above + view.ambient_below) * 0.5
             + view.sun_illuminance * get_phase(info.anisotropy, dot(normalize(ray), view.sun_direction));
         fog.light += light * info.albedo * ((1.0 - transmittance) * fog.transmittance * view.exposure);
         fog.transmittance *= transmittance;

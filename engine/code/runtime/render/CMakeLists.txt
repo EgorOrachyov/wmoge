@@ -70,6 +70,8 @@ wmoge_add_module(
         src/passes/cloud_pass_internal.hpp
         src/passes/fog_pass.cpp
         src/passes/fog_pass_internal.hpp
+        src/passes/sky_cubemap_pass.cpp
+        src/passes/sky_cubemap_pass_internal.hpp
         src/passes/sky_pass.cpp
         src/passes/sky_pass_internal.hpp
         src/passes/frame_build.cpp

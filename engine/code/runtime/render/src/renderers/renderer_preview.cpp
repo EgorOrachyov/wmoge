@@ -69,7 +69,7 @@ namespace wmoge::render {
 
         const rdg::TextureRef depth   = frame.create_image("depth", DEPTH_FORMAT);
         const rdg::TextureRef light   = frame.create_image("light", LIGHT_FORMAT);
-        const Vec3            ambient = view.gpu.ambient_luminance * view.gpu.exposure;
+        const Vec3            ambient = view.gpu.ambient_above * view.gpu.exposure;
         add_draw_pass(frame, "depth", m_draws.get_opaque(), DrawPass::Depth, [&](rdg::PassBuilder& pass) {
             pass.depth_target(depth, rdg::DepthAccess::ReadWrite, rhi::LoadOp::Clear);
         });

@@ -54,6 +54,7 @@ namespace wmoge::render::detail {
     void draw_reflection_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_sky_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_cloud_tuning(debug_ui::DebugPanel& panel) noexcept;
+    void draw_sky_cubemap_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_fog_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_decal_tuning(debug_ui::DebugPanel& panel) noexcept;
     void draw_fake_light_tuning(debug_ui::DebugPanel& panel) noexcept;

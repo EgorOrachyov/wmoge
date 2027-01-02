@@ -288,6 +288,7 @@ namespace wmoge::render {
             draw_baked_light_tuning(panel);
             draw_reflection_tuning(panel);
             draw_sky_tuning(panel);
+            draw_sky_cubemap_tuning(panel);
             draw_cloud_tuning(panel);
             draw_fog_tuning(panel);
             draw_decal_tuning(panel);

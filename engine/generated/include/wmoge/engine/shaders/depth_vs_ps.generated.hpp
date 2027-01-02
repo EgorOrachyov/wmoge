@@ -35,7 +35,7 @@ namespace wmoge::shaders::depth_vs_ps {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xbfdf67c280f09fe5;
+    inline constexpr u64 INTERFACE_HASH = 0x60baa13a833cf449;
 
     inline constexpr shader::PassId OPAQUE_PASS{
         .shader         = "depth_vs_ps",

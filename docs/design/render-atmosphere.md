@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [VFX](render-vfx.md)
 
-**Status** — Approved design. Sky, clouds and fog are implemented. The light of the sky still comes evenly from all directions and has no reflection. Wind moves only clouds so far. See [decisions](#decisions).
+**Status** — Approved design. Sky, clouds and fog are implemented. Wind moves only clouds so far. See [decisions](#decisions).
 
 This document covers sky, clouds, fog and wind.
 

@@ -1,23 +1,13 @@
 #include "sky_cs.generated.hlsl"
 
-#include "bindless.hlsl"
+#include "panorama.hlsl"
 #include "scene.hlsl"
-#include "sky.hlsl"
 #include "sky_tiles.hlsl"
+#include "sky_view.hlsl"
 
 static const uint  SKY_TEXTURE    = 2; // Same values as SkyMode.
 static const uint  SKY_ATMOSPHERE = 3;
 static const float MAX_LIGHT      = 16000.0; // The sun must not become infinite in the image.
-
-// Color of an image of all directions, with the horizon in the middle and -Z in the center.
-float3 sample_panorama(uint texture, float3 direction, float pixel_angle) {
-    uint width, height;
-    g_textures[NonUniformResourceIndex(texture & 0xFFFF)].GetDimensions(width, height);
-    const float2 uv = float2(
-        atan2(direction.x, -direction.z) / (2.0 * PI) + 0.5, acos(clamp(direction.y, -1.0, 1.0)) / PI);
-    const float mip = max(log2(pixel_angle * float(height) / PI), 0.0);
-    return sample_texture_level(texture & 0xFFFF, texture >> 16, uv, mip).rgb;
-}
 
 float3 rotate(float4 rotation, float3 value) {
     return value + 2.0 * cross(rotation.xyz, cross(rotation.xyz, value) + rotation.w * value);
@@ -49,12 +39,9 @@ float3 get_sun(SkyInfo info, float3 direction, float pixel_angle) {
 
 float3 get_atmosphere(SkyInfo info, float3 direction, float pixel_angle) {
     const View  view     = get_view();
-    const float altitude = clamp(view.camera_position.y * 0.001, 0.001, AIR_HEIGHT * 0.5);
-    const float azimuth  = dot(direction.xz, view.sun_direction.xz)
-        / max(length(direction.xz) * length(view.sun_direction.xz), 1e-6);
-    const float2 uv    = get_sky_view_uv(altitude, direction.y, azimuth);
-    float3       light = sky_view.SampleLevel(linear_clamp, uv, 0).rgb * info.sun_illuminance;
-    const float  above = smoothstep(-pixel_angle, pixel_angle, direction.y - get_horizon(altitude));
+    const float altitude = get_altitude(view.camera_position);
+    float3      light    = get_sky_light(altitude, direction, view.sun_direction) * info.sun_illuminance;
+    const float above    = smoothstep(-pixel_angle, pixel_angle, direction.y - get_horizon(altitude));
     if (above > 0.0) {
         float3 distant = get_sun(info, direction, pixel_angle);
         if (info.has_stars != 0) {

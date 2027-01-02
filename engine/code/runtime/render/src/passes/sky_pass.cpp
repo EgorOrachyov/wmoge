@@ -80,7 +80,8 @@ namespace wmoge::render::detail {
         // The tables that do not exist yet are not read.
         const rdg::TextureRef empty         = frame.system.textures.get_black();
         const rdg::TextureRef transmittance = output != m_transmittance.ref ? m_transmittance.ref : empty;
-        const rdg::TextureRef scattering    = arguments ? m_scattering.ref : empty;
+        const bool            is_view       = pipeline == m_view_pipeline;
+        const rdg::TextureRef scattering    = is_view ? m_scattering.ref : empty;
         frame.graph.add_pass(
             name,
             [&](rdg::PassBuilder& pass) {
@@ -216,8 +217,24 @@ namespace wmoge::render::detail {
         };
     }
 
+    bool SkyPass::is_visible(const Environment& environment) noexcept {
+        return IS_SKY_ENABLED && environment.sky.mode != SkyMode::None;
+    }
+
+    SkyTables SkyPass::add_view(const FrameBuild& frame) const noexcept {
+        const rdg::TextureRef view =
+            frame.graph.create_texture("whole sky", {.format = LIGHT_FORMAT, .extent = VIEW_SIZE});
+        add_table(frame, "whole sky", m_view_pipeline, view, get_groups(VIEW_SIZE), {});
+        return {
+            .air           = m_air_range,
+            .transmittance = m_transmittance.ref,
+            .scattering    = m_scattering.ref,
+            .view          = view,
+        };
+    }
+
     SkyTiles SkyPass::find_sky(const FrameBuild& frame, rdg::TextureRef depth) const noexcept {
-        if (!IS_SKY_ENABLED || frame.scene.get_environment().sky.mode == SkyMode::None) {
+        if (!is_visible(frame.scene.get_environment())) {
             return {};
         }
 

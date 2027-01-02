@@ -135,7 +135,17 @@ namespace wmoge::render::detail {
             .usage       = rhi::TextureUsage::Sampled | rhi::TextureUsage::CopyDestination,
         });
         WG_TRY(cubemaps.status());
-        m_cubemaps = cubemaps.value();
+        m_cubemaps         = cubemaps.value();
+        const auto cubemap = m_device.create_texture({
+            .name        = "empty cubemap",
+            .type        = rhi::TextureType::Cube,
+            .format      = rhi::Format::Rgba8Unorm,
+            .extent      = {.width = 1, .height = 1},
+            .layer_count = 6,
+            .usage       = rhi::TextureUsage::Sampled | rhi::TextureUsage::CopyDestination,
+        });
+        WG_TRY(cubemap.status());
+        m_cubemap = cubemap.value();
 
         constexpr rhi::AddressMode MODES[WRAP_COUNT] = {
             rhi::AddressMode::Repeat,
@@ -182,7 +192,7 @@ namespace wmoge::render::detail {
             m_device.destroy(retired.texture);
         }
 
-        for (const rhi::TextureHandle texture : {m_white, m_black, m_flat, m_volume, m_cubemaps}) {
+        for (const rhi::TextureHandle texture : {m_white, m_black, m_flat, m_volume, m_cubemaps, m_cubemap}) {
             if (texture) {
                 m_device.destroy(texture);
             }
@@ -481,6 +491,7 @@ namespace wmoge::render::detail {
         m_black_ref    = graph.import_texture("black", m_black, desc);
         m_volume_ref   = graph.import_texture("empty volume", m_volume, desc);
         m_cubemaps_ref = graph.import_texture("empty cubemaps", m_cubemaps, desc);
+        m_cubemap_ref  = graph.import_texture("empty cubemap", m_cubemap, desc);
         if (!m_needs_clear) {
             return;
         }
@@ -504,13 +515,22 @@ namespace wmoge::render::detail {
                 pass.copy_source(m_black_ref);
                 pass.copy_destination(m_volume_ref);
                 pass.copy_destination(m_cubemaps_ref);
+                pass.copy_destination(m_cubemap_ref);
             },
-            [black = m_black, volume = m_volume, cubemaps = m_cubemaps](rdg::PassContext& context) {
+            [black = m_black, volume = m_volume, cubemaps = m_cubemaps, cubemap = m_cubemap](
+                rdg::PassContext& context
+            ) {
                 rhi::CommandBuffer& commands = context.get_command_buffer();
                 commands.copy_texture({.source = {.texture = black}, .destination = volume});
                 for (u32 layer = 0; layer < EMPTY_CUBEMAP_LAYERS; ++layer) {
                     commands.copy_texture(
                         {.source = {.texture = black}, .destination = cubemaps, .destination_base_layer = layer}
+                    );
+                }
+
+                for (u32 layer = 0; layer < 6; ++layer) {
+                    commands.copy_texture(
+                        {.source = {.texture = black}, .destination = cubemap, .destination_base_layer = layer}
                     );
                 }
             }
@@ -525,6 +545,7 @@ namespace wmoge::render::detail {
                 pass.read(flat, SHADER_STAGES);
                 pass.read(m_volume_ref, SHADER_STAGES);
                 pass.read(m_cubemaps_ref, SHADER_STAGES);
+                pass.read(m_cubemap_ref, SHADER_STAGES);
                 pass.keep();
             },
             [](rdg::PassContext&) {}

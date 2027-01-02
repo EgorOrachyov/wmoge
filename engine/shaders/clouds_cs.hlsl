@@ -1,17 +1,12 @@
 #include "clouds_cs.generated.hlsl"
 
-#include "clouds.hlsl"
+#include "cloud_light.hlsl"
 #include "noise.hlsl"
-#include "phase.hlsl"
 #include "scene.hlsl"
 #include "sky_tiles.hlsl"
 
-static const float PLANET_RADIUS  = 6360000.0; // Meters.
-static const float MAX_DISTANCE   = 60000.0;   // At which the clouds end.
-static const float MAX_WAY        = 25000.0;   // Through the layer.
-static const uint  SUN_STEPS      = 6;
-static const float MAX_LIGHT      = 16000.0;
-static const float NEW_PART       = 0.35;      // Of a calculated pixel. The rest hides noise.
+static const float MAX_LIGHT = 16000.0;
+static const float NEW_PART  = 0.35;    // Of a calculated pixel. The rest hides noise.
 
 // Whether the image shows sky within a distance around a position, in pixels at full resolution.
 bool has_sky(float2 position, float border) {
@@ -19,41 +14,6 @@ bool has_sky(float2 position, float border) {
     const uint2  low  = uint2(clamp(position - border, 0.0, last)) / SKY_TILE_SIZE;
     const uint2  high = uint2(clamp(position + border, 0.0, last)) / SKY_TILE_SIZE;
     return mask[low] + mask[high] + mask[uint2(low.x, high.y)] + mask[uint2(high.x, low.y)] > 0.0;
-}
-
-// Distance to a height above the camera over the round planet.
-float get_distance_to_height(float rise, float height) {
-    const float curve = (1.0 - rise * rise) / (2.0 * PLANET_RADIUS);
-    return 2.0 * height / (rise + sqrt(rise * rise + 4.0 * curve * height));
-}
-
-// Part of the sunlight that arrives through the clouds above, for several orders of scattering at once. Each order
-// passes more easily and spreads more evenly than the one before, an approximation by Magnus Wrenninge.
-float get_sunlight(CloudInfo info, float2 position, float height, float cosine, float noise) {
-    const float3 to_sun = get_view().sun_direction;
-    float        depth  = 0.0;
-    float        begin  = 0.0;
-    for (uint i = 0; i < SUN_STEPS; ++i) {
-        const float part = float(i + 1) / float(SUN_STEPS);
-        const float end  = info.thickness * part * part;
-        const float way  = lerp(begin, end, noise);
-        depth += get_cloud_density(
-                     info, position + to_sun.xz * way, height + to_sun.y * way / info.thickness, i < 2)
-            * (end - begin);
-        begin = end;
-    }
-
-    float sum      = 0.0;
-    float strength = 1.0;
-    float shape    = 1.0;
-    for (uint order = 0; order < 4; ++order) {
-        const float phase = lerp(get_phase(0.8 * shape, cosine), get_phase(-0.3 * shape, cosine), 0.3);
-        sum += strength * phase * exp(-depth * shape);
-        strength *= 0.65;
-        shape *= 0.4;
-    }
-
-    return sum;
 }
 
 [numthreads(8, 8, 1)]
@@ -67,61 +27,22 @@ void march_cs(uint2 id : SV_DispatchThreadID) {
         return;
     }
 
-    // The camera is always below the clouds.
     const CloudInfo info      = cloud_info[0];
     const float3    ray       = get_view_ray(uv + view.jitter);
     const float     stretch   = length(ray);
     const float3    direction = ray / stretch;
-    const float     base      = max(info.base_height - view.camera_position.y, 1.0);
-    const float     horizon   = -sqrt(2.0 * max(view.camera_position.y, 0.0) / PLANET_RADIUS);
-    const float     begin     = get_distance_to_height(direction.y, base);
-    float3          light     = 0.0;
-    float           passed    = 1.0;
-    float           mean      = min(begin, MAX_DISTANCE);
-    if (direction.y > horizon && begin < MAX_DISTANCE) {
-        const float end    = min(get_distance_to_height(direction.y, base + info.thickness), begin + MAX_WAY);
-        const float step   = (end - begin) / float(info.step_count);
-        const float cosine = dot(direction, view.sun_direction);
-        const float noise  = get_gradient_noise(id, info.frame);
-        const float curve  = (1.0 - direction.y * direction.y) / (2.0 * PLANET_RADIUS);
-        float       sum    = 0.0;
-        for (uint i = 0; i < info.step_count && passed > 0.01; ++i) {
-            const float  way      = begin + (float(i) + noise) * step;
-            const float2 position = view.camera_position.xz + direction.xz * way;
-            const float  height   = (way * (direction.y + curve * way) - base) / info.thickness;
-            const float  density  = get_cloud_density(info, position, height, true);
-            if (density <= 0.0) {
-                continue;
-            }
-
-            // Ambient light comes mostly from above.
-            const float3 sun    = info.sun_light * get_sunlight(info, position, height, cosine, noise);
-            const float3 source = sun + info.ambient * lerp(0.3, 1.0, saturate(height));
-            const float  part   = passed * (1.0 - exp(-density * step));
-            light += source * part;
-            sum += way * part;
-            passed -= part;
-        }
-
-        if (passed < 1.0) {
-            mean = sum / (1.0 - passed);
-        }
-
-        // Distant clouds disappear in the haze.
-        float visible = 1.0 - smoothstep(0.5, 1.0, begin / MAX_DISTANCE);
-        light *= visible;
-        passed = lerp(1.0, passed, visible);
-        if (info.haze_distance > 0.0) {
-            uint3 size;
-            haze.GetDimensions(size.x, size.y, size.z);
-            const float  slice = sqrt(min(mean / stretch / info.haze_distance, 1.0)) - 0.5 / float(size.z);
-            const float4 air   = haze.SampleLevel(linear_clamp, float3(uv + view.jitter, slice), 0);
-            light              = light * air.a + air.rgb * info.haze_light * (1.0 - passed);
-        }
+    Clouds          result    = march_clouds(
+        info, view.camera_position, direction, view.sun_direction, info.step_count, get_gradient_noise(id, info.frame));
+    if (result.passed < 1.0 && info.haze_distance > 0.0) {
+        uint3 size;
+        haze.GetDimensions(size.x, size.y, size.z);
+        const float  slice = sqrt(min(result.distance / stretch / info.haze_distance, 1.0)) - 0.5 / float(size.z);
+        const float4 air   = haze.SampleLevel(linear_clamp, float3(uv + view.jitter, slice), 0);
+        result.light       = result.light * air.a + air.rgb * info.haze_light * (1.0 - result.passed);
     }
 
-    output_light[id]    = float4(min(light * view.exposure, MAX_LIGHT), passed);
-    output_distance[id] = mean * 0.001;
+    output_light[id]    = float4(min(result.light * view.exposure, MAX_LIGHT), result.passed);
+    output_distance[id] = result.distance * 0.001;
 }
 
 // Result of the first pass at a pixel, from the closest calculated ones.

@@ -122,16 +122,17 @@ namespace wmoge::render::detail {
         const CloudSettings& clouds   = environment.clouds;
         const SkyLight&      light    = frame.scene.get_sky_light();
         const Textures&      textures = frame.system.textures;
-        const auto           range    = copy_to_frame(
+        m_offset                      = frame.scene.move_clouds(frame.view.time);
+        const auto range              = copy_to_frame(
             m_device,
             shaders::sky::CloudInfo{
                 .sun_light         = light.sun_at_clouds,
                 .coverage          = std::min(clouds.coverage, 1.0f),
-                .ambient           = light.ambient,
+                .ambient           = light.ambient_above,
                 .density           = clouds.density,
                 .haze_light        = haze.light,
                 .haze_distance     = haze.distance,
-                .offset            = frame.scene.move_clouds(frame.view.time),
+                .offset            = m_offset,
                 .base_height       = clouds.base_height,
                 .thickness         = clouds.thickness,
                 .weather_map       = textures.get_shader_index(clouds.weather_map, TextureUse::Mask)
@@ -163,6 +164,14 @@ namespace wmoge::render::detail {
             }
         );
         return &m_shadow;
+    }
+
+    CloudNoise CloudPass::get_noise() const noexcept {
+        if (!m_info.buffer) {
+            return {};
+        }
+
+        return {.info = m_info, .shape = m_shape.ref, .detail = m_detail.ref, .offset = m_offset};
     }
 
     Result<rdg::TextureRef>

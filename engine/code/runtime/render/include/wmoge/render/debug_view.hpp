@@ -40,6 +40,7 @@ namespace wmoge::render {
         Cubemaps,        ///< As if everything was a perfect mirror.
         Fog,             ///< Light that the air adds.
         Clouds,          ///< With their shadow on the ground. Parts without any sky are red.
+        ReflectedSky,    ///< In all directions, from sharp at the top to rough at the bottom.
         RejectedHistory, ///< Red where TAA does not use the last image.
         Histogram,       ///< Brightness of the image, if the exposure is automatic.
         Overdraw,        ///< Pixels that are drawn often are bright.
@@ -72,6 +73,7 @@ namespace wmoge::render {
             "Cubemaps",
             "Fog",
             "Clouds and sky",
+            "Reflected sky",
             "Rejected history",
             "Histogram",
             "Overdraw",

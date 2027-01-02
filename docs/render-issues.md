@@ -174,6 +174,16 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Gusts of wind are in the settings but have no effect yet**, because only plants and particles will use them.
 - Measured on an RTX 3060 at 1024 × 1024 in Development, high quality: clear sky with haze 0.12 ms, with clouds up to 0.41 ms, a closed room 0.07 ms. A change of the air adds 0.32 ms for the tables. Steady frames allocate no memory.
 
+### Light and reflections of the sky (#163)
+
+- **Light from above and below uses the curve of light probes.** Roofs get 8 to 17 % more light than an exact calculation would give, in exchange for one formula in all shaders.
+- **Baked light of the sky group follows only the color from above**, so existing bakes stay valid.
+- **The ground color replaces the lower half of panoramas** in reflections, because `ground_color` defines the light from below for all skies. The visible background still shows the whole image.
+- **Reflected clouds have no haze in front of them.** This is hard to see at 64 pixels per side.
+- **Each renderer has its own cubemap**, because clouds and altitude depend on the camera. Three textures take about 0.7 MB. Previews and baking do not draw one.
+- **The reflection follows a change after five frames.** Camera cuts and another kind of sky update it in a single frame. Small changes are ignored: a tenth of a degree for the sun, 1 % for light, 10 m of altitude and clouds that moved by 2 % of their height.
+- Measured on an RTX 3060 at 128 × 128 in Development: nothing in steady frames. While the sun moves 0.05 ms per frame, a whole update in one frame 0.18 ms, with clouds up to 0.6 ms. No frame allocates memory. The time on the CPU was not measured.
+
 ### FSR (#147)
 
 - **The plugin contains only the shaders of AMD**, version 3.1 from FidelityFX SDK 1.1.4, and runs them in our render graph. The library of AMD would bring its own Vulkan backend with its own memory. Updates need a look at the order of the passes.

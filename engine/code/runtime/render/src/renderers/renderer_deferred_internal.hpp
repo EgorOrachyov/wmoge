@@ -23,6 +23,7 @@
 #include "../passes/reflections_pass_internal.hpp"
 #include "../passes/screen_effect_pass_internal.hpp"
 #include "../passes/shadow_pass_internal.hpp"
+#include "../passes/sky_cubemap_pass_internal.hpp"
 #include "../passes/taa_pass_internal.hpp"
 #include "../passes/upscaler_pass_internal.hpp"
 #include "../passes/view_cells_pass_internal.hpp"
@@ -66,6 +67,7 @@ namespace wmoge::render {
         detail::ReflectionsPass      m_reflections;
         detail::SkyPass              m_sky;
         detail::CloudPass            m_clouds;
+        detail::SkyCubemapPass       m_sky_cubemap;
         detail::FogPass              m_fog;
         detail::TaaPass              m_taa;
         detail::UpscalerPass         m_upscaler;

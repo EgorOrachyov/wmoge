@@ -28,7 +28,7 @@ namespace wmoge::shaders::scene {
         f32 exposure = 0;
         ::wmoge::Vec3 sun_illuminance;
         f32 near_distance = 0;
-        ::wmoge::Vec3 ambient_luminance;
+        ::wmoge::Vec3 ambient_above;
         u32 frame = 0;
         ::wmoge::Vec2 resolution;
         ::wmoge::Vec2 pixel_size;
@@ -37,10 +37,12 @@ namespace wmoge::shaders::scene {
         f32 previous_exposure = 0;
         f32 cloud_height = 0;
         f32 cloud_shadow_scale = 0;
+        ::wmoge::Vec3 ambient_below;
+        u32 has_sky_cubemap = 0;
         ::wmoge::Vec4 light_groups[7] = {};
     };
 
-    static_assert(sizeof(View) == 456);
+    static_assert(sizeof(View) == 472);
     static_assert(offsetof(View, clip_from_world) == 0);
     static_assert(offsetof(View, world_from_clip) == 64);
     static_assert(offsetof(View, previous_clip_from_world) == 128);
@@ -51,7 +53,7 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(View, exposure) == 268);
     static_assert(offsetof(View, sun_illuminance) == 272);
     static_assert(offsetof(View, near_distance) == 284);
-    static_assert(offsetof(View, ambient_luminance) == 288);
+    static_assert(offsetof(View, ambient_above) == 288);
     static_assert(offsetof(View, frame) == 300);
     static_assert(offsetof(View, resolution) == 304);
     static_assert(offsetof(View, pixel_size) == 312);
@@ -60,7 +62,9 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(View, previous_exposure) == 332);
     static_assert(offsetof(View, cloud_height) == 336);
     static_assert(offsetof(View, cloud_shadow_scale) == 340);
-    static_assert(offsetof(View, light_groups) == 344);
+    static_assert(offsetof(View, ambient_below) == 344);
+    static_assert(offsetof(View, has_sky_cubemap) == 356);
+    static_assert(offsetof(View, light_groups) == 360);
 
     struct Instance {
         ::wmoge::Affine3 world_from_local;
@@ -286,8 +290,9 @@ namespace wmoge::shaders::scene {
         rhi::TextureViewHandle shadow_cascades;
         rhi::SamplerHandle shadow_sampler;
         rhi::TextureViewHandle cloud_shadow;
+        rhi::TextureViewHandle sky_cubemap;
 
-        [[nodiscard]] std::array<rhi::ResourceBinding, 14> get_bindings() const noexcept {
+        [[nodiscard]] std::array<rhi::ResourceBinding, 15> get_bindings() const noexcept {
             WG_ASSERT(views.buffer, "Set the binding 'views'");
             WG_ASSERT(positions.buffer, "Set the binding 'positions'");
             WG_ASSERT(attributes.buffer, "Set the binding 'attributes'");
@@ -302,6 +307,7 @@ namespace wmoge::shaders::scene {
             WG_ASSERT(shadow_cascades, "Set the binding 'shadow_cascades'");
             WG_ASSERT(shadow_sampler, "Set the binding 'shadow_sampler'");
             WG_ASSERT(cloud_shadow, "Set the binding 'cloud_shadow'");
+            WG_ASSERT(sky_cubemap, "Set the binding 'sky_cubemap'");
             return {{
                 rhi::make_buffer_binding(0, views.buffer, views.offset, views.size),
                 rhi::make_buffer_binding(1, positions.buffer, positions.offset, positions.size),
@@ -317,6 +323,7 @@ namespace wmoge::shaders::scene {
                 rhi::make_texture_binding(11, shadow_cascades),
                 rhi::make_sampler_binding(12, shadow_sampler),
                 rhi::make_texture_binding(13, cloud_shadow),
+                rhi::make_texture_binding(14, sky_cubemap),
             }};
         }
     };

@@ -62,6 +62,9 @@ namespace wmoge::render::detail {
             .shadow_sampler  = system.textures.get_nearest_clamp(),
             .cloud_shadow    = lights.cloud_shadow.texture ? system.device.get_default_view(lights.cloud_shadow.texture)
                                                            : system.textures.get_black_view(),
+            .sky_cubemap     = system.device.get_default_view(
+                lights.sky_cubemap.texture ? lights.sky_cubemap.texture : system.textures.get_empty_cubemap_texture()
+            ),
         };
     }
 
@@ -119,6 +122,7 @@ namespace wmoge::render::detail {
         }
 
         pass.read(lights.cloud_shadow.texture ? lights.cloud_shadow.ref : system.textures.get_black(), stages);
+        pass.read(lights.sky_cubemap.texture ? lights.sky_cubemap.ref : system.textures.get_empty_cubemap(), stages);
     }
 
     Result<shader::BufferRange> copy_to_frame(rhi::Device& device, Span<const byte> data) noexcept {
@@ -241,7 +245,7 @@ namespace wmoge::render::detail {
             .exposure                 = factor,
             .sun_illuminance          = IS_SUN_ENABLED ? light.sun_at_ground : Vec3(),
             .near_distance            = camera.near_distance,
-            .ambient_luminance        = IS_AMBIENT_ENABLED ? light.ambient : Vec3(),
+            .ambient_above            = IS_AMBIENT_ENABLED ? light.ambient_above : Vec3(),
             .frame                    = system.frame,
             .resolution               = resolution,
             .pixel_size               = {1.0f / resolution.x, 1.0f / resolution.y},
@@ -250,6 +254,8 @@ namespace wmoge::render::detail {
             .previous_exposure        = history.is_valid ? history.exposure : factor,
             .cloud_height             = environment.clouds.base_height,
             .cloud_shadow_scale       = setup.has_cloud_shadow ? 1.0f / CLOUD_SHADOW_WIDTH : 0.0f,
+            .ambient_below            = IS_AMBIENT_ENABLED ? light.ambient_below : Vec3(),
+            .has_sky_cubemap          = IS_AMBIENT_ENABLED && setup.has_sky_cubemap ? 1u : 0u,
         };
         static_assert(std::size(shaders::scene::View{}.light_groups) == LightGroups::LAMP_COUNT);
         for (u32 i = 0; i < LightGroups::LAMP_COUNT; ++i) {

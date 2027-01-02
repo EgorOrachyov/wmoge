@@ -122,6 +122,8 @@ namespace wmoge::render::detail {
         /** @brief Textures of other types that replace missing ones. Shaders must not read them. */
         [[nodiscard]] rdg::TextureRef get_empty_volume() const noexcept { return m_volume_ref; }
         [[nodiscard]] rdg::TextureRef get_empty_cubemaps() const noexcept { return m_cubemaps_ref; }
+        [[nodiscard]] rdg::TextureRef get_empty_cubemap() const noexcept { return m_cubemap_ref; }
+        [[nodiscard]] rhi::TextureHandle get_empty_cubemap_texture() const noexcept { return m_cubemap; }
 
         /** @brief Continue all changes. Textures marked with `has_changed` need new indices in the same frame. */
         void update(rdg::RenderGraph& graph, u32 frame) noexcept;
@@ -168,10 +170,12 @@ namespace wmoge::render::detail {
         rhi::TextureHandle                  m_flat; ///< Replaces missing normal maps.
         rhi::TextureHandle                  m_volume;
         rhi::TextureHandle                  m_cubemaps;
+        rhi::TextureHandle                  m_cubemap;
         rdg::TextureRef                     m_white_ref;
         rdg::TextureRef                     m_black_ref;
         rdg::TextureRef                     m_volume_ref;
         rdg::TextureRef                     m_cubemaps_ref;
+        rdg::TextureRef                     m_cubemap_ref;
         rhi::SamplerHandle                  m_samplers[FILTER_COUNT * WRAP_COUNT];
         u32                                 m_frame        = 0;
         bool                                m_has_changed  = false;

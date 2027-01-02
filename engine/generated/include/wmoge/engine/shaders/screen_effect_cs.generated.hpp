@@ -72,7 +72,7 @@ namespace wmoge::shaders::screen_effect_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x6a2cef1e36a14a63;
+    inline constexpr u64 INTERFACE_HASH = 0xf6cc1fcb3379cb96;
 
     inline constexpr shader::PassId EFFECT_PASS{
         .shader         = "screen_effect_cs",

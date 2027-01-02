@@ -39,6 +39,7 @@ namespace wmoge::render::detail {
         WG_TRY(pipelines.get(surface_shader::VIEW_PASS, m_surface));
         WG_TRY(pipelines.get(fog_shader::VIEW_PASS, m_fog));
         WG_TRY(pipelines.get(sky_shader::VIEW_PASS, m_sky));
+        WG_TRY(pipelines.get(sky_shader::CUBEMAP_PASS, m_sky_cubemap));
         WG_TRY(pipelines.get(texture_shader::VIEW_PASS, m_texture));
         WG_TRY(pipelines.get(history_shader::VIEW_PASS, m_history));
         WG_TRY(pipelines.get(histogram_shader::VIEW_PASS, m_histogram));
@@ -73,7 +74,7 @@ namespace wmoge::render::detail {
             add_history_view(frame, inputs, output);
         } else if (view == DebugView::Fog) {
             add_fog_view(frame, inputs.gbuffer.depth, output);
-        } else if (view == DebugView::Clouds) {
+        } else if (view == DebugView::Clouds || view == DebugView::ReflectedSky) {
             add_sky_view(frame, inputs, output);
         } else {
             add_surface_view(frame, inputs, output);
@@ -120,7 +121,7 @@ namespace wmoge::render::detail {
                 frame.read_common_set(pass, rhi::ShaderStage::Compute);
             },
             [=,
-             pipeline = m_sky,
+             pipeline = frame.system.debug.view.view == DebugView::ReflectedSky ? m_sky_cubemap : m_sky,
              sampler  = frame.system.textures.get_linear_clamp(),
              extent   = frame.extent,
              common   = frame.get_common_set()](rdg::PassContext& context) {

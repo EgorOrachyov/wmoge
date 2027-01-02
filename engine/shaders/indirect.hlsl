@@ -10,7 +10,18 @@ struct ProbeLight {
     float4 red;
     float4 green;
     float4 blue;
+    float  outside; // Part that is light of the sky and the ground, because no volume covers it.
 };
+
+// Add the light outside of all volumes. A negative weight removes it.
+void add_ambient(inout ProbeLight light, float weight) {
+    const View   view    = get_view();
+    const float3 average = (view.ambient_above + view.ambient_below) * (0.5 * weight);
+    const float3 upward  = (view.ambient_above - view.ambient_below) * (0.5 * weight);
+    light.red.xz += float2(average.r, upward.r);
+    light.green.xz += float2(average.g, upward.g);
+    light.blue.xz += float2(average.b, upward.b);
+}
 
 // One inside of a box, falling to zero at its border.
 float get_box_weight(float3 local, float3 half_size, float blend_distance) {
@@ -46,10 +57,8 @@ ProbeLight get_probe_light(float3 position, float3 normal, uint3 cell) {
         }
     }
 
-    const float3 ambient = get_view().ambient_luminance * remaining;
-    result.red.x += ambient.r;
-    result.green.x += ambient.g;
-    result.blue.x += ambient.b;
+    result.outside = remaining;
+    add_ambient(result, remaining);
     return result;
 }
 
@@ -87,7 +96,8 @@ float3 get_room_direction(ReflectionProbe probe, float3 position, float3 local, 
     return position + direction * max(nearest, 0.0) - probe.position;
 }
 
-// Light that a surface with this roughness mirrors. Without a cubemap, light of the probes.
+// Light that a surface with this roughness mirrors. Without a cubemap, light of the
+// probes, or the sky outside of them.
 float3 get_mirrored_light(ProbeLight light, float3 position, float3 normal, float3 to_viewer, float roughness, uint3 cell) {
     // Rough surfaces reflect mostly light from closer to their normal.
     const float3 mirrored  = reflect(-to_viewer, normal);
@@ -119,7 +129,18 @@ float3 get_mirrored_light(ProbeLight light, float3 position, float3 normal, floa
 
     // Cubemaps contain the light relative to the average, so they follow the light of the room.
     const float3 average = get_average_light(light);
-    return result * average + get_diffuse_light(light, direction) * remaining;
+    float3       missing = 0.0;
+    if (remaining > 0.0) {
+        float3 sky = 0.0;
+        if (get_view().has_sky_cubemap != 0 && light.outside > 0.0) {
+            sky = sky_cubemap.SampleLevel(linear_clamp, direction, roughness * SKY_LAST_MIP).rgb * light.outside;
+            add_ambient(light, -light.outside);
+        }
+
+        missing = get_diffuse_light(light, direction) + sky;
+    }
+
+    return result * average + missing * remaining;
 }
 
 // Part of the mirrored light that reaches a corner, by Sebastien Lagarde.

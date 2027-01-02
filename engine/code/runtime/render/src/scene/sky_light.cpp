@@ -291,14 +291,25 @@ namespace wmoge::render::detail {
         }
 
         // A closed layer spreads the light that it lets through. About half of its height is filled.
-        m_light.ambient               = m_light.clear_sky;
+        f32 sun_part                  = 1.0f;
+        m_light.ambient_above         = m_light.clear_sky;
         const CloudSettings& clouds   = environment.clouds;
         const f32            coverage = std::clamp(clouds.coverage, 0.0f, 1.0f);
         if (sky.mode != SkyMode::None && coverage > 0.0f) {
             const f32  depth   = std::max(clouds.density * clouds.thickness, 0.0f) * 0.5f;
             const f32  passed  = 1.0f / (1.0f + 0.75f * 0.15f * depth);
             const Vec3 covered = (m_light.sun_at_clouds * (std::max(up, 0.0f) / PI) + m_light.clear_sky) * passed;
-            m_light.ambient    = m_light.clear_sky * (1.0f - coverage) + covered * coverage;
+            sun_part           = 1.0f - coverage;
+
+            m_light.ambient_above = m_light.clear_sky * sun_part + covered * coverage;
+        }
+
+        // Without a sky, the light comes evenly from everywhere.
+        m_light.ambient_below = m_light.ambient_above;
+        if (sky.mode != SkyMode::None) {
+            const f32  lit        = sky.mode == SkyMode::Atmosphere ? std::max(up, 0.0f) / PI * sun_part : 0.0f;
+            const Vec3 on_ground  = m_light.sun_at_ground * lit + m_light.ambient_above;
+            m_light.ambient_below = on_ground * to_vec3(sky.ground_color, 1.0f);
         }
     }
 

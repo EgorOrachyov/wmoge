@@ -162,7 +162,9 @@ namespace wmoge::render::test {
         }
 
         TEST_F(SkyTest, OtherSkiesHaveOneColorOrATexture) {
-            add_floor();
+            const auto matte =
+                create_material({}, {.base_color = {0.8f, 0.8f, 0.8f}, .roughness = 1.0f, .specular = 0.0f});
+            add(m_cube, matte, math::to_affine({.translation = {0, -1, 0}, .scale = {500, 1, 500}}));
             look(10.0f);
             m_post_process.exposure.ev = 0.0f;
             m_environment.sky          = {.mode = SkyMode::Color, .color = {1.0f, 0.5f, 0.25f}, .intensity = 1.0f};
@@ -182,6 +184,68 @@ namespace wmoge::render::test {
             EXPECT_GT(texture.get(10, 20).r, texture.get(10, 20).b + 20);
             EXPECT_GT(texture.get(118, 20).b, texture.get(118, 20).r + 20);
             EXPECT_LT(texture.get(CENTER, 120).r, 3) << "Only the ambient color lights the floor";
+        }
+
+        TEST_F(SkyTest, UndersidesAreDarker) {
+            // Two plates of the same material, one seen from below and one from above.
+            add(m_cube, m_white, math::to_affine({.translation = {0, 3.5f, -5}, .scale = {3, 0.1f, 2}}));
+            add(m_cube, m_white, math::to_affine({.translation = {0, 0.5f, -5}, .scale = {3, 0.1f, 2}}));
+            m_post_process.exposure.ev = 0.0f;
+            m_environment.sky          = {.mode = SkyMode::Color, .intensity = 1.0f};
+            set_sun(-10.0f, 0.0f);
+            const Image image = render_several();
+            image.save("sky_undersides");
+            EXPECT_GT(image.get(CENTER, 100).g, image.get(CENTER, 28).g + 40);
+
+            // Even light comes from all directions.
+            m_environment.sky               = {};
+            m_environment.ambient_intensity = 1.0f;
+            set_sun(-10.0f, 0.0f);
+            const Image even = render_several();
+            EXPECT_NEAR(even.get(CENTER, 100).g, even.get(CENTER, 28).g, 2);
+        }
+
+        TEST_F(SkyTest, SmoothSurfacesMirrorTheSky) {
+            const auto mirror = create_material({}, {.base_color = {1, 1, 1}, .roughness = 0.0f, .metallic = 1.0f});
+            add(m_cube, mirror, math::to_affine({.translation = {0, -1, 0}, .scale = {500, 1, 500}}));
+            m_post_process.reflections.screen_space = false;
+            look(0.0f);
+            set_sun(40.0f);
+            const Image noon = render_several();
+            noon.save("sky_mirror");
+            for (const u32 offset : {20u, 40u, 60u}) {
+                const Image::Pixel above = noon.get(20, CENTER - 1 - offset);
+                const Image::Pixel below = noon.get(20, CENTER + offset);
+                EXPECT_NEAR(above.g, below.g, 12) << offset;
+                EXPECT_NEAR(above.b, below.b, 12) << offset;
+            }
+
+            EXPECT_GT(noon.get(20, 70).g, noon.get(20, 120).g + 10) << "The sky is brighter at the horizon";
+
+            // The image follows the sun within a few frames.
+            m_post_process.exposure.ev = 11.0f;
+            set_sun(2.0f);
+            const Image evening = render_several(7);
+            evening.save("sky_mirror_evening");
+            EXPECT_GT(evening.get(20, 72).r, evening.get(20, 72).b + 20);
+            m_is_cut         = true;
+            const Image same = render_several(1);
+            EXPECT_LT(get_difference(evening, same), 0.5f) << "The update was complete";
+        }
+
+        TEST_F(SkyTest, TheMirroredSkyHasClouds) {
+            const auto mirror = create_material({}, {.base_color = {1, 1, 1}, .roughness = 0.0f, .metallic = 1.0f});
+            add(m_cube, mirror, math::to_affine({.translation = {0, -1, 0}, .scale = {500, 1, 500}}));
+            m_post_process.reflections.screen_space = false;
+            look(-35.0f);
+            set_sun(50.0f);
+            const Image clear             = render_several();
+            m_environment.clouds.coverage = 1.0f;
+            set_sun(50.0f);
+            const Image covered = render_several(7);
+            covered.save("sky_mirror_clouds");
+            EXPECT_GT(clear.get(20, 80).b, clear.get(20, 80).r + 20);
+            EXPECT_LT(covered.get(20, 80).b, covered.get(20, 80).r + 5);
         }
 
         TEST_F(SkyTest, HazeHidesDistantObjects) {
@@ -317,6 +381,14 @@ namespace wmoge::render::test {
             image.save("sky_debug");
             EXPECT_GT(image.get(CENTER, 20).b, 150) << "Clouds";
             EXPECT_GT(image.get(CENTER, 110).r, image.get(CENTER, 110).b + 40) << "No sky";
+
+            m_environment.clouds.coverage   = 0.0f;
+            m_system->get_debug_view().view = DebugView::ReflectedSky;
+            set_sun(45.0f);
+            const Image sky = render_several(7);
+            sky.save("sky_debug_cubemap");
+            EXPECT_GT(sky.get(CENTER, 4).b, sky.get(CENTER, 4).r + 20) << "The blue sky above";
+            EXPECT_NEAR(sky.get(CENTER, 22).b, sky.get(CENTER, 22).r, 25) << "The gray ground below";
         }
 #endif
 

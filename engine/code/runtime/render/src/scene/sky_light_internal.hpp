@@ -19,7 +19,8 @@ namespace wmoge::render::detail {
         Vec3 sun_at_ground; ///< Lux.
         Vec3 sun_at_clouds; ///< Lux.
         Vec3 clear_sky;     ///< Nits, the average of the sky without clouds.
-        Vec3 ambient;       ///< Nits, with clouds.
+        Vec3 ambient_above; ///< Nits from the sky with its clouds.
+        Vec3 ambient_below; ///< Nits from the ground.
     };
 
     [[nodiscard]] shaders::sky::AirInfo make_air_info(const SkySettings& sky) noexcept;

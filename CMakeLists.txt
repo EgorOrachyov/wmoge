@@ -167,6 +167,7 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/shadow_vs_ps.yaml
     shaders/sky.yaml
     shaders/sky_cs.yaml
+    shaders/sky_cubemap_cs.yaml
     shaders/sky_tables_cs.yaml
     shaders/sky_tiles_cs.yaml
     shaders/taa_cs.yaml

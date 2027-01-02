@@ -235,6 +235,26 @@ namespace wmoge::render::test {
             EXPECT_LT(night.g, 5);
         }
 
+        TEST_F(IndirectLightTest, TheReflectedSkyEndsAtVolumes) {
+            // A mirror with green light in the left half. The sky is blue, and nothing comes from the ground.
+            add_wall(m_mirror);
+            add_volume(create_probes({0.0f, 0.5f, 0.0f}), {-8.0f, 0.0f, 0.0f}, {16.0f, 16.0f, 4.0f});
+            Environment environment;
+            environment
+                .sky = {.mode = SkyMode::Color, .color = {0.0f, 0.0f, 1.0f}, .intensity = 0.5f, .ground_color = BLACK};
+            m_scene->get_write_packet().set_environment(environment);
+            const Image image = render_several();
+            image.save("probes_sky");
+            expect_near(image.get(20, 30), get_expected({0.0f, 0.5f, 0.0f}), 2);
+            expect_near(image.get(108, 30), get_expected({0.0f, 0.0f, 0.5f}), 2);
+            EXPECT_LT(get_brightness(image.get(108, 98)), 10) << "The ground is black";
+
+            // The border of the volume is soft.
+            const Image::Pixel middle = image.get(CENTER - 5, 30);
+            EXPECT_GT(middle.g, 20);
+            EXPECT_GT(middle.b, 20);
+        }
+
         TEST_F(IndirectLightTest, VolumesBlendAndCoverEachOther) {
             add_wall(m_white);
             m_scene->get_write_packet().set_environment({.ambient_color = WHITE, .ambient_intensity = 0.5f});

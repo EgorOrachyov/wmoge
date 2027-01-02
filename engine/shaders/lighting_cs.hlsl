@@ -14,7 +14,7 @@ void lighting_cs(uint2 pixel : SV_DispatchThreadID) {
     // The image already contains the exposure.
     const float pixel_depth = depth[pixel];
     if (pixel_depth == 0.0) {
-        output[pixel] = float4(view.ambient_luminance * view.exposure, 1.0);
+        output[pixel] = float4(view.ambient_above * view.exposure, 1.0);
         return;
     }
 

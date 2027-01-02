@@ -1,4 +1,4 @@
-# Shows where sky is drawn, the clouds and their shadow. Development only.
+# Shows where sky is drawn, the clouds and their shadow, or the sky that smooth surfaces mirror. Development only.
 shader: debug_sky_cs
 include: [scene.yaml]
 
@@ -13,3 +13,5 @@ bindings:
 passes:
   view:
     compute: debug_sky_cs
+  cubemap:
+    compute: debug_cubemap_cs

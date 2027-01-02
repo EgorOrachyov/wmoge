@@ -22,6 +22,14 @@ namespace wmoge::render::detail {
         static constexpr u64 CLOUD_ARGUMENTS = 24; ///< A quarter of the image in both directions.
     };
 
+    /** @brief Everything that shaders need to read the sky of an atmosphere. */
+    struct SkyTables {
+        shader::BufferRange air;
+        rdg::TextureRef     transmittance;
+        rdg::TextureRef     scattering;
+        rdg::TextureRef     view;
+    };
+
     /** @brief Haze between the camera and distant objects. */
     struct HazeInputs {
         rdg::TextureRef volume;          ///< Null without any.
@@ -41,8 +49,14 @@ namespace wmoge::render::detail {
 
         Status initialize(PipelineCache& pipelines) noexcept;
 
+        /** @brief Return whether the environment has a sky. */
+        [[nodiscard]] static bool is_visible(const Environment& environment) noexcept;
+
         /** @brief Update the tables of the air and calculate the haze. Nothing remains to do without an atmosphere. */
         [[nodiscard]] Result<HazeInputs> add_haze(const FrameBuild& frame) noexcept;
+
+        /** @brief Calculate the image of the whole sky. The environment must be an atmosphere with updated tables. */
+        [[nodiscard]] SkyTables add_view(const FrameBuild& frame) const noexcept;
 
         /** @brief Find the sky in the image. The result is empty if the environment has none. */
         [[nodiscard]] SkyTiles find_sky(const FrameBuild& frame, rdg::TextureRef depth) const noexcept;

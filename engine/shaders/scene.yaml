@@ -13,7 +13,7 @@ structs:
     exposure: float               # Factor from nits to the value in the image
     sun_illuminance: float3       # Lux
     near_distance: float          # Meters
-    ambient_luminance: float3     # Nits
+    ambient_above: float3         # Nits from the sky
     frame: uint                   # Number of the frame, compared with Instance.moved_frame
     resolution: float2            # Pixels
     pixel_size: float2            # One divided by the resolution
@@ -22,6 +22,8 @@ structs:
     previous_exposure: float      # `exposure` of the previous image
     cloud_height: float           # Meters
     cloud_shadow_scale: float     # Repetitions of the shadow texture per meter. Zero without clouds
+    ambient_below: float3         # Nits from the ground
+    has_sky_cubemap: uint
     light_groups: float4[7]       # Factors for the emission of meshes
 
   Instance:
@@ -146,3 +148,4 @@ bindings:
     shadow_cascades: Texture2D<float>
     shadow_sampler: SamplerState
     cloud_shadow: Texture2D<float>          # Seen from the sun, at the height of the clouds. It repeats
+    sky_cubemap: TextureCube<float4>        # Nits. Valid if the view says so

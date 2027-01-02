@@ -10,6 +10,14 @@
 
 namespace wmoge::render::detail {
 
+    /** @brief Shape of the clouds in this frame. Empty without any. */
+    struct CloudNoise {
+        shader::BufferRange info;
+        rdg::TextureRef     shape;
+        rdg::TextureRef     detail;
+        Vec2                offset; ///< Meters that the wind has moved the clouds.
+    };
+
     /** @brief Marches through the layer of clouds at low resolution and keeps the result for the next frames. */
     class CloudPass {
     public:
@@ -33,6 +41,9 @@ namespace wmoge::render::detail {
         [[nodiscard]] Result<const PersistentTexture*>
         add_shadow(const FrameBuild& frame, const HazeInputs& haze) noexcept;
 
+        /** @brief Return the inputs of shaders that draw clouds on their own. Call it after `add_shadow`. */
+        [[nodiscard]] CloudNoise get_noise() const noexcept;
+
         /** @brief Return the image of the clouds at half resolution, or null without any. */
         [[nodiscard]] Result<rdg::TextureRef>
         add(const FrameBuild& frame, const SkyTiles& tiles, ViewHistory& history) const noexcept;
@@ -51,8 +62,9 @@ namespace wmoge::render::detail {
         PersistentTexture          m_shape; ///< Noise. Created with the first clouds.
         PersistentTexture          m_detail;
         PersistentTexture          m_shadow;
-        shader::BufferRange        m_info; ///< Of the current frame.
-        rdg::TextureRef            m_haze; ///< Null without any.
+        shader::BufferRange        m_info;   ///< Of the current frame.
+        Vec2                       m_offset; ///< Of the current frame.
+        rdg::TextureRef            m_haze;   ///< Null without any.
     };
 
 } // namespace wmoge::render::detail

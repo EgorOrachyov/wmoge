@@ -400,7 +400,7 @@ namespace wmoge::render::detail {
         }
 
         m_sky.update(m_environment, m_sun);
-        light.back() = m_sky.get_light().ambient;
+        light.back() = m_sky.get_light().ambient_above;
         m_volumes.update(graph, light);
         m_reflections.update(graph);
 

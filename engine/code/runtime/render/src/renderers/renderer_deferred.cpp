@@ -60,6 +60,7 @@ namespace wmoge::render {
           m_fake_lights(system),
           m_sky(system.device),
           m_clouds(system.device),
+          m_sky_cubemap(system.device),
           m_upscaler(system),
           m_flares(system),
           m_tonemap(system.device)
@@ -85,6 +86,7 @@ namespace wmoge::render {
         WG_TRY(m_reflections.initialize(pipelines));
         WG_TRY(m_sky.initialize(pipelines));
         WG_TRY(m_clouds.initialize(pipelines));
+        WG_TRY(m_sky_cubemap.initialize(pipelines));
         WG_TRY(m_fog.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
         WG_TRY(m_upscaler.initialize());
@@ -157,6 +159,7 @@ namespace wmoge::render {
                 .mip_bias                  = mip_bias,
                 .allows_automatic_exposure = true,
                 .has_cloud_shadow          = CloudPass::is_visible(context.scene.get_state().get_environment()),
+                .has_sky_cubemap           = SkyCubemapPass::is_visible(context.scene.get_state().get_environment()),
             },
             m_history,
             view
@@ -197,6 +200,12 @@ namespace wmoge::render {
         WG_TRY(cloud_shadow.status());
         if (cloud_shadow.value() != nullptr) {
             frame.lights.cloud_shadow = *cloud_shadow.value();
+        }
+
+        const auto sky_cubemap = m_sky_cubemap.add(frame, m_sky, m_clouds, is_cut);
+        WG_TRY(sky_cubemap.status());
+        if (sky_cubemap.value() != nullptr) {
+            frame.lights.sky_cubemap = *sky_cubemap.value();
         }
 
         const rdg::TextureRef occlusion =

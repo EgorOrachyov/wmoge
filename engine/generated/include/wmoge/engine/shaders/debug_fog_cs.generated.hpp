@@ -50,7 +50,7 @@ namespace wmoge::shaders::debug_fog_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xcc24e87bc1c46e14;
+    inline constexpr u64 INTERFACE_HASH = 0xee7a654e56a0062c;
 
     inline constexpr shader::PassId VIEW_PASS{
         .shader         = "debug_fog_cs",

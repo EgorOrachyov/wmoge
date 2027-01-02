@@ -12,7 +12,7 @@ struct View {
     float exposure;
     float3 sun_illuminance;
     float near_distance;
-    float3 ambient_luminance;
+    float3 ambient_above;
     uint frame;
     float2 resolution;
     float2 pixel_size;
@@ -21,6 +21,8 @@ struct View {
     float previous_exposure;
     float cloud_height;
     float cloud_shadow_scale;
+    float3 ambient_below;
+    uint has_sky_cubemap;
     float4 light_groups[7];
 };
 
@@ -146,3 +148,4 @@ struct FogVolume {
 [[vk::binding(11, 1)]] Texture2D<float> shadow_cascades;
 [[vk::binding(12, 1)]] SamplerState shadow_sampler;
 [[vk::binding(13, 1)]] Texture2D<float> cloud_shadow;
+[[vk::binding(14, 1)]] TextureCube<float4> sky_cubemap;

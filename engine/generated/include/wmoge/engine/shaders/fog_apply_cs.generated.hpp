@@ -53,7 +53,7 @@ namespace wmoge::shaders::fog_apply_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xd78ca5c5a9c588af;
+    inline constexpr u64 INTERFACE_HASH = 0x7d10cb2621b9bf3d;
 
     inline constexpr shader::PassId APPLY_PASS{
         .shader         = "fog_apply_cs",

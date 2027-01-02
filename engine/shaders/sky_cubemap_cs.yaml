@@ -1,0 +1,35 @@
+# Draws the sky that smooth surfaces mirror, without the sun and the stars, and blurs it for rough surfaces.
+shader: sky_cubemap_cs
+include: [scene.yaml, sky.yaml]
+
+structs:
+  Params:
+    color: float3                 # Nits. Of the whole sky, of a white texel, or the light above the air in lux
+    mode: uint                    # SkyMode
+    ground: float3                # Nits below the horizon
+    size: uint                    # Pixels of one side
+    texture: uint                 # Index in the low 16 bits, sampler in the high 16 bits
+    has_clouds: uint
+    roughness: float
+
+constants: Params
+
+bindings:
+  set2:
+    air: StructuredBuffer<AirInfo>
+    transmittance_table: Texture2D<float4>
+    scattering_table: Texture2D<float4>
+    sky_view: Texture2D<float4>
+    cloud_info: StructuredBuffer<CloudInfo>
+    shape_noise: Texture3D<float>
+    detail_noise: Texture3D<float>
+    sharp: TextureCube<float4>    # From the first pass
+    linear_wrap: SamplerState
+    linear_clamp: SamplerState
+    output: { type: RWTexture2DArray<float4>, format: rgba16f }
+
+passes:
+  draw:
+    compute: draw_cs
+  blur:
+    compute: blur_cs

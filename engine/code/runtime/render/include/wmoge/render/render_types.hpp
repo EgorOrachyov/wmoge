@@ -304,16 +304,18 @@ namespace wmoge::render {
         f32             intensity = 1000.0f;            ///< Nits of a white texel, or of the color.
         Handle<Texture> texture;                        ///< Panorama. The center is the direction -Z.
 
+        /// Part of the light from above that returns from below. An atmosphere also shows it behind all objects.
+        Color ground_color = {0.3f, 0.3f, 0.3f};
+
         // Atmosphere only
         f32             air_density   = 1.0f; ///< Compared with the earth.
         f32             haze_density  = 1.0f;
         f32             ozone_density = 1.0f;
-        Color           ground_color  = {0.3f, 0.3f, 0.3f}; ///< Of the planet behind all objects.
-        f32             sun_size      = 0.0093f;            ///< Radians across the visible sun or moon.
-        Handle<Texture> sun_texture;                        ///< For the moon. Without one, it is a bright disk.
-        Handle<Texture> stars;                              ///< Panorama.
-        f32             star_intensity = 0.02f;             ///< Nits of a white texel.
-        Quat            star_rotation;                      ///< From the world to the texture.
+        f32             sun_size      = 0.0093f; ///< Radians across the visible sun or moon.
+        Handle<Texture> sun_texture;             ///< For the moon. Without one, it is a bright disk.
+        Handle<Texture> stars;                   ///< Panorama.
+        f32             star_intensity = 0.02f;  ///< Nits of a white texel.
+        Quat            star_rotation;           ///< From the world to the texture.
 
         friend bool operator==(const SkySettings&, const SkySettings&) noexcept = default;
     };
