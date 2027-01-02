@@ -14,6 +14,7 @@
 #include "sky_light_internal.hpp"
 #include "slot_allocator_internal.hpp"
 
+#include <wmoge/core/config.hpp>
 #include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/render/render_scene.hpp>
 
@@ -169,9 +170,12 @@ namespace wmoge::render::detail {
         Environment      m_environment;
         LightGroups      m_light_groups;
         SkyModel         m_sky;
-        Vec2             m_cloud_offset;
-        f64              m_cloud_time     = 0.0; ///< Of the last movement in seconds.
-        u64              m_uploaded_bytes = 0;
+#if WG_ENABLE_NON_RETAIL
+        bool m_has_moved_static = false; ///< The warning is in the log.
+#endif
+        Vec2 m_cloud_offset;
+        f64  m_cloud_time     = 0.0; ///< Of the last movement in seconds.
+        u64  m_uploaded_bytes = 0;
     };
 
 } // namespace wmoge::render::detail

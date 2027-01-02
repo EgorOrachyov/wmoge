@@ -279,7 +279,24 @@ namespace wmoge::render::detail {
         const u32    index    = get_index(change.handle);
         const Sphere old      = m_spheres[index];
         GpuInstance& instance = m_instances[index];
-        const bool   is_first = instance.moved_frame != m_system.frame;
+        if (instance.world_from_local == change.transform) {
+            return;
+        }
+
+#if WG_ENABLE_NON_RETAIL
+        if ((instance.flags & STATIC_BIT) != 0 && !m_has_moved_static) {
+            m_has_moved_static = true;
+            WG_LOG_WARNING(
+                LOG_RENDER,
+                "A static object has moved to {} {} {}, which draws the shadows around it again. This is logged once",
+                change.transform.get_translation().x,
+                change.transform.get_translation().y,
+                change.transform.get_translation().z
+            );
+        }
+#endif
+
+        const bool is_first = instance.moved_frame != m_system.frame;
         WG_ASSERT(is_first, "An instance moved twice in one packet");
 
         // A new object has no earlier position.

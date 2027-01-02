@@ -219,6 +219,17 @@ namespace wmoge::world {
     static_assert(offsetof(SceneDesc, regions) == 24);
     static_assert(offsetof(SceneDesc, on_demand) == 32);
 
+    /// Marks an object that never moves. Only the scene compiler adds it.
+    struct Static {
+        /// Full schema name, which identifies the component.
+        static constexpr ::wmoge::StringView NAME = "wmoge.world.Static";
+        ::wmoge::byte _padding[1]{};
+    };
+
+    static_assert(sizeof(Static) == 1);
+    static_assert(alignof(Static) == 1);
+    static_assert(std::is_trivially_copyable_v<Static>);
+
     /// Placement of an entity in the world.
     struct Transform {
         /// Full schema name, which identifies the component.
@@ -253,7 +264,7 @@ namespace wmoge::schema {
         extern const Field fields_SceneRegion[4];
         extern const Field fields_Scene[4];
         extern const Field fields_Transform[1];
-        extern const Type  types[15];
+        extern const Type  types[16];
 
     } // namespace generated::world::scene_data
 
@@ -298,6 +309,9 @@ namespace wmoge::schema {
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::world::SceneDesc>() noexcept;
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::world::Static>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::world::Transform>() noexcept;

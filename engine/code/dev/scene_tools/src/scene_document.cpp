@@ -24,7 +24,7 @@ namespace wmoge::scene_tools {
 
         [[nodiscard]] bool is_written_by_compiler(StringView component) noexcept {
             return component == "wmoge.world.Transform" || component == "wmoge.world.Parent"
-                   || component == "wmoge.world.PersistentObject";
+                   || component == "wmoge.world.PersistentObject" || component == "wmoge.world.Static";
         }
 
         /** @brief Reads the sections of a file and checks the relations between its nodes. */

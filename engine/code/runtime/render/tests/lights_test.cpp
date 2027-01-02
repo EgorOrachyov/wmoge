@@ -337,6 +337,7 @@ namespace wmoge::render::test {
             ASSERT_TRUE(get_writer().set_transform(ball, make_box({1.7f, 0.0f, 0.5f}, {0.1f, 0.1f, 0.1f})));
             const Image after = render(m_renderer);
             EXPECT_EQ(counters.updated_lights, 1u) << "Only one light reaches the object";
+            EXPECT_EQ(counters.updated_static, 0u) << "The static part of the shadow stays";
             EXPECT_EQ(get_brightness(get_at(before, 2.0f, 0.0f)), get_brightness(get_at(before, 1.0f, 0.0f)));
             EXPECT_LT(get_brightness(get_at(after, 1.7f, 0.0f)), 20);
             EXPECT_GT(get_brightness(get_at(after, 1.35f, 0.0f)), 50);
@@ -345,8 +346,19 @@ namespace wmoge::render::test {
             const InstanceHandle box       = add_static(make_box({1.35f, 0.2f, 0.5f}, {0.05f, 0.05f, 0.05f}));
             const Image          add_image = render(m_renderer);
             EXPECT_EQ(counters.updated_lights, 1u);
+            EXPECT_EQ(counters.updated_static, 1u);
             EXPECT_LT(get_brightness(get_at(add_image, 1.27f, 0.3f)), 20);
             EXPECT_LT(get_brightness(get_at(add_image, 1.7f, 0.0f)), 20) << "The moving object keeps its shadow";
+
+            // It must not move, but the image stays correct.
+            ASSERT_TRUE(get_writer().set_transform(box, make_box({1.35f, -0.2f, 0.5f}, {0.05f, 0.05f, 0.05f})));
+            const Image move_image = render(m_renderer);
+            EXPECT_EQ(counters.updated_static, 1u);
+            log::flush();
+            EXPECT_EQ(m_sink.count, 1u) << "The warning names the mistake";
+            m_sink.count = 0;
+            EXPECT_LT(get_brightness(get_at(move_image, 1.27f, -0.3f)), 20);
+            EXPECT_GT(get_brightness(get_at(move_image, 1.27f, 0.3f)), 50);
             ASSERT_TRUE(get_writer().remove_instance(box));
             EXPECT_GT(get_brightness(get_at(render(m_renderer), 1.27f, 0.3f)), 50);
 

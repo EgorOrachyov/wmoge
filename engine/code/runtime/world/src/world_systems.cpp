@@ -56,6 +56,7 @@ namespace wmoge::world {
     void register_types(ecs::Registry& registry) noexcept {
         registry.add_component<Transform>({.track_changes = true});
         registry.add_component<Parent>();
+        registry.add_component<Static>();
         registry.add_message<RegionActivated>();
         registry.add_message<RegionRequest>();
         registry.add_world_data<detail::RegionRequests>();

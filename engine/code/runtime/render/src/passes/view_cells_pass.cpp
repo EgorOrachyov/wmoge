@@ -473,6 +473,7 @@ namespace wmoge::render::detail {
         for (const ShadowUpdate& update : cache.get_updates()) {
             counters.updated_tiles += static_cast<u32>(cache.get_tiles(update.light).size());
             ++counters.updated_lights;
+            counters.updated_static += update.work != ShadowWork::Moving ? 1 : 0;
         }
 
         for (const u32 user : cache.get_users()) {

@@ -103,7 +103,7 @@ namespace wmoge::simulation {
             return hash;
         }
 
-        [[nodiscard]] render::InstanceFlags get_flags(const MeshRenderer& renderer) noexcept {
+        [[nodiscard]] render::InstanceFlags get_flags(const MeshRenderer& renderer, bool is_static) noexcept {
             render::InstanceFlags flags;
             const auto            add = [&](bool is_set, render::InstanceFlag flag) {
                 if (is_set) {
@@ -113,6 +113,7 @@ namespace wmoge::simulation {
             add(renderer.visible, render::InstanceFlag::Visible);
             add(renderer.cast_shadows, render::InstanceFlag::CastShadow);
             add(renderer.receive_decals, render::InstanceFlag::ReceiveDecals);
+            add(is_static, render::InstanceFlag::Static);
             return flags;
         }
 
@@ -146,13 +147,14 @@ namespace wmoge::simulation {
             render::PacketWriter&   writer,
             const MeshRenderer&     renderer,
             const wmoge::Transform& placement,
+            bool                    is_static,
             RenderInstance&         instance
         ) noexcept {
             const Handle<render::Mesh> mesh = renderer.mesh.handle();
             const Materials            materials(renderer);
             const u64                  assets = hash_assets(mesh, materials);
             if (instance.handle && instance.assets == assets) {
-                instance.has_lost_renderer = !writer.set_flags(instance.handle, get_flags(renderer));
+                instance.has_lost_renderer = !writer.set_flags(instance.handle, get_flags(renderer, is_static));
                 return;
             }
 
@@ -175,7 +177,7 @@ namespace wmoge::simulation {
                 .mesh      = mesh,
                 .materials = {materials.handles, materials.count},
                 .transform = math::to_affine(placement),
-                .flags     = get_flags(renderer),
+                .flags     = get_flags(renderer, is_static),
             });
             if (added) {
                 instance.handle = added.value();
@@ -192,6 +194,7 @@ namespace wmoge::simulation {
                 ecs::Read<MeshRenderer>,
                 ecs::Read<world::Transform>,
                 ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Optional<ecs::Read<world::Static>>,
                 ecs::Write<RenderInstance>,
                 ecs::ReadWorld<WorldScene>> query
         ) {
@@ -204,8 +207,9 @@ namespace wmoge::simulation {
             query.each([&](const MeshRenderer&     renderer,
                            const world::Transform& transform,
                            const DrawTransform*    drawn,
+                           const world::Static*    fixed,
                            RenderInstance&         instance) {
-                send_instance(writer, renderer, drawn ? drawn->value : transform.value, instance);
+                send_instance(writer, renderer, drawn ? drawn->value : transform.value, fixed != nullptr, instance);
             });
         }
 
@@ -216,6 +220,7 @@ namespace wmoge::simulation {
                 ecs::Read<MeshRenderer>,
                 ecs::Read<world::Transform>,
                 ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Optional<ecs::Read<world::Static>>,
                 ecs::Write<RenderInstance>,
                 ecs::ReadWorld<WorldScene>,
                 ecs::WriteWorld<LostChanges>> query
@@ -238,10 +243,11 @@ namespace wmoge::simulation {
             query.each([&](const MeshRenderer&     renderer,
                            const world::Transform& transform,
                            const DrawTransform*    drawn,
+                           const world::Static*    fixed,
                            RenderInstance&         instance) {
                 const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
                 if (instance.has_lost_renderer) {
-                    send_instance(writer, renderer, placement, instance);
+                    send_instance(writer, renderer, placement, fixed != nullptr, instance);
                 }
 
                 if (instance.has_lost_transform) {

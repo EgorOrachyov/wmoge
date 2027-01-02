@@ -139,6 +139,9 @@ namespace wmoge::schema_tools {
     inline const Description& description_of<::wmoge::world::SceneSource>() noexcept;
 
     template<>
+    inline const Description& description_of<::wmoge::world::Static>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::world::Transform>() noexcept;
 
     namespace generated::world::scene_data {
@@ -786,6 +789,13 @@ namespace wmoge::schema_tools {
                 .cooked              = &schema::type_of<::wmoge::world::SceneDesc>,
             },
             {
+                .name          = "wmoge.world.Static",
+                .kind          = "component",
+                .documentation = " Marks an object that never moves. Only the scene compiler adds it.\n",
+                .object        = &object_ops<::wmoge::world::Static>,
+                .cooked        = &schema::type_of<::wmoge::world::Static>,
+            },
+            {
                 .name          = "wmoge.world.Transform",
                 .kind          = "component",
                 .documentation = " Placement of an entity in the world.\n",
@@ -868,8 +878,13 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::world::Transform>() noexcept {
+    inline const Description& description_of<::wmoge::world::Static>() noexcept {
         return generated::world::scene_data::descriptions[14];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::world::Transform>() noexcept {
+        return generated::world::scene_data::descriptions[15];
     }
 
 } // namespace wmoge::schema_tools

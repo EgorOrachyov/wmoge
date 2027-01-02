@@ -12,6 +12,10 @@ component Parent {
     local:  Transform;
 }
 
+/// Marks an object that never moves. Only the scene compiler adds it.
+component Static {
+}
+
 /// Marks an object that keeps its state while it is not loaded.
 component PersistentObject {
     id: object;

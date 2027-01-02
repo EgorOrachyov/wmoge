@@ -97,7 +97,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Shadow quality sets 2, 4 or 8 samples**, each with four texels. Bias, softness and the shadow distance of 150 m are tweakables and need tuning with real scenes.
 - **Shadow maps use 32 bits.** 16 bits would halve the 192 MB, but need a larger bias.
 - **Lists for culling have room for all shadow tiles** of a frame, about 20 MB.
-- Measured on an RTX 3060 at 1024 × 1024 in Development, with 300 static boxes and 200 small lights of which 162 are visible: view cells 0.07 ms, lighting 0.42 ms. With 12 more large lights with shadows: lighting 0.66 ms, no shadow pass while nothing moves, 0.1 ms with a moving object. Four cascades take 0.09 ms, the sun 0.1 ms in lighting. The CPU needs about 0.03 ms.
+- Measured on an RTX 3060 at 1024 × 1024 in Development, with 300 static boxes and 200 small lights of which 162 are visible: view cells 0.07 ms, lighting 0.42 ms. With 12 more large lights with shadows: lighting 0.66 ms, no shadow pass while nothing moves, 0.1 ms with a moving object. With detailed objects, [static objects](design/world.md#static-objects) save 0.35 ms of 0.83 ms while one object moves near 6 of these lights. Four cascades take 0.09 ms, the sun 0.1 ms in lighting. The CPU needs about 0.03 ms.
 
 ### Decals, fake lights and flares (#141)
 

@@ -20,7 +20,7 @@ namespace wmoge::scene_tools::detail {
               m_light_baker(light_baker) {}
 
         /** @brief Raise it whenever the compiler gives another result for the same file. */
-        [[nodiscard]] u32 get_version() const override { return 2; }
+        [[nodiscard]] u32 get_version() const override { return 3; }
 
         [[nodiscard]] bool declare(const cooking::AssetView& asset, cooking::DeclareContext& context) const override;
         [[nodiscard]] bool cook(const cooking::AssetView& asset, cooking::CookContext& context) const override;

@@ -339,6 +339,27 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
         }
 
+        TEST_F(RenderingTest, StaticObjectsMustNotMove) {
+            const Entity entity = add_object();
+            m_world->add(entity, world::Static());
+            const Entity moving = add_object();
+            run_frame();
+            run_frame();
+            m_world->edit<world::Transform>(moving)->value.translation = {1, 2, 3};
+            // Marks it as changed without a difference.
+            static_cast<void>(m_world->edit<world::Transform>(entity));
+            run_frame();
+            run_frame();
+            EXPECT_EQ(count_messages("A static object has moved"), 0u);
+
+            for (u32 i = 1; i < 3; ++i) {
+                m_world->edit<world::Transform>(entity)->value.translation.x = static_cast<f32>(i);
+                run_frame();
+                run_frame();
+                EXPECT_EQ(count_messages("A static object has moved"), WG_ENABLE_NON_RETAIL ? WARNING_COUNT : 0u);
+            }
+        }
+
         TEST_F(RenderingTest, OnlyNewAssetsReplaceTheInstance) {
             const Entity entity = add_object();
             run_frame();

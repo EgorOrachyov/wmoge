@@ -49,5 +49,6 @@ wmoge.world.SpawnRecord
 wmoge.world.SpawnRecord.id
 wmoge.world.SpawnRecord.prefab
 wmoge.world.SpawnRecord.transform
+wmoge.world.Static
 wmoge.world.Transform
 wmoge.world.Transform.value

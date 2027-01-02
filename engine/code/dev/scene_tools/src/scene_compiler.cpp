@@ -235,6 +235,10 @@ namespace wmoge::scene_tools {
                 parent.local                = node.local;
             }
 
+            if (!node.is_moving) {
+                static_cast<void>(add_component<world::Static>(node));
+            }
+
             if (node.persistent != Persistence::None) {
                 auto& object = add_component<world::PersistentObject>(node);
                 object.id    = file ? world::make_object_id(file->uuid(), node.path) : schema::ObjectId();

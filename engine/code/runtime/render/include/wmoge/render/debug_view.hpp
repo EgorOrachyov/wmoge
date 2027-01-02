@@ -113,6 +113,7 @@ namespace wmoge::render {
         u32 waiting        = 0; ///< Dark until their shadow is drawn.
         u32 without_space  = 0; ///< Shine without their shadow, because the atlas is full.
         u32 updated_lights = 0; ///< Shadows drawn in this frame.
+        u32 updated_static = 0; ///< Those of them that also draw their static objects.
         u32 updated_tiles  = 0;
         u32 tiles          = 0;
         f32 used_space     = 0.0f; ///< Part of the atlas.

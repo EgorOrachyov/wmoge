@@ -376,11 +376,14 @@ namespace wmoge::scene_test {
             EXPECT_NEAR(fixed.translation.z, 0.0f, 1e-4f);
             EXPECT_NEAR(fixed.scale.x, 2.0f, 1e-4f);
             EXPECT_FALSE(reader.has(by_range[2], world::Parent::NAME));
+            EXPECT_TRUE(reader.has(by_range[2], world::Static::NAME));
 
             // A moving child of a static node starts at its place without a parent. Its own child moves with it.
             EXPECT_NEAR(reader.get<world::Transform>(by_range[3]).value.translation.x, 9.0f, 1e-4f);
             EXPECT_FALSE(reader.has(by_range[3], world::Parent::NAME));
             EXPECT_EQ(reader.get<world::Parent>(by_range[4]).entity.handle().hash(), by_range[3] + 1);
+            EXPECT_FALSE(reader.has(by_range[3], world::Static::NAME));
+            EXPECT_FALSE(reader.has(by_range[4], world::Static::NAME)) << "It is carried, although marked";
 
             ASSERT_EQ(
                 add_region(1, R"(  nodes:

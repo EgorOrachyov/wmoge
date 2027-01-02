@@ -397,6 +397,12 @@ namespace wmoge::schema {
                 .fields    = fields_Scene,
             },
             {
+                .id        = StringId::from_string("wmoge.world.Static"),
+                .layout    = 0x95a4888d6f581e51,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
                 .id        = StringId::from_string("wmoge.world.Transform"),
                 .layout    = 0xe96dc5cb9d69fc01,
                 .size      = 40,
@@ -478,8 +484,13 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::world::Transform>() noexcept {
+    const Type& type_of<::wmoge::world::Static>() noexcept {
         return generated::world::scene_data::types[14];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::world::Transform>() noexcept {
+        return generated::world::scene_data::types[15];
     }
 
 } // namespace wmoge::schema
