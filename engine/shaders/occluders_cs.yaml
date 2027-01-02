@@ -19,7 +19,7 @@ bindings:
     draw_groups: StructuredBuffer<DrawGroup>
     visibility: StructuredBuffer<uint>              # One bit per instance
     items: RWStructuredBuffer<DrawItem>
-    commands: RWStructuredBuffer<DrawIndexedCommand> # One-sided, then two-sided
+    commands: RWStructuredBuffer<DrawIndexedCommand> # One-sided, two-sided, mirrored
     counts: RWStructuredBuffer<uint>
 
 passes:

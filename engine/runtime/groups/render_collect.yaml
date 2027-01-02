@@ -1,25 +1,20 @@
 # Writes what changed in a world into the frame packet of its render scene. Belongs at the end of `frame`.
 group: wmoge.render_collect
 systems:
-  - collect_removed_meshes
+  - collect_removed_objects
   # Before new objects, which are added at their final position.
   - collect_transforms
   - collect_draw_transforms
   - collect_meshes
-  - collect_removed_lights
+  # Only if the packets of earlier frames were full.
+  - collect_lost_changes
   - collect_lights
   # After new objects, because decals can have one as their target.
-  - collect_removed_decals
   - collect_decals
-  - collect_removed_fake_lights
   - collect_fake_lights
-  - collect_removed_flares
   - collect_flares
-  - collect_removed_probe_volumes
   - collect_probe_volumes
-  - collect_removed_reflection_probes
   - collect_reflection_probes
-  - collect_removed_fog_volumes
   - collect_fog_volumes
   # Game code can change the result in between, for example to focus on a monster.
   - blend_post_process

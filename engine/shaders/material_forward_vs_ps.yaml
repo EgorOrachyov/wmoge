@@ -23,4 +23,5 @@ passes:
     options: [SHADING]
     states:
       one_sided: { depth: { write: false, compare: equal } }
+      mirrored: { cull: front, depth: { write: false, compare: equal } }
       two_sided: { cull: none, depth: { write: false, compare: equal } }

@@ -59,7 +59,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Transparent objects are culled and sorted in `render_build`**, not in `render_prepare`, because only the renderer knows its camera. Only objects with transparent parts are visited.
 - **Commands keep their order**, which needs a second sum over the groups. Taking the next free place is simpler, but surfaces at equal depth would flicker.
 - **Small tables are uploaded as a whole** when a new combination of mesh and materials appears, because its groups move all others in the sorted order. 5,000 groups need about 260 KB.
-- **Occluders are at least 5% of the image height in radius**, at most 4,096 submeshes for each of the two pipelines. The value is a tweakable and needs tuning with real scenes.
+- **Occluders are at least 5% of the image height in radius**, at most 4,096 submeshes for each of the three pipelines. The value is a tweakable and needs tuning with real scenes.
 - **Bounds are spheres.** Long objects such as walls hide well, but are hidden late themselves. Boxes need 12 more bytes per mesh and a longer test.
 - **Culling on the CPU stays as a debug switch** and does not exist in Shipping. `RendererPreview` always uses it.
 - Measured on an RTX 3060 at 1024 × 1024 in Development, in a town of houses with small objects between them:
@@ -105,7 +105,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 ### Decals, fake lights and flares (#141)
 
 - **A placed decal is a `DecalInstanceDesc`**, because the description generated for the asset `Decal` is already called `DecalDesc`.
-- **Decals with a target follow it only if the game moves both**, as designed. A hole in a door is easy to forget. Consider a transform relative to the target.
 - **Too many decals in the view hide those with the lowest priority**, then the smallest ones, with one warning in the log.
 - **Lamps smaller than about four pixels have weaker sparkles and can flicker slightly**, because the G-buffer has no antialiasing. Flames and other transparent objects sparkle only above `threshold`, because they are not in the G-buffer.
 - **Fog does not dim flares yet.** This follows with [fog](design/render-atmosphere.md).
@@ -173,7 +172,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Shadows of clouds repeat every 16 km**, which is visible only from high places.
 - **The shape of clouds is a first version.** It has one profile for all kinds and looks soft up close. An artist should tune it with a weather map.
 - **Gusts of wind are in the settings but have no effect yet**, because only plants and particles will use them.
-- The renderer does not ask streaming for sharp textures of the sky, moon and stars. Load them completely.
 - Measured on an RTX 3060 at 1024 × 1024 in Development, high quality: clear sky with haze 0.12 ms, with clouds up to 0.41 ms, a closed room 0.07 ms. A change of the air adds 0.32 ms for the tables. Steady frames allocate no memory.
 
 ### FSR (#147)
@@ -189,12 +187,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ## Known problems
 
-- **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.
-- **An inactive world keeps drawing removed objects.** If a region unloads in such a world and its mesh is freed, the engine stops with an error. Regions of inactive worlds should wait, or collecting should continue.
 - **Materials and meshes must be created between frames**, not by systems, because rendering reads the same tables.
-
-- **Mirrored instances** (negative scale) show their back faces, because the winding flips. Draw groups would need to separate them, or cooking could forbid negative scale.
-- **A graph that cannot be compiled loses its uploads**, because the scene regards the data as copied. This happens only if the device runs out of memory for temporary textures.
 - **Uploads share the frame memory of the device** (`DeviceDesc::frame_data_size`, 16 MB). A frame that moves all 131,072 objects needs about 7 MB for transforms alone. If the memory is full, new data waits, but draw lists fail and the image is missing. The memory should follow the render settings once `runtime` creates the device.
 - **The validation layer on the development machine is old** (1.3.224). It reports false errors about pipelines of different render passes and about textures in the bindless table, which the Vulkan device hides for old layers. Mesh shaders stay off with it. Updating the Vulkan SDK removes the need.
 

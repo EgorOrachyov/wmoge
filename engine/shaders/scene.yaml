@@ -30,7 +30,7 @@ structs:
     mesh: uint
     draw_set: uint
     first_slot: uint              # In material_slots
-    flags: uint                   # InstanceFlag, then Deformation from bit 8 and VertexFormat from bit 12
+    flags: uint                   # InstanceFlag, Deformation from bit 8, VertexFormat from bit 12, INSTANCE_MIRRORED
     moved_frame: uint             # Frame of the last move. The previous transform is valid only in this frame
     sort_priority: int
     lod_group: uint

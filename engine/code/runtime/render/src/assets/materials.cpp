@@ -25,18 +25,32 @@ namespace wmoge::render::detail {
         namespace gbuffer_shader     = shaders::material_gbuffer_vs_ps;
         namespace transparent_shader = shaders::material_transparent_vs_ps;
 
-        [[nodiscard]] StringView get_transparent_state(const MaterialTraits& traits) noexcept {
-            if (traits.blend == BlendMode::Additive) {
-                return traits.two_sided ? "additive_two_sided" : "additive_one_sided";
+        [[nodiscard]] StringView get_state(const MaterialTraits& traits, bool is_mirrored) noexcept {
+            if (traits.two_sided) {
+                return "two_sided";
             }
 
-            return traits.two_sided ? "alpha_two_sided" : "alpha_one_sided";
+            return is_mirrored ? "mirrored" : "one_sided";
+        }
+
+        [[nodiscard]] StringView get_transparent_state(const MaterialTraits& traits, bool is_mirrored) noexcept {
+            const bool is_additive = traits.blend == BlendMode::Additive;
+            if (traits.two_sided) {
+                return is_additive ? "additive_two_sided" : "alpha_two_sided";
+            }
+
+            if (is_mirrored) {
+                return is_additive ? "additive_mirrored" : "alpha_mirrored";
+            }
+
+            return is_additive ? "additive_one_sided" : "alpha_one_sided";
         }
 
         Result<rhi::GraphicsPipelineHandle> create_forward_pipeline(
             rhi::Device&                 device,
             const shader::ShaderLibrary& library,
-            const MaterialTraits&        traits
+            const MaterialTraits&        traits,
+            bool                         is_mirrored
         ) noexcept {
             return create_graphics_pipeline(
                 device,
@@ -46,7 +60,7 @@ namespace wmoge::render::detail {
                     .option_index = forward_shader::get_forward_variant(
                         {.shading = static_cast<forward_shader::Shading>(traits.shading)}
                     ),
-                    .state         = traits.two_sided ? "two_sided" : "one_sided",
+                    .state         = get_state(traits, is_mirrored),
                     .color_formats = {&LIGHT_FORMAT, 1},
                     .depth_format  = DEPTH_FORMAT,
                 }
@@ -56,7 +70,8 @@ namespace wmoge::render::detail {
         Result<rhi::GraphicsPipelineHandle> create_gbuffer_pipeline(
             rhi::Device&                 device,
             const shader::ShaderLibrary& library,
-            const MaterialTraits&        traits
+            const MaterialTraits&        traits,
+            bool                         is_mirrored
         ) noexcept {
             return create_graphics_pipeline(
                 device,
@@ -67,7 +82,7 @@ namespace wmoge::render::detail {
                         .shading   = static_cast<gbuffer_shader::Shading>(traits.shading),
                         .is_cutout = traits.blend == BlendMode::Cutout,
                     }),
-                    .state         = traits.two_sided ? "two_sided" : "one_sided",
+                    .state         = get_state(traits, is_mirrored),
                     .color_formats = GBuffer::COLOR_FORMATS,
                     .depth_format  = DEPTH_FORMAT,
                 }
@@ -77,7 +92,8 @@ namespace wmoge::render::detail {
         Result<rhi::GraphicsPipelineHandle> create_transparent_pipeline(
             rhi::Device&                 device,
             const shader::ShaderLibrary& library,
-            const MaterialTraits&        traits
+            const MaterialTraits&        traits,
+            bool                         is_mirrored
         ) noexcept {
             constexpr rhi::Format FORMATS[] = {LIGHT_FORMAT, REACTIVE_FORMAT};
             return create_graphics_pipeline(
@@ -90,7 +106,7 @@ namespace wmoge::render::detail {
                          .blending = traits.blend == BlendMode::Additive ? transparent_shader::Blending::Additive
                                                                          : transparent_shader::Blending::Alpha}
                     ),
-                    .state         = get_transparent_state(traits),
+                    .state         = get_transparent_state(traits, is_mirrored),
                     .color_formats = FORMATS,
                     .depth_format  = DEPTH_FORMAT,
                 }
@@ -106,6 +122,7 @@ namespace wmoge::render::detail {
           m_values(allocator),
           m_textures(allocator),
           m_user_counts(allocator),
+          m_parents(allocator),
           m_waiting(allocator) {}
 
     Status Materials::initialize(const RendererSettings& settings) noexcept {
@@ -115,10 +132,12 @@ namespace wmoge::render::detail {
         WG_TRY(m_values.try_reserve(count, WG_ALLOC_META("render materials")));
         WG_TRY(m_textures.try_reserve(usize{count} * MaterialValues::TEXTURE_COUNT, WG_ALLOC_META("render materials")));
         WG_TRY(m_user_counts.try_reserve(count, WG_ALLOC_META("render materials")));
+        WG_TRY(m_parents.try_reserve(count, WG_ALLOC_META("render materials")));
         WG_TRY(m_waiting.try_reserve(count, WG_ALLOC_META("render materials")));
         m_values.resize(count);
         m_textures.resize(usize{count} * MaterialValues::TEXTURE_COUNT);
         m_user_counts.resize(count);
+        m_parents.resize(count);
         return m_buffer.create(m_device, "materials", u64{count} * sizeof(shaders::scene::Material));
     }
 
@@ -169,27 +188,24 @@ namespace wmoge::render::detail {
     ) noexcept {
         MaterialRecord& material = m_materials.get(handle);
         material.traits          = traits;
-        if (traits.is_transparent()) {
-            if (passes.has(MaterialPass::Transparent)) {
-                const auto pipeline = create_transparent_pipeline(m_device, library, traits);
+
+        // Two-sided materials draw mirrored objects with the same pipeline.
+        const usize count      = traits.two_sided ? 1 : MaterialRecord::SIDE_COUNT;
+        const auto  create_all = [&](MaterialPass pass, auto create, auto& pipelines) -> Status {
+            for (usize i = 0; i < count && passes.has(pass); ++i) {
+                const auto pipeline = create(m_device, library, traits, i != 0);
                 WG_TRY(pipeline.status());
-                material.transparent = pipeline.value();
-            }
-        } else {
-            if (passes.has(MaterialPass::GBuffer)) {
-                const auto pipeline = create_gbuffer_pipeline(m_device, library, traits);
-                WG_TRY(pipeline.status());
-                material.gbuffer = pipeline.value();
+                pipelines[i] = pipeline.value();
             }
 
-            if (passes.has(MaterialPass::Forward)) {
-                const auto pipeline = create_forward_pipeline(m_device, library, traits);
-                WG_TRY(pipeline.status());
-                material.forward = pipeline.value();
-            }
+            return StatusCode::Ok;
+        };
+        if (traits.is_transparent()) {
+            return create_all(MaterialPass::Transparent, &create_transparent_pipeline, material.transparent);
         }
 
-        return StatusCode::Ok;
+        WG_TRY(create_all(MaterialPass::GBuffer, &create_gbuffer_pipeline, material.gbuffer));
+        return create_all(MaterialPass::Forward, &create_forward_pipeline, material.forward);
     }
 
     void Materials::open_material(Handle<Material> handle, const MaterialDesc& desc) noexcept {
@@ -204,9 +220,11 @@ namespace wmoge::render::detail {
     }
 
     void Materials::destroy_pipelines(MaterialRecord& material) noexcept {
-        destroy_pipeline(m_device, material.gbuffer);
-        destroy_pipeline(m_device, material.forward);
-        destroy_pipeline(m_device, material.transparent);
+        for (usize i = 0; i < MaterialRecord::SIDE_COUNT; ++i) {
+            destroy_pipeline(m_device, material.gbuffer[i]);
+            destroy_pipeline(m_device, material.forward[i]);
+            destroy_pipeline(m_device, material.transparent[i]);
+        }
     }
 
     Result<Handle<MaterialInstance>>
@@ -220,6 +238,7 @@ namespace wmoge::render::detail {
 
         ++record.instance_count;
         m_instances.get(handle).material = material;
+        m_parents[get_index(handle)]     = material;
         set_values(handle, values);
         return handle;
     }
@@ -266,6 +285,7 @@ namespace wmoge::render::detail {
         WG_VERIFY(material.desc != nullptr, "Only loaded materials have defaults");
         ++material.instance_count;
         m_instances.get(instance).material = handle;
+        m_parents[get_index(instance)]     = handle;
 
         const MaterialDesc& desc = *material.desc;
         MaterialValues      values;

@@ -37,11 +37,13 @@ namespace wmoge::render::detail {
     };
 
     struct MaterialRecord {
+        static constexpr usize SIDE_COUNT = 2; ///< Normal and mirrored objects.
+
         MaterialTraits              traits;
-        const MaterialDesc*         desc = nullptr; ///< Names and defaults of a loaded asset.
-        rhi::GraphicsPipelineHandle gbuffer;        ///< Opaque and cutout materials.
-        rhi::GraphicsPipelineHandle forward;        ///< Opaque and cutout materials.
-        rhi::GraphicsPipelineHandle transparent;
+        const MaterialDesc*         desc = nullptr;      ///< Names and defaults of a loaded asset.
+        rhi::GraphicsPipelineHandle gbuffer[SIDE_COUNT]; ///< Opaque and cutout materials.
+        rhi::GraphicsPipelineHandle forward[SIDE_COUNT]; ///< Opaque and cutout materials.
+        rhi::GraphicsPipelineHandle transparent[SIDE_COUNT];
         u32                         instance_count = 0;
     };
 
@@ -150,6 +152,10 @@ namespace wmoge::render::detail {
         void remove_user(u32 instance_index) noexcept { --m_user_counts[instance_index]; }
 
         /** @brief Return the textures of an instance selected by the index of its handle. */
+        [[nodiscard]] Handle<Material> get_material(u32 instance_index) const noexcept {
+            return m_parents[instance_index];
+        }
+
         [[nodiscard]] Span<const MaterialTexture> get_textures(u32 instance_index) const noexcept {
             return m_textures.as_span().subspan(
                 usize{instance_index} * MaterialValues::TEXTURE_COUNT,
@@ -191,6 +197,7 @@ namespace wmoge::render::detail {
         Array<shaders::scene::Material>                       m_values;   ///< Copy of the table on the GPU.
         Array<MaterialTexture>                                m_textures; ///< TEXTURE_COUNT for each instance.
         Array<u32>                                            m_user_counts;
+        Array<Handle<Material>>                               m_parents; ///< Material of each instance by index.
         Array<Handle<MaterialInstance>>                       m_waiting; ///< Changed since the last upload.
         PersistentBuffer                                      m_buffer;
         bool                                                  m_has_sparkles = false;

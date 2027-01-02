@@ -44,6 +44,8 @@ namespace wmoge::render::detail {
         constexpr u32 BLOCK_SIZE         = 256;  ///< Also in draw_lists_cs.hlsl.
         constexpr u32 MAX_OCCLUDER_DRAWS = 4096; ///< Per pipeline.
 
+        constexpr u32 OCCLUDER_LISTS = static_cast<u32>(EnginePipelines::SIDE_COUNT);
+
         /** @brief Numbers that the shaders count. The order is also in culling.hlsl. */
         enum class VisibilityCounter : u8 {
             Visible,
@@ -247,7 +249,11 @@ namespace wmoge::render::detail {
             .dispatch_arguments = create("dispatch arguments", 1, sizeof(rhi::DispatchArguments)),
             .items              = create("draw items", settings.max_visible_draws, sizeof(DrawItem)),
             .commands           = create("draw commands", max_entries, sizeof(DrawIndexedCommand)),
-            .command_counts     = create("draw command counts", max_views * settings.max_materials, sizeof(u32)),
+            .command_counts     = create(
+                "draw command counts",
+                max_views * settings.max_materials * DrawGroups::BATCHES_PER_MATERIAL,
+                sizeof(u32)
+            ),
         };
         add_culling(frame, m_occluder_pyramid, lists);
         add_list_passes(frame, lists);
@@ -286,13 +292,16 @@ namespace wmoge::render::detail {
         const DrawGroups::Buffers& groups         = frame.scene.get_groups().get_buffers();
         const rdg::TextureRef      depth          = frame.create_image("depth", DEPTH_FORMAT);
         const auto                 instance_count = static_cast<u32>(frame.scene.get_spheres().size());
-        const rdg::BufferRef       items =
-            frame.graph.create_buffer("occluder items", {.size = 2 * MAX_OCCLUDER_DRAWS * sizeof(DrawItem)});
+        const rdg::BufferRef       items          = frame.graph.create_buffer(
+            "occluder items",
+            {.size = OCCLUDER_LISTS * MAX_OCCLUDER_DRAWS * sizeof(DrawItem)}
+        );
         const rdg::BufferRef commands = frame.graph.create_buffer(
             "occluder commands",
-            {.size = 2 * MAX_OCCLUDER_DRAWS * sizeof(DrawIndexedCommand)}
+            {.size = OCCLUDER_LISTS * MAX_OCCLUDER_DRAWS * sizeof(DrawIndexedCommand)}
         );
-        const rdg::BufferRef counts = frame.graph.create_buffer("occluder counts", {.size = 2 * sizeof(u32)});
+        const rdg::BufferRef counts =
+            frame.graph.create_buffer("occluder counts", {.size = OCCLUDER_LISTS * sizeof(u32)});
         frame.graph.add_pass(
             "clear counters",
             [&](rdg::PassBuilder& pass) { pass.copy_destination(counts); },
@@ -367,7 +376,7 @@ namespace wmoge::render::detail {
                     0,
                     rhi::IndexFormat::Uint32
                 );
-                for (u32 i = 0; i < 2; ++i) {
+                for (u32 i = 0; i < OCCLUDER_LISTS; ++i) {
                     command_buffer.bind_pipeline(pipelines[i]);
                     if (i == 0) {
                         command_buffer.bind_resources(1, common.get_bindings());

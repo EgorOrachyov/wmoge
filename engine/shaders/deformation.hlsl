@@ -62,7 +62,9 @@ Vertex get_vertex(DrawItem item, uint vertex_id) {
                                    ? mul(instance.previous_world_from_local, position)
                                    : result.position;
     result.normal  = normalize(transform_normal(instance.world_from_local, unpack_normal(packed.x)));
-    result.tangent = float4(normalize(mul((float3x3)instance.world_from_local, tangent.xyz)), tangent.w);
+    result.tangent = float4(
+        normalize(mul((float3x3)instance.world_from_local, tangent.xyz)),
+        is_mirrored(instance) ? -tangent.w : tangent.w);
     result.uv      = asfloat(packed.zw);
     result.uv2     = result.uv;
     result.color   = 1.0;

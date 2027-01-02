@@ -6,6 +6,7 @@
 static const uint GROUP_TRANSPARENT = 1 << 0;
 static const uint GROUP_CUTOUT      = 1 << 1;
 static const uint GROUP_TWO_SIDED   = 1 << 2;
+static const uint GROUP_MIRRORED    = 1 << 3; // Only if it is one-sided.
 
 // Shadows can contain only a part of the objects. Also in visibility_pass_internal.hpp.
 static const uint VIEW_ONLY_STATIC = 1 << 0;

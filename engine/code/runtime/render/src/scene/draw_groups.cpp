@@ -25,6 +25,7 @@ namespace wmoge::render::detail {
         constexpr u32 GROUP_TRANSPARENT = 1 << 0;
         constexpr u32 GROUP_CUTOUT      = 1 << 1;
         constexpr u32 GROUP_TWO_SIDED   = 1 << 2;
+        constexpr u32 GROUP_MIRRORED    = 1 << 3;
 
     } // namespace
 
@@ -48,7 +49,10 @@ namespace wmoge::render::detail {
         WG_TRY(m_groups.try_reserve(count, WG_ALLOC_META("render draw groups")));
         WG_TRY(m_sorted.try_reserve(count, WG_ALLOC_META("render draw groups")));
         WG_TRY(m_ranges.initialize(count, count));
-        WG_TRY(m_batches.try_reserve(settings.max_materials, WG_ALLOC_META("render draw groups")));
+        WG_TRY(m_batches.try_reserve(
+            usize{settings.max_materials} * BATCHES_PER_MATERIAL,
+            WG_ALLOC_META("render draw groups")
+        ));
         WG_TRY(m_buffers.sets.create(device, "draw sets", u64{count} * sizeof(u32)));
         WG_TRY(m_buffers.groups.create(device, "draw groups", u64{count} * sizeof(GpuGroup)));
         WG_TRY(m_buffers.order.create(device, "draw order", u64{count} * sizeof(u32)));
@@ -63,13 +67,17 @@ namespace wmoge::render::detail {
     }
 
     Result<u32> DrawGroups::acquire(
-        Handle<Mesh>                         mesh,
-        Deformation                          deformation,
-        Span<const Handle<MaterialInstance>> materials
+        Handle<Mesh>                 mesh,
+        Deformation                  deformation,
+        bool                         is_mirrored,
+        Span<const Handle<Material>> materials
     ) noexcept {
-        std::array<u64, MeshData::MAX_SLOTS + 2> text{mesh.hash(), static_cast<u64>(deformation)};
+        std::array<u64, MeshData::MAX_SLOTS + 2> text{
+            mesh.hash(),
+            static_cast<u64>(deformation) | (u64{is_mirrored} << 8)
+        };
         for (usize i = 0; i < materials.size(); ++i) {
-            text[i + 2] = m_materials.get(materials[i]).material.hash();
+            text[i + 2] = materials[i].hash();
         }
 
         const u64 key = compute_checksum(std::as_bytes(Span<const u64>(text).first(materials.size() + 2)));
@@ -89,17 +97,20 @@ namespace wmoge::render::detail {
         bool has_transparent = false;
         for (u32 lod = 0; lod < record.lod_count; ++lod) {
             for (u32 i = 0; i < record.lods[lod].submesh_count; ++i) {
-                const u32          index      = record.lods[lod].first_submesh + i;
-                const SubmeshData& submesh    = record.submeshes[index];
-                m_groups[first_group + index] = {
+                const u32              index    = record.lods[lod].first_submesh + i;
+                const SubmeshData&     submesh  = record.submeshes[index];
+                const Handle<Material> material = materials[submesh.slot];
+                const MaterialTraits&  traits   = m_materials.get(material).traits;
+                m_groups[first_group + index]   = {
                     .mesh        = mesh,
-                    .material    = m_materials.get(materials[submesh.slot]).material,
+                    .material    = material,
                     .lod         = lod,
                     .slot        = submesh.slot,
                     .first_index = submesh.first_index,
                     .index_count = submesh.index_count,
+                    .is_mirrored = is_mirrored && !traits.two_sided,
                 };
-                has_transparent |= m_materials.get(m_groups[first_group + index].material).traits.is_transparent();
+                has_transparent |= traits.is_transparent();
             }
         }
 
@@ -153,7 +164,8 @@ namespace wmoge::render::detail {
             const auto get_key = [&](u32 group) {
                 const Handle<Material> material = m_groups[group].material;
                 const MaterialTraits&  traits   = get_traits(group);
-                return (u64{static_cast<u8>(traits.blend)} << 40) | (u64{traits.two_sided} << 32) | get_index(material);
+                return (u64{static_cast<u8>(traits.blend)} << 40) | (u64{traits.two_sided} << 33)
+                       | (u64{m_groups[group].is_mirrored} << 32) | get_index(material);
             };
             std::ranges::sort(m_sorted, [&](u32 lhs, u32 rhs) {
                 const u64 left  = get_key(lhs);
@@ -166,9 +178,12 @@ namespace wmoge::render::detail {
             m_opaque_count = 0;
             m_batches.clear();
             while (m_opaque_count < m_sorted.size() && !get_traits(m_sorted[m_opaque_count]).is_transparent()) {
-                const Handle<Material> material = m_groups[m_sorted[m_opaque_count]].material;
-                if (m_batches.empty() || m_batches.back().material != material) {
-                    m_batches.push_back({.material = material, .first = m_opaque_count});
+                const DrawGroup& group = m_groups[m_sorted[m_opaque_count]];
+                if (m_batches.empty() || m_batches.back().material != group.material
+                    || m_batches.back().is_mirrored != group.is_mirrored) {
+                    m_batches.push_back(
+                        {.material = group.material, .is_mirrored = group.is_mirrored, .first = m_opaque_count}
+                    );
                 }
 
                 ++m_batches.back().count;
@@ -240,6 +255,7 @@ namespace wmoge::render::detail {
 
             entry.flags |= traits.blend == BlendMode::Cutout ? GROUP_CUTOUT : 0;
             entry.flags |= traits.two_sided ? GROUP_TWO_SIDED : 0;
+            entry.flags |= group.is_mirrored ? GROUP_MIRRORED : 0;
             groups.add(sorted[i], entry);
             order.add(i, sorted[i]);
         }

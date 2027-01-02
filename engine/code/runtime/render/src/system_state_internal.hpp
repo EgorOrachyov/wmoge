@@ -29,12 +29,14 @@ namespace wmoge::render::detail {
 
     /** @brief Pipelines that do not depend on a material. */
     struct EnginePipelines {
+        static constexpr usize SIDE_COUNT = 3; ///< One-sided, two-sided, mirrored.
+
         UploadPipelines             upload;
         rhi::ComputePipelineHandle  light_groups;
-        rhi::GraphicsPipelineHandle depth_opaque[2]; ///< One-sided, then two-sided.
-        rhi::GraphicsPipelineHandle depth_cutout[2];
-        rhi::GraphicsPipelineHandle shadow_opaque[2];
-        rhi::GraphicsPipelineHandle shadow_cutout[2];
+        rhi::GraphicsPipelineHandle depth_opaque[SIDE_COUNT];
+        rhi::GraphicsPipelineHandle depth_cutout[SIDE_COUNT];
+        rhi::GraphicsPipelineHandle shadow_opaque[SIDE_COUNT];
+        rhi::GraphicsPipelineHandle shadow_cutout[SIDE_COUNT];
     };
 
     /** @brief Everything behind RenderSystem. Scenes, renderers and effects share it. */
@@ -80,6 +82,7 @@ namespace wmoge::render::detail {
         RendererSettings        settings;
         const RendererSettings& live_settings; ///< Only for fields marked `live`.
         MaterialPasses          passes;
+        PageAllocator           packet_pages; ///< Shared by the packets of all scenes.
         PipelineCache           pipeline_cache;
         Geometry                geometry;
         Textures                textures;

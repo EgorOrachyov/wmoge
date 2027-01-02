@@ -15,7 +15,7 @@ namespace wmoge::render {
 
     void RenderScene::initialize() noexcept {
         for (u32 i = 0; i < 2; ++i) {
-            m_packets[i].initialize(m_state.get_packet_memory(i), m_state.get_handles());
+            m_packets[i].initialize(m_state.get_packet_pages(), m_state.get_handles());
             m_packets[i].clear();
         }
 

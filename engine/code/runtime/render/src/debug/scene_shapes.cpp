@@ -52,7 +52,8 @@ namespace wmoge::render::detail {
         }
 
         void draw_effects(const FrameBuild& frame, const debug_draw::DebugDraw& draw) noexcept {
-            frame.scene.get_decals().for_each([&](u32, const DecalInstanceDesc& desc) {
+            frame.scene.get_decals().for_each([&](u32, const DecalInstanceDesc& placement) {
+                const DecalInstanceDesc desc = frame.scene.get_placed_decal(placement);
                 if (math::overlaps(frame.view.frustum, get_decal_bounds(desc))) {
                     draw.box(desc.transform, {0.5f, 0.5f, 0.5f}, {.color = {255, 130, 200}});
                 }

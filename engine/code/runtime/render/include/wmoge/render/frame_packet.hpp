@@ -10,7 +10,7 @@
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/export.hpp>
 #include <wmoge/core/memory/allocator.hpp>
-#include <wmoge/core/memory/memory_block.hpp>
+#include <wmoge/core/memory/page_allocator.hpp>
 #include <wmoge/core/optional.hpp>
 #include <wmoge/core/result.hpp>
 #include <wmoge/core/span.hpp>
@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <type_traits>
 
 namespace wmoge::render {
@@ -31,24 +32,43 @@ namespace wmoge::render {
 
         struct SceneHandles;
 
-        /** @brief Bump allocator that several threads share. */
+        /** @brief Allocator that several threads share. It takes pages from the pool of all packets. */
         class PacketMemory {
         public:
-            PacketMemory() noexcept = default;
+            static constexpr usize MIN_PAGE_SIZE = 256 * 1024;
 
+            PacketMemory() noexcept = default;
+            ~PacketMemory() { clear(); }
+
+            PacketMemory(const PacketMemory&)            = delete;
+            PacketMemory& operator=(const PacketMemory&) = delete;
+
+            void initialize(PageAllocator& pages) noexcept { m_pages = &pages; }
+
+            /** @brief Return nothing if the pool is empty or the size exceeds a page. Report it once for each packet. */
             [[nodiscard]] WG_ENGINE_API void* try_allocate(usize size, usize alignment) noexcept;
 
-            void reset(MemoryBlock storage) noexcept {
-                m_storage = storage;
-                m_used.store(0, std::memory_order_relaxed);
-            }
+            /** @brief Return all pages to the pool. */
+            WG_ENGINE_API void clear() noexcept;
 
-            [[nodiscard]] MemoryBlock get_storage() const noexcept { return m_storage; }
             [[nodiscard]] usize get_used() const noexcept { return m_used.load(std::memory_order_relaxed); }
+            [[nodiscard]] bool is_full() const noexcept { return m_is_full.load(std::memory_order_relaxed); }
 
         private:
-            MemoryBlock        m_storage;
+            /** @brief Start of each page. */
+            struct Page {
+                Page*              next = nullptr;
+                std::atomic<usize> used{0}; ///< Can exceed the size after a failed allocation.
+            };
+
+            [[nodiscard]] Page* add_page(const Page* full) noexcept;
+
+        private:
+            PageAllocator*     m_pages = nullptr;
+            std::mutex         m_mutex;
+            std::atomic<Page*> m_page{nullptr}; ///< The newest one.
             std::atomic<usize> m_used{0};
+            std::atomic<bool>  m_is_full{false};
         };
 
         /** @brief Linked blocks of changes written by one thread. */
@@ -68,6 +88,10 @@ namespace wmoge::render {
 
             static constexpr u32 FIRST_CAPACITY = 16;
             static constexpr u32 MAX_CAPACITY   = 1024;
+            static_assert(
+                sizeof(T) * MAX_CAPACITY < PacketMemory::MIN_PAGE_SIZE - 1024,
+                "A block must fit into a page"
+            );
 
         public:
             [[nodiscard]] T* try_push(PacketMemory& memory, const T& value) noexcept {
@@ -165,7 +189,8 @@ namespace wmoge::render {
     /**
      * @brief Changes that one thread adds to a packet. Get it from FramePacket::get_writer.
      *
-     * Failures return OutOfCapacity and log the setting that is too small. The change is lost then.
+     * Failures return OutOfCapacity and log the setting that is too small. The change is lost then, so send it again in
+     * a later frame.
      */
     class PacketWriter {
     public:
@@ -327,10 +352,13 @@ namespace wmoge::render {
         /** @brief Bytes used by the changes. */
         [[nodiscard]] usize get_memory_size() const noexcept { return m_memory.get_used(); }
 
+        /** @brief Return whether changes are missing because the memory of all packets is used up. */
+        [[nodiscard]] bool is_full() const noexcept { return m_memory.is_full(); }
+
     private:
         friend class RenderScene;
 
-        void initialize(MemoryBlock storage, detail::SceneHandles& handles) noexcept;
+        void initialize(PageAllocator& pages, detail::SceneHandles& handles) noexcept;
         void clear() noexcept;
 
         /** @brief Return nothing if the memory is full. */

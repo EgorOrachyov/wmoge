@@ -27,6 +27,8 @@ passes:
     options: [SHADING, BLENDING]
     states:
       alpha_one_sided: { depth: read, blend: premultiplied }
+      alpha_mirrored: { cull: front, depth: read, blend: premultiplied }
       alpha_two_sided: { cull: none, depth: read, blend: premultiplied }
       additive_one_sided: { depth: read, blend: additive }
+      additive_mirrored: { cull: front, depth: read, blend: additive }
       additive_two_sided: { cull: none, depth: read, blend: additive }

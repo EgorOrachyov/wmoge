@@ -46,7 +46,7 @@ namespace wmoge::render::detail {
         Status initialize() noexcept;
 
         [[nodiscard]] SceneHandles& get_handles() noexcept { return m_handles; }
-        [[nodiscard]] MemoryBlock get_packet_memory(u32 index) const noexcept;
+        [[nodiscard]] PageAllocator& get_packet_pages() const noexcept;
 
         void set_sun(const DirectionalLight& sun) noexcept { m_sun = sun; }
         void set_environment(const Environment& environment) noexcept { m_environment = environment; }
@@ -94,6 +94,9 @@ namespace wmoge::render::detail {
         [[nodiscard]] const SceneLights& get_lights() const noexcept { return m_lights; }
         [[nodiscard]] SceneObjects<DecalInstanceDesc>& get_decals() noexcept { return m_decals; }
         [[nodiscard]] const SceneObjects<DecalInstanceDesc>& get_decals() const noexcept { return m_decals; }
+
+        /** @brief Return a decal with its transform in the world, also if it follows a target. */
+        [[nodiscard]] DecalInstanceDesc get_placed_decal(const DecalInstanceDesc& desc) const noexcept;
         [[nodiscard]] SceneObjects<FakeLightDesc>& get_fake_lights() noexcept { return m_fake_lights; }
         [[nodiscard]] const SceneObjects<FakeLightDesc>& get_fake_lights() const noexcept { return m_fake_lights; }
         [[nodiscard]] SceneObjects<FlareDesc>& get_flares() noexcept { return m_flares; }
@@ -125,6 +128,9 @@ namespace wmoge::render::detail {
         void mark_waiting(u32 index) noexcept;
         void update_sphere(u32 index) noexcept;
 
+        /** @brief Draw an instance with other pipelines after the sign of its scale has changed. */
+        void change_mirroring(u32 index) noexcept;
+
         /** @brief Report that an object with these flags looks different inside the bounds. */
         void change_shadow(const Sphere& bounds, u32 flags) noexcept;
 
@@ -133,10 +139,8 @@ namespace wmoge::render::detail {
         void upload_instances(rdg::RenderGraph& graph) noexcept;
 
     private:
-        Allocator&         m_allocator;
         RenderSystemState& m_system;
         SceneHandles       m_handles;
-        MemoryBlock        m_packet_memory;
         DrawGroups         m_groups;
         SceneLights        m_lights;
 

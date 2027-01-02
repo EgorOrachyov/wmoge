@@ -39,8 +39,8 @@ struct RendererSettings [settings("render")] {
     geometry_memory_mb: u32 = 512 [range(1, 4096)];
     /// Geometry and instances copied in one frame. Transforms are not limited.
     upload_mb_per_frame: u32 = 8 [range(1, 256)];
-    /// Changes of one scene collected for one frame.
-    packet_memory_mb: u32 = 16 [range(1, 1024)];
+    /// Limit for the changes of all scenes, which are collected for one frame. Only what is needed is taken.
+    packet_memory_mb: u32 = 128 [range(1, 1024)];
     /// Pixels of the scene for each pixel of the target in both directions.
     render_scale: f32 = 1.0 [range(0.5, 2), user, live];
     ambient_occlusion: Quality = High [user, live];

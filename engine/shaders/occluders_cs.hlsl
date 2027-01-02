@@ -31,7 +31,7 @@ void occluders_cs(uint index : SV_DispatchThreadID) {
             continue;
         }
 
-        const uint list = (group.flags & GROUP_TWO_SIDED) != 0 ? 1 : 0;
+        const uint list = (group.flags & GROUP_TWO_SIDED) != 0 ? 1 : (group.flags & GROUP_MIRRORED) != 0 ? 2 : 0;
         uint       place;
         InterlockedAdd(counts[list], 1, place);
         if (place >= constants.max_draws) {

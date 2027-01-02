@@ -7,6 +7,7 @@ static const uint INSTANCE_VISIBLE        = 1 << 0;
 static const uint INSTANCE_CAST_SHADOW    = 1 << 1;
 static const uint INSTANCE_STATIC         = 1 << 2;
 static const uint INSTANCE_RECEIVE_DECALS = 1 << 3;
+static const uint INSTANCE_MIRRORED       = 1 << 16; // Its scale is negative, so triangles wind the other way.
 
 static const uint LIGHT_SPOT        = 1 << 0;
 static const uint LIGHT_HAS_SHADOW  = 1 << 1;
@@ -44,6 +45,10 @@ static const uint DEFORMATION_STATIC = 0;
 
 uint get_deformation(Instance instance) {
     return (instance.flags >> 8) & 0xF;
+}
+
+bool is_mirrored(Instance instance) {
+    return (instance.flags & INSTANCE_MIRRORED) != 0;
 }
 
 uint get_vertex_format(Instance instance) {

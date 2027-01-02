@@ -21,16 +21,18 @@ namespace wmoge::render::detail {
 
         constexpr u32 DEFORMATION_SHIFT   = 8;
         constexpr u32 VERTEX_FORMAT_SHIFT = 12;
+        constexpr u32 MIRRORED_BIT        = 1 << 16; ///< Also in scene.hlsl.
         constexpr u32 FLAGS_MASK          = 0xFF;
         constexpr u32 STATIC_BIT          = static_cast<u32>(InstanceFlag::Static);
         constexpr u32 SHADOW_BITS =
             static_cast<u32>(InstanceFlag::Visible) | static_cast<u32>(InstanceFlag::CastShadow);
 
-        // Simulation fills one packet while rendering reads the other.
-        constexpr usize PACKET_COUNT = 2;
-
         // The update shader writes the frame of the last move behind both transforms and the custom value.
         static_assert(sizeof(GpuInstance) == 144 && offsetof(GpuInstance, moved_frame) == 128);
+
+        [[nodiscard]] bool is_mirrored(const Affine3& transform) noexcept {
+            return math::determinant(transform) < 0.0f;
+        }
 
     } // namespace
 
@@ -39,7 +41,6 @@ namespace wmoge::render::detail {
 #if WG_ENABLE_NON_RETAIL
           debug_shapes(allocator),
 #endif
-          m_allocator(allocator),
           m_system(system),
           m_handles(allocator),
           m_groups(allocator, system.geometry, system.materials),
@@ -73,7 +74,6 @@ namespace wmoge::render::detail {
         m_groups.destroy_buffers(m_system.device);
         m_instance_buffer.destroy(m_system.device);
         m_slot_buffer.destroy(m_system.device);
-        m_allocator.deallocate(m_packet_memory.data);
     }
 
     Status SceneState::initialize() noexcept {
@@ -110,20 +110,21 @@ namespace wmoge::render::detail {
         const u32 slot_count = count * 2 + (1u << (SlotAllocator::CLASS_COUNT - 1));
         WG_TRY(m_slots.initialize(slot_count));
 
-        const usize size    = usize{settings.packet_memory_mb} * 1024 * 1024;
-        void* const storage = m_allocator.try_allocate(size * PACKET_COUNT, WG_ALLOC_META("render packets"));
-        if (storage == nullptr) {
-            return StatusCode::OutOfMemory;
-        }
-
-        m_packet_memory = {static_cast<byte*>(storage), size * PACKET_COUNT};
         WG_TRY(m_instance_buffer.create(m_system.device, "instances", u64{count} * sizeof(GpuInstance)));
         return m_slot_buffer.create(m_system.device, "material slots", u64{slot_count} * sizeof(u32));
     }
 
-    MemoryBlock SceneState::get_packet_memory(u32 index) const noexcept {
-        const usize size = m_packet_memory.size / PACKET_COUNT;
-        return m_packet_memory.subblock(index * size, size);
+    PageAllocator& SceneState::get_packet_pages() const noexcept {
+        return m_system.packet_pages;
+    }
+
+    DecalInstanceDesc SceneState::get_placed_decal(const DecalInstanceDesc& desc) const noexcept {
+        DecalInstanceDesc result = desc;
+        if (desc.target && is_alive(desc.target)) {
+            result.transform = m_instances[get_index(desc.target)].world_from_local * desc.transform;
+        }
+
+        return result;
     }
 
     bool SceneState::is_alive(InstanceHandle handle) const noexcept {
@@ -201,8 +202,14 @@ namespace wmoge::render::detail {
             return;
         }
 
-        const Span<const Handle<MaterialInstance>> materials(add.materials, add.material_count);
-        const auto                                 set = m_groups.acquire(add.mesh, add.deformation, materials);
+        const Span<const Handle<MaterialInstance>>        materials(add.materials, add.material_count);
+        const bool                                        has_mirror = is_mirrored(add.transform);
+        FixedArray<Handle<Material>, MeshData::MAX_SLOTS> parents;
+        for (const Handle<MaterialInstance> material : materials) {
+            parents.push_back(m_system.materials.get(material).material);
+        }
+
+        const auto set = m_groups.acquire(add.mesh, add.deformation, has_mirror, parents);
         if (!set) {
             m_slots.free(first_slot, add.material_count);
             return;
@@ -234,7 +241,7 @@ namespace wmoge::render::detail {
             .draw_set                  = set.value(),
             .first_slot                = first_slot,
             .flags         = u32{add.flags.bits()} | (static_cast<u32>(add.deformation) << DEFORMATION_SHIFT)
-                             | (static_cast<u32>(mesh.format) << VERTEX_FORMAT_SHIFT),
+                             | (static_cast<u32>(mesh.format) << VERTEX_FORMAT_SHIFT) | (has_mirror ? MIRRORED_BIT : 0),
             .sort_priority = add.sort_priority,
         };
         update_sphere(index);
@@ -287,9 +294,43 @@ namespace wmoge::render::detail {
         instance.world_from_local = change.transform;
         instance.moved_frame      = m_system.frame;
         update_sphere(index);
+        if (is_mirrored(change.transform) != ((instance.flags & MIRRORED_BIT) != 0)) {
+            change_mirroring(index);
+        }
+
         if (is_uploaded) {
             change_shadow(old, instance.flags);
             change_shadow(m_spheres[index], instance.flags);
+        }
+    }
+
+    void SceneState::change_mirroring(u32 index) noexcept {
+        InstanceRecord& record   = m_records[index];
+        GpuInstance&    instance = m_instances[index];
+
+        FixedArray<Handle<Material>, MeshData::MAX_SLOTS> materials;
+        for (const u32 material : get_material_slots(index)) {
+            materials.push_back(m_system.materials.get_material(material));
+        }
+
+        const auto deformation = static_cast<Deformation>((instance.flags >> DEFORMATION_SHIFT) & 0xF);
+        const bool has_mirror  = (instance.flags & MIRRORED_BIT) == 0;
+        const auto set         = m_groups.acquire(record.mesh, deformation, has_mirror, materials);
+        if (!set) {
+            return; // The log names the limit. Until then, its back faces are visible.
+        }
+
+        m_groups.release(record.draw_set);
+        record.draw_set   = set.value();
+        instance.draw_set = set.value();
+        instance.flags ^= MIRRORED_BIT;
+        mark_waiting(index);
+
+        // Another mesh can take over the old set, so the instance stays hidden until its new one arrives.
+        if (record.is_uploaded) {
+            record.is_uploaded    = false;
+            record.has_new_shadow = true;
+            m_removed.push_back(index);
         }
     }
 

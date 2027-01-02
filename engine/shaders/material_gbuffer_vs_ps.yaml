@@ -18,4 +18,5 @@ passes:
     # Occluders have already written their depth.
     states:
       one_sided: { depth: { write: true, compare: greater_or_equal } }
+      mirrored: { cull: front, depth: { write: true, compare: greater_or_equal } }
       two_sided: { cull: none, depth: { write: true, compare: greater_or_equal } }

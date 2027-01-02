@@ -99,7 +99,8 @@ namespace wmoge::render::detail {
             return;
         }
 
-        frame.scene.get_decals().for_each([&](u32 index, const DecalInstanceDesc& desc) {
+        frame.scene.get_decals().for_each([&](u32 index, const DecalInstanceDesc& placement) {
+            const DecalInstanceDesc  desc  = frame.scene.get_placed_decal(placement);
             const DecalRecord* const asset = m_system.effects.decals.find(desc.decal);
             if (asset == nullptr || !asset->is_loaded || desc.opacity <= 0.0f
                 || !is_ready(m_system.textures, asset->desc.color.handle())
@@ -163,7 +164,8 @@ namespace wmoge::render::detail {
         const auto memory = frame.system.device.allocate_frame_data(count * sizeof(GpuDecal));
         WG_TRY(memory.status());
         for (u32 i = 0; i < count; ++i) {
-            const DecalInstanceDesc& desc = frame.scene.get_decals().get(m_visible[i].index);
+            const DecalInstanceDesc desc =
+                frame.scene.get_placed_decal(frame.scene.get_decals().get(m_visible[i].index));
             const GpuDecal decal = to_gpu_decal(desc, m_system.effects.decals.get(desc.decal).desc, m_system.textures);
             std::memcpy(memory.value().data.data() + i * sizeof(GpuDecal), &decal, sizeof(GpuDecal));
         }

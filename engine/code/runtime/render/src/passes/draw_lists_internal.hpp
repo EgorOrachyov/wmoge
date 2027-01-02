@@ -13,6 +13,7 @@ namespace wmoge::render::detail {
     /** @brief Instanced draw of one group, or of one transparent submesh. */
     struct DrawCommand {
         Handle<Material> material;
+        bool             is_mirrored    = false;
         u32              first_index    = 0;
         u32              index_count    = 0;
         u32              first_item     = 0; ///< In the list of items.

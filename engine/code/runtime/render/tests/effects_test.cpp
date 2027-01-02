@@ -216,19 +216,19 @@ namespace wmoge::render::test {
             const auto          make_hole = [&](f32 x) {
                 return DecalInstanceDesc{
                     .decal     = red,
-                    .transform = make_box({x, 0.0f, 0.2f}, {1.4f, 0.4f, 1.0f}),
+                    .transform = math::inverse(make_box({-0.5f, 0.0f, 0.2f}, {0.5f, 0.8f, 0.05f}))
+                                 * make_box({x, 0.0f, 0.2f}, {1.4f, 0.4f, 1.0f}),
                     .target    = door,
                 };
             };
-            const DecalHandle hole   = add_decal(make_hole(-0.5f));
-            const auto        is_red = [](const Image::Pixel& pixel) { return pixel.r > pixel.g + 50; };
-            const Image       image  = render_several();
+            add_decal(make_hole(-0.5f));
+            const auto  is_red = [](const Image::Pixel& pixel) { return pixel.r > pixel.g + 50; };
+            const Image image  = render_several();
             image.save("decals_target");
             EXPECT_TRUE(is_red(get_at(image, -0.5f, 0.0f)));
             EXPECT_FALSE(is_red(get_at(image, 0.12f, 0.0f))) << "Only the door is affected";
 
             ASSERT_TRUE(get_writer().set_transform(door, make_box({0.5f, 0.0f, 0.2f}, {0.5f, 0.8f, 0.05f})));
-            ASSERT_TRUE(get_writer().set_decal(hole, make_hole(0.5f)));
             const Image moved = render_several();
             EXPECT_TRUE(is_red(get_at(moved, 0.5f, 0.0f)));
             EXPECT_FALSE(is_red(get_at(moved, -0.5f, 0.0f)));

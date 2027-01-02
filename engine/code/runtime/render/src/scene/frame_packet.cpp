@@ -16,15 +16,66 @@ namespace wmoge::render {
 
     void* detail::PacketMemory::try_allocate(usize size, usize alignment) noexcept {
         // Reserving the worst case keeps the allocation a single atomic operation.
-        const usize reserved = size + alignment - 1;
-        const usize start    = m_used.fetch_add(reserved, std::memory_order_relaxed);
-        if (start > m_storage.size || reserved > m_storage.size - start) {
-            m_used.fetch_sub(reserved, std::memory_order_relaxed);
+        const usize reserved  = size + alignment - 1;
+        const usize page_size = m_pages->page_size();
+        Page*       page      = m_page.load(std::memory_order_acquire);
+        if (reserved <= page_size - sizeof(Page)) {
+            while (page || (page = add_page(nullptr)) != nullptr) {
+                const usize start = sizeof(Page) + page->used.fetch_add(reserved, std::memory_order_relaxed);
+                if (start + reserved <= page_size) {
+                    m_used.fetch_add(reserved, std::memory_order_relaxed);
+                    byte* const memory  = reinterpret_cast<byte*>(page) + start;
+                    const auto  address = reinterpret_cast<uptr>(memory);
+                    return memory + (alignment - address % alignment) % alignment;
+                }
+
+                page = add_page(page);
+                if (!page) {
+                    break;
+                }
+            }
+        }
+
+        if (!m_is_full.exchange(true, std::memory_order_relaxed)) {
+            WG_LOG_ERROR(LOG_RENDER, "A frame changes too much. Raise render.packet_memory_mb");
+        }
+
+        return nullptr;
+    }
+
+    detail::PacketMemory::Page* detail::PacketMemory::add_page(const Page* full) noexcept {
+        const std::lock_guard lock(m_mutex);
+        Page* const           newest = m_page.load(std::memory_order_relaxed);
+        if (newest != full) {
+            return newest; // Another thread was faster.
+        }
+
+        // The pool grows by single pages. Another packet can take the new one first.
+        MemoryBlock block = m_pages->try_acquire();
+        while (!block && m_pages->provision(1)) {
+            block = m_pages->try_acquire();
+        }
+
+        if (!block) {
             return nullptr;
         }
 
-        const auto address = reinterpret_cast<uptr>(m_storage.data + start);
-        return m_storage.data + start + (alignment - address % alignment) % alignment;
+        Page* const page = std::construct_at(reinterpret_cast<Page*>(block.data));
+        page->next       = newest;
+        m_page.store(page, std::memory_order_release);
+        return page;
+    }
+
+    void detail::PacketMemory::clear() noexcept {
+        for (Page* page = m_page.exchange(nullptr); page != nullptr;) {
+            Page* const next = page->next;
+            std::destroy_at(page);
+            m_pages->release({reinterpret_cast<byte*>(page), m_pages->page_size()});
+            page = next;
+        }
+
+        m_used.store(0, std::memory_order_relaxed);
+        m_is_full.store(false, std::memory_order_relaxed);
     }
 
     template<typename T>
@@ -34,7 +85,6 @@ namespace wmoge::render {
             return StatusCode::Ok;
         }
 
-        WG_LOG_ERROR(LOG_RENDER, "A frame changes too many objects. Raise render.packet_memory_mb");
         return StatusCode::OutOfCapacity;
     }
 
@@ -45,7 +95,6 @@ namespace wmoge::render {
         const usize bytes     = desc.materials.size_bytes();
         void* const materials = m_memory->try_allocate(bytes, alignof(Handle<MaterialInstance>));
         if (materials == nullptr) {
-            WG_LOG_ERROR(LOG_RENDER, "A frame changes too many objects. Raise render.packet_memory_mb");
             return StatusCode::OutOfCapacity;
         }
 
@@ -269,8 +318,8 @@ namespace wmoge::render {
         m_textures.clear();
     }
 
-    void FramePacket::initialize(MemoryBlock storage, detail::SceneHandles& handles) noexcept {
-        m_memory.reset(storage);
+    void FramePacket::initialize(PageAllocator& pages, detail::SceneHandles& handles) noexcept {
+        m_memory.initialize(pages);
         for (PacketWriter& writer : m_writers) {
             writer.m_memory  = &m_memory;
             writer.m_handles = &handles;
@@ -282,7 +331,7 @@ namespace wmoge::render {
             writer.clear();
         }
 
-        m_memory.reset(m_memory.get_storage());
+        m_memory.clear();
         m_sun.reset();
         m_environment.reset();
         m_light_groups.reset();
@@ -322,12 +371,7 @@ namespace wmoge::render {
         }
 
         m_screen_effects = copies;
-        if (!is_complete) {
-            WG_LOG_ERROR(LOG_RENDER, "No space for screen effects. Raise render.packet_memory_mb");
-            return StatusCode::OutOfCapacity;
-        }
-
-        return StatusCode::Ok;
+        return is_complete ? StatusCode::Ok : StatusCode::OutOfCapacity;
     }
 
 #if WG_ENABLE_NON_RETAIL
@@ -339,10 +383,6 @@ namespace wmoge::render {
         m_debug_lines  = copy(lines);
         m_debug_shapes = copy(shapes);
         m_debug_texts  = copy(texts);
-        if (m_debug_lines.size() != lines.size() || m_debug_shapes.size() != shapes.size()
-            || m_debug_texts.size() != texts.size()) {
-            WG_LOG_ERROR(LOG_RENDER, "No space for debug shapes. Raise render.packet_memory_mb");
-        }
     }
 #endif
 

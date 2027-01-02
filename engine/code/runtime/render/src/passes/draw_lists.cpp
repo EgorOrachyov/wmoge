@@ -185,6 +185,7 @@ namespace wmoge::render::detail {
                 const DrawGroup& entry = groups.get_group(group);
                 m_opaque.push_back({
                     .material       = entry.material,
+                    .is_mirrored    = entry.is_mirrored,
                     .first_index    = get_first_index(entry),
                     .index_count    = entry.index_count,
                     .first_item     = position,
@@ -214,6 +215,7 @@ namespace wmoge::render::detail {
             items[position]        = make_item(draw.instance, entry);
             m_transparent.push_back({
                 .material       = entry.material,
+                .is_mirrored    = entry.is_mirrored,
                 .first_index    = get_first_index(entry),
                 .index_count    = entry.index_count,
                 .first_item     = position++,
@@ -250,7 +252,7 @@ namespace wmoge::render::detail {
     namespace {
 
         /**
-         * @brief Record draws with the pipeline that `get_pipeline(Handle<Material>)` returns. Before the first draw,
+         * @brief Record draws with the pipeline that `get_pipeline(Handle<Material>, is_mirrored)` returns. Before the first draw,
          * `bind_shared(CommandBuffer&)` binds what all pipelines share. `bind_each` runs for each pipeline.
          */
         template<typename Function, typename Bind, typename... BindEach>
@@ -270,8 +272,8 @@ namespace wmoge::render::detail {
             );
 
             rhi::GraphicsPipelineHandle bound;
-            const auto                  bind = [&](Handle<Material> material) {
-                const rhi::GraphicsPipelineHandle pipeline = get_pipeline(material);
+            const auto                  bind = [&](const auto& draw) {
+                const rhi::GraphicsPipelineHandle pipeline = get_pipeline(draw.material, draw.is_mirrored);
                 if (pipeline && pipeline != bound) {
                     const bool is_first = !bound;
                     commands.bind_pipeline(pipeline);
@@ -291,7 +293,7 @@ namespace wmoge::render::detail {
                 draws.arguments ? context.get_buffer(draws.arguments) : rhi::BufferHandle();
             for (usize i = 0; i < draws.batches.size(); ++i) {
                 const DrawBatch& batch = draws.batches[i];
-                if (bind(batch.material)) {
+                if (bind(batch)) {
                     commands.draw_indexed_indirect({
                         .arguments    = arguments,
                         .offset       = (draws.first_command + batch.first) * STRIDE,
@@ -306,16 +308,17 @@ namespace wmoge::render::detail {
                 const DrawCommand& draw  = draws.commands[i];
                 usize              count = 1;
                 if (!arguments) {
-                    if (bind(draw.material)) {
+                    if (bind(draw)) {
                         commands
                             .draw_indexed(draw.index_count, draw.instance_count, draw.first_index, 0, draw.first_item);
                     }
                 } else {
-                    while (i + count < draws.commands.size() && draws.commands[i + count].material == draw.material) {
+                    while (i + count < draws.commands.size() && draws.commands[i + count].material == draw.material
+                           && draws.commands[i + count].is_mirrored == draw.is_mirrored) {
                         ++count;
                     }
 
-                    if (bind(draw.material)) {
+                    if (bind(draw)) {
                         commands.draw_indexed_indirect(
                             {.arguments = arguments, .offset = i * STRIDE, .draw_count = static_cast<u32>(count)}
                         );
@@ -369,11 +372,12 @@ namespace wmoge::render::detail {
         /** @brief Choose a pipeline that draws only depth. */
         [[nodiscard]] rhi::GraphicsPipelineHandle get_depth_pipeline(
             const MaterialRecord& material,
-            const rhi::GraphicsPipelineHandle (&opaque)[2],
-            const rhi::GraphicsPipelineHandle (&cutout)[2]
+            bool                  is_mirrored,
+            const rhi::GraphicsPipelineHandle (&opaque)[EnginePipelines::SIDE_COUNT],
+            const rhi::GraphicsPipelineHandle (&cutout)[EnginePipelines::SIDE_COUNT]
         ) noexcept {
             const auto& pipelines = material.traits.blend == BlendMode::Cutout ? cutout : opaque;
-            return pipelines[material.traits.two_sided ? 1 : 0];
+            return pipelines[material.traits.two_sided ? 1 : is_mirrored ? 2 : 0];
         }
 
     } // namespace
@@ -387,20 +391,25 @@ namespace wmoge::render::detail {
         const IndirectSet&          indirect,
         const FogSet&               fog
     ) noexcept {
-        const auto get_pipeline = [&](Handle<Material> handle) {
+        const auto get_pipeline = [&](Handle<Material> handle, bool is_mirrored) {
             const MaterialRecord& material = system.materials.get(handle);
             switch (pass) {
                 case DrawPass::GBuffer:
-                    return material.gbuffer;
+                    return material.gbuffer[is_mirrored];
                 case DrawPass::Forward:
-                    return material.forward;
+                    return material.forward[is_mirrored];
                 case DrawPass::Transparent:
-                    return material.transparent;
+                    return material.transparent[is_mirrored];
                 case DrawPass::Depth:
                     break;
             }
 
-            return get_depth_pipeline(material, system.pipelines.depth_opaque, system.pipelines.depth_cutout);
+            return get_depth_pipeline(
+                material,
+                is_mirrored,
+                system.pipelines.depth_opaque,
+                system.pipelines.depth_cutout
+            );
         };
         record_all(context, system, draws, get_pipeline, [&](rhi::CommandBuffer& commands) {
             if (pass == DrawPass::Forward) {
@@ -422,7 +431,7 @@ namespace wmoge::render::detail {
         rhi::GraphicsPipelineHandle pipeline,
         const shaders::scene::Set1& common
     ) noexcept {
-        const auto get_pipeline = [&](Handle<Material>) { return pipeline; };
+        const auto get_pipeline = [&](Handle<Material>, bool) { return pipeline; };
         record_all(context, system, draws, get_pipeline, [&](rhi::CommandBuffer& commands) {
             bind_material_sets(commands, context, draws, common);
         });
@@ -437,9 +446,14 @@ namespace wmoge::render::detail {
         const shaders::scene::Set1& common
     ) noexcept {
         namespace shadow_shader = shaders::shadow_vs_ps;
-        const auto get_pipeline = [&](Handle<Material> handle) {
+        const auto get_pipeline = [&](Handle<Material> handle, bool is_mirrored) {
             const MaterialRecord& material = system.materials.get(handle);
-            return get_depth_pipeline(material, system.pipelines.shadow_opaque, system.pipelines.shadow_cutout);
+            return get_depth_pipeline(
+                material,
+                is_mirrored,
+                system.pipelines.shadow_opaque,
+                system.pipelines.shadow_cutout
+            );
         };
 
         // Binding a pipeline drops the constants, so each one gets them again.

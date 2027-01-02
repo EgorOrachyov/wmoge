@@ -18,10 +18,12 @@ passes:
     vertex: shadow_vs
     states:
       one_sided: { depth: write }
+      mirrored: { cull: front, depth: write }
       two_sided: { cull: none, depth: write }
   cutout:
     vertex: shadow_cutout_vs
     pixel: shadow_cutout_ps
     states:
       one_sided: { depth: write }
+      mirrored: { cull: front, depth: write }
       two_sided: { cull: none, depth: write }

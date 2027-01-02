@@ -78,6 +78,10 @@ namespace wmoge::simulation {
 
         render::InstanceHandle handle;     ///< Null if nothing is drawn.
         u64                    assets = 0; ///< Hash of the mesh and the materials in use.
+
+        // Changes that did not fit into the last packet and must be sent again.
+        bool has_lost_renderer  = false;
+        bool has_lost_transform = false;
     };
 
     /** @brief Point or spot light in the render scene, a companion of Light. */
@@ -94,6 +98,11 @@ namespace wmoge::simulation {
 
         render::DecalHandle       handle; ///< Null without an asset or a visible target.
         render::DecalInstanceDesc desc;   ///< Last values that were sent.
+
+        // With a target
+        ecs::Entity target;
+        Affine3 placement; ///< Last one of the decal itself. If it changes, the decal gets a new place on the target.
+        Affine3 on_target; ///< Place of the decal relative to the target.
     };
 
     /** @brief Fake light in the render scene, a companion of FakeLight. */

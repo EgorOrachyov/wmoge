@@ -179,23 +179,17 @@ namespace wmoge::simulation {
                 simulation::register_types(objects.types);
                 objects.types.add_world_data<debug_draw::DebugDraw>();
                 constexpr ecs::SystemEntry FRAME[] = {
-                    {.name = "collect_removed_meshes"},
+                    {.name = "collect_removed_objects"},
                     {.name = "collect_transforms"},
                     {.name = "collect_draw_transforms"},
                     {.name = "collect_meshes"},
-                    {.name = "collect_removed_lights"},
+                    {.name = "collect_lost_changes"},
                     {.name = "collect_lights"},
-                    {.name = "collect_removed_decals"},
                     {.name = "collect_decals"},
-                    {.name = "collect_removed_fake_lights"},
                     {.name = "collect_fake_lights"},
-                    {.name = "collect_removed_flares"},
                     {.name = "collect_flares"},
-                    {.name = "collect_removed_probe_volumes"},
                     {.name = "collect_probe_volumes"},
-                    {.name = "collect_removed_reflection_probes"},
                     {.name = "collect_reflection_probes"},
-                    {.name = "collect_removed_fog_volumes"},
                     {.name = "collect_fog_volumes"},
                     {.name = "blend_post_process"},
                     {.name = "collect_camera"},
@@ -215,9 +209,16 @@ namespace wmoge::simulation {
             }
 
             void simulate() noexcept {
+                if (m_filled_scene) {
+                    // Another scene takes all pages that are free.
+                    render::PacketWriter& writer = m_filled_scene->get_write_packet().get_writer();
+                    while (writer.set_custom(m_filler, {})) {
+                    }
+                }
+
                 if (m_world) {
                     m_world->get_data<world::WorldTime>().time += m_delta_time;
-                    ecs::run(*m_world, ecs::ListKind::Frame, {.delta_time = m_delta_time});
+                    ecs::run(*m_world, ecs::ListKind::Frame, {.delta_time = m_delta_time, .is_active = m_is_active});
                 }
             }
 
@@ -303,9 +304,12 @@ namespace wmoge::simulation {
             MemorySink                       m_sink;
             std::unique_ptr<Objects>         m_objects;
             std::unique_ptr<ecs::World>      m_world;
-            render::RenderSystem*            m_system   = nullptr;
-            render::FrameRenderer*           m_renderer = nullptr;
-            render::RenderScene*             m_scene    = nullptr;
+            render::RenderSystem*            m_system       = nullptr;
+            render::FrameRenderer*           m_renderer     = nullptr;
+            render::RenderScene*             m_scene        = nullptr;
+            render::RenderScene*             m_filled_scene = nullptr; ///< Takes all packet memory if set.
+            render::InstanceHandle           m_filler;
+            bool                             m_is_active = true;
             render::SceneHandle              m_scene_handle;
             rhi::SwapchainHandle             m_swapchain;
             Handle<render::Mesh>             m_mesh;
@@ -559,6 +563,96 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_sink.text, "");
             m_system->destroy_decal(image);
             m_system->destroy_lens_flare(lens);
+        }
+
+        TEST_F(RenderingTest, DecalsFollowTheirTarget) {
+            const Handle<render::Decal> image = m_system->create_decal({}).value();
+            const Entity                door  = add_object({1, 0, 0});
+            const Entity                hole  = m_world->create();
+            Decal                       decal;
+            decal.decal  = schema::AssetRef<render::Decal>(image);
+            decal.target = world::to_reference(door);
+            m_world->add(hole, world::Transform{.value = {.translation = {1, 2, 0}}});
+            m_world->add(hole, decal);
+            run_frame();
+            run_frame();
+            const auto get_place = [&] { return m_world->find<RenderDecal>(hole)->desc.transform.get_translation(); };
+            EXPECT_EQ(get_place(), Vec3(0, 2, 0));
+
+            // The renderer moves the decal. Its own transform stays where it was.
+            m_world->edit<world::Transform>(door)->value.translation = {5, 0, 0};
+            run_frame();
+            EXPECT_EQ(get_place(), Vec3(0, 2, 0));
+
+            m_world->edit<world::Transform>(hole)->value.translation = {5, 1, 0};
+            run_frame();
+            EXPECT_EQ(get_place(), Vec3(0, 1, 0));
+            run_frame();
+            EXPECT_EQ(get_collected_size(), 0u);
+            m_world->destroy(hole);
+            run_frame();
+            run_frame();
+            m_system->destroy_decal(image);
+        }
+
+        TEST_F(RenderingTest, LostChangesAreSentAgain) {
+            const Entity moved   = add_object();
+            const Entity hidden  = add_object();
+            const Entity removed = add_object();
+            const auto   filled  = m_system->create_scene();
+            ASSERT_TRUE(filled);
+            m_filled_scene      = &m_system->get_scene(filled.value());
+            const auto instance = m_filled_scene->get_write_packet().get_writer().add_instance(
+                {.mesh = m_mesh, .materials = {m_materials, 1}}
+            );
+            ASSERT_TRUE(instance);
+            m_filler                             = instance.value();
+            render::RenderScene* const   filling = std::exchange(m_filled_scene, nullptr);
+            const render::InstanceHandle old     = (run_frame(), run_frame(), get_handle(moved));
+            ASSERT_EQ(m_scene->get_stats().instance_count, 3u);
+
+            m_filled_scene                                            = filling;
+            m_world->edit<world::Transform>(moved)->value.translation = {3, 0, 0};
+            m_world->edit<MeshRenderer>(hidden)->visible              = false;
+            m_world->destroy(removed);
+            const Entity added = add_object();
+            run_frame();
+            EXPECT_TRUE(m_scene->get_write_packet().is_full());
+            EXPECT_EQ(get_collected_size(), 0u);
+            EXPECT_FALSE(get_handle(added));
+            EXPECT_TRUE(m_world->find<RenderInstance>(moved)->has_lost_transform);
+            EXPECT_TRUE(m_world->find<RenderInstance>(hidden)->has_lost_renderer);
+            EXPECT_GT(count_messages("render.packet_memory_mb"), 0u);
+
+            m_filled_scene = nullptr;
+            for (u32 i = 0; i < 4; ++i) {
+                run_frame();
+            }
+
+            EXPECT_EQ(get_handle(moved), old);
+            EXPECT_TRUE(get_handle(added));
+            EXPECT_FALSE(m_world->find<RenderInstance>(moved)->has_lost_transform);
+            EXPECT_FALSE(m_world->find<RenderInstance>(hidden)->has_lost_renderer);
+            EXPECT_EQ(m_scene->get_stats().instance_count, 3u);
+            EXPECT_EQ(get_collected_size(), 0u);
+            m_system->destroy_scene(filled.value());
+        }
+
+        TEST_F(RenderingTest, InactiveWorldsStillRemoveObjects) {
+            const Entity entity = add_object();
+            const Entity kept   = add_object();
+            run_frame();
+            run_frame();
+            m_is_active = false;
+            m_world->destroy(entity);
+            m_world->edit<world::Transform>(kept)->value.translation = {3, 0, 0};
+            run_frame();
+            run_frame();
+            EXPECT_EQ(m_scene->get_stats().instance_count, 1u);
+            EXPECT_EQ(get_collected_size(), 0u);
+            m_is_active = true;
+            run_frame();
+            EXPECT_GT(get_collected_size(), 0u) << "Nothing is skipped after the break";
         }
 
         TEST_F(RenderingTest, DrawnPositionsReplaceExactOnes) {

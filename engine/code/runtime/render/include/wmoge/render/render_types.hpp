@@ -173,7 +173,7 @@ namespace wmoge::render {
      */
     struct DecalInstanceDesc {
         Handle<Decal>  decal;
-        Affine3        transform;
+        Affine3        transform; ///< Relative to the target if there is one, so the decal follows it.
         f32            opacity    = 1.0f;
         f32            fade_angle = 1.2f; ///< Radians between z axis and surface at which the decal disappears.
         i8             priority   = 0;    ///< Higher ones cover others.

@@ -21,6 +21,7 @@
 #include <wmoge/render/render_system.hpp>
 
 #include <algorithm>
+#include <iterator>
 
 namespace wmoge::render {
 
@@ -29,6 +30,9 @@ namespace wmoge::render {
         // Scenes and renderers reserve much memory, so there are only a few of them.
         constexpr u32 MAX_SCENES    = 16;
         constexpr u32 MAX_RENDERERS = 64;
+
+        constexpr usize MIN_PACKET_PAGE = detail::PacketMemory::MIN_PAGE_SIZE;
+        constexpr usize MAX_PACKET_PAGE = 4 * 1024 * 1024;
 
         [[nodiscard]] detail::MaterialValues to_material_values(const EngineMaterialValues& values) noexcept {
             detail::MaterialValues result;
@@ -122,6 +126,11 @@ namespace wmoge::render {
         Status RenderSystemState::initialize(Span<const byte> shaders) noexcept {
             WG_TRY(scenes.try_reserve(MAX_SCENES, WG_ALLOC_META("render scenes")));
             WG_TRY(renderers.try_reserve(MAX_RENDERERS, WG_ALLOC_META("renderers")));
+
+            // Blocks of changes fit into the smallest page, and all debug shapes into the largest one.
+            const usize packet_memory = usize{settings.packet_memory_mb} * 1024 * 1024;
+            const usize page_size     = std::clamp<usize>(packet_memory / 8, MIN_PACKET_PAGE, MAX_PACKET_PAGE);
+            WG_TRY(packet_pages.initialize({.page_size = page_size, .max_pages = packet_memory / page_size}));
             WG_TRY(geometry.initialize(settings));
             WG_TRY(textures.initialize(settings));
             WG_TRY(materials.initialize(settings));
@@ -151,8 +160,9 @@ namespace wmoge::render {
             WG_TRY(pipeline_cache.get(update_shader::COPY_PASS, pipelines.upload.copy));
             WG_TRY(pipeline_cache.get(update_shader::TRANSFORMS_PASS, pipelines.upload.transforms));
             WG_TRY(pipeline_cache.get(shaders::light_groups_cs::ADD_PASS, pipelines.light_groups));
-            for (usize i = 0; i < 2; ++i) {
-                const PipelineUse use{.state = i == 0 ? "one_sided" : "two_sided", .depth_format = DEPTH_FORMAT};
+            constexpr StringView SIDES[] = {"one_sided", "two_sided", "mirrored"};
+            for (usize i = 0; i < std::size(SIDES); ++i) {
+                const PipelineUse use{.state = SIDES[i], .depth_format = DEPTH_FORMAT};
                 WG_TRY(pipeline_cache.get(depth_shader::OPAQUE_PASS, use, pipelines.depth_opaque[i]));
                 WG_TRY(pipeline_cache.get(depth_shader::CUTOUT_PASS, use, pipelines.depth_cutout[i]));
                 WG_TRY(pipeline_cache.get(shadow_shader::OPAQUE_PASS, use, pipelines.shadow_opaque[i]));

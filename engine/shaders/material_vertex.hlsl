@@ -34,15 +34,18 @@ MaterialVaryings material_vs(uint vertex : SV_VertexID, uint draw : SV_InstanceI
 }
 
 SurfaceInput make_surface_input(MaterialVaryings varyings, bool is_front) {
+    const Instance instance = instances[varyings.instance];
+    const float    side     = is_front != is_mirrored(instance) ? 1.0 : -1.0;
+
     SurfaceInput input;
     input.material       = varyings.material;
     input.uv             = varyings.uvs.xy;
     input.uv2            = varyings.uvs.zw;
     input.color          = varyings.color;
     input.position       = varyings.world_position;
-    input.normal         = normalize(varyings.normal) * (is_front ? 1.0 : -1.0);
+    input.normal         = normalize(varyings.normal) * side;
     input.tangent        = float4(normalize(varyings.tangent.xyz), varyings.tangent.w);
-    input.custom         = instances[varyings.instance].custom;
+    input.custom         = instance.custom;
     input.time           = get_view().time;
     input.particle_color = 1.0;
     input.particle_age   = 0.0;

@@ -24,13 +24,15 @@ namespace wmoge::render::detail {
         u32              slot        = 0;
         u32              first_index = 0; ///< Within the LOD, whose place in memory can change.
         u32              index_count = 0;
+        bool             is_mirrored = false; ///< Of one-sided materials, which then need another pipeline.
     };
 
-    /** @brief Opaque groups that follow each other in the sorted order and have the same material. */
+    /** @brief Opaque groups that follow each other in the sorted order and have the same pipelines. */
     struct DrawBatch {
         Handle<Material> material;
-        u32              first = 0; ///< Position in the sorted order.
-        u32              count = 0;
+        bool             is_mirrored = false;
+        u32              first       = 0; ///< Position in the sorted order.
+        u32              count       = 0;
     };
 
     /** @brief All groups of a mesh with certain materials, in the order of its submeshes. */
@@ -46,15 +48,20 @@ namespace wmoge::render::detail {
     /** @brief Combinations of meshes and materials in one scene. They change only when new ones appear. */
     class DrawGroups {
     public:
-        static constexpr u32 NO_SET = 0xFFFF'FFFF;
+        static constexpr u32 NO_SET               = 0xFFFF'FFFF;
+        static constexpr u32 BATCHES_PER_MATERIAL = 2; ///< Normal and mirrored objects.
 
         DrawGroups(Allocator& allocator, Geometry& geometry, Materials& materials) noexcept;
 
         Status initialize(rhi::Device& device, const RendererSettings& settings) noexcept;
 
         /** @brief Return the set for an instance. Instances with the same materials share it. */
-        [[nodiscard]] Result<u32>
-        acquire(Handle<Mesh> mesh, Deformation deformation, Span<const Handle<MaterialInstance>> materials) noexcept;
+        [[nodiscard]] Result<u32> acquire(
+            Handle<Mesh>                 mesh,
+            Deformation                  deformation,
+            bool                         is_mirrored,
+            Span<const Handle<Material>> materials
+        ) noexcept;
         void release(u32 set) noexcept;
 
         [[nodiscard]] const DrawSet& get_set(u32 set) const noexcept { return m_sets[set]; }

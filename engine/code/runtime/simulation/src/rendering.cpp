@@ -6,6 +6,7 @@
 
 #include "systems_internal.hpp"
 
+#include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/log.hpp>
 #include <wmoge/debug_draw/debug_draw.hpp>
 #include <wmoge/ecs/query.hpp>
@@ -19,6 +20,7 @@
 #include <wmoge/world/world_clock.hpp>
 
 #include <iterator>
+#include <tuple>
 
 namespace wmoge::simulation {
 
@@ -35,6 +37,38 @@ namespace wmoge::simulation {
 
             ecs::Entity entity;
             bool        is_missing = false; ///< Warn once until a camera is found.
+        };
+
+        /** @brief Changes that did not fit into the packets of earlier frames. */
+        struct LostChanges {
+            static constexpr StringView NAME = "wmoge.simulation.LostChanges";
+
+            template<typename... Handles>
+            using Lists = std::tuple<Array<Handles>...>;
+
+            explicit LostChanges(Allocator& allocator) noexcept
+                : removed(
+                      Array<render::InstanceHandle>(allocator),
+                      Array<render::LightHandle>(allocator),
+                      Array<render::DecalHandle>(allocator),
+                      Array<render::FakeLightHandle>(allocator),
+                      Array<render::FlareHandle>(allocator),
+                      Array<render::ProbeVolumeHandle>(allocator),
+                      Array<render::ReflectionProbeHandle>(allocator),
+                      Array<render::FogVolumeHandle>(allocator)
+                  ) {}
+
+            Lists<
+                render::InstanceHandle,
+                render::LightHandle,
+                render::DecalHandle,
+                render::FakeLightHandle,
+                render::FlareHandle,
+                render::ProbeVolumeHandle,
+                render::ReflectionProbeHandle,
+                render::FogVolumeHandle>
+                 removed;               ///< Objects whose entity no longer exists.
+            bool has_instances = false; ///< Some RenderInstance is marked.
         };
 
         /** @brief Materials of an object without the unused entries at the end. */
@@ -82,24 +116,6 @@ namespace wmoge::simulation {
             return flags;
         }
 
-        void collect_removed_meshes(
-            ecs::Context&                                                        context,
-            ecs::Query<ecs::Removed<RenderInstance>, ecs::ReadWorld<WorldScene>> query
-        ) {
-            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
-            if (!scene) {
-                return;
-            }
-
-            // The writer logs its failures.
-            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
-            query.each_removed<RenderInstance>([&](ecs::Entity, const RenderInstance& instance) {
-                if (instance.handle) {
-                    static_cast<void>(writer.remove_instance(instance.handle));
-                }
-            });
-        }
-
         /** @brief Move known objects. It runs before collect_meshes, which adds new ones at their placement. */
         template<typename Placement, typename... Filters>
         void collect_transforms(
@@ -107,7 +123,7 @@ namespace wmoge::simulation {
             ecs::Query<
                 ecs::Changed<Placement>,
                 ecs::Read<Placement>,
-                ecs::Read<RenderInstance>,
+                ecs::Write<RenderInstance>,
                 ecs::ReadWorld<WorldScene>,
                 Filters...> query
         ) {
@@ -117,11 +133,56 @@ namespace wmoge::simulation {
             }
 
             render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
-            query.each([&](const Placement& placement, const RenderInstance& instance) {
+            query.each([&](const Placement& placement, RenderInstance& instance) {
                 if (instance.handle) {
-                    static_cast<void>(writer.set_transform(instance.handle, math::to_affine(placement.value)));
+                    instance.has_lost_transform =
+                        !writer.set_transform(instance.handle, math::to_affine(placement.value));
                 }
             });
+        }
+
+        /** @brief Bring an object up to date, or mark it if the packet is full. */
+        void send_instance(
+            render::PacketWriter&   writer,
+            const MeshRenderer&     renderer,
+            const wmoge::Transform& placement,
+            RenderInstance&         instance
+        ) noexcept {
+            const Handle<render::Mesh> mesh = renderer.mesh.handle();
+            const Materials            materials(renderer);
+            const u64                  assets = hash_assets(mesh, materials);
+            if (instance.handle && instance.assets == assets) {
+                instance.has_lost_renderer = !writer.set_flags(instance.handle, get_flags(renderer));
+                return;
+            }
+
+            if (instance.handle && !writer.remove_instance(instance.handle)) {
+                instance.has_lost_renderer = true;
+                return;
+            }
+
+            instance = {};
+            if (!mesh) {
+                return;
+            }
+
+            if (!materials.count || materials.has_gaps) {
+                WG_LOG_ERROR(LOG_RENDERING, "An object without a material for each slot of its mesh is not drawn");
+                return;
+            }
+
+            const auto added = writer.add_instance({
+                .mesh      = mesh,
+                .materials = {materials.handles, materials.count},
+                .transform = math::to_affine(placement),
+                .flags     = get_flags(renderer),
+            });
+            if (added) {
+                instance.handle = added.value();
+                instance.assets = assets;
+            } else {
+                instance.has_lost_renderer = true;
+            }
         }
 
         void collect_meshes(
@@ -144,38 +205,52 @@ namespace wmoge::simulation {
                            const world::Transform& transform,
                            const DrawTransform*    drawn,
                            RenderInstance&         instance) {
-                const Handle<render::Mesh> mesh = renderer.mesh.handle();
-                const Materials            materials(renderer);
-                const u64                  assets = hash_assets(mesh, materials);
-                if (instance.handle && instance.assets == assets) {
-                    static_cast<void>(writer.set_flags(instance.handle, get_flags(renderer)));
-                    return;
-                }
-
-                if (instance.handle) {
-                    static_cast<void>(writer.remove_instance(instance.handle));
-                }
-
-                instance = {};
-                if (!mesh) {
-                    return;
-                }
-
-                if (!materials.count || materials.has_gaps) {
-                    WG_LOG_ERROR(LOG_RENDERING, "An object without a material for each slot of its mesh is not drawn");
-                    return;
-                }
-
-                const auto added = writer.add_instance({
-                    .mesh      = mesh,
-                    .materials = {materials.handles, materials.count},
-                    .transform = math::to_affine(drawn ? drawn->value : transform.value),
-                    .flags     = get_flags(renderer),
-                });
-                if (added) {
-                    instance = {.handle = added.value(), .assets = assets};
-                }
+                send_instance(writer, renderer, drawn ? drawn->value : transform.value, instance);
             });
+        }
+
+        /** @brief Send the changes of objects again that did not fit into earlier packets. Usually there are none. */
+        void collect_lost_changes(
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Read<MeshRenderer>,
+                ecs::Read<world::Transform>,
+                ecs::Optional<ecs::Read<DrawTransform>>,
+                ecs::Write<RenderInstance>,
+                ecs::ReadWorld<WorldScene>,
+                ecs::WriteWorld<LostChanges>> query
+        ) {
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
+            if (!scene) {
+                return;
+            }
+
+            // What this packet has lost belongs into a later one.
+            auto&      lost    = query.write_data<LostChanges>();
+            const bool is_full = scene->get_write_packet().is_full();
+            if (is_full || !lost.has_instances) {
+                lost.has_instances = lost.has_instances || is_full;
+                return;
+            }
+
+            bool                  has_more = false;
+            render::PacketWriter& writer   = scene->get_write_packet().get_writer(context.get_worker_index());
+            query.each([&](const MeshRenderer&     renderer,
+                           const world::Transform& transform,
+                           const DrawTransform*    drawn,
+                           RenderInstance&         instance) {
+                const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
+                if (instance.has_lost_renderer) {
+                    send_instance(writer, renderer, placement, instance);
+                }
+
+                if (instance.has_lost_transform) {
+                    instance.has_lost_transform = !writer.set_transform(instance.handle, math::to_affine(placement));
+                }
+
+                has_more = has_more || instance.has_lost_renderer || instance.has_lost_transform;
+            });
+            lost.has_instances = has_more && scene->get_write_packet().is_full();
         }
 
         /** @brief Functions of the packet writer for one kind of object that is always replaced as a whole. */
@@ -228,7 +303,8 @@ namespace wmoge::simulation {
         void send_object(render::PacketWriter& writer, const Calls& calls, Companion& sent, const Desc& desc) noexcept {
             if (!sent.handle) {
                 if (const auto added = (writer.*calls.add)(desc)) {
-                    sent = {.handle = added.value(), .desc = desc};
+                    sent.handle = added.value();
+                    sent.desc   = desc;
                 }
             } else if (desc != sent.desc && (writer.*calls.set)(sent.handle, desc)) {
                 sent.desc = desc;
@@ -237,28 +313,56 @@ namespace wmoge::simulation {
 
         template<typename Companion, typename Calls>
         void remove_object(render::PacketWriter& writer, const Calls& calls, Companion& sent) noexcept {
-            if (sent.handle) {
-                static_cast<void>((writer.*calls.remove)(sent.handle));
-                sent = {};
+            if (sent.handle && (writer.*calls.remove)(sent.handle)) {
+                sent.handle = {};
             }
         }
 
-        template<typename Companion, const auto& CALLS>
+        /** @brief Remove the objects of entities that no longer exist, also those that did not fit into a packet. */
         void collect_removed_objects(
-            ecs::Context&                                                   context,
-            ecs::Query<ecs::Removed<Companion>, ecs::ReadWorld<WorldScene>> query
+            ecs::Context& context,
+            ecs::Query<
+                ecs::Removed<RenderInstance>,
+                ecs::Removed<RenderLight>,
+                ecs::Removed<RenderDecal>,
+                ecs::Removed<RenderFakeLight>,
+                ecs::Removed<RenderFlare>,
+                ecs::Removed<RenderProbeVolume>,
+                ecs::Removed<RenderReflectionProbe>,
+                ecs::Removed<RenderFogVolume>,
+                ecs::ReadWorld<WorldScene>,
+                ecs::WriteWorld<LostChanges>> query
         ) {
-            render::RenderScene* const scene = query.template read_data<WorldScene>().scene;
+            render::RenderScene* const scene = query.read_data<WorldScene>().scene;
             if (!scene) {
                 return;
             }
 
-            render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
-            query.template each_removed<Companion>([&](ecs::Entity, const Companion& object) {
-                if (object.handle) {
-                    static_cast<void>((writer.*CALLS.remove)(object.handle));
+            render::PacketWriter& writer  = scene->get_write_packet().get_writer(context.get_worker_index());
+            const auto            collect = [&]<typename Companion>(ecs::Removed<Companion>, auto remove) {
+                auto& lost = std::get<Array<decltype(Companion::handle)>>(query.write_data<LostChanges>().removed);
+                while (!lost.empty() && (writer.*remove)(lost.back())) {
+                    lost.pop_back();
                 }
-            });
+
+                query.template each_removed<Companion>([&](ecs::Entity, const Companion& object) {
+                    if (object.handle && !(writer.*remove)(object.handle)) {
+                        if (lost.size() == lost.capacity()) {
+                            lost.reserve(std::max<usize>(lost.capacity() * 2, 64), WG_ALLOC_META("lost changes"));
+                        }
+
+                        lost.push_back(object.handle);
+                    }
+                });
+            };
+            collect(ecs::Removed<RenderInstance>(), &render::PacketWriter::remove_instance);
+            collect(ecs::Removed<RenderLight>(), &render::PacketWriter::remove_light);
+            collect(ecs::Removed<RenderDecal>(), &render::PacketWriter::remove_decal);
+            collect(ecs::Removed<RenderFakeLight>(), &render::PacketWriter::remove_fake_light);
+            collect(ecs::Removed<RenderFlare>(), &render::PacketWriter::remove_flare);
+            collect(ecs::Removed<RenderProbeVolume>(), &render::PacketWriter::remove_probe_volume);
+            collect(ecs::Removed<RenderReflectionProbe>(), &render::PacketWriter::remove_reflection_probe);
+            collect(ecs::Removed<RenderFogVolume>(), &render::PacketWriter::remove_fog_volume);
         }
 
         [[nodiscard]] render::LightDesc to_light(const Light& light, const wmoge::Transform& placement) noexcept {
@@ -328,6 +432,24 @@ namespace wmoge::simulation {
             scene->get_write_packet().set_sun(sun);
         }
 
+        /**
+         * @brief Return the place of a decal on its target. It stays the same while the target moves, and changes only
+         * if the decal itself is moved. Both use their simulated position, because the target can be drawn elsewhere.
+         */
+        template<typename Query>
+        [[nodiscard]] const Affine3&
+        place_on_target(RenderDecal& sent, ecs::Entity target, const Affine3& placement, const Query& query) noexcept {
+            if (sent.target != target || sent.placement != placement) {
+                const auto* const transform = query.template find<world::Transform>(target);
+                const auto inverse = math::try_inverse(transform ? math::to_affine(transform->value) : Affine3());
+                sent.target        = target;
+                sent.placement     = placement;
+                sent.on_target     = inverse ? *inverse * placement : placement;
+            }
+
+            return sent.on_target;
+        }
+
         void collect_decals(
             ecs::Context& context,
             ecs::Query<
@@ -336,6 +458,7 @@ namespace wmoge::simulation {
                 ecs::Optional<ecs::Read<DrawTransform>>,
                 ecs::Write<RenderDecal>,
                 ecs::ReadAny<RenderInstance>,
+                ecs::ReadAny<world::Transform>,
                 ecs::ReadWorld<WorldScene>> query
         ) {
             render::RenderScene* const scene = query.read_data<WorldScene>().scene;
@@ -361,9 +484,14 @@ namespace wmoge::simulation {
                     return;
                 }
 
+                Affine3 placement = math::to_affine(drawn && !target ? drawn->value : transform.value);
+                if (target) {
+                    placement = place_on_target(sent, target_entity, placement, query);
+                }
+
                 const render::DecalInstanceDesc desc{
                     .decal      = decal.decal.handle(),
-                    .transform  = math::to_affine(drawn ? drawn->value : transform.value),
+                    .transform  = placement,
                     .opacity    = decal.opacity,
                     .fade_angle = decal.fade_angle,
                     .priority   = decal.priority,
@@ -670,40 +798,25 @@ namespace wmoge::simulation {
         registry.add_world_data<CameraHistory>();
         registry.add_world_data<WorldLook>();
         registry.add_world_data<ScreenEffects>();
-        registry.add("collect_removed_meshes"_sid, &collect_removed_meshes, {.parallel = ecs::Parallel::Single});
+        registry.add_world_data<LostChanges>();
+
+        // An inactive world still gives up its objects, so that its regions can unload.
+        registry.add(
+            "collect_removed_objects"_sid,
+            &collect_removed_objects,
+            {.parallel = ecs::Parallel::Single, .runs_inactive = true}
+        );
         registry.add("collect_transforms"_sid, &collect_transforms<world::Transform, ecs::Without<DrawTransform>>);
         registry.add("collect_draw_transforms"_sid, &collect_transforms<DrawTransform>);
         registry.add("collect_meshes"_sid, &collect_meshes);
+        registry.add("collect_lost_changes"_sid, &collect_lost_changes, {.parallel = ecs::Parallel::Single});
         constexpr ecs::SystemOptions SINGLE{.parallel = ecs::Parallel::Single};
-        registry.add("collect_removed_lights"_sid, &collect_removed_objects<RenderLight, LIGHT_CALLS>, SINGLE);
         registry.add("collect_lights"_sid, &collect_lights, SINGLE);
-        registry.add("collect_removed_decals"_sid, &collect_removed_objects<RenderDecal, DECAL_CALLS>, SINGLE);
         registry.add("collect_decals"_sid, &collect_decals, SINGLE);
-        registry.add(
-            "collect_removed_fake_lights"_sid,
-            &collect_removed_objects<RenderFakeLight, FAKE_LIGHT_CALLS>,
-            SINGLE
-        );
         registry.add("collect_fake_lights"_sid, &collect_fake_lights);
-        registry.add("collect_removed_flares"_sid, &collect_removed_objects<RenderFlare, FLARE_CALLS>, SINGLE);
         registry.add("collect_flares"_sid, &collect_flares);
-        registry.add(
-            "collect_removed_probe_volumes"_sid,
-            &collect_removed_objects<RenderProbeVolume, PROBE_VOLUME_CALLS>,
-            SINGLE
-        );
         registry.add("collect_probe_volumes"_sid, &collect_probe_volumes);
-        registry.add(
-            "collect_removed_reflection_probes"_sid,
-            &collect_removed_objects<RenderReflectionProbe, REFLECTION_PROBE_CALLS>,
-            SINGLE
-        );
         registry.add("collect_reflection_probes"_sid, &collect_reflection_probes);
-        registry.add(
-            "collect_removed_fog_volumes"_sid,
-            &collect_removed_objects<RenderFogVolume, FOG_VOLUME_CALLS>,
-            SINGLE
-        );
         registry.add("collect_fog_volumes"_sid, &collect_fog_volumes);
         registry.add("collect_camera"_sid, &collect_camera, {.parallel = ecs::Parallel::Single});
         registry.add("collect_debug_draw"_sid, &collect_debug_draw, {.parallel = ecs::Parallel::Single});

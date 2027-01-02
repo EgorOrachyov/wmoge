@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace wmoge::render::detail {
 
@@ -65,7 +66,8 @@ namespace wmoge::render::detail {
         scene.get_fake_lights().for_each([&](u32, const FakeLightDesc& light) {
             want(light.pattern, get_size({.center = light.position, .radius = light.range}));
         });
-        scene.get_decals().for_each([&](u32, const DecalInstanceDesc& decal) {
+        scene.get_decals().for_each([&](u32, const DecalInstanceDesc& placement) {
+            const DecalInstanceDesc  decal = scene.get_placed_decal(placement);
             const DecalRecord* const asset = m_system.effects.decals.find(decal.decal);
             if (asset != nullptr) {
                 // The bounds are larger than the image, which makes up for surfaces close to the camera.
@@ -75,6 +77,15 @@ namespace wmoge::render::detail {
                 want(asset->desc.mask.handle(), size);
             }
         });
+
+        // A panorama covers the whole circle, but the view only a part of it.
+        const SkySettings& sky           = scene.get_environment().sky;
+        const f32          fov           = std::max(view.camera.vertical_fov, 0.01f);
+        const f32          panorama_size = 2.0f * std::numbers::pi_v<f32> / fov;
+        want(sky.texture, panorama_size);
+        want(sky.stars, panorama_size);
+        want(sky.sun_texture, sky.sun_size / fov);
+        want(scene.get_environment().clouds.weather_map, 1.0f);
         m_system.screen_effects.for_each([&](const ScreenEffectDesc& effect) {
             for (const MaterialTextureSlot& texture : effect.textures) {
                 want(texture.texture.handle(), 1.0f);

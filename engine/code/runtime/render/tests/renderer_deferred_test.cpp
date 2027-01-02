@@ -121,6 +121,56 @@ namespace wmoge::render::test {
         }
 
 #if WG_ENABLE_NON_RETAIL
+        TEST_F(RendererDeferredTest, MirroredObjectsLookLikeOthers) {
+            // A cube is its own mirror image. Only wrong sides and normals make a difference.
+            constexpr EngineMaterialDesc DESCS[] = {
+                {},
+                {.two_sided = true},
+                {.blend = BlendMode::Transparent},
+                {.blend = BlendMode::Additive},
+            };
+            const Handle<Mesh> cube  = create_mesh(make_cube());
+            const auto         place = [](usize i, f32 sign) {
+                return math::to_affine({
+                    .translation = {static_cast<f32>(i % 2) * 2.0f - 1.0f, static_cast<f32>(i / 2) * 2.0f - 1.0f, 0.0f},
+                    .rotation    = math::from_axis_angle({0.6f, 0.8f, 0.0f}, 0.7f),
+                    .scale       = {0.5f * sign, 0.5f, 0.5f},
+                });
+            };
+            std::vector<InstanceHandle> handles;
+            for (usize i = 0; i < std::size(DESCS); ++i) {
+                const auto material = create_material(DESCS[i], {.base_color = {0.8f, 0.5f, 0.3f, 0.6f}});
+                handles.push_back(add(cube, material, place(i, 1.0f)));
+            }
+
+            m_scene->get_write_packet().set_sun(
+                {.direction = math::normalize(Vec3(-0.5f, -1.0f, -0.7f)), .intensity = 4.0f}
+            );
+            m_scene->get_write_packet().set_environment({.ambient_intensity = 0.3f});
+            const auto draw = [&](RendererHandle renderer) {
+                Image image;
+                for (u32 i = 0; i < 4; ++i) {
+                    image = render(renderer);
+                }
+
+                return image;
+            };
+            const auto turn = [&](f32 sign) {
+                for (usize i = 0; i < handles.size(); ++i) {
+                    ASSERT_TRUE(m_scene->get_write_packet().get_writer().set_transform(handles[i], place(i, sign)));
+                }
+            };
+            for (const RendererHandle renderer : {m_preview, m_deferred}) {
+                turn(1.0f);
+                const Image normal = draw(renderer);
+                turn(-1.0f);
+                const Image mirrored = draw(renderer);
+                mirrored.save(renderer == m_preview ? "mirrored_preview" : "mirrored_deferred");
+                EXPECT_GT(get_average(normal), 10.0);
+                EXPECT_LE(count_differences(normal, mirrored, 3), 20u);
+            }
+        }
+
         TEST_F(RendererDeferredTest, DebugViewsShowTheSurface) {
             const auto material = create_material(
                 {},
