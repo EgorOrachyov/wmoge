@@ -208,13 +208,13 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 
 Use lowercase `snake_case` stems and the listed extensions for native assets under `assets/`. Preserve original formats under `sources/`. The [asset design](design/asset.md#files) lists the [folders](design/asset.md#folder-layout) and all extensions, including those of packages.
 
-Use the project banner on first-party C++ files with the applicable copyright year. Preserve existing notices.
+Use the project banner on first-party C++ files with the applicable copyright year. Preserve existing notices. The identifier below refers to the [WMOGE Source Available License](../LICENSE.md).
 
 ```cpp
 // -----------------------------------------------------------------------------
 // WMOGE - Write My Own Game Engine
 // Copyright (c) 2026 Egor Orachyov
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-WMOGE-1.0
 // -----------------------------------------------------------------------------
 ```
 

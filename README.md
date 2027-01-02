@@ -6,13 +6,13 @@
 [![Quality](https://github.com/EgorOrachyov/wmoge/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/EgorOrachyov/wmoge/actions/workflows/quality.yml)
 [![Docs](https://github.com/EgorOrachyov/wmoge/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/EgorOrachyov/wmoge/actions/workflows/docs.yml)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C)
-[![MIT license](https://img.shields.io/badge/license-MIT-238636)](LICENSE.md)
+[![WMOGE Source Available License](https://img.shields.io/badge/license-source_available-2463A6)](LICENSE.md)
 
-WMOGE is a personal, open-source C++20 project to build a high-performance 3D game engine and ship a game with it. The project is a way to practice software architecture, explore engine development across disciplines and showcase engineering skills through working software.
+WMOGE is a personal, source-available C++20 project to build a high-performance 3D game engine and ship a game with it. The project is a way to practice software architecture, explore engine development across disciplines and showcase engineering skills through working software.
 
 ## Development status
 
-The rewrite is in the design phase. There is no buildable engine on `main` yet. The [original implementation](https://github.com/EgorOrachyov/wmoge/tree/legacy) is archived on `legacy`. Initial development is unversioned.
+The rewrite is in active development on `main`. See the [build guide](docs/development.md) and [samples](samples/) for the current implementation. The [original implementation](https://github.com/EgorOrachyov/wmoge/tree/legacy) is archived on `legacy`. Initial development is unversioned.
 
 ## Project goals
 
@@ -58,4 +58,8 @@ The [cross-platform CMake build](docs/development.md#workspace-and-external-game
 
 Follow development in [GitHub Issues](https://github.com/EgorOrachyov/wmoge/issues). Please read the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-WMOGE uses the [MIT license](LICENSE.md). Third-party dependencies retain their respective licenses.
+## License
+
+The [WMOGE Source Available License](LICENSE.md) permits free development of private and commercial games. Obtain a commercial agreement before commercial release or monetization, whichever comes first. Private commercial engine forks are prohibited. Third-party dependencies retain their own licenses.
+
+Pricing and royalties are pending. See the [licensing guide](docs/licensing.md) for examples, contribution rules and how to lock in pricing once published.

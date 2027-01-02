@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // WMOGE - Write My Own Game Engine
 // Copyright (c) 2026 Egor Orachyov
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-WMOGE-1.0
 // -----------------------------------------------------------------------------
 
 #include <wmoge/engine/shaders/material_forward_vs_ps.generated.hpp>

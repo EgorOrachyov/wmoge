@@ -2,6 +2,12 @@
 
 Use American English for code, comments, documentation, commits, issues and reviews. Follow the [Code of Conduct](CODE_OF_CONDUCT.md), [engineering process](docs/engineering.md) and [C++ style guide](docs/coding-style.md).
 
+## License and contributions
+
+Read [Section 7 of the license](LICENSE.md#7-contributions-and-ownership) before submitting work. You retain ownership and grant the Licensor rights to modify, distribute, commercialize and relicense intentional submissions, including under proprietary terms. Submit only work you are authorized to license on those terms. A public fork alone is not a submission.
+
+Public collaboration forks are welcome. Keep notices intact, identify changes and follow the [fork and patch rules](docs/licensing.md#what-can-stay-private). Keep private game code separate from engine contributions.
+
 ## Contribution workflow
 
 1. For substantial development, open or join an issue and obtain the owner's approval of the issue and documented design before implementation. Small fixes and documentation changes can proceed without an issue.
