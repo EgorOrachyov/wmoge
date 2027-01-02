@@ -55,6 +55,7 @@ Create, destroy and change worlds on the main thread between frames.
 
 ```yaml
 # hospital.wgscene
+light_groups: [ward_lamps, exit_signs]
 regions:
   - { name: lobby,    file: hospital/lobby.wgregion, load: Start }
   - { name: basement, file: hospital/basement.wgregion }
@@ -65,6 +66,7 @@ nodes:
 Examples show only the data of an [asset file](asset.md#asset-files) and use paths where files store UUIDs.
 
 - A small scene, such as a main menu, needs no regions.
+- `light_groups` names up to 6 [groups of lamps](render-gi.md#light-groups) that the game can dim together.
 - A region belongs to exactly one scene, because baked light and HLOD depend on it. Regions cannot contain regions. A region with [light or reflection probes](render-gi.md) must name its scene in the field `scene`.
 - Regions may overlap. Content for one part of the story can be a separate region [placed over a room](#scripted-sequences).
 - **An object needed by two regions belongs to the scene file.** This applies to a door between two rooms. If a scene always loads both rooms together, the door can also belong to one of them.
@@ -89,7 +91,7 @@ nodes:
 | `parent` | ID of the parent node |
 | `name` | For people only. Renaming breaks nothing |
 | `transform` | Relative to the parent |
-| `static` | Never moves. Allows baked light and HLOD |
+| `static` | [Never moves](#static-objects). Allows baked light, kept shadows and HLOD |
 | `components` or `prefab` | Contents of the node. An `entity` field holds the ID of a node in the same file |
 | `persistent` | [Keeps its state](#persistent-objects) |
 
@@ -105,7 +107,14 @@ The list is flat, so moving a node to another parent changes one line. Nodes can
 - Moving children have a `Parent` and a local transform. A system in `simulation` calculates their world transform [after logic](simulation.md#order-of-a-frame).
 - Destroying a parent destroys its children. The system `destroy_orphans` does this at the next `sync` after it, so list it behind the systems that destroy objects.
 - `to_reference` and `to_entity` convert between entities and fields such as the one of `Parent`, for example to put a weapon into a hand.
+
+### Static objects
+
+**The compiler adds the empty component `Static` to each object that never moves.** Systems can find or skip these objects without comparing positions. Rendering passes the mark on, so a moving object does not draw the [shadows](render-lighting.md#shadows) of the room around it again.
+
+- Only the compiler adds it. Children of moving nodes and objects spawned by the game do not get it.
 - Static objects cannot be destroyed individually, only with their region. A crate that can break is therefore not `static`.
+- Moving a static object is an error in the game. Debug and Development log a warning, and rendering treats the object as changed, so the image stays correct.
 
 ## Loading regions
 
@@ -342,12 +351,12 @@ Regions placed over a room receive its baked light but do not change it. If the 
 One compiler in `scene_tools` serves cooking and the editor.
 
 1. Expand prefabs and apply overrides.
-2. Calculate final transforms and remove the hierarchy of static nodes.
+2. Calculate final transforms, remove the hierarchy of static nodes and add `Static` to them.
 3. Remove editor-only data and the IDs of nodes that are not persistent.
 4. Group components by archetype into blocks for the [ECS batch](ecs.md#loading-regions).
 5. Write lists of persistent objects and spawn records.
 
-Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#cooked-data). References between entities are indices, and assets are listed once. A scene references its regions [on demand](asset.md#dependency-graph). Changing a prefab cooks all regions again that contain it, and their scene, which checks the `object` fields and holds the bounds of its regions. Changing a name cooks nothing.
+Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#cooked-data). References between entities are indices, and assets are listed once. A scene references its regions [on demand](asset.md#dependency-graph). Changing a prefab cooks all regions again that contain it, and their scene, which checks the `object` fields and the names of light groups and holds the bounds of its regions. Changing a name cooks nothing.
 
 ## Failures
 
@@ -360,7 +369,7 @@ Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#coo
 | Component changed since the file was cooked | `VersionMismatch` and an error in the log |
 | `ObjectId` already in use | Nothing is spawned, error in the log |
 | Entity limit or memory exhausted | As in [`ecs`](ecs.md#failures) |
-| `object` field with an unmarked target, invalid override, prefab cycle | Cooking fails |
+| `object` field with an unmarked target, unknown light group, invalid override, prefab cycle | Cooking fails |
 
 Commands and messages for a null entity do nothing.
 
@@ -391,6 +400,7 @@ Later: loading by distance, automatic division into regions, locked prefab field
 | Only values can be overridden | A prefab change is always applied clearly. Different structure needs a variant | Structural overrides are flexible but conflict with later changes of the prefab |
 | Overrides by node ID | Survive renaming. Harder to read in the file | Names are readable but break |
 | Hierarchy only for moving nodes | Static scenes cost nothing. Static objects cannot be moved or destroyed later | A full hierarchy is flexible but updates thousands of transforms |
+| Empty component for static objects | Works for meshes, lights and decals and costs no memory per object. Static and moving objects are stored in separate blocks | A flag in `MeshRenderer` covers only meshes. Detecting objects at rest causes work at the moment they start to move |
 | Persistent only when marked | Clear cost and small saves. Authors must think of the mark | Saving everything is automatic but large and breaks easily with updates |
 | Roaming objects belong to the region they are in | Enemies can follow the player, and nothing appears twice. Needs bounds | Persistent objects only in the scene file are simple but always loaded |
 | No link to scripts | `world` stays small and works without scripting. Scripting keeps its own state | A hook for foreign state in `world` mixes both systems |

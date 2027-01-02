@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Atmosphere](render-atmosphere.md) · [GI](render-gi.md) · [Materials](render-materials.md) · [Post-processing](render-post.md) · [RDG](rdg.md)
 
-**Status** — Approved design, implemented. See [decisions](#decisions).
+**Status** — Approved design. Implemented except for static objects of worlds, dimming by light group and reflections of the sky. See [decisions](#decisions).
 
 This document covers units, the G-buffer, decals, direct lights, shadows and reflections. The main target is a [detailed, enclosed environment](../../README.md#project-goals) with many small lights.
 
@@ -115,7 +115,7 @@ struct LightDesc {
     f32             source_radius;             // Meters. Larger highlights
     Handle<Texture> pattern;                   // Optional, spot lights only
     LightBake       bake;                      // None, Indirect, Full
-    u8              light_group;               // For baked light
+    u8              light_group;               // Also dims the light itself. Zero is never dimmed
     f32             fog_intensity;             // Strength in fog
     LightFlags      flags;                     // CastShadow, FastInFog
 };
@@ -167,7 +167,7 @@ Most lights cast no shadow. **Cascades have their own texture** with four parts 
 
 | Atlas | Contents |
 | --- | --- |
-| Static | Only instances with the flag `Static` |
+| Static | Only instances with the flag `Static`, which [static objects](world.md#static-objects) of a world have |
 | Final | A copy of the static tile plus moving objects. Shaders read this one |
 
 | What happened | Work |
@@ -191,7 +191,8 @@ Most lights cast no shadow. **Cascades have their own texture** with four parts 
 | Source | Use |
 | --- | --- |
 | Screen-space reflections (SSR) | Detail where the reflected object is visible |
-| Reflection probe, a cubemap per room | Everything else |
+| Reflection probe, a cubemap per room | Everything else in rooms |
+| [Reflected sky](render-atmosphere.md#light-of-the-sky) | Outdoors, where no reflection probe applies |
 
 ```cpp
 struct ReflectionProbeDesc {
@@ -214,7 +215,7 @@ struct ReflectionProbeDesc {
 - The component `ReflectionProbe` of a static node gives position and box. [Baking](render-gi.md#baking) fills in the cubemap.
 - They are stored relative to their own light and multiplied by the current [probe light](render-gi.md). When the light goes out, the reflection becomes dark too.
 - Up to `max_reflection_probes` loaded cubemaps of 256 × 256 share one array. 64 take about 34 MB.
-- Without a cubemap, surfaces mirror the probe light.
+- Without a cubemap, surfaces mirror the probe light. Outside all probe volumes, they mirror the sky.
 - Transparent objects use only the cubemap.
 - **There are no real mirrors.** They need a second view of the scene.
 

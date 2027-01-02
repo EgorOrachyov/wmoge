@@ -2,13 +2,12 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [Materials](render-materials.md) · [Simulation](simulation.md#post-process-volumes) · [Shaders](shaders.md#graph-shaders)
 
-**Status** — Approved design. Implemented. See [decisions](#decisions).
+**Status** — Approved design. Implemented except for the move of `anti_aliasing` to the settings of the player. See [decisions](#decisions).
 
 Common effects are **built-in parts of `RendererDeferred`**, controlled by one struct. Projects add their own as [screen effects](#screen-effects). Simulation blends the settings of [volumes in the scene](simulation.md#post-process-volumes), for example one per room.
 
 ```cpp
 struct PostProcessSettings {
-    AntiAliasing     anti_aliasing;            // None, Taa, Fsr
     AmbientOcclusion ambient_occlusion;        // Strength, radius in meters
     Reflections      reflections;
     DepthOfField     depth_of_field;
@@ -76,6 +75,8 @@ Player quality settings limit these values. For example, low quality can disable
 
 ## Antialiasing and upscaling
 
+**The player chooses `None`, `Taa` or `Fsr`** in the [renderer settings](render.md#settings), next to `render_scale`. It is not part of `PostProcessSettings`, because a volume must not drop the history when the camera enters a room. `RendererPreview` ignores the choice.
+
 **TAA** is our own. It moves the camera by less than a pixel in a pattern of 8 positions and combines frames with motion vectors:
 
 1. Take the motion of the nearest surface among the 3×3 neighbors.
@@ -93,7 +94,7 @@ Player quality settings limit these values. For example, low quality can disable
 
 **FSR 3** replaces TAA and upscales at the same time. Never run both. It uses the same inputs: color, depth, motion, camera offset, exposure and reactive mask. Use only its upscaler, not frame generation. Others such as DLSS or XeSS can use the same inputs later.
 
-FSR is an optional plugin, so games without it contain none of its code. The application passes it to `RenderSystem::set_upscaler` with its shader library before it creates renderers. Each renderer then creates its own `Upscaler`, because it remembers the last images. Without the plugin, `Fsr` acts like `Taa`. The choice stays in `PostProcessSettings`, and the scale in `render_scale`, which never exceeds 1 with FSR.
+FSR is an optional plugin, so games without it contain none of its code. The application passes it to `RenderSystem::set_upscaler` with its shader library before it creates renderers. Each renderer then creates its own `Upscaler`, because it remembers the last images. Without the plugin, `Fsr` acts like `Taa`. `render_scale` never exceeds 1 with FSR.
 
 The plugin contains only the HLSL headers of AMD and runs them in our render graph. Textures, barriers and pipelines therefore work like in all other passes, on every backend. The renderer moves the camera in `8 / scale²` positions and shifts mips by `log2(scale) - 1`.
 
@@ -209,6 +210,7 @@ struct ActiveScreenEffect {
 | One settings struct | Easy to blend, store and edit | Settings per effect need a system to find and combine them |
 | Only the shaders of FSR in our render graph | No second way to create textures, barriers and pipelines, which also works on other backends | The library of AMD with its Vulkan backend manages its own memory and descriptors and allocates on the CPU |
 | Own TAA without upscaling, optional FSR | Works without dependencies and stays simple | An own upscaler repeats the work of FSR. FSR alone adds a dependency from the start |
+| Fixed `render_scale` | Simple, and no game needs more yet. The player must choose a scale that is fast enough | Dynamic resolution keeps the frame rate but touches nearly every pass. It waits until a real scene misses its frame rate |
 | Depth of field after antialiasing | The blur works on a stable image | Before it, the blur flickers and small highlights disappear |
 | Bloom without threshold | Fits physical units and has no hard edges. Needs correct brightness in content | A threshold is easy to understand but cuts colors off |
 | Color table in one texture | Curve and grading cost one read per pixel | Calculating them per pixel costs more with every option |

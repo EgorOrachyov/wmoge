@@ -77,6 +77,8 @@ This example shows the language. The [render design](render-materials.md) define
 | Enums, flags and structs | By name. Imported ones may need their namespace |
 
 - A field has a name, a type, an optional default and optional attributes. Without a default, the value is zero, empty or absent.
+- The default of `Vec2`, `Vec3`, `Vec4` and `Color` is a list of numbers, such as `color: Color = [1, 1, 1]`. Alpha can be left out and is then 1. `range`, `min` and `max` apply to it as well.
+- **Give a field a default if zero makes no sense**, such as the color of a light or the size of a volume. Use `optional` only if absence has its own meaning.
 - Write a map as an array of structs with a key and a value.
 - A struct cannot contain itself, directly or through an array. Use indices for trees and graphs.
 - An array cannot contain another array directly. Put the inner one in a struct.

@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [GI](render-gi.md) · [VFX](render-vfx.md)
 
-**Status** — Approved design. Sky, clouds and fog are implemented. Wind moves only clouds so far. See [decisions](#decisions).
+**Status** — Approved design. Sky, clouds and fog are implemented. The light of the sky still comes evenly from all directions and has no reflection. Wind moves only clouds so far. See [decisions](#decisions).
 
 This document covers sky, clouds, fog and wind.
 
@@ -35,7 +35,7 @@ struct SkySettings {
     Handle<Texture> texture;                   // Panorama with -Z in the center
 
     f32             air_density, haze_density, ozone_density;   // Compared with the earth
-    Color           ground_color;              // Of the planet
+    Color           ground_color;              // Part of the light that the ground returns
     f32             sun_size;                  // Radians, also of the moon
     Handle<Texture> sun_texture;               // Optional, for the moon
     Handle<Texture> stars;                     // Optional panorama
@@ -46,10 +46,10 @@ struct SkySettings {
 
 | Mode | Sky | Ambient light |
 | --- | --- | --- |
-| `None` | Black, without clouds | `ambient_color` |
-| `Color` | One color | The same color |
-| `Texture` | Panorama | `ambient_color`, which must match the image |
-| `Atmosphere` | Calculated | Average of the calculated sky |
+| `None` | Black, without clouds | `ambient_color` from all directions |
+| `Color` | One color | The same color from above |
+| `Texture` | Panorama | `ambient_color` from above, which must match the image |
+| `Atmosphere` | Calculated | Average of the calculated sky above and of the ground below |
 
 `Atmosphere` computes a physical sky with scattering from small tables, about 0.6 MB in total. Parameters are air density, haze and ozone.
 
@@ -61,10 +61,19 @@ struct SkySettings {
 | Haze over distance | 32 × 32 × 32 | Every frame |
 
 - **The intensity of the directional light is given above the atmosphere.** The renderer calculates what reaches the ground, so a sunset turns red by itself. Other sky modes use the value unchanged.
-- The sky provides ambient light outdoors, the same from all directions. The CPU calculates it together with the light of the sun at the ground, because values from the GPU would arrive some frames late. It works like the shader with fewer samples and runs again only when the sun or the air has changed.
 - Haze reaches 50 km and has no shadows.
 - At night, simulation makes the moon the directional light. Textures supply stars and the moon.
 - Indoors, the sky is one more [light group](render-gi.md#light-groups) in the probes, so light through a window follows the time of day.
+
+### Light of the sky
+
+The sky lights everything outside of [probe volumes](render-gi.md#probe-volumes).
+
+- **Ambient light has two colors, from above and from below.** Surfaces between both directions get a mixture, calculated like the light of a probe. The underside of a car is therefore darker than its roof.
+- From below comes the light that the ground returns. `Color` and `Texture` skies multiply the light from above by `ground_color`. `Atmosphere` also includes the sun on the ground.
+- The CPU calculates both colors together with the light of the sun at the ground, because values from the GPU would arrive some frames late. It works like the shader with fewer samples and runs again only when the sun or the air has changed.
+- **Smooth surfaces reflect the sky** from a cubemap of about 64 pixels per side with one mip for each roughness. It contains the sky, the clouds and the ground color, but not the sun, which already makes its own highlight. It is drawn again over several frames when the sky or the clouds change.
+- The reflection applies where no [reflection probe](render-lighting.md#reflections) does, fades with the ambient light at the border of a probe volume and is darkened by ambient occlusion. **A room without probes reflects the sky**, just as it gets its ambient light.
 
 ## Clouds
 
@@ -164,6 +173,8 @@ Fog written by particles, ray-marched fog beyond the grid, several cloud layers.
 | --- | --- | --- |
 | One struct for the environment | Weather is blended, stored and edited as a whole | Separate objects can contradict each other, such as clouds without wind |
 | Sun above the atmosphere | Color and strength at the ground follow the time of day | Values at the ground need an artist for every hour |
+| Two ambient colors | Objects outdoors have a lit and a shaded side without baking. Hardly more expensive than one | One color looks flat. Full spherical harmonics add little for a sky |
+| Cubemap of the sky | Wet streets and windows follow the time of day | Baked reflection probes show one fixed sky. Reading the sky directly is always sharp |
 | Clouds from 2D data and noise | Small memory and free changes of weather | Stored 3D clouds allow flying through but need much memory |
 | Fog grid | Correct beams and shadows, shared by opaque and transparent objects. Coarse detail | Fog planes and cards are cheap but do not react to light |
 | Grid near, rays and formulas far | Detail where lights and shadows matter | One method for all distances is too coarse near or too slow far |

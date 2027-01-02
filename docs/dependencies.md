@@ -28,7 +28,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [rapidyaml](https://github.com/biojppm/rapidyaml) | `a716a23203c9` | Approved | Descriptor parsing | MIT + c4core | Tools | Yes with notices | Callbacks |
 | [robinhood](https://github.com/martinus/robin-hood-hashing) | `a314c5fd4d73` | Replace | Hash tables | MIT | Excluded | Yes | Direct heap use, growth conflicts with reserve contract |
 | [sha256](https://github.com/System-Glitch/SHA256) | `93e089902591` | Defer | Content digests | MIT | Tools | Yes | Allocating result API |
-| [stbimage](https://github.com/nothings/stb) | `52ab8e45ba5f` | Keep | Image decode, resize and write | MIT or public domain | Tools | Yes | STBI, STBIR and STBIW macros |
+| [stbimage](https://github.com/nothings/stb) | `52ab8e45ba5f` | Approved | Image decode for texture import. Resize and write stay unused | MIT or public domain | Tools | Yes | STBI, STBIR and STBIW macros |
 | [svector](https://github.com/martinus/svector) | `180fcd38c957` | Replace | Small vector | MIT | Excluded | Yes | Implicit growth conflicts with Array |
 | [tinyxml2](https://github.com/leethomason/tinyxml2) | `d606911a6fbb` | Defer | XML import | Zlib | Tools | Yes | Internal pools |
 | [vma](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | `af17f0eec48c` | Keep | GPU allocation | MIT | Vulkan plugin | Yes | VkAllocationCallbacks for host memory |
@@ -41,6 +41,10 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 ## Font processing
 
 The [text design](design/text.md) uses vendored FreeType 2 offline. Plan for [HarfBuzz](https://github.com/harfbuzz/harfbuzz) behind a private runtime shaping adapter. Verify allocation behavior against the runtime budget. Evaluate [msdfgen](https://github.com/Chlumsky/msdfgen) for offline distance-field generation. Evaluate ICU for compiling locale rules offline only. HarfBuzz, msdfgen and ICU each require review and approval before integration.
+
+## Asset import
+
+`stb_image` from the existing `deps/stbimage` replaces the own readers of `texture_tools` for PNG, TGA and HDR and adds JPEG. [MikkTSpace](https://github.com/mmikk/MikkTSpace), one C file under the Zlib license, calculates [tangents](design/render-geometry.md#mesh) in `mesh_tools`. Both are approved and used only by tools. Add the sources, license and exact pin of MikkTSpace with the implementation.
 
 ## Physics
 

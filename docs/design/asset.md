@@ -72,6 +72,14 @@ import:
 - Paths are relative to the content root of the project, engine or plugin.
 - The ID never changes, even when the file is moved or renamed. References use only the ID.
 
+### Engine content
+
+`engine/assets/` holds content that several games need or that the engine uses as a default, such as the screen effects `damage` and `distortion`. Test and demo content belongs to samples.
+
+- The tools add it as the content root `engine` without a parameter. The SDK installs it with its sources, because cooking needs both.
+- Games refer to these assets by ID like to their own. Only used ones end up in a package.
+- A game never edits them. To change one, it makes a copy, which gets a new ID.
+
 ## Import and editing
 
 **Import** reads and validates a source file, then creates asset files with new IDs. A file with several objects, such as an FBX, creates one asset file per object, and each names its part.

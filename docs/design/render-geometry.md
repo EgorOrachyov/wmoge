@@ -50,6 +50,7 @@ struct SubMesh {
 - Objects named `rock_LOD0`, `rock_LOD1` and so on are the LODs of `rock`. `lod_reduction` sets the size on screen at which each takes over.
 - The result uses [engine axes and units](math.md#conventions). `front` names the direction in which the source looks, by default +Z as in glTF. Transforms of the file are applied to the vertices.
 - `vertex_data: Auto` picks the smallest format that holds the colors and UV sets of the source. Cooking reports data that the format drops.
+- **Tangents come from the file.** If it has none, MikkTSpace calculates them, the method of Blender, Substance and most other programs. Baked normal maps then fit without seams.
 - **Files that refer to others are rejected**, such as `.gltf` with a separate `.bin`, because changes of such files would go unnoticed. Use `.glb`.
 
 ## Deformation

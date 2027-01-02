@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Lighting](render-lighting.md) · [LOD](render-lod.md) · [Assets](asset.md#derived-assets)
 
-**Status** — Approved design, implemented. See [decisions](#decisions).
+**Status** — Approved design. Implemented except for the names of light groups and their effect on lamps. See [decisions](#decisions).
 
 **Direct light is calculated in real time. Only bounced light is baked**, into light probes. There are no lightmaps.
 
@@ -10,7 +10,7 @@
 
 ```text
 component ProbeVolume {                        // Of a static node
-    size:           Vec3;
+    size:           Vec3 = [1, 1, 1];          // Meters
     spacing:        f32 = 1.0;                 // Meters
     priority:       i32;
     blend_distance: f32 = 0.5;
@@ -32,16 +32,25 @@ A pixel finds its volumes through the [view cells](render-lighting.md#view-cells
 
 ## Light groups
 
-**Each light group is baked separately and added at runtime.** If the power fails, the bounced light of the lamps disappears too.
+**Each light group is baked separately and added at runtime.** If the power fails, one change switches off the lamps, their glowing materials and their bounced light.
 
 ```text
 current light = sum of group color × baked values of the group
 ```
 
-- A scene has up to 8 groups. `LightGroups` in the frame packet changes their color and brightness. This is exact, because light adds up.
-- Groups change only baked light. The game dims the real lights itself.
+- **The scene file lists its groups by name**, such as `ward_lamps`. `Light` and `MeshRenderer` store the name, also in regions and prefabs. An unknown name is an error while cooking the scene. A spawned object with an unknown name belongs to no group, with a warning in the log.
+- **Game code sets color and brightness by name** in [`WorldLook`](simulation.md#collecting-for-rendering). They multiply the baked light, the real light of the lamps and the emission of the meshes. The change of baked light is exact, because light adds up.
+- Changing the intensity of a single lamp, for example to let it flicker, leaves its bounced light as it is.
+- Fake lights and flares belong to no group. The game dims them itself.
 - `light_groups_cs` writes the sum into the three 3D textures of the atlas, only for volumes whose groups have changed, up to 64 in one frame. Materials, fog and particles read these textures.
-- Glowing materials belong to the group of their `MeshRenderer`. Group 7 is the sky, baked with a brightness of one. The [environment](render-atmosphere.md#environment) gives its color.
+- Names exist only in components and world data. The frame packet and the GPU use numbers, and `LightGroups` holds the factors:
+
+| Group | Contents |
+| --- | --- |
+| 0 | Lamps and meshes without a group. Never dimmed |
+| 1 to 6 | Named groups in the order of the scene file |
+| 7 | The sky, baked with a brightness of one. The [environment](render-atmosphere.md#environment) gives its color |
+
 - 10,000 probes with 5 groups take about 1.2 MB.
 
 `Light::bake` selects what probes contain:
@@ -49,10 +58,10 @@ current light = sum of group color × baked values of the group
 | `LightBake` | Direct light | Bounced light | Use |
 | --- | --- | --- | --- |
 | `None` | Real time | — | Moving lights such as the flashlight |
-| `Indirect` | Real time | Baked | Lamps |
+| `Indirect` | Real time | Baked | Lamps. The default |
 | `Full` | Baked | Baked | Small static fill lights without runtime cost |
 
-Only lights of `static` nodes are baked. A `Full` light of a node that can move is treated as `Indirect`, so it never loses its direct light.
+Only lights of `static` nodes are baked. Cooking warns about other lights in scenes and regions that are not set to `None`, because the mark is easy to forget. A `Full` light of a node that can move is treated as `Indirect`, so it never loses its direct light.
 
 ## Baking
 
@@ -79,6 +88,7 @@ Baking starts by hand with [`wmoge_asset_tool bake`](../development.md#assets) o
 
 - **Moving objects do not change bounced light.** A closing door does not darken the next room unless the game dims its light group.
 - **The flashlight has no real bounce.** Use a weak helper light at the point it hits.
+- **The sky is baked as one even light.** If its sides differ in color, rooms do not show it.
 - Small contact shadows come from [ambient occlusion](render-post.md#ambient-occlusion).
 
 ## Decisions
@@ -87,5 +97,7 @@ Baking starts by hand with [`wmoge_asset_tool bake`](../development.md#assets) o
 | --- | --- | --- |
 | Baked probes | One method for static and moving objects, small and fast. Less fine detail | Lightmaps are sharper but need UVs, long bakes and a second method for characters. Dynamic GI needs ray tracing or much more engine work |
 | Light groups | Lamps switch with their bounced light, which horror scenes need. Memory grows with the groups | One result cannot react. Several complete bakes allow only fixed states |
+| Groups by name, linked to their lamps | Scenes are readable, and lamps and bounced light cannot contradict each other. Every lamp depends on its group | Numbers without a link are simple, but each game must find and dim the lamps itself |
+| A change bakes the whole scene | Exact in every room. Slow for large scenes, where faster cubemaps would be the first step | A limit by distance loses light in long corridors. Baking only on request can show old light |
 | Volumes per room | Simple protection against leaks in enclosed spaces. Needs placement by hand | One grid with visibility data per probe is automatic but larger and slower |
 | Own compute path tracer | Runs on every supported GPU. Slower than ray tracing hardware | Hardware ray tracing is deferred in the RHI. Libraries such as Embree trace on the CPU and add a dependency |

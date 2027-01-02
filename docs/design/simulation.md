@@ -58,8 +58,8 @@ frame:
 | `Lifetime` | Remaining seconds. The entity is destroyed at zero | M07 |
 | `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
 | `Camera` | Field of view and near distance. There is no far distance, because [depth is infinite](render.md) | M08 |
-| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals, light group of its emission | M08 |
-| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). [What is baked](render-gi.md#light-groups) and its light group. Fog follows with its effect | M08 |
+| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals, name of the light group of its emission | M08 |
+| `Light` | Fields of [`LightDesc`](render-lighting.md#lights). [What is baked](render-gi.md#light-groups) and the name of its light group. Fog follows with its effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
 | `Decal`, `FakeLight`, `Flare` | Fields of the matching [render](render-lighting.md#decals) descriptor. The scale of the entity is the size of a decal. A decal whose target does not exist is not drawn | M08 |
 | [`ProbeVolume`](render-gi.md#probe-volumes), [`ReflectionProbe`](render-lighting.md#reflections) | Box of a room. Cooking adds the baked light | M08 |
@@ -195,7 +195,7 @@ The systems of `wmoge.render_collect` run at the end of `frame`. They are ordina
 | --- | --- | --- |
 | `WorldScene` | Application, before the first frame | The render scene that the systems fill. Without one, they do nothing |
 | `ActiveCamera` | Game code | [Camera entity](#cameras) and a mark for cuts |
-| `WorldLook` | Game code | Sky, [light groups](render-gi.md#light-groups) and the post-process settings outside of all [volumes](#post-process-volumes) |
+| `WorldLook` | Game code | Sky, color and brightness of each [light group](render-gi.md#light-groups) and the post-process settings outside of all [volumes](#post-process-volumes) |
 | `CameraLook` | `blend_post_process` | Post-process settings at the position of the camera |
 | `ScreenEffects` | Game code | Active [screen effects](render-post.md#screen-effects) with their strength and parameters |
 
@@ -203,7 +203,7 @@ The systems of `wmoge.render_collect` run at the end of `frame`. They are ordina
 - **Destroy a world before its render scene.** An inactive world collects nothing, so its removed objects stay in the scene until it is active again.
 - The strongest directional light is the sun. Others of this type are ignored.
 - An object uses `DrawTransform` if it has one, otherwise `Transform`.
-- Static objects are written once and cost nothing afterwards.
+- [Static objects](world.md#static-objects) are written once with the flag `Static` and cost nothing afterwards.
 
 ## Rules for game code
 

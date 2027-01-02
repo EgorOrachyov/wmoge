@@ -15,8 +15,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ### Meshes and textures (#122)
 
-- **Own readers for PNG, TGA and HDR**, about 600 lines with their own decompression. No image library is approved. I recommend approving `stb_image`, which would also add JPEG and interlaced PNG.
-- **Tangents come from Assimp, not from MikkTSpace.** Normal maps baked in Blender or Substance can show faint seams at UV borders. Approving the small `mikktspace.c` would remove them.
 - **Skin weights are dropped with a warning** until [skinned meshes](design/render-geometry.md#deformation) are implemented. Cube maps and texture arrays cannot be imported yet. The loader supports them.
 - **Submeshes have no bounds of their own**, unlike in the first design. Culling works per instance, so nothing would use them.
 - **One part has at most 32 MB**, because it must fit into the upload memory. A compressed texture of 8192 pixels is 64 MB, so cooking limits textures to 4096 pixels by default. Uncompressed ones reach the limit at 2896 pixels.
@@ -44,7 +42,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **One `FrameRenderer` draws one world into one window.** An editor with several views needs more.
 - **A packet accepts at most 128 writing workers.** A machine with more stops with an error. The limit costs 8 KB per packet and can be raised.
 - **`Camera` has no far distance**, because depth is infinite. Fog hides distant objects.
-- **Schemas cannot give vectors and colors a default.** A light without a color is therefore black. Support in the schema compiler would be small and useful for other components.
 - **Files can leave out the last elements of fixed arrays.** Otherwise, each `MeshRenderer` would have to list 8 materials. This applies to all schemas.
 - **`WorldLook` holds sky and post-process settings** until volumes and the sky component exist.
 
@@ -94,7 +91,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ### View cells and shadows (#139)
 
-- **Scenes do not tell the renderer what is `static`.** The scene compiler uses the mark and drops it, so every object of a world counts as moving. Shadows are right and still cached, but a moving object draws all objects around the light again instead of only itself. A tag component for static entities would solve it, which changes the [world design](design/world.md). Please decide.
 - **A full atlas makes all tiles smaller** before any light loses its shadow. The design only named the second step.
 - **The cascades are four parts of one texture**, not an array. RDG cannot draw into single layers, and one pass is enough this way.
 - **Lights, tiles and updates are chosen in `render_build`**, not in `render_prepare`, because only the renderer knows its camera.
@@ -110,7 +106,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 - **A placed decal is a `DecalInstanceDesc`**, because the description generated for the asset `Decal` is already called `DecalDesc`.
 - **Decals with a target follow it only if the game moves both**, as designed. A hole in a door is easy to forget. Consider a transform relative to the target.
-- **Colors in schemas cannot have a default.** `tint` is therefore optional and white if absent. `FakeLight` and `Flare` need a stated color, like `Light`.
 - **Too many decals in the view hide those with the lowest priority**, then the smallest ones, with one warning in the log.
 - **Lamps smaller than about four pixels have weaker sparkles and can flicker slightly**, because the G-buffer has no antialiasing. Flames and other transparent objects sparkle only above `threshold`, because they are not in the G-buffer.
 - **Fog does not dim flares yet.** This follows with [fog](design/render-atmosphere.md).
@@ -120,7 +115,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ### Lens and screen effects (#142)
 
-- **The examples `damage` and `distortion` are content of `samples/render`**, because the engine has no content folder yet. Please decide where assets of the engine should live.
 - **The lens imitates a 24 mm high sensor.** Focus distance and f-stop therefore behave as on a full-frame camera. Games often want more blur than is realistic, which needs f-stops below 1.
 - **The blur is limited to 2.5% of the image height** in both directions (tweakable). More looks grainy, because each pixel takes a fixed number of samples.
 - **Transparent objects have the blur and motion of the surface behind them.** They are not in the depth texture. Smoke in front of a far wall is blurred with the wall.
@@ -135,12 +129,9 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 ### Baking (#143)
 
 - **Please look at a baked scene.** Tests compare rooms with calculated values, color bleeding and separation, but no reference image of another renderer exists.
-- **Each static change bakes all volumes of the scene again**, because light crosses regions. The design promises that a small change rebuilds only a part. Limiting the inputs to objects near a volume would do that, but loses distant light.
 - **Results belong to the file with the probe**, a region or the scene. They then load with it. The design said the scene.
 - **A region with probes must name its scene** in the new field `scene`. Otherwise cooking the region could not find the other files.
-- **Lights are baked as `Indirect` by default.** They must also be `static`. The mark is easy to forget for lamps, and nothing warns about it yet.
 - **`bake` and `light_group` are fields of the components** and not of `LightDesc`, because the renderer does not need them. `Full` lights are not sent to it.
-- **Group 7 is the sky**, so seven groups remain for lamps. It is baked white with a brightness of one. A sky whose sides differ in color lights rooms evenly.
 - **Reflections assume a sky of 100 nits** to weigh it against the lamps, because their cubemap has no groups. In a room with a large window and lamps, one of both is wrong when the other changes.
 - **Cubemaps are divided by the average light at their position** for each color, so that the probe light can be multiplied again. Their colors change with the lamps, their shape does not.
 - **The tracer knows only diffuse reflection.** A mirror or polished metal spreads light like paint. Transparent materials block no light and add none.
@@ -154,8 +145,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ### Probes and reflections (#144)
 
-- **Light groups change only baked light.** When the power fails, the game must dim the group and the lights of its lamps. A link from the group to the lights would avoid mistakes, but lights would then depend on `LightGroups`.
-- **Groups are numbers.** Names in the scene would be easier to read in scripts. They need a place in the scene file first.
 - **Volumes and reflections belong to one scene**, each with its own atlas. Two worlds with baked light need the memory twice.
 - **The atlas is never tidied up.** After many regions have been loaded and unloaded, a large volume may find no space although enough probes are free. The log reports it. Raise `max_probes` if it happens.
 - **More than 64 changed volumes are spread over several frames.** A fast change of the sky then arrives in waves.
@@ -179,8 +168,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 ### Sky and clouds (#146)
 
 - **The CPU calculates the ambient light and the light of the sun at the ground.** It takes 0.07 ms in a frame in which the sun has moved by more than the hundredth part of a degree, and 0.46 ms while the density of the air changes, otherwise nothing. Reading the sky from the GPU would save this but arrive some frames late.
-- **Ambient light of the sky is the same from all directions.** Undersides of objects therefore look too bright outdoors without probes. Two colors for above and below would be the next step.
-- **Smooth surfaces outdoors show no reflected sky**, only the average color, unless a reflection probe is there. Baked reflection probes do not follow the time of day either.
 - **The moon replaces the sun.** There is one directional light, so both never shine together. Game code switches at dusk.
 - **Noise for clouds is created with the first clouds**, not at startup as the design said. Games without clouds save 4 MB.
 - **Shadows of clouds repeat every 16 km**, which is visible only from high places.
@@ -194,8 +181,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **The plugin contains only the shaders of AMD**, version 3.1 from FidelityFX SDK 1.1.4, and runs them in our render graph. The library of AMD would bring its own Vulkan backend with its own memory. Updates need a look at the order of the passes.
 - **Two passes of AMD that build whole mip chains are replaced** by one that writes the three mips that are used. The calculation of an exposure is left out, because the image already contains ours.
 - **The application passes the plugin to `RenderSystem::set_upscaler`** with the bytes of `fsr.wgshaders`. This is one upscaler for the program. With DLSS or XeSS, it would become a list with names like the renderers.
-- **The choice between TAA and FSR is in `PostProcessSettings`**, as designed, so volumes of a world could change it. The game applies the choice of the player to its camera. A field in the renderer settings could override it later.
-- **Dynamic resolution does not work yet.** Each new `render_scale` restarts the history, so the image is rough for some frames. FSR itself could keep it.
+- **The choice between TAA and FSR is still in `PostProcessSettings`.** Its [design](design/render-post.md#antialiasing-and-upscaling) moves it to `RendererSettings`. This is a small change without an issue of its own.
 - **`FSR_SHARPNESS` is a tweakable with 0.5**, not a setting for players.
 - **Thin lines below a pixel can show dots at a scale of 0.5.** It was seen in a still scene. Other scenes were not compared.
 - Error against an image with four samples per pixel, for still objects and thin bars at 128 × 128 (TAA / FSR): 4239 / 1221 at a scale of 0.5, 2277 / 935 at 0.67 and 672 / 498 at 1. Between two images at 0.67, thin bars change by 0.39 / 0.11 on average. The largest change of one pixel is 15 / 35.

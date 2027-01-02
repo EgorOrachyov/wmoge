@@ -144,7 +144,7 @@ asset Texture {
 - The base part holds all mips up to 64 pixels. Larger ones are [streamed](render-lod.md#streaming), one per level. A compressed texture can only start at a mip made of whole blocks of four pixels, so cooking rounds the size and may enlarge the base part.
 - **Mips average light, not stored numbers.** Colors are converted to linear light and weighted with their opacity. Normals are normalized again.
 - Samplers come from a small fixed set of filter and wrap modes, `TextureFilter` and `TextureWrap`. Materials choose them, not textures.
-- PNG, TGA and HDR files can be imported. Normal maps are expected with green pointing up, as in glTF. `flip_green` converts others.
+- PNG, JPEG, TGA and HDR files can be imported, read by `stb_image`. Normal maps are expected with green pointing up, as in glTF. `flip_green` converts others.
 
 ## Tools
 

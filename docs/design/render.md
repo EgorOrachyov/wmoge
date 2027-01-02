@@ -259,8 +259,8 @@ passes:
 | Kind | Examples | Changes |
 | --- | --- | --- |
 | Limits, set by the game | Instances, lights, geometry memory, shadow atlas | After a restart |
-| Player quality, marked `user`. The render scale is also [`live`](config.md#live-settings) | Render scale, VSync, shadow and texture quality | At runtime |
-| `PostProcessSettings` | Exposure, bloom, antialiasing, ambient occlusion | Every frame, given in the context |
+| Player quality, marked `user`. The render scale is also [`live`](config.md#live-settings) | Antialiasing, render scale, VSync, shadow and texture quality | At runtime |
+| `PostProcessSettings` | Exposure, bloom, ambient occlusion | Every frame, given in the context |
 
 ```text
 struct RendererSettings [settings("render")] {
@@ -287,6 +287,7 @@ struct RendererSettings [settings("render")] {
     deformed_memory_mb:     u32 = 64;
     upload_mb_per_frame:    u32 = 8;
     packet_memory_mb:       u32 = 16;                     // For each of the two packets of a scene
+    anti_aliasing:          AntiAliasing = Taa [user, live];   // None, Taa, Fsr
     render_scale:           f32 = 1.0 [range(0.5, 2), user, live];
     shadow_quality:         Quality = High [user, live];
     ambient_occlusion:      Quality = High [user, live];
