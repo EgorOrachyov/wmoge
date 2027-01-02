@@ -328,6 +328,39 @@ namespace wmoge::asset_test {
             EXPECT_EQ(packages[0], packages[2]);
         }
 
+        TEST_F(CookingTest, UsesEngineContent) {
+            const auto write_shared = [&](const std::string& name, u8 id) {
+                const std::string text =
+                    "type: wmoge.asset_test.Item\nid: " + to_text(id) + "\nversion: 1\ndata: { value: 7 }\n";
+                write_text("sdk/assets/" + name + ".wgitem", text);
+            };
+            write_shared("shared", 20);
+            write_shared("named", 21);
+            write_shared("unused", 22);
+            write_item(1, "{ value: 1, children: [" + to_text(20) + "] }");
+            write_roots("assets: [ { path: 1.wgitem }, { name: n, path: 'engine:/assets/named.wgitem' } ]\n");
+            const std::u8string native = m_folder.u8string();
+            const std::string   project(native.begin(), native.end());
+            std::ostringstream  out;
+            std::ostringstream  err;
+            const auto          run = [&](const std::vector<std::string>& arguments) {
+                const cooking::AssetToolTypes types{
+                    .types      = m_asset_types,
+                    .importers  = m_importers,
+                    .processors = m_processors,
+                    .engine     = project + "/sdk",
+                };
+                return cooking::run_asset_tool(arguments, types, out, err);
+            };
+            EXPECT_EQ(run({"package", project, "game.wgroots", project + "/package"}), 0) << err.str();
+            expect_contains(out.str(), {"3 assets packaged"});
+
+            // A copy needs its own ID.
+            write_item(20, "{ value: 8 }");
+            EXPECT_EQ(run({"scan", project}), 1);
+            expect_contains(err.str(), {"project:/assets/20.wgitem", "'engine:/assets/shared.wgitem' has the same ID"});
+        }
+
         TEST_F(CookingTest, RunsTheCommandLineTool) {
             write_text("sources/a.lines", "sword=5\n");
             const std::u8string native = m_folder.u8string();

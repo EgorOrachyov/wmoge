@@ -77,8 +77,8 @@ import:
 
 `engine/assets/` holds content that several games need or that the engine uses as a default, such as the screen effects `damage` and `distortion`. Test and demo content belongs to samples.
 
-- The tools add it as the content root `engine` without a parameter. The SDK installs it with its sources, because cooking needs both.
-- Games refer to these assets by ID like to their own. Only used ones end up in a package.
+- The tools add it as the content root `engine` without a parameter. The build and the SDK place a copy beside the tools, with its sources, because cooking needs both.
+- Games refer to these assets by ID like to their own. Only used ones end up in a package. A roots file names them with a complete path, such as `engine:/assets/effects/damage.wgscreenfx`.
 - A game never edits them. To change one, it makes a copy, which gets a new ID.
 
 ## Import and editing

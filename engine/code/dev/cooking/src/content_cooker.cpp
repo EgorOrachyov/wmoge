@@ -37,7 +37,9 @@ namespace wmoge::cooking {
         ) {
             const std::string folder = desc.content_roots[0] + ":/" + std::string(asset_tools::ASSETS_FOLDER) + "/";
             const auto        add    = [&](const std::string& field, const std::string& asset_path, std::string name) {
-                const asset_tools::ContentEntry* const entry = index.find_path(folder + asset_path);
+                const bool                             is_complete = asset_path.find(":/") != std::string::npos;
+                const asset_tools::ContentEntry* const entry =
+                    index.find_path(is_complete ? asset_path : folder + asset_path);
                 if (!entry) {
                     diagnostics.add(0, field, "the asset '" + asset_path + "' does not exist or has problems");
                     return;

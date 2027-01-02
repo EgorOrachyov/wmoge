@@ -625,6 +625,10 @@ namespace {
 
 #ifdef WG_SAMPLE_COOKS_CONTENT
         WG_TRY(files.add_root({.name = "project", .folder = options.project, .access = io::RootAccess::ReadWrite}));
+        char       buffer[1024];
+        const auto folder = platform::get_known_path(platform::KnownFolder::Executable, buffer);
+        WG_TRY(folder.status());
+        WG_TRY(files.add_root({.name = "engine", .folder = folder.value()}));
         return sample::cook_content(files, out_source);
 #else
         WG_LOG_ERROR(LOG_SAMPLE, "This build has no tools. Use --package");

@@ -48,7 +48,7 @@ namespace wmoge::sample {
              .types         = types,
              .importers     = importers,
              .processors    = processors,
-             .content_roots = {"project"},
+             .content_roots = {"project", "engine"},
              .roots_file    = "game.wgroots",
              .target        = "sample"},
             content,

@@ -27,11 +27,19 @@
 
 namespace {
 
-    /** @brief Return the folder of the compiled shaders beside this program. */
-    [[nodiscard]] std::string get_shader_folder() {
+    /** @brief Return the folder of this program, which also has the engine assets and the compiled shaders. */
+    [[nodiscard]] std::string get_program_folder() {
         std::array<char, 4096> buffer;
         const auto             path = wmoge::platform::get_known_path(wmoge::platform::KnownFolder::Executable, buffer);
-        return (path ? std::string(path.value()) : std::string(".")) + "/shaders";
+        return path ? std::string(path.value()) : std::string(".");
+    }
+
+    /** @brief Return the engine shaders of an installed SDK, or an empty path for those of this build. */
+    [[nodiscard]] std::filesystem::path get_shader_sources(const std::string& program_folder) {
+        const std::filesystem::path program(std::u8string(program_folder.begin(), program_folder.end()));
+        const std::filesystem::path installed = program / "../../share/wmoge";
+        std::error_code             error;
+        return std::filesystem::is_directory(installed / "shaders", error) ? installed : std::filesystem::path();
     }
 
     /** @brief Return the material passes for the renderers of a project, or nothing after reporting a problem. */
@@ -78,17 +86,21 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    const std::string program_folder = get_program_folder();
+
     // Register further asset types, components, importers and processors here.
-    const wmoge::light_baking::GpuLightBaker   light_baker({.shader_folder = get_shader_folder()});
+    const wmoge::light_baking::GpuLightBaker   light_baker({.shader_folder = program_folder + "/shaders"});
     wmoge::scene_tools::ComponentRegistry      components;
     const wmoge::scene_tools::SceneTypes       scene_types(components, &light_baker);
     const wmoge::mesh_tools::MeshTypes         mesh_types;
     const wmoge::texture_tools::TextureTypes   texture_types;
-    const wmoge::material_tools::MaterialTypes material_types({.passes = *passes});
-    wmoge::asset_tools::ImporterRegistry       importers;
-    wmoge::asset_tools::AssetTypeRegistry      types;
-    wmoge::cooking::ProcessorRegistry          processors;
-    wmoge::serialization_tools::Diagnostics    diagnostics;
+    const wmoge::material_tools::MaterialTypes material_types(
+        {.passes = *passes, .engine = get_shader_sources(program_folder)}
+    );
+    wmoge::asset_tools::ImporterRegistry    importers;
+    wmoge::asset_tools::AssetTypeRegistry   types;
+    wmoge::cooking::ProcessorRegistry       processors;
+    wmoge::serialization_tools::Diagnostics diagnostics;
     if (!components.add_engine_components(diagnostics) || !scene_types.add_to(types, processors, diagnostics)
         || !mesh_types.add_to(types, importers, processors, diagnostics)
         || !texture_types.add_to(types, importers, processors, diagnostics)
@@ -100,7 +112,7 @@ int main(int argc, char** argv) {
     wmoge::cooking::GpuWorker gpu(&wmoge::asset_tool::create_gpu_host);
     return wmoge::cooking::run_asset_tool(
         arguments,
-        {.types = types, .importers = importers, .processors = processors, .gpu = &gpu},
+        {.types = types, .importers = importers, .processors = processors, .gpu = &gpu, .engine = program_folder},
         std::cout,
         std::cerr
     );

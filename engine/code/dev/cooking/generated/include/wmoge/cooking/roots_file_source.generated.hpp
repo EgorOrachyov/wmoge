@@ -18,7 +18,7 @@ namespace wmoge::cooking {
     struct RootAssetSource {
         /// Lets code find the asset without a reference.
         std::string name{};
-        /// Relative to the asset folder.
+        /// Relative to the asset folder, or a complete path in another content root such as `engine:/assets/a.wgtexture`.
         std::string path{};
     };
 
@@ -58,7 +58,7 @@ namespace wmoge::schema_tools {
             {
                 .name          = "path",
                 .type          = &value_string,
-                .documentation = " Relative to the asset folder.\n",
+                .documentation = " Relative to the asset folder, or a complete path in another content root such as `engine:/assets/a.wgtexture`.\n",
                 .offset        = offsetof(::wmoge::cooking::RootAssetSource, path),
                 .cooked_field  = 1,
             },

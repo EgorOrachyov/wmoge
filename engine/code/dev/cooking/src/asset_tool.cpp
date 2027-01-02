@@ -32,7 +32,7 @@ namespace wmoge::cooking {
             "    --name NAME                   Name of the package, game by default\n"
             "\n"
             "Options of all commands:\n"
-            "  --root NAME=FOLDER              Further content root, such as that of the engine or a plugin\n"
+            "  --root NAME=FOLDER              Further content root, such as that of a plugin\n"
             "  --target PLATFORM               Platform that uses the result, this one by default\n";
 
         using serialization_tools::Diagnostics;
@@ -138,6 +138,14 @@ namespace wmoge::cooking {
                 m_roots = {"project"};
                 if (!add_root("project", m_line.values[1], true, false)) {
                     return false;
+                }
+
+                if (!m_types.engine.empty()) {
+                    if (!add_root("engine", m_types.engine, false, false)) {
+                        return false;
+                    }
+
+                    m_roots.emplace_back("engine");
                 }
 
                 const auto [first, last] = m_line.options.equal_range("root");

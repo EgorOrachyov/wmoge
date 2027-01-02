@@ -240,7 +240,7 @@ namespace {
              .types         = types,
              .importers     = importers,
              .processors    = processors,
-             .content_roots = {"project", "generated"},
+             .content_roots = {"project", "engine", "generated"},
              .roots_file    = "game.wgroots",
              .target        = "sample"},
             out_result,

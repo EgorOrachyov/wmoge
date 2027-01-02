@@ -21,6 +21,7 @@ namespace wmoge::cooking {
         const asset_tools::ImporterRegistry&  importers;
         const ProcessorRegistry&              processors;
         GpuWorker*                            gpu = nullptr; ///< For baking.
+        std::string                           engine{};      ///< Folder of the content root `engine`. Empty for none.
     };
 
     /**

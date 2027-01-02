@@ -17,7 +17,7 @@ namespace wmoge::cooking {
     struct RootAsset {
         /// Lets code find the asset without a reference.
         ::wmoge::schema::CookedString name{};
-        /// Relative to the asset folder.
+        /// Relative to the asset folder, or a complete path in another content root such as `engine:/assets/a.wgtexture`.
         ::wmoge::schema::CookedString path{};
     };
 

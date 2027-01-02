@@ -113,6 +113,7 @@ configure_file(cmake/config.hpp.in generated/config.hpp.in @ONLY)
 file(GENERATE OUTPUT "${WG_GENERATED}/wmoge/core/config.hpp"
     INPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/config.hpp.in")
 
+add_subdirectory(engine/assets)
 add_subdirectory(engine/runtime)
 wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/ambient_occlusion_cs.yaml
