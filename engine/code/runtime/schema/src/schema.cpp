@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+#include <wmoge/core/log.hpp>
 #include <wmoge/schema/schema.hpp>
 
 #include <bit>
@@ -12,6 +13,8 @@
 namespace wmoge::schema {
 
     namespace {
+
+        constinit LogCategory LOG_SCHEMA{.name = "schema"};
 
         /** @brief Largest block that 32-bit offsets support by contract. */
         constexpr usize MAX_BLOCK_SIZE = usize{1} << 31;
@@ -260,6 +263,7 @@ namespace wmoge::schema {
         }
 
         if (types.size() > m_storage.size() - m_count) {
+            WG_LOG_ERROR(LOG_SCHEMA, "Too many schema types. The registry has space for {}", m_storage.size());
             return StatusCode::OutOfCapacity;
         }
 

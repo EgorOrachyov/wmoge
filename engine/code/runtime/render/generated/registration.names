@@ -92,7 +92,6 @@ wmoge.render.ParameterOverride.name
 wmoge.render.ParameterOverride.value
 wmoge.render.PostProcessSettings
 wmoge.render.PostProcessSettings.ambient_occlusion
-wmoge.render.PostProcessSettings.anti_aliasing
 wmoge.render.PostProcessSettings.bloom
 wmoge.render.PostProcessSettings.chromatic_aberration
 wmoge.render.PostProcessSettings.depth_of_field
@@ -112,6 +111,7 @@ wmoge.render.Reflections.max_roughness
 wmoge.render.Reflections.screen_space
 wmoge.render.RendererSettings
 wmoge.render.RendererSettings.ambient_occlusion
+wmoge.render.RendererSettings.anti_aliasing
 wmoge.render.RendererSettings.cloud_quality
 wmoge.render.RendererSettings.film_grain
 wmoge.render.RendererSettings.fog_quality

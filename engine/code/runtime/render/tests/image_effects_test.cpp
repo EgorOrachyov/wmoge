@@ -29,7 +29,6 @@ namespace wmoge::render::test {
 
             RenderSystemDesc get_system_desc() const override {
                 RenderSystemDesc desc = ImageTest::get_system_desc();
-                desc.live_settings    = &m_live_settings;
                 return desc;
             }
 
@@ -77,21 +76,20 @@ namespace wmoge::render::test {
                 );
             }
 
-            RendererSettings m_live_settings;
-            RendererHandle   m_renderer;
-            Handle<Mesh>     m_cube;
-            Handle<Mesh>     m_sphere;
+            RendererHandle m_renderer;
+            Handle<Mesh>   m_cube;
+            Handle<Mesh>   m_sphere;
         };
 
         TEST_F(ImageEffectsTest, TaaSmoothsEdgesWithoutMovingThem) {
             add_room();
-            const Image sharp            = render_several(2);
-            m_live_settings.render_scale = 2.0f;
-            const Image reference        = render_several(2);
-            m_live_settings.render_scale = 1.0f;
-            m_post_process.anti_aliasing = AntiAliasing::Taa;
-            const Image first            = render_several(1);
-            const Image smooth           = render_several(40);
+            const Image sharp             = render_several(2);
+            m_live_settings.render_scale  = 2.0f;
+            const Image reference         = render_several(2);
+            m_live_settings.render_scale  = 1.0f;
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
+            const Image first             = render_several(1);
+            const Image smooth            = render_several(40);
             sharp.save("taa_off");
             reference.save("taa_reference");
             smooth.save("taa_on");
@@ -113,9 +111,9 @@ namespace wmoge::render::test {
             add(m_cube,
                 create_color({0.05f, 0.05f, 0.08f}, ShadingModel::Unlit),
                 math::to_affine({.translation = {0.0f, 0.0f, -3.0f}, .scale = {20.0f, 20.0f, 0.1f}}));
-            m_post_process.anti_aliasing = AntiAliasing::Taa;
-            Image     image              = render_several(8);
-            const i32 background         = get_brightness(image.get(CENTER, 8));
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
+            Image     image               = render_several(8);
+            const i32 background          = get_brightness(image.get(CENTER, 8));
             for (u32 i = 1; i <= 16; ++i) {
                 const f32 x = -2.0f + 0.2f * static_cast<f32>(i);
                 ASSERT_TRUE(
@@ -139,7 +137,7 @@ namespace wmoge::render::test {
         TEST_F(ImageEffectsTest, TaaFollowsTheCamera) {
             add_room();
             m_scene->get_write_packet().set_environment({.ambient_intensity = 1.0f});
-            m_post_process.anti_aliasing = AntiAliasing::Taa;
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
             static_cast<void>(render_several(16));
             Image moving;
             for (u32 i = 0; i < 20; ++i) {
@@ -173,11 +171,11 @@ namespace wmoge::render::test {
 
         TEST_F(ImageEffectsTest, ExposureChangesLeaveNoTraces) {
             add_room();
-            m_post_process.anti_aliasing = AntiAliasing::Taa;
-            const Image before           = render_several(24);
-            m_post_process.exposure.ev   = -3.0f;
-            const Image bright           = render(m_renderer);
-            const Image later            = render_several(24);
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
+            const Image before            = render_several(24);
+            m_post_process.exposure.ev    = -3.0f;
+            const Image bright            = render(m_renderer);
+            const Image later             = render_several(24);
             EXPECT_GT(get_average(bright), get_average(before) + 20.0);
             EXPECT_LT(get_difference(bright, later), 1.5);
         }
@@ -252,8 +250,8 @@ namespace wmoge::render::test {
 
         TEST_F(ImageEffectsTest, RenderScaleKeepsTheImage) {
             add_room();
-            m_post_process.anti_aliasing = AntiAliasing::Taa;
-            const Image full             = render_several(24);
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
+            const Image full              = render_several(24);
             for (const f32 scale : {0.5f, 0.77f, 1.5f}) {
                 m_live_settings.render_scale = scale;
                 const Image scaled           = render_several(24);

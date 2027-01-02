@@ -2,14 +2,6 @@ namespace wmoge.render;
 
 import "texture.wgschema";
 
-enum AntiAliasing : u8 {
-    None,
-    /// Combines several frames. Also removes the noise of other effects.
-    Taa,
-    /// Also enlarges the image to the size of the target. The same as Taa without the plugin.
-    Fsr,
-}
-
 enum ExposureMode : u8 {
     Fixed,
     /// Follows the brightness of the image.
@@ -100,7 +92,6 @@ struct ToneMapping {
 
 /// Look of the image, given anew for every frame.
 struct PostProcessSettings {
-    anti_aliasing:        AntiAliasing = Taa;
     ambient_occlusion:    AmbientOcclusion;
     reflections:          Reflections;
     depth_of_field:       DepthOfField;

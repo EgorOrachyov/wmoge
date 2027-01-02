@@ -377,7 +377,7 @@ namespace wmoge::schema {
         };
 
         // Copy of a table of another module, which must match its type.
-        static_assert(sizeof(::wmoge::render::PostProcessSettings) == 144);
+        static_assert(sizeof(::wmoge::render::PostProcessSettings) == 140);
         static_assert(offsetof(::wmoge::render::PostProcessSettings, ambient_occlusion) == 0);
         static_assert(offsetof(::wmoge::render::PostProcessSettings, reflections) == 8);
         static_assert(offsetof(::wmoge::render::PostProcessSettings, depth_of_field) == 16);
@@ -389,7 +389,6 @@ namespace wmoge::schema {
         static_assert(offsetof(::wmoge::render::PostProcessSettings, chromatic_aberration) == 128);
         static_assert(offsetof(::wmoge::render::PostProcessSettings, vignette) == 132);
         static_assert(offsetof(::wmoge::render::PostProcessSettings, film_grain) == 136);
-        static_assert(offsetof(::wmoge::render::PostProcessSettings, anti_aliasing) == 140);
 
         constexpr Field fields_wmoge_render_PostProcessSettings[] = {
             // ambient_occlusion: wmoge.render.AmbientOcclusion
@@ -470,14 +469,6 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 132, .size = 4, .alignment = 4},
             // film_grain: f32
             {.kind = Kind::Value, .offset = 136, .size = 4, .alignment = 4},
-            // anti_aliasing: wmoge.render.AntiAliasing
-            {
-                .kind      = Kind::Value,
-                .offset    = 140,
-                .size      = 1,
-                .alignment = 1,
-                .target    = StringId::from_string("wmoge.render.AntiAliasing"),
-            },
         };
 
         extern constexpr Field fields_PostProcessVolume[] = {
@@ -499,13 +490,13 @@ namespace wmoge::schema {
             {
                 .kind      = Kind::Record,
                 .offset    = 24,
-                .size      = 144,
+                .size      = 140,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.PostProcessSettings"),
                 .children  = fields_wmoge_render_PostProcessSettings,
             },
             // is_global: bool
-            {.kind = Kind::Value, .offset = 168, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 164, .size = 1, .alignment = 1},
         };
 
         extern constexpr Field fields_ProbeVolume[] = {
@@ -646,8 +637,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.PostProcessVolume"),
-                .layout    = 0x23b08b22ff222b05,
-                .size      = 172,
+                .layout    = 0x934246153515b1ed,
+                .size      = 168,
                 .alignment = 4,
                 .fields    = fields_PostProcessVolume,
             },

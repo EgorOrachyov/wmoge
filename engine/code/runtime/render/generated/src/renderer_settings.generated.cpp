@@ -54,15 +54,15 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 84, .size = 4, .alignment = 4},
             // render_scale: f32
             {.kind = Kind::Value, .offset = 88, .size = 4, .alignment = 4},
-            // ambient_occlusion: wmoge.render.Quality
+            // anti_aliasing: wmoge.render.AntiAliasing
             {
                 .kind      = Kind::Value,
                 .offset    = 92,
                 .size      = 1,
                 .alignment = 1,
-                .target    = StringId::from_string("wmoge.render.Quality"),
+                .target    = StringId::from_string("wmoge.render.AntiAliasing"),
             },
-            // shadow_quality: wmoge.render.Quality
+            // ambient_occlusion: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
                 .offset    = 93,
@@ -70,7 +70,7 @@ namespace wmoge::schema {
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
-            // reflection_quality: wmoge.render.Quality
+            // shadow_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
                 .offset    = 94,
@@ -78,7 +78,7 @@ namespace wmoge::schema {
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
-            // fog_quality: wmoge.render.Quality
+            // reflection_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
                 .offset    = 95,
@@ -86,7 +86,7 @@ namespace wmoge::schema {
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
-            // cloud_quality: wmoge.render.Quality
+            // fog_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
                 .offset    = 96,
@@ -94,18 +94,32 @@ namespace wmoge::schema {
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
-            // motion_blur: bool
-            {.kind = Kind::Value, .offset = 97, .size = 1, .alignment = 1},
-            // film_grain: bool
-            {.kind = Kind::Value, .offset = 98, .size = 1, .alignment = 1},
-            // texture_quality: wmoge.render.Quality
+            // cloud_quality: wmoge.render.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 99,
+                .offset    = 97,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.render.Quality"),
             },
+            // motion_blur: bool
+            {.kind = Kind::Value, .offset = 98, .size = 1, .alignment = 1},
+            // film_grain: bool
+            {.kind = Kind::Value, .offset = 99, .size = 1, .alignment = 1},
+            // texture_quality: wmoge.render.Quality
+            {
+                .kind      = Kind::Value,
+                .offset    = 100,
+                .size      = 1,
+                .alignment = 1,
+                .target    = StringId::from_string("wmoge.render.Quality"),
+            },
+        };
+
+        constexpr EnumValue values_RendererSettings_anti_aliasing[] = {
+            {.name = "None", .value = "0"},
+            {.name = "Taa", .value = "1"},
+            {.name = "Fsr", .value = "2"},
         };
 
         constexpr EnumValue values_RendererSettings_ambient_occlusion[] = {
@@ -309,9 +323,17 @@ namespace wmoge::schema {
                 .live    = true,
             },
             {
-                .name   = "ambient_occlusion",
+                .name   = "anti_aliasing",
                 .type   = "u8",
                 .offset = 92,
+                .user   = true,
+                .live   = true,
+                .values = values_RendererSettings_anti_aliasing,
+            },
+            {
+                .name   = "ambient_occlusion",
+                .type   = "u8",
+                .offset = 93,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_ambient_occlusion,
@@ -319,7 +341,7 @@ namespace wmoge::schema {
             {
                 .name   = "shadow_quality",
                 .type   = "u8",
-                .offset = 93,
+                .offset = 94,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_shadow_quality,
@@ -327,7 +349,7 @@ namespace wmoge::schema {
             {
                 .name   = "reflection_quality",
                 .type   = "u8",
-                .offset = 94,
+                .offset = 95,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_reflection_quality,
@@ -335,7 +357,7 @@ namespace wmoge::schema {
             {
                 .name   = "fog_quality",
                 .type   = "u8",
-                .offset = 95,
+                .offset = 96,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_fog_quality,
@@ -343,7 +365,7 @@ namespace wmoge::schema {
             {
                 .name   = "cloud_quality",
                 .type   = "u8",
-                .offset = 96,
+                .offset = 97,
                 .user   = true,
                 .live   = true,
                 .values = values_RendererSettings_cloud_quality,
@@ -351,21 +373,21 @@ namespace wmoge::schema {
             {
                 .name   = "motion_blur",
                 .type   = "bool",
-                .offset = 97,
+                .offset = 98,
                 .user   = true,
                 .live   = true,
             },
             {
                 .name   = "film_grain",
                 .type   = "bool",
-                .offset = 98,
+                .offset = 99,
                 .user   = true,
                 .live   = true,
             },
             {
                 .name   = "texture_quality",
                 .type   = "u8",
-                .offset = 99,
+                .offset = 100,
                 .user   = true,
                 .values = values_RendererSettings_texture_quality,
             },
@@ -381,6 +403,12 @@ namespace wmoge::schema {
 
         extern constexpr Type types[] = {
             {
+                .id        = StringId::from_string("wmoge.render.AntiAliasing"),
+                .layout    = 0xdb61dcdddfe7d722,
+                .size      = 1,
+                .alignment = 1,
+            },
+            {
                 .id        = StringId::from_string("wmoge.render.Quality"),
                 .layout    = 0x60631683af602963,
                 .size      = 1,
@@ -388,8 +416,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.RendererSettings"),
-                .layout    = 0x5ded1496c62ee771,
-                .size      = 100,
+                .layout    = 0xb51a4394cb083b3b,
+                .size      = 104,
                 .alignment = 4,
                 .fields    = fields_RendererSettings,
                 .settings  = &settings_RendererSettings,
@@ -399,13 +427,18 @@ namespace wmoge::schema {
     } // namespace generated::render::renderer_settings
 
     template<>
-    const Type& type_of<::wmoge::render::Quality>() noexcept {
+    const Type& type_of<::wmoge::render::AntiAliasing>() noexcept {
         return generated::render::renderer_settings::types[0];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::RendererSettings>() noexcept {
+    const Type& type_of<::wmoge::render::Quality>() noexcept {
         return generated::render::renderer_settings::types[1];
+    }
+
+    template<>
+    const Type& type_of<::wmoge::render::RendererSettings>() noexcept {
+        return generated::render::renderer_settings::types[2];
     }
 
 } // namespace wmoge::schema

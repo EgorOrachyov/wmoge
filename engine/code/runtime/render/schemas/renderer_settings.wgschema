@@ -2,6 +2,14 @@ namespace wmoge.render;
 
 enum Quality : u8 { Low, Medium, High }
 
+enum AntiAliasing : u8 {
+    None,
+    /// Combines several frames. Also removes the noise of other effects.
+    Taa,
+    /// Also enlarges the image to the size of the target. The same as Taa without the plugin.
+    Fsr,
+}
+
 /// Limits of the renderer. They never grow while the program runs.
 struct RendererSettings [settings("render")] {
     /// Mesh instances of one scene. The G-buffer stores 17 bits.
@@ -43,6 +51,8 @@ struct RendererSettings [settings("render")] {
     packet_memory_mb: u32 = 128 [range(1, 1024)];
     /// Pixels of the scene for each pixel of the target in both directions.
     render_scale: f32 = 1.0 [range(0.5, 2), user, live];
+    /// The preview renderer ignores it.
+    anti_aliasing: AntiAliasing = Taa [user, live];
     ambient_occlusion: Quality = High [user, live];
     shadow_quality: Quality = High [user, live];
     /// Low uses only cubemaps, without reflections of the image.

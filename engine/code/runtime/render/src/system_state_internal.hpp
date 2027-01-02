@@ -21,9 +21,13 @@
 #include "pipelines_internal.hpp"
 #include "scene/scene_state_internal.hpp"
 
+#include <wmoge/core/assert.hpp>
 #include <wmoge/core/containers/fixed_array.hpp>
+#include <wmoge/core/memory/page_allocator.hpp>
 #include <wmoge/render/render_system.hpp>
 #include <wmoge/render/upscaler.hpp>
+
+#include <atomic>
 
 namespace wmoge::render::detail {
 
@@ -110,7 +114,15 @@ namespace wmoge::render::detail {
         FixedArray<RendererType, 16>          renderer_types;
         UpscalerType                          upscaler;
 
-        u32 frame          = 0; ///< Counts from one.
+        u32 frame = 0; ///< Counts from one.
+        /** @brief Report changes to meshes, textures and materials while rendering reads them. */
+        void check_between_frames() const noexcept {
+            WG_ASSERT(!is_drawing, "Create and destroy meshes, textures and materials between frames");
+        }
+
+        /// Between `render_apply` and the end of the frame. Only FrameRenderer sets it.
+        std::atomic<bool> is_drawing{false};
+
         u64 upload_budget  = 0; ///< Bytes that the current frame can still copy.
         u64 uploaded_bytes = 0;
 

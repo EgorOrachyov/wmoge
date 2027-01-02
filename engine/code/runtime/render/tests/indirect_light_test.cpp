@@ -386,7 +386,7 @@ namespace wmoge::render::test {
             const auto rough = create_material({}, {.base_color = WHITE, .roughness = 0.3f, .metallic = 1.0f});
             add(m_cube, rough, make_box({0.0f, -1.45f, 0.0f}, {20.0f, 0.5f, 20.0f}));
             m_post_process.reflections.screen_space = true;
-            m_post_process.anti_aliasing            = AntiAliasing::Taa;
+            m_live_settings.anti_aliasing           = AntiAliasing::Taa;
             Image previous                          = render_several(32);
             previous.save("reflections_rough");
             EXPECT_GT(previous.get(CENTER, 92).r, 40);

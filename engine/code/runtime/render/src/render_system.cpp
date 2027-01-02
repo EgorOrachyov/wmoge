@@ -174,6 +174,23 @@ namespace wmoge::render {
 
     } // namespace detail
 
+    u64 get_frame_data_size(const RendererSettings& settings) noexcept {
+        // Rounded up sizes of what the passes write for each object.
+        constexpr u64 TRANSFORM_SIZE  = sizeof(Affine3) + 2 * sizeof(u32); // Also removals.
+        constexpr u64 DRAW_GROUP_SIZE = 64;
+        constexpr u64 DRAW_SIZE       = 64;
+        constexpr u64 DECAL_SIZE      = 192;
+        constexpr u64 LIGHT_SIZE      = 192;
+        constexpr u64 FLARE_SIZE      = 512;
+
+        // Views, visible lights, constants and debug shapes do not depend on the settings.
+        constexpr u64 FIXED_SIZE = 6 * 1024 * 1024;
+        return FIXED_SIZE + u64{settings.upload_mb_per_frame} * 1024 * 1024 + settings.max_instances * TRANSFORM_SIZE
+               + settings.max_draw_groups * DRAW_GROUP_SIZE + settings.max_transparent_draws * DRAW_SIZE
+               + settings.max_visible_decals * DECAL_SIZE + settings.max_fake_lights * LIGHT_SIZE
+               + settings.max_flares * FLARE_SIZE;
+    }
+
     RenderSystem::RenderSystem(Allocator& allocator, rhi::Device& device, rhi::Uploader& uploader) noexcept
         : m_allocator(allocator),
           m_device(device),
@@ -377,22 +394,27 @@ namespace wmoge::render {
     }
 
     Result<Handle<Mesh>> RenderSystem::create_mesh(const MeshData& data) noexcept {
+        m_state->check_between_frames();
         return m_state->geometry.create_mesh(data);
     }
 
     void RenderSystem::destroy_mesh(Handle<Mesh> mesh) noexcept {
+        m_state->check_between_frames();
         m_state->geometry.destroy_mesh(mesh);
     }
 
     Result<Handle<Texture>> RenderSystem::create_texture(const TextureData& data) noexcept {
+        m_state->check_between_frames();
         return m_state->textures.create_texture(data);
     }
 
     void RenderSystem::destroy_texture(Handle<Texture> texture) noexcept {
+        m_state->check_between_frames();
         m_state->textures.destroy_texture(texture);
     }
 
     Result<Handle<Material>> RenderSystem::create_engine_material(const EngineMaterialDesc& desc) noexcept {
+        m_state->check_between_frames();
         return m_state->materials.create_material(
             {.blend = desc.blend, .shading = desc.shading, .two_sided = desc.two_sided},
             m_state->get_library(),
@@ -401,21 +423,25 @@ namespace wmoge::render {
     }
 
     void RenderSystem::destroy_material(Handle<Material> material) noexcept {
+        m_state->check_between_frames();
         m_state->materials.destroy_material(material);
     }
 
     Result<Handle<MaterialInstance>>
     RenderSystem::create_engine_instance(Handle<Material> material, const EngineMaterialValues& values) noexcept {
+        m_state->check_between_frames();
         return m_state->materials.create_instance(material, to_material_values(values));
     }
 
     void
     RenderSystem::set_engine_values(Handle<MaterialInstance> instance, const EngineMaterialValues& values) noexcept {
+        m_state->check_between_frames();
         m_state->materials.set_values(instance, to_material_values(values));
     }
 
     Result<Handle<MaterialInstance>>
     RenderSystem::create_material_instance(Handle<Material> material, const MaterialOverrides& overrides) noexcept {
+        m_state->check_between_frames();
         detail::Materials&             materials = m_state->materials;
         const Handle<MaterialInstance> instance  = materials.reserve_instance();
         if (!instance) {
@@ -444,6 +470,7 @@ namespace wmoge::render {
 
     Result<Handle<Material>>
     RenderSystem::create_material(const MaterialDesc& desc, Span<const byte> library) noexcept {
+        m_state->check_between_frames();
         detail::Materials&     materials = m_state->materials;
         const Handle<Material> material  = materials.reserve_material();
         if (!material) {
@@ -486,6 +513,7 @@ namespace wmoge::render {
     }
 
     void RenderSystem::destroy_material_instance(Handle<MaterialInstance> instance) noexcept {
+        m_state->check_between_frames();
         m_state->materials.destroy_instance(instance);
     }
 

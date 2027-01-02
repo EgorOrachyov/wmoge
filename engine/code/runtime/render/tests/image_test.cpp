@@ -98,7 +98,7 @@ namespace wmoge::render::test {
     }
 
     void ImageTest::SetUp() {
-        m_post_process.anti_aliasing              = AntiAliasing::None;
+        m_live_settings.anti_aliasing             = AntiAliasing::None;
         m_post_process.ambient_occlusion.strength = 0.0f;
         m_post_process.bloom.strength             = 0.0f;
         m_post_process.sparkles.strength          = 0.0f;
@@ -137,8 +137,10 @@ namespace wmoge::render::test {
         m_graph    = std::make_unique<rdg::RenderGraph>(m_allocator, *m_device);
         ASSERT_TRUE(m_graph->initialize());
 
-        RenderSystemDesc desc = get_system_desc();
-        desc.shaders          = std::as_bytes(Span<const u64>(m_library)).first(bytes.size());
+        RenderSystemDesc desc           = get_system_desc();
+        m_live_settings.texture_quality = desc.settings.texture_quality;
+        desc.live_settings              = &m_live_settings;
+        desc.shaders                    = std::as_bytes(Span<const u64>(m_library)).first(bytes.size());
         ASSERT_TRUE(m_system->initialize(desc));
         m_scene_handle = m_system->create_scene().value();
         m_scene        = &m_system->get_scene(m_scene_handle);

@@ -133,8 +133,9 @@ namespace wmoge::render {
 #endif
 
         const rhi::Extent3D output_extent{.width = m_target.width, .height = m_target.height};
-        const bool          uses_upscaler = post_process->anti_aliasing == AntiAliasing::Fsr && m_upscaler.exists();
-        const bool          uses_history  = post_process->anti_aliasing != AntiAliasing::None;
+        const AntiAliasing  anti_aliasing = m_system.live_settings.anti_aliasing;
+        const bool          uses_upscaler = anti_aliasing == AntiAliasing::Fsr && m_upscaler.exists();
+        const bool          uses_history  = anti_aliasing != AntiAliasing::None;
         const f32 scale = std::min(m_system.live_settings.render_scale, uses_upscaler ? 1.0f : MAX_RENDER_SCALE);
         const rhi::Extent3D extent = get_render_extent(output_extent, scale);
         const Jitter        jitter = uses_history ? get_jitter(m_system.frame, uses_upscaler ? scale : 1.0f) : Jitter();

@@ -83,7 +83,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **The color table of an artist is a 2D strip**, because the texture importer makes no 3D textures.
 - **A frame is recorded in at most 16 batches** (`FrameRendererDesc::max_batch_count`). Before, every pass had its own command buffer, and a frame with 32 or more passes stopped the program when one thread recorded all of them.
 - **The panel `Render/Image` is not checked by eye.** The screen of the test computer was locked. Its values and the drawing of the menu are covered by tests.
-- **Samples reserve 128 schema types.** 64 were too few after the post-process schema, and the program ended without a message. Consider logging an error in `TypeRegistry::add_module`.
 - **Defaults**: TAA on, ambient occlusion 1, bloom 0.04, fixed exposure at EV 14. Chromatic aberration, vignette and grain are off.
 - **Automatic exposure ignores the darkest 40% and the brightest 5%** of the pixels. Both are tweakables. Please check dark rooms by eye, because tests only cover the limits.
 - **Ambient occlusion does not change `RendererPreview`** and is weak at very low resolutions, where a corner has only a few pixels.
@@ -179,7 +178,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **The plugin contains only the shaders of AMD**, version 3.1 from FidelityFX SDK 1.1.4, and runs them in our render graph. The library of AMD would bring its own Vulkan backend with its own memory. Updates need a look at the order of the passes.
 - **Two passes of AMD that build whole mip chains are replaced** by one that writes the three mips that are used. The calculation of an exposure is left out, because the image already contains ours.
 - **The application passes the plugin to `RenderSystem::set_upscaler`** with the bytes of `fsr.wgshaders`. This is one upscaler for the program. With DLSS or XeSS, it would become a list with names like the renderers.
-- **The choice between TAA and FSR is still in `PostProcessSettings`.** Its [design](design/render-post.md#antialiasing-and-upscaling) moves it to `RendererSettings`. This is a small change without an issue of its own.
 - **`FSR_SHARPNESS` is a tweakable with 0.5**, not a setting for players.
 - **Thin lines below a pixel can show dots at a scale of 0.5.** It was seen in a still scene. Other scenes were not compared.
 - Error against an image with four samples per pixel, for still objects and thin bars at 128 × 128 (TAA / FSR): 4239 / 1221 at a scale of 0.5, 2277 / 935 at 0.67 and 672 / 498 at 1. Between two images at 0.67, thin bars change by 0.39 / 0.11 on average. The largest change of one pixel is 15 / 35.
@@ -187,8 +185,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ## Known problems
 
-- **Materials and meshes must be created between frames**, not by systems, because rendering reads the same tables.
-- **Uploads share the frame memory of the device** (`DeviceDesc::frame_data_size`, 16 MB). A frame that moves all 131,072 objects needs about 7 MB for transforms alone. If the memory is full, new data waits, but draw lists fail and the image is missing. The memory should follow the render settings once `runtime` creates the device.
+- **The plugin `rhi_vulkan` does not know the render settings.** Programs that register the device themselves pass `get_frame_data_size`. With the plugin, the frame memory stays at 16 MB, which is too little if all 131,072 objects move and 8 MB are uploaded in the same frame.
 - **The validation layer on the development machine is old** (1.3.224). It reports false errors about pipelines of different render passes and about textures in the bindless table, which the Vulkan device hides for old layers. Mesh shaders stay off with it. Updating the Vulkan SDK removes the need.
 
 ## Not tested

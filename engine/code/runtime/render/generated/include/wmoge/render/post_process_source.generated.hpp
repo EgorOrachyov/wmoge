@@ -49,7 +49,6 @@ namespace wmoge::render {
 
     /// Look of the image, given anew for every frame.
     struct PostProcessSettingsSource {
-        ::wmoge::render::AntiAliasing      anti_aliasing = ::wmoge::render::AntiAliasing::Taa;
         ::wmoge::render::AmbientOcclusion  ambient_occlusion{};
         ::wmoge::render::Reflections       reflections{};
         ::wmoge::render::DepthOfField      depth_of_field{};
@@ -71,9 +70,6 @@ namespace wmoge::schema_tools {
 
     template<>
     inline const Description& description_of<::wmoge::render::AmbientOcclusion>() noexcept;
-
-    template<>
-    inline const Description& description_of<::wmoge::render::AntiAliasing>() noexcept;
 
     template<>
     inline const Description& description_of<::wmoge::render::BloomSource>() noexcept;
@@ -130,32 +126,6 @@ namespace wmoge::schema_tools {
                 .attributes   = "range(0.05, 5), unit(\"m\")",
                 .offset       = offsetof(::wmoge::render::AmbientOcclusion, radius),
                 .cooked_field = 1,
-            },
-        };
-
-        inline constexpr ValueDescription value_u8{
-            .kind = ValueKind::Unsigned,
-            .name = "u8",
-            .size = sizeof(::wmoge::u8),
-        };
-
-        inline constexpr MemberDescription members_AntiAliasing[] = {
-            {
-                .name    = "None",
-                .type    = &value_u8,
-                .initial = "0",
-            },
-            {
-                .name          = "Taa",
-                .type          = &value_u8,
-                .initial       = "1",
-                .documentation = " Combines several frames. Also removes the noise of other effects.\n",
-            },
-            {
-                .name          = "Fsr",
-                .type          = &value_u8,
-                .initial       = "2",
-                .documentation = " Also enlarges the image to the size of the target. The same as Taa without the plugin.\n",
             },
         };
 
@@ -249,6 +219,12 @@ namespace wmoge::schema_tools {
                 .offset        = offsetof(::wmoge::render::DepthOfField, blade_count),
                 .cooked_field  = 2,
             },
+        };
+
+        inline constexpr ValueDescription value_u8{
+            .kind = ValueKind::Unsigned,
+            .name = "u8",
+            .size = sizeof(::wmoge::u8),
         };
 
         inline constexpr MemberDescription members_ExposureMode[] = {
@@ -459,13 +435,6 @@ namespace wmoge::schema_tools {
             },
         };
 
-        inline constexpr ValueDescription value_wmoge_render_AntiAliasing{
-            .kind   = ValueKind::Enum,
-            .name   = "wmoge.render.AntiAliasing",
-            .size   = sizeof(::wmoge::render::AntiAliasing),
-            .target = &description_of<::wmoge::render::AntiAliasing>,
-        };
-
         inline constexpr ValueDescription value_wmoge_render_AmbientOcclusion{
             .kind   = ValueKind::Struct,
             .name   = "wmoge.render.AmbientOcclusion",
@@ -523,13 +492,6 @@ namespace wmoge::schema_tools {
         };
 
         inline constexpr MemberDescription members_PostProcessSettings[] = {
-            {
-                .name         = "anti_aliasing",
-                .type         = &value_wmoge_render_AntiAliasing,
-                .initial      = "Taa",
-                .offset       = offsetof(::wmoge::render::PostProcessSettingsSource, anti_aliasing),
-                .cooked_field = 11,
-            },
             {
                 .name         = "ambient_occlusion",
                 .type         = &value_wmoge_render_AmbientOcclusion,
@@ -619,12 +581,6 @@ namespace wmoge::schema_tools {
                 .cooked        = &schema::type_of<::wmoge::render::AmbientOcclusion>,
             },
             {
-                .name    = "wmoge.render.AntiAliasing",
-                .kind    = "enum",
-                .members = members_AntiAliasing,
-                .cooked  = &schema::type_of<::wmoge::render::AntiAliasing>,
-            },
-            {
                 .name                = "wmoge.render.Bloom",
                 .kind                = "struct",
                 .documentation       = " Light that spreads inside the lens.\n",
@@ -712,58 +668,53 @@ namespace wmoge::schema_tools {
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::AntiAliasing>() noexcept {
+    inline const Description& description_of<::wmoge::render::BloomSource>() noexcept {
         return generated::render::post_process::descriptions[1];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::BloomSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::DepthOfField>() noexcept {
         return generated::render::post_process::descriptions[2];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::DepthOfField>() noexcept {
+    inline const Description& description_of<::wmoge::render::ExposureMode>() noexcept {
         return generated::render::post_process::descriptions[3];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ExposureMode>() noexcept {
+    inline const Description& description_of<::wmoge::render::Exposure>() noexcept {
         return generated::render::post_process::descriptions[4];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::Exposure>() noexcept {
+    inline const Description& description_of<::wmoge::render::MotionBlur>() noexcept {
         return generated::render::post_process::descriptions[5];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::MotionBlur>() noexcept {
+    inline const Description& description_of<::wmoge::render::Reflections>() noexcept {
         return generated::render::post_process::descriptions[6];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::Reflections>() noexcept {
+    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
         return generated::render::post_process::descriptions[7];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::SparklesSource>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
         return generated::render::post_process::descriptions[8];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneCurve>() noexcept {
+    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
         return generated::render::post_process::descriptions[9];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::ToneMappingSource>() noexcept {
-        return generated::render::post_process::descriptions[10];
-    }
-
-    template<>
     inline const Description& description_of<::wmoge::render::PostProcessSettingsSource>() noexcept {
-        return generated::render::post_process::descriptions[11];
+        return generated::render::post_process::descriptions[10];
     }
 
 } // namespace wmoge::schema_tools

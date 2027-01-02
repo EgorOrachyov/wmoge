@@ -351,7 +351,7 @@ namespace wmoge::simulation {
         ::wmoge::byte _padding[3]{};
     };
 
-    static_assert(sizeof(PostProcessVolume) == 172);
+    static_assert(sizeof(PostProcessVolume) == 168);
     static_assert(alignof(PostProcessVolume) == 4);
     static_assert(std::is_trivially_copyable_v<PostProcessVolume>);
     static_assert(offsetof(PostProcessVolume, size) == 0);
@@ -359,7 +359,7 @@ namespace wmoge::simulation {
     static_assert(offsetof(PostProcessVolume, blend_distance) == 16);
     static_assert(offsetof(PostProcessVolume, overrides) == 20);
     static_assert(offsetof(PostProcessVolume, settings) == 24);
-    static_assert(offsetof(PostProcessVolume, is_global) == 168);
+    static_assert(offsetof(PostProcessVolume, is_global) == 164);
 
     /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
     struct ProbeVolume {

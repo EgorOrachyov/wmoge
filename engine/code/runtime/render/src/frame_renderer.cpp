@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 #include "log_internal.hpp"
+#include "system_state_internal.hpp"
 
 #include <wmoge/core/profile.hpp>
 #include <wmoge/core/try.hpp>
@@ -141,7 +142,8 @@ namespace wmoge::render {
     Status FrameRenderer::end_frame() noexcept {
         WG_VERIFY(m_is_running, "Begin a frame first");
         m_device.end_frame();
-        m_is_running = false;
+        m_system.get_state().is_drawing = false;
+        m_is_running                    = false;
         return m_status;
     }
 
@@ -157,6 +159,7 @@ namespace wmoge::render {
 
     void FrameRenderer::apply() noexcept {
         WG_PROFILE_SCOPE("render apply");
+        m_system.get_state().is_drawing    = true;
         rhi::CommandBuffer* const commands = &m_device.acquire_command_buffer(rhi::QueueType::Graphics, 0);
         m_uploader.publish(*commands);
         commands->close();

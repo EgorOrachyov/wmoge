@@ -366,9 +366,9 @@ namespace wmoge::render::test {
                 {.base_color = {0.0f, 0.0f, 0.0f}, .emission = {400.0f, 400.0f, 400.0f}, .sparkles = true}
             );
             add(m_cube, material, make_box({0.0f, 0.0f, 0.5f}, {0.1f, 0.1f, 0.02f}));
-            m_post_process.sparkles      = {.strength = 0.5f, .size = 0.3f};
-            m_post_process.exposure.ev   = 14.0f; // Only the sparkle is visible.
-            m_post_process.anti_aliasing = AntiAliasing::Taa;
+            m_post_process.sparkles       = {.strength = 0.5f, .size = 0.3f};
+            m_post_process.exposure.ev    = 14.0f; // Only the sparkle is visible.
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
 
             // The lamp crosses several tiles in steps of less than a pixel.
             f64 lowest  = 1e9;

@@ -110,7 +110,8 @@ namespace wmoge::render::test {
         bool                              m_is_first      = true; ///< No image yet.
 
         Camera                         m_camera{.world_from_camera = make_translation({0.0f, 0.0f, 5.0f})};
-        PostProcessSettings            m_post_process; ///< Without all optional effects.
+        RendererSettings               m_live_settings; ///< Without antialiasing.
+        PostProcessSettings            m_post_process;  ///< Without all optional effects.
         ColorTableBlend                m_color_table_blend;
         Span<const ActiveScreenEffect> m_screen_effects;
         bool                           m_is_cut = false; ///< Only for the next image.

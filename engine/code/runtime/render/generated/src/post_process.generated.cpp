@@ -196,14 +196,6 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 132, .size = 4, .alignment = 4},
             // film_grain: f32
             {.kind = Kind::Value, .offset = 136, .size = 4, .alignment = 4},
-            // anti_aliasing: wmoge.render.AntiAliasing
-            {
-                .kind      = Kind::Value,
-                .offset    = 140,
-                .size      = 1,
-                .alignment = 1,
-                .target    = StringId::from_string("wmoge.render.AntiAliasing"),
-            },
         };
 
         extern constexpr Type types[] = {
@@ -213,12 +205,6 @@ namespace wmoge::schema {
                 .size      = 8,
                 .alignment = 4,
                 .fields    = fields_AmbientOcclusion,
-            },
-            {
-                .id        = StringId::from_string("wmoge.render.AntiAliasing"),
-                .layout    = 0xdb61dcdddfe7d722,
-                .size      = 1,
-                .alignment = 1,
             },
             {
                 .id        = StringId::from_string("wmoge.render.Bloom"),
@@ -283,8 +269,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.PostProcessSettings"),
-                .layout    = 0x93c77926eb32ebd,
-                .size      = 144,
+                .layout    = 0x9a2426b9c8009e45,
+                .size      = 140,
                 .alignment = 4,
                 .fields    = fields_PostProcessSettings,
             },
@@ -298,58 +284,53 @@ namespace wmoge::schema {
     }
 
     template<>
-    const Type& type_of<::wmoge::render::AntiAliasing>() noexcept {
+    const Type& type_of<::wmoge::render::Bloom>() noexcept {
         return generated::render::post_process::types[1];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::Bloom>() noexcept {
+    const Type& type_of<::wmoge::render::DepthOfField>() noexcept {
         return generated::render::post_process::types[2];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::DepthOfField>() noexcept {
+    const Type& type_of<::wmoge::render::ExposureMode>() noexcept {
         return generated::render::post_process::types[3];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::ExposureMode>() noexcept {
+    const Type& type_of<::wmoge::render::Exposure>() noexcept {
         return generated::render::post_process::types[4];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::Exposure>() noexcept {
+    const Type& type_of<::wmoge::render::MotionBlur>() noexcept {
         return generated::render::post_process::types[5];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::MotionBlur>() noexcept {
+    const Type& type_of<::wmoge::render::Reflections>() noexcept {
         return generated::render::post_process::types[6];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::Reflections>() noexcept {
+    const Type& type_of<::wmoge::render::Sparkles>() noexcept {
         return generated::render::post_process::types[7];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::Sparkles>() noexcept {
+    const Type& type_of<::wmoge::render::ToneCurve>() noexcept {
         return generated::render::post_process::types[8];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::ToneCurve>() noexcept {
+    const Type& type_of<::wmoge::render::ToneMapping>() noexcept {
         return generated::render::post_process::types[9];
     }
 
     template<>
-    const Type& type_of<::wmoge::render::ToneMapping>() noexcept {
-        return generated::render::post_process::types[10];
-    }
-
-    template<>
     const Type& type_of<::wmoge::render::PostProcessSettings>() noexcept {
-        return generated::render::post_process::types[11];
+        return generated::render::post_process::types[10];
     }
 
 } // namespace wmoge::schema

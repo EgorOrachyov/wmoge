@@ -252,7 +252,7 @@ namespace wmoge::render::test {
         }
 
         TEST_F(SkyTest, CloudsAreStableWhileTheCameraTurns) {
-            m_post_process.anti_aliasing  = AntiAliasing::Taa;
+            m_live_settings.anti_aliasing = AntiAliasing::Taa;
             m_environment.clouds.coverage = 0.5f;
             set_sun(45.0f);
             Image moving;

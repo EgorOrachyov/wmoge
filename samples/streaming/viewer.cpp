@@ -59,7 +59,7 @@ namespace wmoge::streaming {
         m_has_window = has_window;
         if (has_window) {
             platform::register_window_system(services, {});
-            rhi_vulkan::register_services(services, {});
+            rhi_vulkan::register_services(services, {.frame_data_size = render::get_frame_data_size({})});
             services.require<platform::WindowSystem>();
         } else {
             rhi::register_null_device(services, {});

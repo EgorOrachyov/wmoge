@@ -50,7 +50,6 @@ namespace wmoge::render::test {
 
             RenderSystemDesc get_system_desc() const override {
                 RenderSystemDesc desc = ImageTest::get_system_desc();
-                desc.live_settings    = &m_live_settings;
                 return desc;
             }
 
@@ -60,8 +59,8 @@ namespace wmoge::render::test {
             }
 
             void select(AntiAliasing type, f32 scale) {
-                m_post_process.anti_aliasing = type;
-                m_live_settings.render_scale = scale;
+                m_live_settings.anti_aliasing = type;
+                m_live_settings.render_scale  = scale;
             }
 
             [[nodiscard]] Image render_several(u32 count) {
@@ -109,7 +108,6 @@ namespace wmoge::render::test {
                 }
             }
 
-            RendererSettings m_live_settings;
             RendererHandle   m_renderer;
             Handle<Mesh>     m_cube;
             Handle<Mesh>     m_sphere;

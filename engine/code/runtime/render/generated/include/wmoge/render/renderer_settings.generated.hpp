@@ -13,6 +13,18 @@
 
 namespace wmoge::render {
 
+    enum class AntiAliasing : ::wmoge::u8 {
+        None = 0,
+        /// Combines several frames. Also removes the noise of other effects.
+        Taa = 1,
+        /// Also enlarges the image to the size of the target. The same as Taa without the plugin.
+        Fsr = 2,
+    };
+
+    static_assert(sizeof(AntiAliasing) == 1);
+    static_assert(alignof(AntiAliasing) == 1);
+    static_assert(std::is_trivially_copyable_v<AntiAliasing>);
+
     enum class Quality : ::wmoge::u8 {
         Low    = 0,
         Medium = 1,
@@ -60,12 +72,14 @@ namespace wmoge::render {
         ::wmoge::u32 geometry_memory_mb         = 512;
         /// Geometry and instances copied in one frame. Transforms are not limited.
         ::wmoge::u32 upload_mb_per_frame = 8;
-        /// Changes of one scene collected for one frame.
-        ::wmoge::u32 packet_memory_mb = 16;
+        /// Limit for the changes of all scenes, which are collected for one frame. Only what is needed is taken.
+        ::wmoge::u32 packet_memory_mb = 128;
         /// Pixels of the scene for each pixel of the target in both directions.
-        ::wmoge::f32             render_scale      = 1.0f;
-        ::wmoge::render::Quality ambient_occlusion = ::wmoge::render::Quality::High;
-        ::wmoge::render::Quality shadow_quality    = ::wmoge::render::Quality::High;
+        ::wmoge::f32 render_scale = 1.0f;
+        /// The preview renderer ignores it.
+        ::wmoge::render::AntiAliasing anti_aliasing     = ::wmoge::render::AntiAliasing::Taa;
+        ::wmoge::render::Quality      ambient_occlusion = ::wmoge::render::Quality::High;
+        ::wmoge::render::Quality      shadow_quality    = ::wmoge::render::Quality::High;
         /// Low uses only cubemaps, without reflections of the image.
         ::wmoge::render::Quality reflection_quality = ::wmoge::render::Quality::High;
         ::wmoge::render::Quality fog_quality        = ::wmoge::render::Quality::High;
@@ -74,9 +88,10 @@ namespace wmoge::render {
         bool                     film_grain         = true;
         /// Each step below High halves the size of the textures.
         ::wmoge::render::Quality texture_quality = ::wmoge::render::Quality::High;
+        ::wmoge::byte            _padding[3]{};
     };
 
-    static_assert(sizeof(RendererSettings) == 100);
+    static_assert(sizeof(RendererSettings) == 104);
     static_assert(alignof(RendererSettings) == 4);
     static_assert(std::is_trivially_copyable_v<RendererSettings>);
     static_assert(offsetof(RendererSettings, max_instances) == 0);
@@ -102,14 +117,15 @@ namespace wmoge::render {
     static_assert(offsetof(RendererSettings, upload_mb_per_frame) == 80);
     static_assert(offsetof(RendererSettings, packet_memory_mb) == 84);
     static_assert(offsetof(RendererSettings, render_scale) == 88);
-    static_assert(offsetof(RendererSettings, ambient_occlusion) == 92);
-    static_assert(offsetof(RendererSettings, shadow_quality) == 93);
-    static_assert(offsetof(RendererSettings, reflection_quality) == 94);
-    static_assert(offsetof(RendererSettings, fog_quality) == 95);
-    static_assert(offsetof(RendererSettings, cloud_quality) == 96);
-    static_assert(offsetof(RendererSettings, motion_blur) == 97);
-    static_assert(offsetof(RendererSettings, film_grain) == 98);
-    static_assert(offsetof(RendererSettings, texture_quality) == 99);
+    static_assert(offsetof(RendererSettings, anti_aliasing) == 92);
+    static_assert(offsetof(RendererSettings, ambient_occlusion) == 93);
+    static_assert(offsetof(RendererSettings, shadow_quality) == 94);
+    static_assert(offsetof(RendererSettings, reflection_quality) == 95);
+    static_assert(offsetof(RendererSettings, fog_quality) == 96);
+    static_assert(offsetof(RendererSettings, cloud_quality) == 97);
+    static_assert(offsetof(RendererSettings, motion_blur) == 98);
+    static_assert(offsetof(RendererSettings, film_grain) == 99);
+    static_assert(offsetof(RendererSettings, texture_quality) == 100);
 
 } // namespace wmoge::render
 
@@ -117,10 +133,13 @@ namespace wmoge::schema {
 
     namespace generated::render::renderer_settings {
 
-        extern const Field fields_RendererSettings[31];
-        extern const Type  types[2];
+        extern const Field fields_RendererSettings[32];
+        extern const Type  types[3];
 
     } // namespace generated::render::renderer_settings
+
+    template<>
+    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::AntiAliasing>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Quality>() noexcept;

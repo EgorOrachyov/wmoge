@@ -658,7 +658,13 @@ namespace {
         WG_TRY(registry.initialize({}));
         registry.bind<Allocator>().to_instance(allocator);
         platform::register_window_system(registry, {.memory_domain = window_domain});
-        rhi_vulkan::register_services(registry, {.memory_domain = device_domain});
+        rhi_vulkan::register_services(
+            registry,
+            {
+                .memory_domain   = device_domain,
+                .frame_data_size = render::get_frame_data_size({}),
+            }
+        );
         rhi::register_uploader(registry, {});
         render::register_services(registry, {.shaders = shaders.value()});
         registry.require<platform::WindowSystem>();

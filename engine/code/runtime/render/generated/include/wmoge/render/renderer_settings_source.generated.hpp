@@ -15,6 +15,9 @@
 namespace wmoge::schema_tools {
 
     template<>
+    inline const Description& description_of<::wmoge::render::AntiAliasing>() noexcept;
+
+    template<>
     inline const Description& description_of<::wmoge::render::Quality>() noexcept;
 
     template<>
@@ -26,6 +29,26 @@ namespace wmoge::schema_tools {
             .kind = ValueKind::Unsigned,
             .name = "u8",
             .size = sizeof(::wmoge::u8),
+        };
+
+        inline constexpr MemberDescription members_AntiAliasing[] = {
+            {
+                .name    = "None",
+                .type    = &value_u8,
+                .initial = "0",
+            },
+            {
+                .name          = "Taa",
+                .type          = &value_u8,
+                .initial       = "1",
+                .documentation = " Combines several frames. Also removes the noise of other effects.\n",
+            },
+            {
+                .name          = "Fsr",
+                .type          = &value_u8,
+                .initial       = "2",
+                .documentation = " Also enlarges the image to the size of the target. The same as Taa without the plugin.\n",
+            },
         };
 
         inline constexpr MemberDescription members_Quality[] = {
@@ -44,6 +67,13 @@ namespace wmoge::schema_tools {
             .kind = ValueKind::Float,
             .name = "f32",
             .size = sizeof(::wmoge::f32),
+        };
+
+        inline constexpr ValueDescription value_wmoge_render_AntiAliasing{
+            .kind   = ValueKind::Enum,
+            .name   = "wmoge.render.AntiAliasing",
+            .size   = sizeof(::wmoge::render::AntiAliasing),
+            .target = &description_of<::wmoge::render::AntiAliasing>,
         };
 
         inline constexpr ValueDescription value_wmoge_render_Quality{
@@ -245,9 +275,9 @@ namespace wmoge::schema_tools {
             {
                 .name          = "packet_memory_mb",
                 .type          = &value_u32,
-                .initial       = "16",
+                .initial       = "128",
                 .attributes    = "range(1, 1024)",
-                .documentation = " Changes of one scene collected for one frame.\n",
+                .documentation = " Limit for the changes of all scenes, which are collected for one frame. Only what is needed is taken.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, packet_memory_mb),
                 .cooked_field  = 21,
             },
@@ -261,12 +291,21 @@ namespace wmoge::schema_tools {
                 .cooked_field  = 22,
             },
             {
+                .name          = "anti_aliasing",
+                .type          = &value_wmoge_render_AntiAliasing,
+                .initial       = "Taa",
+                .attributes    = "live, user",
+                .documentation = " The preview renderer ignores it.\n",
+                .offset        = offsetof(::wmoge::render::RendererSettings, anti_aliasing),
+                .cooked_field  = 23,
+            },
+            {
                 .name         = "ambient_occlusion",
                 .type         = &value_wmoge_render_Quality,
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, ambient_occlusion),
-                .cooked_field = 23,
+                .cooked_field = 24,
             },
             {
                 .name         = "shadow_quality",
@@ -274,7 +313,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, shadow_quality),
-                .cooked_field = 24,
+                .cooked_field = 25,
             },
             {
                 .name          = "reflection_quality",
@@ -283,7 +322,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "live, user",
                 .documentation = " Low uses only cubemaps, without reflections of the image.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, reflection_quality),
-                .cooked_field  = 25,
+                .cooked_field  = 26,
             },
             {
                 .name         = "fog_quality",
@@ -291,7 +330,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, fog_quality),
-                .cooked_field = 26,
+                .cooked_field = 27,
             },
             {
                 .name         = "cloud_quality",
@@ -299,7 +338,7 @@ namespace wmoge::schema_tools {
                 .initial      = "High",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, cloud_quality),
-                .cooked_field = 27,
+                .cooked_field = 28,
             },
             {
                 .name         = "motion_blur",
@@ -307,7 +346,7 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, motion_blur),
-                .cooked_field = 28,
+                .cooked_field = 29,
             },
             {
                 .name         = "film_grain",
@@ -315,7 +354,7 @@ namespace wmoge::schema_tools {
                 .initial      = "true",
                 .attributes   = "live, user",
                 .offset       = offsetof(::wmoge::render::RendererSettings, film_grain),
-                .cooked_field = 29,
+                .cooked_field = 30,
             },
             {
                 .name          = "texture_quality",
@@ -324,11 +363,17 @@ namespace wmoge::schema_tools {
                 .attributes    = "user",
                 .documentation = " Each step below High halves the size of the textures.\n",
                 .offset        = offsetof(::wmoge::render::RendererSettings, texture_quality),
-                .cooked_field  = 30,
+                .cooked_field  = 31,
             },
         };
 
         inline constexpr Description descriptions[] = {
+            {
+                .name    = "wmoge.render.AntiAliasing",
+                .kind    = "enum",
+                .members = members_AntiAliasing,
+                .cooked  = &schema::type_of<::wmoge::render::AntiAliasing>,
+            },
             {
                 .name    = "wmoge.render.Quality",
                 .kind    = "enum",
@@ -349,13 +394,18 @@ namespace wmoge::schema_tools {
     } // namespace generated::render::renderer_settings
 
     template<>
-    inline const Description& description_of<::wmoge::render::Quality>() noexcept {
+    inline const Description& description_of<::wmoge::render::AntiAliasing>() noexcept {
         return generated::render::renderer_settings::descriptions[0];
     }
 
     template<>
-    inline const Description& description_of<::wmoge::render::RendererSettings>() noexcept {
+    inline const Description& description_of<::wmoge::render::Quality>() noexcept {
         return generated::render::renderer_settings::descriptions[1];
+    }
+
+    template<>
+    inline const Description& description_of<::wmoge::render::RendererSettings>() noexcept {
+        return generated::render::renderer_settings::descriptions[2];
     }
 
 } // namespace wmoge::schema_tools

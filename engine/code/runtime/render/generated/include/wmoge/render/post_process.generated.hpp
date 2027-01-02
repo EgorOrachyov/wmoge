@@ -27,18 +27,6 @@ namespace wmoge::render {
     static_assert(offsetof(AmbientOcclusion, strength) == 0);
     static_assert(offsetof(AmbientOcclusion, radius) == 4);
 
-    enum class AntiAliasing : ::wmoge::u8 {
-        None = 0,
-        /// Combines several frames. Also removes the noise of other effects.
-        Taa = 1,
-        /// Also enlarges the image to the size of the target. The same as Taa without the plugin.
-        Fsr = 2,
-    };
-
-    static_assert(sizeof(AntiAliasing) == 1);
-    static_assert(alignof(AntiAliasing) == 1);
-    static_assert(std::is_trivially_copyable_v<AntiAliasing>);
-
     /// Light that spreads inside the lens.
     struct Bloom {
         /// Part of the light. Zero switches it off.
@@ -202,13 +190,11 @@ namespace wmoge::render {
         /// Shift of red and blue in the corners as a part of the image.
         ::wmoge::f32 chromatic_aberration = 0.0f;
         /// Darkness of the corners.
-        ::wmoge::f32                  vignette      = 0.0f;
-        ::wmoge::f32                  film_grain    = 0.0f;
-        ::wmoge::render::AntiAliasing anti_aliasing = ::wmoge::render::AntiAliasing::Taa;
-        ::wmoge::byte                 _padding[3]{};
+        ::wmoge::f32 vignette   = 0.0f;
+        ::wmoge::f32 film_grain = 0.0f;
     };
 
-    static_assert(sizeof(PostProcessSettings) == 144);
+    static_assert(sizeof(PostProcessSettings) == 140);
     static_assert(alignof(PostProcessSettings) == 4);
     static_assert(std::is_trivially_copyable_v<PostProcessSettings>);
     static_assert(offsetof(PostProcessSettings, ambient_occlusion) == 0);
@@ -222,7 +208,6 @@ namespace wmoge::render {
     static_assert(offsetof(PostProcessSettings, chromatic_aberration) == 128);
     static_assert(offsetof(PostProcessSettings, vignette) == 132);
     static_assert(offsetof(PostProcessSettings, film_grain) == 136);
-    static_assert(offsetof(PostProcessSettings, anti_aliasing) == 140);
 
 } // namespace wmoge::render
 
@@ -238,16 +223,13 @@ namespace wmoge::schema {
         extern const Field fields_Reflections[2];
         extern const Field fields_Sparkles[4];
         extern const Field fields_ToneMapping[4];
-        extern const Field fields_PostProcessSettings[12];
-        extern const Type  types[12];
+        extern const Field fields_PostProcessSettings[11];
+        extern const Type  types[11];
 
     } // namespace generated::render::post_process
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::AmbientOcclusion>() noexcept;
-
-    template<>
-    WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::AntiAliasing>() noexcept;
 
     template<>
     WG_SCHEMA_EXPORT const Type& type_of<::wmoge::render::Bloom>() noexcept;

@@ -63,6 +63,7 @@ namespace wmoge::render::test {
                 desc.settings.geometry_memory_mb     = 1;
                 desc.settings.upload_mb_per_frame    = 1;
                 desc.settings.packet_memory_mb       = 4;
+                desc.live_settings                   = &m_live_settings;
                 m_registry.bind<Allocator>().to_instance(m_allocator);
                 rhi::register_null_device(m_registry, {});
                 rhi::register_uploader(m_registry, {.staging_size = 8 * 1024 * 1024});
@@ -138,6 +139,7 @@ namespace wmoge::render::test {
                 return m_sink.text.find(std::string_view(text.data(), text.size())) != std::string::npos;
             }
 
+            RendererSettings                  m_live_settings;
             SystemAllocator                   m_allocator;
             MemorySink                        m_sink;
             di::ServiceRegistry               m_registry{m_allocator};
@@ -480,7 +482,7 @@ namespace wmoge::render::test {
 
             // Disabled effects add nothing. Occluders, depth pyramid, culling, the lists of draws, G-buffer, lighting,
             // cubemaps, tone mapping, copy and the reader of the image. Other builds than Shipping read counters back.
-            post_process.anti_aliasing              = AntiAliasing::None;
+            m_live_settings.anti_aliasing           = AntiAliasing::None;
             post_process.ambient_occlusion.strength = 0.0f;
             post_process.bloom.strength             = 0.0f;
             post_process.reflections.screen_space   = false;
