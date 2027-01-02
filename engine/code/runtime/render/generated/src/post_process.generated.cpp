@@ -216,7 +216,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.AntiAliasing"),
-                .layout    = 0x35df0f08c6aacac9,
+                .layout    = 0xdb61dcdddfe7d722,
                 .size      = 1,
                 .alignment = 1,
             },
@@ -283,7 +283,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.render.PostProcessSettings"),
-                .layout    = 0xe53d91257d7cb26a,
+                .layout    = 0x93c77926eb32ebd,
                 .size      = 144,
                 .alignment = 4,
                 .fields    = fields_PostProcessSettings,

@@ -2,6 +2,7 @@ wmoge.render.AmbientOcclusion
 wmoge.render.AmbientOcclusion.radius
 wmoge.render.AmbientOcclusion.strength
 wmoge.render.AntiAliasing
+wmoge.render.AntiAliasing.Fsr
 wmoge.render.AntiAliasing.None
 wmoge.render.AntiAliasing.Taa
 wmoge.render.BlendMode

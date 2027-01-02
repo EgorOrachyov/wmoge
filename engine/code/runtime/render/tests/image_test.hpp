@@ -51,6 +51,20 @@ namespace wmoge::render::test {
         void save(const char* name) const;
     };
 
+    /** @brief Sum of red, green and blue. */
+    [[nodiscard]] i32 get_brightness(const Image::Pixel& pixel);
+
+    /** @brief Average value of all channels. */
+    [[nodiscard]] f64 get_average(const Image& image);
+
+    /** @brief Average difference of all channels. */
+    [[nodiscard]] f64 get_difference(const Image& lhs, const Image& rhs);
+
+    /** @brief Average square of all differences, which counts wrong edges more than small errors. */
+    [[nodiscard]] f64 get_squared_difference(const Image& lhs, const Image& rhs);
+
+    [[nodiscard]] i32 get_largest_difference(const Image& lhs, const Image& rhs);
+
     /** @brief Renders on a real GPU and reads the results. Skipped without a GPU or compiled engine shaders. */
     class ImageTest : public ::testing::Test {
     protected:
@@ -65,6 +79,9 @@ namespace wmoge::render::test {
         [[nodiscard]] Handle<MaterialInstance>
         create_material(const EngineMaterialDesc& desc, const EngineMaterialValues& values);
         InstanceHandle add(Handle<Mesh> mesh, Handle<MaterialInstance> material, const Affine3& transform);
+
+        /** @brief Replace the target of 128 x 128 pixels by a smaller one. */
+        void create_target(u32 size);
 
         /** @brief Apply the written packet and render one frame. */
         [[nodiscard]] Image render(RendererHandle renderer);
@@ -88,7 +105,9 @@ namespace wmoge::render::test {
         RenderScene*                      m_scene = nullptr;
         rhi::TextureHandle                m_target;
         rhi::BufferHandle                 m_readback;
+        u32                               m_target_size   = SIZE;
         bool                              m_is_new_target = true;
+        bool                              m_is_first      = true; ///< No image yet.
 
         Camera                         m_camera{.world_from_camera = make_translation({0.0f, 0.0f, 5.0f})};
         PostProcessSettings            m_post_process; ///< Without all optional effects.

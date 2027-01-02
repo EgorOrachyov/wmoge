@@ -6,6 +6,8 @@ enum AntiAliasing : u8 {
     None,
     /// Combines several frames. Also removes the noise of other effects.
     Taa,
+    /// Also enlarges the image to the size of the target. The same as Taa without the plugin.
+    Fsr,
 }
 
 enum ExposureMode : u8 {

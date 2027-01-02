@@ -222,10 +222,12 @@ namespace wmoge::render {
         void draw_image(debug_ui::DebugPanel& panel) noexcept {
             DebugState& debug = m_system.get_state().debug;
             panel.checkbox("Override the world", debug.overrides_image);
-            PostProcessSettings& image    = debug.image;
-            bool                 uses_taa = image.anti_aliasing == AntiAliasing::Taa;
-            if (panel.checkbox("Antialiasing", uses_taa)) {
-                image.anti_aliasing = uses_taa ? AntiAliasing::Taa : AntiAliasing::None;
+            PostProcessSettings&        image                 = debug.image;
+            static constexpr StringView ANTI_ALIASING_NAMES[] = {"None", "TAA", "FSR"};
+            const usize                 name_count            = m_system.get_state().upscaler.create != nullptr ? 3 : 2;
+            u32                         index                 = static_cast<u32>(image.anti_aliasing);
+            if (panel.select("Antialiasing", index, Span<const StringView>(ANTI_ALIASING_NAMES).first(name_count))) {
+                image.anti_aliasing = static_cast<AntiAliasing>(index);
             }
 
             panel.heading("Ambient occlusion");

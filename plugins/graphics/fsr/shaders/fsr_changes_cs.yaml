@@ -1,0 +1,21 @@
+# Compares the brightness with the last image and averages the result for larger areas.
+shader: fsr_changes_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    brightness: Texture2D<float>
+    old_brightness: Texture2D<float>
+    near_motion: Texture2D<float2>
+    far_distance: Texture2D<float>
+    exposure_change: StructuredBuffer<float>
+    half_far_distance: { type: RWTexture2D<float>, format: r16f }
+    mip0: { type: RWTexture2D<float2>, format: rg16f }
+    mip1: { type: RWTexture2D<float2>, format: rg16f }
+    mip2: { type: RWTexture2D<float2>, format: rg16f }
+
+passes:
+  compare:
+    compute: fsr_changes_cs

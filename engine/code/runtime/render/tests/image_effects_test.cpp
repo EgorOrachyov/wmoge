@@ -14,53 +14,6 @@ namespace wmoge::render::test {
 
         constexpr u32 CENTER = 64;
 
-        [[nodiscard]] i32 get_brightness(const Image::Pixel& pixel) {
-            return pixel.r + pixel.g + pixel.b;
-        }
-
-        /** @brief Return the average difference of all channels. */
-        [[nodiscard]] f64 get_difference(const Image& lhs, const Image& rhs) {
-            f64 sum = 0.0;
-            for (usize i = 0; i < lhs.pixels.size(); ++i) {
-                const Image::Pixel& a = lhs.pixels[i];
-                const Image::Pixel& b = rhs.pixels[i];
-                sum += std::abs(a.r - b.r) + std::abs(a.g - b.g) + std::abs(a.b - b.b);
-            }
-
-            return sum / static_cast<f64>(lhs.pixels.size() * 3);
-        }
-
-        /** @brief Return the average square of all differences, which counts wrong edges more than small errors. */
-        [[nodiscard]] f64 get_squared_difference(const Image& lhs, const Image& rhs) {
-            f64 sum = 0.0;
-            for (usize i = 0; i < lhs.pixels.size(); ++i) {
-                const f64 difference = get_brightness(lhs.pixels[i]) - get_brightness(rhs.pixels[i]);
-                sum += difference * difference;
-            }
-
-            return sum / static_cast<f64>(lhs.pixels.size());
-        }
-
-        [[nodiscard]] i32 get_largest_difference(const Image& lhs, const Image& rhs) {
-            i32 largest = 0;
-            for (usize i = 0; i < lhs.pixels.size(); ++i) {
-                const Image::Pixel& a = lhs.pixels[i];
-                const Image::Pixel& b = rhs.pixels[i];
-                largest = std::max({largest, std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
-            }
-
-            return largest;
-        }
-
-        [[nodiscard]] f64 get_average(const Image& image) {
-            f64 sum = 0.0;
-            for (const Image::Pixel& pixel : image.pixels) {
-                sum += get_brightness(pixel);
-            }
-
-            return sum / static_cast<f64>(image.pixels.size() * 3);
-        }
-
         class ImageEffectsTest : public ImageTest {
         protected:
             void SetUp() override {

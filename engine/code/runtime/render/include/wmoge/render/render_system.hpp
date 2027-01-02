@@ -36,6 +36,8 @@ namespace wmoge::asset {
 
 namespace wmoge::render {
 
+    struct UpscalerType;
+
     struct RenderSystemDesc {
         RendererSettings settings;
         /** @brief Source of the fields marked `live`, read in every frame. They come from `settings` without it. */
@@ -180,6 +182,10 @@ namespace wmoge::render {
 
         /** @brief Add an implementation of Renderer. `preview` already exists. */
         WG_ENGINE_API Status add_renderer_type(StringId name, RendererFactory factory) noexcept;
+
+        /** @brief Let renderers that are created later offer `AntiAliasing::Fsr`. */
+        WG_ENGINE_API void set_upscaler(const UpscalerType& type) noexcept;
+
         [[nodiscard]] WG_ENGINE_API Result<RendererHandle> create_renderer(const RendererDesc& desc) noexcept;
         WG_ENGINE_API void destroy_renderer(RendererHandle renderer) noexcept;
         [[nodiscard]] WG_ENGINE_API Renderer& get_renderer(RendererHandle renderer) noexcept;

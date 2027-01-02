@@ -1,0 +1,14 @@
+# Resets the textures that later passes write only in some places.
+shader: fsr_clear_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    previous_depth: { type: RWTexture2D<uint>, format: r32ui }
+    locks: { type: RWTexture2D<float>, format: r8 }
+
+passes:
+  clear:
+    compute: fsr_clear_cs

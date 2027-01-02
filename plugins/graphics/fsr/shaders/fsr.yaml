@@ -1,0 +1,13 @@
+# Values that all passes of the upscaler share.
+shader: fsr
+
+structs:
+  FsrParams:
+    size: uint2                   # Pixels of the scene
+    output_size: uint2            # Pixels of the result
+    jitter: float2                # Offset of the camera in pixels of the scene
+    previous_jitter: float2
+    near_distance: float          # Meters
+    has_history: uint
+    jitter_count: float           # Images until the offsets of the camera repeat
+    sharpness: float              # Factor for the last pass

@@ -10,6 +10,8 @@
 #include <wmoge/debug_ui/tweakable.hpp>
 #include <wmoge/engine/shaders/taa_cs.generated.hpp>
 
+#include <cmath>
+
 namespace wmoge::render::detail {
 
     namespace {
@@ -43,10 +45,12 @@ namespace wmoge::render::detail {
     }
 #endif
 
-    Vec2 get_taa_jitter(u32 frame) noexcept {
-        constexpr u32 POSITION_COUNT = 8;
-        const u32     index          = frame % POSITION_COUNT + 1;
-        return {get_halton(index, 2) - 0.5f, get_halton(index, 3) - 0.5f};
+    Jitter get_jitter(u32 frame, f32 scale) noexcept {
+        // Each pixel of the result needs the same number of positions.
+        constexpr f32 POSITION_COUNT = 8.0f;
+        const u32     count          = static_cast<u32>(std::ceil(POSITION_COUNT / (scale * scale)));
+        const u32     index          = frame % count + 1;
+        return {.offset = {get_halton(index, 2) - 0.5f, get_halton(index, 3) - 0.5f}, .count = count};
     }
 
     Status TaaPass::initialize(PipelineCache& pipelines) noexcept {

@@ -646,7 +646,7 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.PostProcessVolume"),
-                .layout    = 0x8bc61bcf20b856de,
+                .layout    = 0x23b08b22ff222b05,
                 .size      = 172,
                 .alignment = 4,
                 .fields    = fields_PostProcessVolume,

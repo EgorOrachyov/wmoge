@@ -19,20 +19,6 @@ namespace wmoge::render::test {
         constexpr u32 CENTER = 64;
         constexpr f32 PI     = std::numbers::pi_v<f32>;
 
-        [[nodiscard]] i32 get_brightness(const Image::Pixel& pixel) {
-            return pixel.r + pixel.g + pixel.b;
-        }
-
-        /** @brief Average value of all channels. */
-        [[nodiscard]] f64 get_average(const Image& image) {
-            f64 sum = 0.0;
-            for (const Image::Pixel& pixel : image.pixels) {
-                sum += get_brightness(pixel);
-            }
-
-            return sum / static_cast<f64>(image.pixels.size() * 3);
-        }
-
         /** @brief A wall at z = 0, seen from a distance of five meters, and a floor at y = -1.5. */
         class EffectsTest : public ImageTest {
         protected:

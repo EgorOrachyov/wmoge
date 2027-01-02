@@ -1,7 +1,7 @@
 add_executable(wmoge_exe_sample_render main.cpp)
 set_target_properties(wmoge_exe_sample_render PROPERTIES OUTPUT_NAME wmoge_sample_render)
 target_link_libraries(wmoge_exe_sample_render PRIVATE wmoge_compiler)
-wmoge_link_plugins(wmoge_exe_sample_render rhi_vulkan)
+wmoge_link_plugins(wmoge_exe_sample_render fsr rhi_vulkan)
 
 # Shipping has no tools, so the sample can only open packages there.
 if(TARGET wmoge::mesh_tools)

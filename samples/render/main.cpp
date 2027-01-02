@@ -19,6 +19,7 @@
 #include <wmoge/di/service_container.hpp>
 #include <wmoge/di/service_lifecycle.hpp>
 #include <wmoge/di/service_registry.hpp>
+#include <wmoge/fsr/fsr_upscaler.hpp>
 #include <wmoge/io/async_io.hpp>
 #include <wmoge/io/file_system.hpp>
 #include <wmoge/io/io_services.hpp>
@@ -72,7 +73,7 @@ namespace {
     constexpr u32 GRID_SIZE = 48; ///< Objects along one side of the field.
 
     /** @brief Read the shaders that the build target wmoge_shaders places beside the executable. */
-    Result<Span<const byte>> read_shaders(Array<u64>& storage) noexcept {
+    Result<Span<const byte>> read_shaders(StringView path, Array<u64>& storage) noexcept {
         char       buffer[1024];
         const auto folder = platform::get_known_path(platform::KnownFolder::Executable, buffer);
         WG_TRY(folder.status());
@@ -80,9 +81,9 @@ namespace {
         io::FileSystem files;
         WG_TRY(files.initialize({.max_files = 1}));
         WG_TRY(files.add_root({.name = "bin", .folder = folder.value()}));
-        const auto file = files.open("bin:/shaders/engine.wgshaders");
+        const auto file = files.open(path);
         if (!file) {
-            WG_LOG_ERROR(LOG_SAMPLE, "The engine shaders are missing. Build the target wmoge_shaders first");
+            WG_LOG_ERROR(LOG_SAMPLE, "'{}' is missing. Build the target wmoge_shaders first", path);
             return file.status();
         }
 
@@ -638,8 +639,11 @@ namespace {
         const Options& options
     ) {
         Array<u64> storage(allocator);
-        const auto shaders = read_shaders(storage);
+        const auto shaders = read_shaders("bin:/shaders/engine.wgshaders", storage);
         WG_TRY(shaders.status());
+        Array<u64> fsr_storage(allocator);
+        const auto fsr_shaders = read_shaders("bin:/shaders/fsr.wgshaders", fsr_storage);
+        WG_TRY(fsr_shaders.status());
 
         io::FileSystem                      files;
         std::unique_ptr<asset::AssetSource> source;
@@ -675,6 +679,7 @@ namespace {
         WG_TRY(container.construct(registry));
         di::ServiceLifecycle lifecycle(allocator);
         WG_TRY(lifecycle.initialize(registry, container));
+        container.get<RenderSystem>().set_upscaler(fsr::get_upscaler_type(fsr_shaders.value()));
         if (source != nullptr) {
             WG_TRY(container.get<RenderSystem>().add_loaders(container.get<asset::LoaderRegistry>()));
         }

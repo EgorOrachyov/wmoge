@@ -11,6 +11,7 @@ wmoge_add_module(
         include/wmoge/render/render_types.hpp
         include/wmoge/render/renderer.hpp
         include/wmoge/render/texture_data.hpp
+        include/wmoge/render/upscaler.hpp
     PRIVATE_SOURCES
         src/assets/effect_assets.cpp
         src/assets/effect_assets_internal.hpp
@@ -91,6 +92,8 @@ wmoge_add_module(
         src/passes/shadow_views_internal.hpp
         src/passes/taa_pass.cpp
         src/passes/taa_pass_internal.hpp
+        src/passes/upscaler_pass.cpp
+        src/passes/upscaler_pass_internal.hpp
         src/passes/view_cells_pass.cpp
         src/passes/view_cells_pass_internal.hpp
         src/passes/view_history.cpp

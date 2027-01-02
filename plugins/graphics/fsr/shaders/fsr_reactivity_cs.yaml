@@ -1,0 +1,23 @@
+# Decides how much the history counts for each pixel and finds thin lines.
+shader: fsr_reactivity_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    previous_depth: Texture2D<uint>
+    near_motion: Texture2D<float2>
+    near_depth: Texture2D<float>
+    reactive: Texture2D<float>
+    old_accumulation: Texture2D<float>
+    shading_change: Texture2D<float>
+    brightness: Texture2D<float>
+    linear_clamp: SamplerState
+    masks: { type: RWTexture2D<float4>, format: rgba8 }
+    locks: { type: RWTexture2D<float>, format: r8 }
+    accumulation: { type: RWTexture2D<float>, format: r8 }
+
+passes:
+  decide:
+    compute: fsr_reactivity_cs

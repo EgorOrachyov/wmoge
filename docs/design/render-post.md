@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Deferred](render-deferred.md) · [Lighting](render-lighting.md) · [Materials](render-materials.md) · [Simulation](simulation.md#post-process-volumes) · [Shaders](shaders.md#graph-shaders)
 
-**Status** — Approved design. Everything except FSR is implemented. See [decisions](#decisions).
+**Status** — Approved design. Implemented. See [decisions](#decisions).
 
 Common effects are **built-in parts of `RendererDeferred`**, controlled by one struct. Projects add their own as [screen effects](#screen-effects). Simulation blends the settings of [volumes in the scene](simulation.md#post-process-volumes), for example one per room.
 
@@ -91,7 +91,11 @@ Player quality settings limit these values. For example, low quality can disable
 | New camera or size | `camera_cut` or the new size drops the history |
 | Blurred textures | Shift mips slightly toward more detail |
 
-**FSR 3** replaces TAA and upscales at the same time. Never run both. It uses the same inputs: color, depth, motion, camera offset, exposure and reactive mask. Use only its upscaler, not frame generation. It is a new dependency and needs [approval](../engineering.md#dependencies-and-plugins) first. Others such as DLSS or XeSS can use the same inputs later.
+**FSR 3** replaces TAA and upscales at the same time. Never run both. It uses the same inputs: color, depth, motion, camera offset, exposure and reactive mask. Use only its upscaler, not frame generation. Others such as DLSS or XeSS can use the same inputs later.
+
+FSR is an optional plugin, so games without it contain none of its code. The application passes it to `RenderSystem::set_upscaler` with its shader library before it creates renderers. Each renderer then creates its own `Upscaler`, because it remembers the last images. Without the plugin, `Fsr` acts like `Taa`. The choice stays in `PostProcessSettings`, and the scale in `render_scale`, which never exceeds 1 with FSR.
+
+The plugin contains only the HLSL headers of AMD and runs them in our render graph. Textures, barriers and pipelines therefore work like in all other passes, on every backend. The renderer moves the camera in `8 / scale²` positions and shifts mips by `log2(scale) - 1`.
 
 Without FSR, tone mapping enlarges the image with a simple sharp filter. Good upscaling is the job of FSR.
 
@@ -203,6 +207,7 @@ struct ActiveScreenEffect {
 | --- | --- | --- |
 | Built-in effects | They share history, resolution and order. Tuned as a whole | Plugins conflict over order and inputs |
 | One settings struct | Easy to blend, store and edit | Settings per effect need a system to find and combine them |
+| Only the shaders of FSR in our render graph | No second way to create textures, barriers and pipelines, which also works on other backends | The library of AMD with its Vulkan backend manages its own memory and descriptors and allocates on the CPU |
 | Own TAA without upscaling, optional FSR | Works without dependencies and stays simple | An own upscaler repeats the work of FSR. FSR alone adds a dependency from the start |
 | Depth of field after antialiasing | The blur works on a stable image | Before it, the blur flickers and small highlights disappear |
 | Bloom without threshold | Fits physical units and has no hard edges. Needs correct brightness in content | A threshold is easy to understand but cuts colors off |

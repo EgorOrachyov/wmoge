@@ -1,0 +1,21 @@
+# Finds pixels whose brightness flickers between a few images.
+shader: fsr_flicker_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    masks: Texture2D<float4>
+    near_motion: Texture2D<float2>
+    old_flicker_history: Texture2D<float4>
+    half_far_distance: Texture2D<float>
+    brightness: Texture2D<float>
+    exposure_change: StructuredBuffer<float>
+    linear_clamp: SamplerState
+    flicker_history: { type: RWTexture2D<float4>, format: rgba16f } # Brightness of four images
+    flicker: { type: RWTexture2D<float>, format: r16f }
+
+passes:
+  find:
+    compute: fsr_flicker_cs

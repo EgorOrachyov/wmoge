@@ -31,7 +31,16 @@ namespace wmoge::render::detail {
         rhi::ComputePipelineHandle m_pipeline;
     };
 
-    /** @brief Return the offset of the camera in pixels. It repeats after a few frames. */
-    [[nodiscard]] Vec2 get_taa_jitter(u32 frame) noexcept;
+    /** @brief Offset of the camera in one image. */
+    struct Jitter {
+        Vec2 offset;    ///< Pixels.
+        u32  count = 1; ///< Images until the offsets repeat.
+    };
+
+    /**
+     * @brief Return the offset of an image.
+     * @param scale Size of the rendered image divided by the size of the result.
+     */
+    [[nodiscard]] Jitter get_jitter(u32 frame, f32 scale = 1.0f) noexcept;
 
 } // namespace wmoge::render::detail

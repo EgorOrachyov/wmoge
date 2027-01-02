@@ -10,6 +10,8 @@
 #include <wmoge/rhi/rhi_services.hpp>
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -48,6 +50,51 @@ namespace wmoge::render::test {
             const char bytes[] = {static_cast<char>(pixel.r), static_cast<char>(pixel.g), static_cast<char>(pixel.b)};
             file.write(bytes, sizeof(bytes));
         }
+    }
+
+    i32 get_brightness(const Image::Pixel& pixel) {
+        return pixel.r + pixel.g + pixel.b;
+    }
+
+    f64 get_difference(const Image& lhs, const Image& rhs) {
+        f64 sum = 0.0;
+        for (usize i = 0; i < lhs.pixels.size(); ++i) {
+            const Image::Pixel& a = lhs.pixels[i];
+            const Image::Pixel& b = rhs.pixels[i];
+            sum += std::abs(a.r - b.r) + std::abs(a.g - b.g) + std::abs(a.b - b.b);
+        }
+
+        return sum / static_cast<f64>(lhs.pixels.size() * 3);
+    }
+
+    f64 get_squared_difference(const Image& lhs, const Image& rhs) {
+        f64 sum = 0.0;
+        for (usize i = 0; i < lhs.pixels.size(); ++i) {
+            const f64 difference = get_brightness(lhs.pixels[i]) - get_brightness(rhs.pixels[i]);
+            sum += difference * difference;
+        }
+
+        return sum / static_cast<f64>(lhs.pixels.size());
+    }
+
+    i32 get_largest_difference(const Image& lhs, const Image& rhs) {
+        i32 largest = 0;
+        for (usize i = 0; i < lhs.pixels.size(); ++i) {
+            const Image::Pixel& a = lhs.pixels[i];
+            const Image::Pixel& b = rhs.pixels[i];
+            largest               = std::max({largest, std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
+        }
+
+        return largest;
+    }
+
+    f64 get_average(const Image& image) {
+        f64 sum = 0.0;
+        for (const Image::Pixel& pixel : image.pixels) {
+            sum += get_brightness(pixel);
+        }
+
+        return sum / static_cast<f64>(image.pixels.size() * 3);
     }
 
     void ImageTest::SetUp() {
@@ -96,14 +143,7 @@ namespace wmoge::render::test {
         m_scene_handle = m_system->create_scene().value();
         m_scene        = &m_system->get_scene(m_scene_handle);
 
-        m_target   = m_device
-                         ->create_texture({
-                             .name   = "test target",
-                             .format = FORMAT,
-                             .extent = {SIZE, SIZE},
-                             .usage  = rhi::TextureUsage::RenderTarget | rhi::TextureUsage::CopySource,
-                         })
-                         .value();
+        create_target(SIZE);
         m_readback = m_device
                          ->create_buffer({
                              .name   = "test readback",
@@ -136,6 +176,23 @@ namespace wmoge::render::test {
         desc.settings.geometry_memory_mb = 16;
         desc.settings.packet_memory_mb   = 4;
         return desc;
+    }
+
+    void ImageTest::create_target(u32 size) {
+        if (m_target) {
+            m_device->destroy(m_target);
+        }
+
+        m_target        = m_device
+                              ->create_texture({
+                                  .name   = "test target",
+                                  .format = FORMAT,
+                                  .extent = {size, size},
+                                  .usage  = rhi::TextureUsage::RenderTarget | rhi::TextureUsage::CopySource,
+                              })
+                              .value();
+        m_target_size   = size;
+        m_is_new_target = true;
     }
 
     Handle<Mesh> ImageTest::create_mesh(const Shape& shape) {
@@ -192,11 +249,12 @@ namespace wmoge::render::test {
             "readback",
             m_readback,
             {
-                .before = m_is_new_target ? rhi::ResourceState::Undefined : rhi::ResourceState::CopyDestination,
+                .before = m_is_first ? rhi::ResourceState::Undefined : rhi::ResourceState::CopyDestination,
                 .after  = rhi::ResourceState::CopyDestination,
             }
         );
         m_is_new_target = false;
+        m_is_first      = false;
         EXPECT_TRUE(m_system->get_renderer(renderer).render({
             .graph             = *m_graph,
             .scene             = *m_scene,
@@ -212,7 +270,7 @@ namespace wmoge::render::test {
         EXPECT_TRUE(m_system->render_debug_ui({
             .graph  = *m_graph,
             .target = target,
-            .size   = {.width = SIZE, .height = SIZE, .format = rhi::Format::Rgba8Unorm},
+            .size   = {.width = m_target_size, .height = m_target_size, .format = rhi::Format::Rgba8Unorm},
             .quads  = m_debug_quads,
         }));
 #endif
@@ -235,11 +293,16 @@ namespace wmoge::render::test {
         EXPECT_TRUE(m_device->wait_idle());
         m_time.seconds += m_time.delta;
 
-        Image image{.width = SIZE, .height = SIZE, .pixels = std::vector<Image::Pixel>(SIZE * SIZE)};
+        const u32 pixel_count = m_target_size * m_target_size;
+        Image     image{
+            .width  = m_target_size,
+            .height = m_target_size,
+            .pixels = std::vector<Image::Pixel>(pixel_count),
+        };
         std::memcpy(
             image.pixels.data(),
             m_device->get_mapped_data(m_readback).data(),
-            SIZE * SIZE * sizeof(Image::Pixel)
+            pixel_count * sizeof(Image::Pixel)
         );
         return image;
     }

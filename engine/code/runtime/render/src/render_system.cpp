@@ -329,6 +329,10 @@ namespace wmoge::render {
                    : StatusCode::OutOfCapacity;
     }
 
+    void RenderSystem::set_upscaler(const UpscalerType& type) noexcept {
+        m_state->upscaler = type;
+    }
+
     Result<RendererHandle> RenderSystem::create_renderer(const RendererDesc& desc) noexcept {
         const auto& types = m_state->renderer_types;
         const auto* type  = std::ranges::find(types, desc.implementation, [](const auto& entry) { return entry.name; });

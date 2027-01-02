@@ -24,6 +24,7 @@
 #include "../passes/screen_effect_pass_internal.hpp"
 #include "../passes/shadow_pass_internal.hpp"
 #include "../passes/taa_pass_internal.hpp"
+#include "../passes/upscaler_pass_internal.hpp"
 #include "../passes/view_cells_pass_internal.hpp"
 #include "../passes/visibility_pass_internal.hpp"
 
@@ -67,6 +68,7 @@ namespace wmoge::render {
         detail::CloudPass            m_clouds;
         detail::FogPass              m_fog;
         detail::TaaPass              m_taa;
+        detail::UpscalerPass         m_upscaler;
         detail::DepthOfFieldPass     m_depth_of_field;
         detail::MotionBlurPass       m_motion_blur;
         detail::ExposurePass         m_exposure;

@@ -171,8 +171,10 @@ wmoge_add_shaders(engine DIRECTORY engine DECLARATIONS
     shaders/taa_cs.yaml
     shaders/tonemap_cs.yaml
     shaders/transparent_cull_cs.yaml
+    shaders/upscaler_inputs_cs.yaml
     shaders/view_cells_cs.yaml)
 add_subdirectory(plugins/graphics/rhi_vulkan)
+add_subdirectory(plugins/graphics/fsr)
 if(TARGET wmoge_module_scene_tools)
     add_subdirectory(plugins/graphics/light_baking)
     add_subdirectory(tools/asset_tool) # Uses plugins.

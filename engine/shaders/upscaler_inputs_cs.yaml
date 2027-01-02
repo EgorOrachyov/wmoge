@@ -1,0 +1,14 @@
+# Prepares what an upscaler needs beside the image.
+shader: upscaler_inputs_cs
+include: [scene.yaml]
+
+bindings:
+  set2:
+    depth: Texture2D<float>
+    gbuffer_motion: Texture2D<float4>
+    motion: { type: RWTexture2D<float2>, format: rg16f } # To the previous position in parts of the image
+    exposure_change: RWStructuredBuffer<float>
+
+passes:
+  prepare:
+    compute: upscaler_inputs_cs

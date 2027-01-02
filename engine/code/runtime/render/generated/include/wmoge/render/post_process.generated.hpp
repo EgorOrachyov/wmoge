@@ -31,6 +31,8 @@ namespace wmoge::render {
         None = 0,
         /// Combines several frames. Also removes the noise of other effects.
         Taa = 1,
+        /// Also enlarges the image to the size of the target. The same as Taa without the plugin.
+        Fsr = 2,
     };
 
     static_assert(sizeof(AntiAliasing) == 1);

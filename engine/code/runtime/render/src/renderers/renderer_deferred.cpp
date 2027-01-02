@@ -22,6 +22,9 @@ namespace wmoge::render {
     namespace {
 
         WG_TWEAKABLE(f32, TAA_MIP_BIAS, -0.5f, -2.0f, 0.0f);
+        WG_TWEAKABLE(f32, UPSCALER_MIP_BIAS, -1.0f, -2.0f, 0.0f); ///< Added to the difference between both sizes.
+
+        constexpr f32 MAX_RENDER_SCALE = 2.0f;
 
         [[nodiscard]] rhi::Extent3D get_render_extent(const rhi::Extent3D& output, f32 scale) noexcept {
             const auto get_size = [&](u32 size) {
@@ -57,6 +60,7 @@ namespace wmoge::render {
           m_fake_lights(system),
           m_sky(system.device),
           m_clouds(system.device),
+          m_upscaler(system),
           m_flares(system),
           m_tonemap(system.device)
 #if WG_ENABLE_NON_RETAIL
@@ -83,6 +87,7 @@ namespace wmoge::render {
         WG_TRY(m_clouds.initialize(pipelines));
         WG_TRY(m_fog.initialize(pipelines));
         WG_TRY(m_taa.initialize(pipelines));
+        WG_TRY(m_upscaler.initialize());
         WG_TRY(m_depth_of_field.initialize(pipelines));
         WG_TRY(m_motion_blur.initialize(pipelines));
         WG_TRY(m_exposure.initialize(pipelines));
@@ -128,8 +133,16 @@ namespace wmoge::render {
 #endif
 
         const rhi::Extent3D output_extent{.width = m_target.width, .height = m_target.height};
-        const rhi::Extent3D extent   = get_render_extent(output_extent, m_system.live_settings.render_scale);
-        const bool          uses_taa = post_process->anti_aliasing == AntiAliasing::Taa;
+        const bool          uses_upscaler = post_process->anti_aliasing == AntiAliasing::Fsr && m_upscaler.exists();
+        const bool          uses_history  = post_process->anti_aliasing != AntiAliasing::None;
+        const f32 scale = std::min(m_system.live_settings.render_scale, uses_upscaler ? 1.0f : MAX_RENDER_SCALE);
+        const rhi::Extent3D extent = get_render_extent(output_extent, scale);
+        const Jitter        jitter = uses_history ? get_jitter(m_system.frame, uses_upscaler ? scale : 1.0f) : Jitter();
+        f32                 mip_bias = uses_history ? TAA_MIP_BIAS : 0.0f;
+        if (uses_upscaler) {
+            mip_bias = std::log2(scale) + UPSCALER_MIP_BIAS;
+        }
+
         m_history.set_extent(extent);
         const bool is_cut = !m_history.is_valid;
         ViewState  view;
@@ -139,8 +152,8 @@ namespace wmoge::render {
             post_process->exposure,
             {
                 .extent                    = extent,
-                .jitter                    = uses_taa ? get_taa_jitter(m_system.frame) : Vec2(),
-                .mip_bias                  = uses_taa ? TAA_MIP_BIAS : 0.0f,
+                .jitter                    = jitter.offset,
+                .mip_bias                  = mip_bias,
                 .allows_automatic_exposure = true,
                 .has_cloud_shadow          = CloudPass::is_visible(context.scene.get_state().get_environment()),
             },
@@ -172,7 +185,7 @@ namespace wmoge::render {
 
         // Light
         WG_TRY(m_shadows.add(frame, visible));
-        const auto cells = m_view_cells.add(frame, m_shadows, uses_taa);
+        const auto cells = m_view_cells.add(frame, m_shadows, uses_history);
         WG_TRY(cells.status());
         frame.lights   = cells.value().lights;
         frame.indirect = cells.value().indirect;
@@ -185,7 +198,8 @@ namespace wmoge::render {
             frame.lights.cloud_shadow = *cloud_shadow.value();
         }
 
-        const rdg::TextureRef occlusion = m_occlusion.add(frame, gbuffer, post_process->ambient_occlusion, uses_taa);
+        const rdg::TextureRef occlusion =
+            m_occlusion.add(frame, gbuffer, post_process->ambient_occlusion, uses_history);
         const bool uses_image = ReflectionsPass::uses_image(m_system.live_settings, post_process->reflections);
         const ReflectionsPass::Inputs surfaces{
             .light     = m_lighting.add(frame, gbuffer, occlusion),
@@ -193,7 +207,7 @@ namespace wmoge::render {
             .pyramid   = uses_image ? m_visibility.get_pyramid(frame, gbuffer.depth) : rdg::TextureRef(),
         };
         const auto reflections =
-            m_reflections.add(frame, gbuffer, surfaces, post_process->reflections, uses_taa, m_history);
+            m_reflections.add(frame, gbuffer, surfaces, post_process->reflections, uses_history, m_history);
         WG_TRY(reflections.status());
 
         // Air
@@ -209,26 +223,35 @@ namespace wmoge::render {
         const rdg::TextureRef reactive    = add_transparent_pass(frame, transparent, gbuffer.depth, light);
 
         // Image
-        rdg::TextureRef image = light;
-        if (uses_taa) {
-            WG_TRY(m_history.import_images(frame.graph));
-            const TaaPass::Inputs inputs{
-                .light    = light,
-                .depth    = gbuffer.depth,
-                .motion   = gbuffer.motion,
-                .reactive = reactive,
-            };
-            image = m_taa.add(frame, inputs, m_history);
+        rdg::TextureRef       image        = light;
+        rhi::Extent3D         image_extent = extent;
+        const TaaPass::Inputs smoothing{
+            .light    = light,
+            .depth    = gbuffer.depth,
+            .motion   = gbuffer.motion,
+            .reactive = reactive,
+        };
+        if (uses_upscaler) {
+            const auto upscaled = m_upscaler.add(frame, smoothing, jitter, is_cut);
+            WG_TRY(upscaled.status());
+            image        = upscaled.value();
+            image_extent = output_extent;
+        } else {
+            m_upscaler.skip();
+            if (uses_history) {
+                WG_TRY(m_history.import_images(frame.graph));
+                image = m_taa.add(frame, smoothing, m_history);
+            }
         }
 
         const rdg::TextureRef          smooth = image;
         const DepthOfFieldPass::Result focus =
-            m_depth_of_field.add(frame, image, extent, gbuffer.depth, post_process->depth_of_field);
+            m_depth_of_field.add(frame, image, image_extent, gbuffer.depth, post_process->depth_of_field);
         const MotionBlurPass::Result motion = m_motion_blur.add(
             frame,
             {
                 .image      = focus.image,
-                .extent     = extent,
+                .extent     = image_extent,
                 .depth      = gbuffer.depth,
                 .motion     = gbuffer.motion,
                 .delta_time = is_cut ? 0.0f : context.time.delta,
@@ -238,9 +261,17 @@ namespace wmoge::render {
         image = motion.image;
 
         ExposureResult exposure;
-        WG_TRY(m_exposure
-                   .add(frame, image, extent, post_process->exposure, m_history, context.time.delta, is_cut, exposure));
-        const rdg::TextureRef bloom  = m_bloom.add(frame, image, extent, post_process->bloom);
+        WG_TRY(m_exposure.add(
+            frame,
+            image,
+            image_extent,
+            post_process->exposure,
+            m_history,
+            context.time.delta,
+            is_cut,
+            exposure
+        ));
+        const rdg::TextureRef bloom  = m_bloom.add(frame, image, image_extent, post_process->bloom);
         const auto            flares = m_flares.add(
             frame,
             gbuffer,
@@ -252,7 +283,7 @@ namespace wmoge::render {
         WG_TRY(m_screen_effects.add(
             frame,
             ScreenEffectPoint::BeforeToneMapping,
-            {.extent = extent, .depth = gbuffer.depth, .normal = gbuffer.normal},
+            {.extent = image_extent, .depth = gbuffer.depth, .normal = gbuffer.normal},
             image
         ));
         rdg::TextureRef color =

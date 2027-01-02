@@ -91,7 +91,7 @@ public:
 - `render` adds passes to the shared graph of the frame. It submits nothing itself.
 - Scene, meshes, textures and materials on the GPU are shared by all renderers. A renderer only decides which passes run.
 - `RendererBaking` is part of `render`, because it uses internal passes. Shipping does not contain it.
-- Plugins can register another implementation with `RenderSystem::add_renderer_type`. `RendererDesc` selects it by name. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX, screen effects and UI shaders.
+- Plugins can register another implementation with `RenderSystem::add_renderer_type`. `RendererDesc` selects it by name. **Effects such as TAA or ambient occlusion are built in and controlled by settings.** Only an [upscaler](render-post.md) such as FSR comes from a plugin, because it brings a dependency. Content customizes the image only through materials, VFX, screen effects and UI shaders.
 
 ## Scene and frame packet
 

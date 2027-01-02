@@ -151,6 +151,12 @@ namespace wmoge::schema_tools {
                 .initial       = "1",
                 .documentation = " Combines several frames. Also removes the noise of other effects.\n",
             },
+            {
+                .name          = "Fsr",
+                .type          = &value_u8,
+                .initial       = "2",
+                .documentation = " Also enlarges the image to the size of the target. The same as Taa without the plugin.\n",
+            },
         };
 
         inline constexpr ValueDescription value_ref_wmoge_render_Texture{

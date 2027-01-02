@@ -39,6 +39,8 @@ void measure_cs(uint2 tile : SV_DispatchThreadID) {
     float3     color  = 0.0;
     float2     place  = 0.0;
     float      weight = 0.0;
+    uint2      light_size; // FSR makes the image larger than the G-buffer.
+    light.GetDimensions(light_size.x, light_size.y);
     for (uint i = 0; i < TILE_SIZE * TILE_SIZE; ++i) {
         const uint2 pixel = tile * TILE_SIZE + uint2(i % TILE_SIZE, i / TILE_SIZE);
         if (any(pixel >= constants.size)) {
@@ -47,7 +49,7 @@ void measure_cs(uint2 tile : SV_DispatchThreadID) {
 
         // Only the smoothed image is free from the offset of the camera.
         float2       uv       = (float2(pixel) + 0.5) * view.pixel_size;
-        const float3 emission = gbuffer_light[pixel].rgb / view.exposure;
+        const float3 emission = gbuffer_light[uint2(uv * float2(light_size))].rgb / view.exposure;
         float        part     = 0.0;
         float3       source   = emission;
         if ((gbuffer_object[pixel] & OBJECT_SPARKLES) != 0) {

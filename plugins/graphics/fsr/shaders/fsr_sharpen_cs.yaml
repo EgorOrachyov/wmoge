@@ -1,0 +1,14 @@
+# Sharpens the result.
+shader: fsr_sharpen_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    image: Texture2D<float4>
+    output: { type: RWTexture2D<float4>, format: rgba16f }
+
+passes:
+  sharpen:
+    compute: fsr_sharpen_cs

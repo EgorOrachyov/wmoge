@@ -23,6 +23,7 @@
 
 #include <wmoge/core/containers/fixed_array.hpp>
 #include <wmoge/render/render_system.hpp>
+#include <wmoge/render/upscaler.hpp>
 
 namespace wmoge::render::detail {
 
@@ -104,6 +105,7 @@ namespace wmoge::render::detail {
         BoundedPool<SceneEntry*, RenderScene> scenes;
         BoundedPool<RendererEntry, Renderer>  renderers;
         FixedArray<RendererType, 16>          renderer_types;
+        UpscalerType                          upscaler;
 
         u32 frame          = 0; ///< Counts from one.
         u64 upload_budget  = 0; ///< Bytes that the current frame can still copy.

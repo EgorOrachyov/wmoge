@@ -189,6 +189,18 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - The renderer does not ask streaming for sharp textures of the sky, moon and stars. Load them completely.
 - Measured on an RTX 3060 at 1024 × 1024 in Development, high quality: clear sky with haze 0.12 ms, with clouds up to 0.41 ms, a closed room 0.07 ms. A change of the air adds 0.32 ms for the tables. Steady frames allocate no memory.
 
+### FSR (#147)
+
+- **The plugin contains only the shaders of AMD**, version 3.1 from FidelityFX SDK 1.1.4, and runs them in our render graph. The library of AMD would bring its own Vulkan backend with its own memory. Updates need a look at the order of the passes.
+- **Two passes of AMD that build whole mip chains are replaced** by one that writes the three mips that are used. The calculation of an exposure is left out, because the image already contains ours.
+- **The application passes the plugin to `RenderSystem::set_upscaler`** with the bytes of `fsr.wgshaders`. This is one upscaler for the program. With DLSS or XeSS, it would become a list with names like the renderers.
+- **The choice between TAA and FSR is in `PostProcessSettings`**, as designed, so volumes of a world could change it. The game applies the choice of the player to its camera. A field in the renderer settings could override it later.
+- **Dynamic resolution does not work yet.** Each new `render_scale` restarts the history, so the image is rough for some frames. FSR itself could keep it.
+- **`FSR_SHARPNESS` is a tweakable with 0.5**, not a setting for players.
+- **Thin lines below a pixel can show dots at a scale of 0.5.** It was seen in a still scene. Other scenes were not compared.
+- Error against an image with four samples per pixel, for still objects and thin bars at 128 × 128 (TAA / FSR): 4239 / 1221 at a scale of 0.5, 2277 / 935 at 0.67 and 672 / 498 at 1. Between two images at 0.67, thin bars change by 0.39 / 0.11 on average. The largest change of one pixel is 15 / 35.
+- Measured on an RTX 3060 at 1440 × 1440, as many pixels as 1080p, in Development: FSR takes 0.73 ms at 0.5, 0.87 ms at 0.67 and 1.21 ms at 1. TAA takes 0.18 ms at 0.67 and 0.39 ms at 1. In the simple test scene, FSR costs more than the lower resolution saves. It pays off only in expensive scenes. Steady frames allocate no memory.
+
 ## Known problems
 
 - **A full packet loses changes.** The log reports it, but objects then stay wrong until they change again. Increase `packet_memory_mb` if it happens.

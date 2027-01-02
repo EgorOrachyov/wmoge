@@ -1,0 +1,22 @@
+# Adds the new image to the large one.
+shader: fsr_combine_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    masks: Texture2D<float4>
+    near_motion: Texture2D<float2>
+    old_image: Texture2D<float4>
+    half_far_distance: Texture2D<float>
+    flicker: Texture2D<float>
+    light: Texture2D<float4>
+    locks: Texture2D<float>
+    exposure_change: StructuredBuffer<float>
+    linear_clamp: SamplerState
+    image: { type: RWTexture2D<float4>, format: rgba16f } # With the strength of thin lines as alpha
+
+passes:
+  combine:
+    compute: fsr_combine_cs

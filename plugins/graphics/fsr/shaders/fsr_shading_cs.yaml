@@ -1,0 +1,15 @@
+# Finds places with a new brightness that no motion explains.
+shader: fsr_shading_cs
+include: [fsr.yaml]
+
+constants: FsrParams
+
+bindings:
+  set1:
+    changes: Texture2D<float2>
+    linear_clamp: SamplerState
+    shading_change: { type: RWTexture2D<float>, format: r8 }
+
+passes:
+  find:
+    compute: fsr_shading_cs

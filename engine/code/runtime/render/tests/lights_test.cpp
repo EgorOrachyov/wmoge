@@ -19,10 +19,6 @@ namespace wmoge::render::test {
         constexpr u32 CENTER = 64;
         constexpr f32 PI     = std::numbers::pi_v<f32>;
 
-        [[nodiscard]] i32 get_brightness(const Image::Pixel& pixel) {
-            return pixel.r + pixel.g + pixel.b;
-        }
-
         /** @brief A white wall at z = 0 that fills the view, seen from a distance of five meters. */
         class LightsTest : public ImageTest {
         protected:
