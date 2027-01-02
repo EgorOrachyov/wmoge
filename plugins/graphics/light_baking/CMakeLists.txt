@@ -22,7 +22,8 @@ wmoge_add_plugin(
         code/dev/light_baking/src/scene_tracer_internal.hpp
     MODULE_DEPS cooking core math plugin rdg reflection render rhi scene_tools schema shader texture_tools
 )
-target_include_directories(wmoge_plugin_light_baking PRIVATE generated/include)
+target_include_directories(wmoge_plugin_light_baking PRIVATE
+    generated/include "${wmoge_SOURCE_DIR}/engine/generated/include")
 foreach(_module scene_tools texture_tools cooking asset_tools ddc serialization_tools reflection schema_tools)
     target_link_libraries(wmoge_plugin_light_baking PUBLIC wmoge::${_module})
 endforeach()

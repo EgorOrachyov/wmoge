@@ -18,13 +18,16 @@ namespace wmoge::app {
         ::wmoge::schema::CookedString name{};
         /// Also the name of the user folders.
         ::wmoge::schema::CookedArray<::wmoge::schema::CookedString> plugins{};
+        /// Without dependencies, which are added automatically.
+        ::wmoge::schema::CookedArray<::wmoge::schema::CookedString> renderers{};
     };
 
-    static_assert(sizeof(ProjectDesc) == 16);
+    static_assert(sizeof(ProjectDesc) == 24);
     static_assert(alignof(ProjectDesc) == 4);
     static_assert(std::is_trivially_copyable_v<ProjectDesc>);
     static_assert(offsetof(ProjectDesc, name) == 0);
     static_assert(offsetof(ProjectDesc, plugins) == 8);
+    static_assert(offsetof(ProjectDesc, renderers) == 16);
 
 } // namespace wmoge::app
 
@@ -32,7 +35,7 @@ namespace wmoge::schema {
 
     namespace generated::app::project_desc {
 
-        extern const Field fields_ProjectDesc[2];
+        extern const Field fields_ProjectDesc[3];
         extern const Type  types[1];
 
     } // namespace generated::app::project_desc

@@ -47,6 +47,12 @@ namespace wmoge::render {
             MaterialPass::Depth | MaterialPass::GBuffer | MaterialPass::Forward | MaterialPass::Transparent;
     };
 
+    /**
+     * @brief Return the material passes that the named renderers of the engine need, or all for an empty list.
+     * Cooking and RenderSystemDesc use the `renderers` of a project.
+     */
+    [[nodiscard]] WG_ENGINE_API Result<MaterialPasses> get_material_passes(Span<const StringView> renderers) noexcept;
+
     /** @brief Return the memory for `rhi::DeviceDesc::frame_data_size` that is enough for these limits. */
     [[nodiscard]] WG_ENGINE_API u64 get_frame_data_size(const RendererSettings& settings) noexcept;
 

@@ -84,7 +84,7 @@ The development plugin `light_baking` with [`RendererBaking`](render.md#renderer
 
 Baking starts by hand with [`wmoge_asset_tool bake`](../development.md#assets) or while cooking and packaging. The results are [derived assets](asset.md#derived-assets) of the file with the probe and stream with its [region](world.md#loading-regions). Light crosses the borders of regions, so **each change of a static object, light or volume bakes all volumes of the scene again**. The editor marks them as outdated.
 
-A result is used again if its inputs, `LIGHT_BAKE_VERSION` and the compiled shaders of the baker are the same. Raise the version when the C++ code of the baker changes its results.
+A result is used again if its inputs, `LIGHT_BAKE_VERSION` and the compiled shaders of the baker are the same. Raise the version when the C++ code of the baker changes its results. A program that loads baked light therefore needs the baker, but no GPU.
 
 ## Limits
 

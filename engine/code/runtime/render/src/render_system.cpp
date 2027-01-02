@@ -174,6 +174,26 @@ namespace wmoge::render {
 
     } // namespace detail
 
+    Result<MaterialPasses> get_material_passes(Span<const StringView> renderers) noexcept {
+        if (renderers.empty()) {
+            return RenderSystemDesc().passes;
+        }
+
+        MaterialPasses passes;
+        for (const StringView name : renderers) {
+            if (name == "deferred") {
+                passes |= RendererDeferred::PASSES;
+            } else if (name == "preview") {
+                passes |= RendererPreview::PASSES;
+            } else {
+                WG_LOG_ERROR(LOG_RENDER, "Unknown renderer '{}'", name);
+                return StatusCode::NotFound;
+            }
+        }
+
+        return passes;
+    }
+
     u64 get_frame_data_size(const RendererSettings& settings) noexcept {
         // Rounded up sizes of what the passes write for each object.
         constexpr u64 TRANSFORM_SIZE  = sizeof(Affine3) + 2 * sizeof(u32); // Also removals.

@@ -160,8 +160,9 @@ namespace wmoge::scene_tools::detail {
             context.add_derived(std::move(derived));
         }
 
-        const auto add_scene = [&](asset::AssetId id) { return files.add(id, SceneFileKind::Scene); };
-        return declare_light_bakes({m_components, find_file}, file, add_scene, context);
+        const auto add_scene  = [&](asset::AssetId id) { return files.add(id, SceneFileKind::Scene); };
+        const u64  baker_hash = m_light_baker ? m_light_baker->get_hash() : 0;
+        return declare_light_bakes({m_components, find_file}, file, add_scene, baker_hash, context);
     }
 
     bool SceneProcessor::cook(const cooking::AssetView& asset, cooking::CookContext& context) const {

@@ -4,4 +4,5 @@ namespace wmoge.app;
 struct ProjectDesc {
     name: string [required];    /// Also the name of the user folders.
     plugins: array<string>;     /// Without dependencies, which are added automatically.
+    renderers: array<string>;   /// Cooking compiles materials only for these. All if empty.
 }

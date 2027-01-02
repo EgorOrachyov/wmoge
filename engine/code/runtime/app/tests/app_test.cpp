@@ -226,7 +226,7 @@ namespace wmoge::app {
         };
 
         TEST_F(AppTest, RunsAllStepsInOrder) {
-            m_desc.project        = {.name = {}, .plugins = SELECTED, .available = AVAILABLE};
+            m_desc.project        = {.name = {}, .plugins = SELECTED, .renderers = {}, .available = AVAILABLE};
             u32 count             = 0;
             m_application.on_step = [&](auto&, auto&) { return ++count == 2 ? Step::Exit : Step::Continue; };
             EXPECT_EQ(run(), 0);
@@ -344,7 +344,7 @@ namespace wmoge::app {
             public:
                 Result<ProjectInfo> load(io::FileSystem&) override {
                     WG_LOG_ERROR(LOG_TEST, "early message");
-                    return ProjectInfo{.name = "app_test", .plugins = {}, .available = {}};
+                    return ProjectInfo{.name = "app_test", .plugins = {}, .renderers = {}, .available = {}};
                 }
             } loader;
             m_desc.loader         = &loader;

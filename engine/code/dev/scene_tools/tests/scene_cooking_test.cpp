@@ -29,6 +29,8 @@ namespace wmoge::scene_test {
         /** @brief Remembers what it should bake and returns empty results. */
         class RecordingBaker final : public LightBaker {
         public:
+            [[nodiscard]] u64 get_hash() const override { return m_hash; }
+
             [[nodiscard]] bool bake_probes(
                 const LightBakeSceneSource& scene,
                 const ProbeGrid&            grid,
@@ -54,6 +56,7 @@ namespace wmoge::scene_test {
                 return context.set_description(reflection::ObjectView(texture));
             }
 
+            u64                            m_hash = 1;
             mutable std::mutex             m_mutex;
             mutable LightBakeSceneSource   m_scene;
             mutable std::vector<ProbeGrid> m_grids;
@@ -453,6 +456,11 @@ namespace wmoge::scene_test {
             );
             ASSERT_EQ(cook(), "");
             EXPECT_EQ(m_baker.m_grids.size(), 3u);
+
+            // So do other shaders of the baker.
+            m_baker.m_hash = 2;
+            ASSERT_EQ(cook(), "");
+            EXPECT_EQ(m_baker.m_grids.size(), 4u);
         }
 
         TEST_F(SceneCookingTest, ReportsUnusableProbes) {
@@ -488,12 +496,6 @@ namespace wmoge::scene_test {
             const std::string text = cook();
             std::swap(m_processors, processors);
             EXPECT_NE(text.find("the baked light is missing or outdated"), std::string::npos) << text;
-
-            // Results in the cache need no baker.
-            ASSERT_EQ(cook(), "");
-            std::swap(m_processors, processors);
-            EXPECT_EQ(cook(), "");
-            std::swap(m_processors, processors);
         }
 
     } // namespace

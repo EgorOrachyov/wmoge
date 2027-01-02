@@ -16,6 +16,7 @@ wmoge.scene_tools.BakedObject.materials
 wmoge.scene_tools.BakedObject.mesh
 wmoge.scene_tools.BakedObject.transform
 wmoge.scene_tools.LightBakeJob
+wmoge.scene_tools.LightBakeJob.baker
 wmoge.scene_tools.LightBakeJob.grid
 wmoge.scene_tools.LightBakeJob.position
 wmoge.scene_tools.LightBakeJob.scene

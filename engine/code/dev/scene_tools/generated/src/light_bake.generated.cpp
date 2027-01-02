@@ -115,12 +115,14 @@ namespace wmoge::schema {
         };
 
         extern constexpr Field fields_LightBakeJob[] = {
+            // baker: u64
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
             // version: u32
-            {.kind = Kind::Value, .offset = 0, .size = 4, .alignment = 4},
+            {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
             // scene: wmoge.scene_tools.LightBakeScene
             {
                 .kind      = Kind::Record,
-                .offset    = 4,
+                .offset    = 12,
                 .size      = 16,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.scene_tools.LightBakeScene"),
@@ -129,14 +131,14 @@ namespace wmoge::schema {
             // grid: wmoge.scene_tools.ProbeGrid
             {
                 .kind      = Kind::Record,
-                .offset    = 20,
+                .offset    = 28,
                 .size      = 40,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.scene_tools.ProbeGrid"),
                 .children  = fields_ProbeGrid,
             },
             // position: Vec3
-            {.kind = Kind::Value, .offset = 60, .size = 12, .alignment = 4},
+            {.kind = Kind::Value, .offset = 68, .size = 12, .alignment = 4},
         };
 
         extern constexpr Type types[] = {
@@ -170,9 +172,9 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.scene_tools.LightBakeJob"),
-                .layout    = 0xb65080747d538e57,
-                .size      = 72,
-                .alignment = 4,
+                .layout    = 0x313b463cd255426,
+                .size      = 80,
+                .alignment = 8,
                 .fields    = fields_LightBakeJob,
             },
         };

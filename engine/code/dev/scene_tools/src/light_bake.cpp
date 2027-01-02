@@ -185,6 +185,7 @@ namespace wmoge::scene_tools::detail {
         const CompilerDesc&                        desc,
         const SceneFile&                           file,
         const std::function<bool(asset::AssetId)>& add_scene,
+        u64                                        baker_hash,
         cooking::DeclareContext&                   context
     ) {
         if (file.document->kind == SceneFileKind::Prefab) {
@@ -277,6 +278,7 @@ namespace wmoge::scene_tools::detail {
 
         LightBakeJobSource job;
         job.version = LIGHT_BAKE_VERSION;
+        job.baker   = baker_hash;
         if (!collect_scene(desc, scene, job.scene)) {
             diagnostics.add(0, {}, "light cannot be baked, because a file of the scene has problems");
             return false;

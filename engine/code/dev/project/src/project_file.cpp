@@ -40,6 +40,11 @@ namespace wmoge::project {
             return false;
         }
 
+        if (project.renderers.size() > app::CookedProjectLoader::MAX_RENDERERS) {
+            diagnostics.add(0, "renderers", "too many renderers");
+            return false;
+        }
+
         out_file.resize(serialization::get_cooked_file_size(block));
         if (out_file.size() > app::CookedProjectLoader::MAX_FILE_SIZE
             || !serialization::write_cooked_file(block, out_file)) {

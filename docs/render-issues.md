@@ -25,9 +25,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Overrides have their own small structs**, because an instance cannot change the filter, wrap mode or use of a texture. The design used the structs of the material.
 - **An instance can replace the cutout texture.** Otherwise each leaf texture would need its own material and pipelines.
 - **A parameter has one to four plain numbers** and no type such as color. An editor needs marks for colors and for `impostor_tint`, which can be added to the schema later.
-- **Cooking compiles the passes given to `MaterialToolsDesc`**, by default all that exist. A project setting with the renderers of a game should replace it, so games do not ship shaders of unused renderers.
 - **Shader libraries of materials contain no names or source**, in contrast to the engine shaders. RenderDoc shows only the compiled code. A target with debug information could be added.
-- **Changing an engine shader or the DXC version cooks all materials again**, because both are part of the cache key. A change to any engine shader counts, even to an unrelated one.
 - **`material_tools` finds the engine shaders in the source folder of its build.** An installed SDK needs the folder from `MaterialToolsDesc::engine`, and the installation does not contain the declarations yet.
 
 ### Simulation (#132)
@@ -51,7 +49,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Debug views need three shaders**, because one shader file has one set of bindings: surfaces, textures, and geometry for overdraw and wireframe.
 - **Overdraw and wireframe ignore cutouts.** They draw leaves as full triangles, which is also closer to their real cost in the G-buffer.
 - **The texture viewer cannot show textures of whole numbers**, such as object numbers, and no single layers of arrays yet.
-- **Materials cook the G-buffer, depth, forward and transparent passes by default**, so a program can use both renderers. A game with only `RendererDeferred` can leave out `Forward` in `RenderSystemDesc::passes`.
+- **Materials cook the G-buffer, depth, forward and transparent passes by default**, so a program can use both renderers. A [project](design/app.md#project) that names its renderers leaves out the others.
 - **GPU times are also measured without Tracy** in Debug and Development, for the menu. This costs two timestamps per pass.
 
 ### Culling on the GPU (#138)
@@ -136,7 +134,6 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Materials are evaluated on 64 × 64 pixels over UV 0 to 1** without world position. Graphs that use the position bake a wrong color.
 - **Cooking and packaging bake missing light themselves**, if the tool can start a GPU. The launcher cannot, so it reports a missing result.
 - **The asset tool links the plugins `light_baking` and `rhi_vulkan` directly** until it loads development plugins.
-- **`LIGHT_BAKE_VERSION` must be raised by hand** when the tracer changes, because its shaders are not part of the key. Otherwise old results stay in use.
 - **Emission loses precision in the G-buffer format**, up to 1.6% in blue.
 - This answers #23: a path tracer of our own in compute shaders, without ray tracing hardware. Hardware support would make it faster, but not better.
 - Measured on an RTX 3060 in Development, a room with 3,012 objects: 10,648 probes with 5 groups and 4,096 paths for each probe take 6.7 s and give 1.28 MB. Tracing needs 5.6 MB of GPU memory besides the scene. A reflection of 256 pixels takes 3.5 s, mostly for filtering and compressing on the CPU.

@@ -31,6 +31,7 @@ namespace wmoge::scene_tools::detail {
         const CompilerDesc&                        desc,
         const SceneFile&                           file,
         const std::function<bool(asset::AssetId)>& add_scene,
+        u64                                        baker_hash,
         cooking::DeclareContext&                   context
     );
 

@@ -19,6 +19,8 @@ namespace wmoge::app {
         std::string name{};
         /// Also the name of the user folders.
         std::vector<std::string> plugins{};
+        /// Without dependencies, which are added automatically.
+        std::vector<std::string> renderers{};
     };
 
 } // namespace wmoge::app
@@ -58,6 +60,13 @@ namespace wmoge::schema_tools {
                 .documentation = " Also the name of the user folders.\n",
                 .offset        = offsetof(::wmoge::app::ProjectDescSource, plugins),
                 .cooked_field  = 1,
+            },
+            {
+                .name          = "renderers",
+                .type          = &value_array_string,
+                .documentation = " Without dependencies, which are added automatically.\n",
+                .offset        = offsetof(::wmoge::app::ProjectDescSource, renderers),
+                .cooked_field  = 2,
             },
         };
 

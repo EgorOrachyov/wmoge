@@ -10,11 +10,12 @@
 #include <wmoge/light_baking/export.hpp>
 #include <wmoge/scene_tools/light_baker.hpp>
 
+#include <mutex>
 #include <string>
 
 namespace wmoge::light_baking {
 
-    /** @brief Quality of the results. Raise `LIGHT_BAKE_VERSION` with a default, because cache keys ignore it. */
+    /** @brief Quality of the results. */
     struct GpuLightBakerDesc {
         std::string shader_folder{};         ///< Contains `engine.wgshaders` and `light_baking.wgshaders`.
         u32         probe_paths      = 4096; ///< Of each probe. A multiple of 64.
@@ -32,6 +33,8 @@ namespace wmoge::light_baking {
         WG_LIGHT_BAKING_API explicit GpuLightBaker(GpuLightBakerDesc desc);
         WG_LIGHT_BAKING_API ~GpuLightBaker() override;
 
+        [[nodiscard]] WG_LIGHT_BAKING_API u64 get_hash() const override;
+
         [[nodiscard]] WG_LIGHT_BAKING_API bool bake_probes(
             const scene_tools::LightBakeSceneSource& scene,
             const scene_tools::ProbeGrid&            grid,
@@ -45,7 +48,9 @@ namespace wmoge::light_baking {
         ) const override;
 
     private:
-        GpuLightBakerDesc m_desc;
+        GpuLightBakerDesc      m_desc;
+        mutable std::once_flag m_once;
+        mutable u64            m_hash = 0;
     };
 
 } // namespace wmoge::light_baking

@@ -48,6 +48,8 @@ struct ProbeGrid {
 /// One calculation with everything that its result depends on, besides the cooked assets.
 struct LightBakeJob {
     version: u32;
+    /// Of the baker and its shaders.
+    baker:   u64;
     scene:   LightBakeScene;
     /// Used for light probes.
     grid:    ProbeGrid;

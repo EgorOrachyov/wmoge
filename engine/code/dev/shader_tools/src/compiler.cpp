@@ -465,7 +465,6 @@ namespace wmoge::shader_tools {
         std::map<std::string, SourceFile> sources;
         DxcCompiler                       compiler;
         std::string                       compiler_error;
-        u64                               hash = 0;
     };
 
     TemplateCompiler::TemplateCompiler()
@@ -498,26 +497,31 @@ namespace wmoge::shader_tools {
             return error;
         }
 
-        // Only names are part of the hash, because the same files can be in different folders.
         m_impl->compiler_error = m_impl->compiler.load(in_options.dxc);
-        std::string text       = std::string(CACHE_VERSION) + "\n" + m_impl->compiler.get_version();
-        const auto  add        = [&](const std::string& name, const std::string& contents) {
+        return {};
+    }
+
+    u64 TemplateCompiler::get_hash(const std::vector<std::string>& shaders) const {
+        // Only names are part of the hash, because the same files can be in different folders.
+        std::string text = std::string(CACHE_VERSION) + "\n" + m_impl->compiler.get_version();
+        const auto  add  = [&](const std::string& name, const std::string& contents) {
             text += "\n" + name + " " + std::to_string(contents.size()) + "\n" + contents;
         };
-        for (const auto& [name, source] : m_impl->sources) {
-            add(name, source.text);
+        for (const std::string& name : shaders) {
+            const auto source = m_impl->sources.find(name);
+            if (source == m_impl->sources.end()) {
+                add(name, "unknown");
+                continue;
+            }
+
+            add(name, source->second.text);
             add(name, to_hex(m_impl->shaders.find(name)->second.interface_hash));
-            for (const IncludeFile& include : source.includes) {
+            for (const IncludeFile& include : source->second.includes) {
                 add(get_file_name(include.path), include.text);
             }
         }
 
-        m_impl->hash = compute_text_hash(text);
-        return {};
-    }
-
-    u64 TemplateCompiler::get_hash() const noexcept {
-        return m_impl->hash;
+        return compute_text_hash(text);
     }
 
     std::string TemplateCompiler::compile(

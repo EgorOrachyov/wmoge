@@ -102,6 +102,8 @@ namespace wmoge::scene_tools {
 
     /// One calculation with everything that its result depends on, besides the cooked assets.
     struct LightBakeJob {
+        /// Of the baker and its shaders.
+        ::wmoge::u64                         baker{};
         ::wmoge::u32                         version{};
         ::wmoge::scene_tools::LightBakeScene scene{};
         /// Used for light probes.
@@ -110,13 +112,14 @@ namespace wmoge::scene_tools {
         ::wmoge::Vec3 position{};
     };
 
-    static_assert(sizeof(LightBakeJob) == 72);
-    static_assert(alignof(LightBakeJob) == 4);
+    static_assert(sizeof(LightBakeJob) == 80);
+    static_assert(alignof(LightBakeJob) == 8);
     static_assert(std::is_trivially_copyable_v<LightBakeJob>);
-    static_assert(offsetof(LightBakeJob, version) == 0);
-    static_assert(offsetof(LightBakeJob, scene) == 4);
-    static_assert(offsetof(LightBakeJob, grid) == 20);
-    static_assert(offsetof(LightBakeJob, position) == 60);
+    static_assert(offsetof(LightBakeJob, baker) == 0);
+    static_assert(offsetof(LightBakeJob, version) == 8);
+    static_assert(offsetof(LightBakeJob, scene) == 12);
+    static_assert(offsetof(LightBakeJob, grid) == 28);
+    static_assert(offsetof(LightBakeJob, position) == 68);
 
 } // namespace wmoge::scene_tools
 
@@ -128,7 +131,7 @@ namespace wmoge::schema {
         extern const Field fields_BakedObject[4];
         extern const Field fields_LightBakeScene[2];
         extern const Field fields_ProbeGrid[4];
-        extern const Field fields_LightBakeJob[4];
+        extern const Field fields_LightBakeJob[5];
         extern const Type  types[5];
 
     } // namespace generated::scene_tools::light_bake

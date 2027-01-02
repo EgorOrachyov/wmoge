@@ -54,6 +54,8 @@ namespace wmoge::project {
         m_name     = std::move(project.name);
         m_selected = std::move(project.plugins);
         m_selected_views.assign(m_selected.begin(), m_selected.end());
+        m_renderers = std::move(project.renderers);
+        m_renderer_views.assign(m_renderers.begin(), m_renderers.end());
         m_plugins.clear();
         for (const PluginDomain domain : {PluginDomain::Runtime, PluginDomain::Dev, PluginDomain::Editor}) {
             find_plugins(files, std::string(to_string(domain)));
@@ -67,7 +69,12 @@ namespace wmoge::project {
             m_available.push_back({.name = plugin.name, .path = plugin.path, .dependencies = plugin.dependency_views});
         }
 
-        return app::ProjectInfo{.name = m_name, .plugins = m_selected_views, .available = m_available};
+        return app::ProjectInfo{
+            .name      = m_name,
+            .plugins   = m_selected_views,
+            .renderers = m_renderer_views,
+            .available = m_available,
+        };
     }
 
     void YamlProjectLoader::find_plugins(io::FileSystem& files, const std::string& domain) {

@@ -114,7 +114,7 @@ namespace wmoge::project {
         };
 
         constexpr StringView PROJECT = "type: wmoge.app.ProjectDesc\nversion: 1\ndata:\n"
-                                       "  name: Night Shift\n  plugins: [second, linked]\n";
+                                       "  name: Night Shift\n  plugins: [second, linked]\n  renderers: [deferred]\n";
 
         TEST_F(ProjectLoaderTest, FindsPluginsOfThisPlatform) {
             write("project:/night_shift.wgame", PROJECT);
@@ -138,6 +138,8 @@ namespace wmoge::project {
             EXPECT_EQ(project.value().name, "Night Shift");
             ASSERT_EQ(project.value().plugins.size(), 2u);
             EXPECT_EQ(project.value().plugins[0], "second");
+            ASSERT_EQ(project.value().renderers.size(), 1u);
+            EXPECT_EQ(project.value().renderers[0], "deferred");
 
             const auto available = project.value().available;
             ASSERT_EQ(available.size(), 3u);
@@ -176,6 +178,8 @@ namespace wmoge::project {
             EXPECT_EQ(info.value().name, "Night Shift");
             ASSERT_EQ(info.value().plugins.size(), 2u);
             EXPECT_EQ(info.value().plugins[1], "linked");
+            ASSERT_EQ(info.value().renderers.size(), 1u);
+            EXPECT_EQ(info.value().renderers[0], "deferred");
 
             file.back() ^= byte{1};
             ASSERT_TRUE(m_files.write_file(app::CookedProjectLoader::PATH, file));

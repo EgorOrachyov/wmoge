@@ -44,6 +44,8 @@ namespace wmoge::project {
         std::string                          m_name;
         std::vector<std::string>             m_selected;
         std::vector<StringView>              m_selected_views;
+        std::vector<std::string>             m_renderers;
+        std::vector<StringView>              m_renderer_views;
         std::vector<Plugin>                  m_plugins;
         std::vector<plugin::AvailablePlugin> m_available;
     };

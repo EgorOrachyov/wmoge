@@ -10,11 +10,14 @@
 
 #include <wmoge/core/checksum.hpp>
 #include <wmoge/core/format.hpp>
+#include <wmoge/engine/shaders/material_bake_cs.generated.hpp>
 #include <wmoge/reflection/key_builder.hpp>
 #include <wmoge/render/light_probes_source.generated.hpp>
 #include <wmoge/render/texture_source.generated.hpp>
+#include <wmoge/shader/shader_library.hpp>
 #include <wmoge/texture_tools/texture_compiler.hpp>
 
+#include <cstring>
 #include <memory>
 #include <utility>
 
@@ -79,6 +82,37 @@ namespace wmoge::light_baking {
         : m_desc(std::move(desc)) {}
 
     GpuLightBaker::~GpuLightBaker() = default;
+
+    u64 GpuLightBaker::get_hash() const {
+        std::call_once(m_once, [&] {
+            reflection::KeyBuilder key;
+            for (const u32 value : {m_desc.probe_paths, m_desc.reflection_size, m_desc.reflection_paths}) {
+                key.add(u64{value});
+            }
+
+            // Baking itself reports missing files.
+            ShaderFile own;
+            if (read_shader_file(m_desc.shader_folder + "/light_baking.wgshaders", own)) {
+                key.add(own.get_bytes());
+            }
+
+            // Of the engine shaders, only this one is used besides those of the materials, which are inputs.
+            ShaderFile engine;
+            if (read_shader_file(m_desc.shader_folder + "/engine.wgshaders", engine)) {
+                const auto library = shader::ShaderLibrary::open(engine.get_bytes());
+                const auto pass    = library ? library.value().find_pass(wmoge::shaders::material_bake_cs::SPLIT_PASS)
+                                             : StatusCode::NotFound;
+                const auto* const variant = pass ? library.value().find_variant(*pass.value()) : nullptr;
+                if (variant != nullptr) {
+                    key.add(library.value().get_shader_desc(*variant, rhi::ShaderStage::Compute).code);
+                }
+            }
+
+            const Fingerprint fingerprint = key.finish();
+            std::memcpy(&m_hash, &fingerprint, sizeof(m_hash));
+        });
+        return m_hash;
+    }
 
     bool GpuLightBaker::bake_probes(
         const scene_tools::LightBakeSceneSource& scene,

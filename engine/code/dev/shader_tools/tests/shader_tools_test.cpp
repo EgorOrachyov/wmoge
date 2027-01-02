@@ -347,7 +347,8 @@ namespace wmoge::shader_tools::test {
             };
             TemplateCompiler compiler;
             ASSERT_EQ(compiler.open(options), "");
-            const u64   hash = compiler.get_hash();
+            const u64   hash  = compiler.get_hash({"a"});
+            const u64   other = compiler.get_hash({"b"});
             std::string file;
             ASSERT_EQ(compiler.compile("code.hlsl", "uint get() { return 1; }\n", {{"a", "p", 1}}, file), "");
 
@@ -363,10 +364,11 @@ namespace wmoge::shader_tools::test {
             expect_contains(compiler.compile("code.hlsl", "", {{"a", "p", 2}}, file), "no such variant");
 
             ASSERT_EQ(compiler.open(options), "");
-            EXPECT_EQ(compiler.get_hash(), hash);
+            EXPECT_EQ(compiler.get_hash({"a"}), hash);
             write("a.hlsl", "#include \"code.hlsl\"\n[numthreads(2, 1, 1)] void main_cs() { uint x = get() + A; }\n");
             ASSERT_EQ(compiler.open(options), "");
-            EXPECT_NE(compiler.get_hash(), hash);
+            EXPECT_NE(compiler.get_hash({"a"}), hash);
+            EXPECT_EQ(compiler.get_hash({"b"}), other) << "Only the named shaders count";
         }
 
         TEST_F(ShaderToolsTest, IncludesSharedFilesOnce) {

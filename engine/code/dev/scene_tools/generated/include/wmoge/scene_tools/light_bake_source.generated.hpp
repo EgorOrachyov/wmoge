@@ -32,7 +32,9 @@ namespace wmoge::scene_tools {
 
     /// One calculation with everything that its result depends on, besides the cooked assets.
     struct LightBakeJobSource {
-        ::wmoge::u32                               version{};
+        ::wmoge::u32 version{};
+        /// Of the baker and its shaders.
+        ::wmoge::u64                               baker{};
         ::wmoge::scene_tools::LightBakeSceneSource scene{};
         /// Used for light probes.
         ::wmoge::scene_tools::ProbeGrid grid{};
@@ -322,6 +324,12 @@ namespace wmoge::schema_tools {
             },
         };
 
+        inline constexpr ValueDescription value_u64{
+            .kind = ValueKind::Unsigned,
+            .name = "u64",
+            .size = sizeof(::wmoge::u64),
+        };
+
         inline constexpr ValueDescription value_wmoge_scene_tools_LightBakeScene{
             .kind   = ValueKind::Struct,
             .name   = "wmoge.scene_tools.LightBakeScene",
@@ -341,13 +349,20 @@ namespace wmoge::schema_tools {
                 .name         = "version",
                 .type         = &value_u32,
                 .offset       = offsetof(::wmoge::scene_tools::LightBakeJobSource, version),
-                .cooked_field = 0,
+                .cooked_field = 1,
+            },
+            {
+                .name          = "baker",
+                .type          = &value_u64,
+                .documentation = " Of the baker and its shaders.\n",
+                .offset        = offsetof(::wmoge::scene_tools::LightBakeJobSource, baker),
+                .cooked_field  = 0,
             },
             {
                 .name                = "scene",
                 .type                = &value_wmoge_scene_tools_LightBakeScene,
                 .offset              = offsetof(::wmoge::scene_tools::LightBakeJobSource, scene),
-                .cooked_field        = 1,
+                .cooked_field        = 2,
                 .contains_asset_refs = true,
             },
             {
@@ -355,14 +370,14 @@ namespace wmoge::schema_tools {
                 .type          = &value_wmoge_scene_tools_ProbeGrid,
                 .documentation = " Used for light probes.\n",
                 .offset        = offsetof(::wmoge::scene_tools::LightBakeJobSource, grid),
-                .cooked_field  = 2,
+                .cooked_field  = 3,
             },
             {
                 .name          = "position",
                 .type          = &value_Vec3,
                 .documentation = " Used for reflection probes.\n",
                 .offset        = offsetof(::wmoge::scene_tools::LightBakeJobSource, position),
-                .cooked_field  = 3,
+                .cooked_field  = 4,
             },
         };
 

@@ -69,9 +69,26 @@ namespace wmoge::app {
             m_plugins.push_back(to_view(name));
         }
 
+        const Span<const schema::CookedString> renderers = desc.value()->renderers.view();
+        if (renderers.size() > MAX_RENDERERS) {
+            WG_LOG_ERROR(
+                LOG_APP,
+                "The project names {} renderers, but the limit is {}",
+                renderers.size(),
+                MAX_RENDERERS
+            );
+            return StatusCode::OutOfCapacity;
+        }
+
+        m_renderers.clear();
+        for (const schema::CookedString& name : renderers) {
+            m_renderers.push_back(to_view(name));
+        }
+
         return ProjectInfo{
             .name      = to_view(desc.value()->name),
             .plugins   = m_plugins.as_span(),
+            .renderers = m_renderers.as_span(),
             .available = m_available,
         };
     }

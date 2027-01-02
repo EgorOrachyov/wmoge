@@ -48,8 +48,8 @@ namespace wmoge::shader_tools {
         /** @brief Read all shaders. Return an empty diagnostic on success, which includes a missing compiler. */
         [[nodiscard]] std::string open(const TemplateOptions& options);
 
-        /** @brief Hash of the shaders and the version of the compiler. */
-        [[nodiscard]] u64 get_hash() const noexcept;
+        /** @brief Hash of some shaders with the files they include, and of the version of the compiler. */
+        [[nodiscard]] u64 get_hash(const std::vector<std::string>& shaders) const;
 
         /**
          * @brief Create a library with the given passes and without debug information.

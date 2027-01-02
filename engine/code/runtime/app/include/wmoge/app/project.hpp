@@ -20,10 +20,11 @@ namespace wmoge::io {
 
 namespace wmoge::app {
 
-    /** @brief Name and plugins of a project. All views are borrowed while the program runs. */
+    /** @brief Contents of a project. All views are borrowed while the program runs. */
     struct ProjectInfo {
-        StringView             name;    ///< Also names the user folders.
-        Span<const StringView> plugins; ///< Selected plugins without their dependencies.
+        StringView             name;      ///< Also names the user folders.
+        Span<const StringView> plugins;   ///< Selected plugins without their dependencies.
+        Span<const StringView> renderers; ///< Names for `render::get_material_passes`. All if empty.
 
         /** @brief All plugins. Library paths may be relative to the folder of the executable. */
         Span<const plugin::AvailablePlugin> available;
@@ -47,6 +48,7 @@ namespace wmoge::app {
         static constexpr StringView PATH          = "project:/project.wgcooked";
         static constexpr usize      MAX_FILE_SIZE = 16 * 1024;
         static constexpr usize      MAX_PLUGINS   = 128;
+        static constexpr usize      MAX_RENDERERS = 16;
 
         WG_ENGINE_API explicit CookedProjectLoader(Span<const plugin::AvailablePlugin> available) noexcept;
         WG_ENGINE_API ~CookedProjectLoader() override;
@@ -56,8 +58,9 @@ namespace wmoge::app {
     private:
         static constexpr usize ALIGNMENT = 64;
 
-        Span<const plugin::AvailablePlugin> m_available;
-        FixedArray<StringView, MAX_PLUGINS> m_plugins;
+        Span<const plugin::AvailablePlugin>   m_available;
+        FixedArray<StringView, MAX_PLUGINS>   m_plugins;
+        FixedArray<StringView, MAX_RENDERERS> m_renderers;
         byte m_memory[MAX_FILE_SIZE + ALIGNMENT]; ///< Holds the file at an aligned address.
     };
 

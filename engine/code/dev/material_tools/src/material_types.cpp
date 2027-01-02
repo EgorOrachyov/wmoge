@@ -44,10 +44,10 @@ namespace wmoge::material_tools {
                 return m_compiler;
             }
 
-            /** @brief Return the version of a processor that uses the shaders. They are an input of every asset. */
-            [[nodiscard]] u32 get_version(u64 salt) const {
+            /** @brief Return the version of a processor that compiles these shaders. They are an input of every asset. */
+            [[nodiscard]] u32 get_version(const std::vector<std::string>& shaders, u64 salt) const {
                 std::string error;
-                const u64   hash = get(error).get_hash() + salt;
+                const u64   hash = get(error).get_hash(shaders) + salt;
                 return static_cast<u32>(hash ^ (hash >> 32));
             }
 
@@ -113,8 +113,18 @@ namespace wmoge::material_tools {
                   m_shaders(shaders) {}
 
             [[nodiscard]] u32 get_version() const override {
-                constexpr u64 VERSION = 1;
-                return m_shaders.get_version((u64{m_passes.bits()} << 32) + VERSION);
+                std::call_once(m_once, [&] {
+                    constexpr u64            VERSION = 1;
+                    std::vector<std::string> names;
+                    for (const auto& [pass, name] : SHADERS) {
+                        if (m_passes.has(pass)) {
+                            names.push_back(name);
+                        }
+                    }
+
+                    m_version = m_shaders.get_version(names, VERSION);
+                });
+                return m_version;
             }
 
             [[nodiscard]] bool cook(const cooking::AssetView& asset, cooking::CookContext& context) const override {
@@ -170,8 +180,16 @@ namespace wmoge::material_tools {
             }
 
         private:
+            static constexpr std::pair<MaterialPass, const char*> SHADERS[] = {
+                {MaterialPass::Forward, "material_forward_vs_ps"},
+                {MaterialPass::GBuffer, "material_gbuffer_vs_ps"},
+                {MaterialPass::Transparent, "material_transparent_vs_ps"},
+            };
+
             render::MaterialPasses m_passes;
             const EngineShaders&   m_shaders;
+            mutable std::once_flag m_once;
+            mutable u32            m_version = 0;
         };
 
         class ScreenEffectProcessor final : public cooking::AssetProcessor {
@@ -180,8 +198,11 @@ namespace wmoge::material_tools {
                 : m_shaders(shaders) {}
 
             [[nodiscard]] u32 get_version() const override {
-                constexpr u64 VERSION = 1;
-                return m_shaders.get_version(VERSION);
+                std::call_once(m_once, [&] {
+                    constexpr u64 VERSION = 1;
+                    m_version             = m_shaders.get_version({"screen_effect_cs"}, VERSION);
+                });
+                return m_version;
             }
 
             [[nodiscard]] bool cook(const cooking::AssetView& asset, cooking::CookContext& context) const override {
@@ -193,7 +214,9 @@ namespace wmoge::material_tools {
             }
 
         private:
-            const EngineShaders& m_shaders;
+            const EngineShaders&   m_shaders;
+            mutable std::once_flag m_once;
+            mutable u32            m_version = 0;
         };
 
         class MaterialInstanceProcessor final : public cooking::AssetProcessor {

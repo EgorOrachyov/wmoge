@@ -23,18 +23,34 @@ namespace wmoge::schema {
             },
         };
 
+        constexpr Field element_ProjectDesc_renderers_element[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_ProjectDesc_renderers[] = {
+            {
+                .kind      = Kind::Array,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_ProjectDesc_renderers_element,
+            },
+        };
+
         extern constexpr Field fields_ProjectDesc[] = {
             // name: string
             {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_ProjectDesc_name},
             // plugins: array<string>
             {.kind = Kind::Array, .offset = 8, .size = 8, .alignment = 4, .children = element_ProjectDesc_plugins},
+            // renderers: array<string>
+            {.kind = Kind::Array, .offset = 16, .size = 8, .alignment = 4, .children = element_ProjectDesc_renderers},
         };
 
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.app.ProjectDesc"),
-                .layout    = 0x2afab20778704dad,
-                .size      = 16,
+                .layout    = 0x3d07aceec54d86d8,
+                .size      = 24,
                 .alignment = 4,
                 .fields    = fields_ProjectDesc,
             },

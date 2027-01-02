@@ -13,7 +13,7 @@
 
 namespace wmoge::scene_tools {
 
-    /** @brief Raise it whenever a baker gives another result for the same scene. */
+    /** @brief Raise it whenever the C++ code of a baker gives another result for the same scene. */
     inline constexpr u32 LIGHT_BAKE_VERSION = 1;
 
     /** @brief Kinds of derived assets. Their keys are the node IDs that lead to the component. */
@@ -29,6 +29,12 @@ namespace wmoge::scene_tools {
     class LightBaker {
     public:
         virtual ~LightBaker() = default;
+
+        /**
+         * @brief Hash of the compiled shaders and the quality. Results with another value are not used again, so a
+         * program that loads baked light needs the baker, but not a GPU.
+         */
+        [[nodiscard]] virtual u64 get_hash() const = 0;
 
         /** @brief Make a `LightProbes` asset. */
         [[nodiscard]] virtual bool
