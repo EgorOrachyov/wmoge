@@ -30,7 +30,7 @@ One file is one script, with at most one block around the code:
 // ward_encounter.wgscript
 script WardEncounter [id("0f6d2b0a-3f5e-4a0c-8a58-6f0f7a5f9d21"), save_state];
 
-import "common/signals.wgscript";
+import "scripts/common/signals.wgscript";
 
 started_by:  array<entity, 4> [required];
 nurse:       entity [required];
@@ -119,7 +119,7 @@ func get_patience() -> f32 {
 ### Libraries
 
 ```text
-// common/doors.wgscript
+// scripts/common/doors.wgscript
 library Doors [id("5b0c6f1e-7f0e-4d55-9d0c-0a3b8f4b7e11")];
 
 enum   LockKind  { None, Key, Code }
@@ -214,7 +214,7 @@ on Alarm(event) { threat = event.level; }
 **Scripts are written without knowing each other and connected in the scene.** They share only a message from a library:
 
 ```text
-// common/signals.wgscript
+// scripts/common/signals.wgscript
 library Signals [id("3e8f5d0a-6b1c-4f27-9a43-d2c7b5e81f60")];
 
 message Activated   { by: entity; }
@@ -222,9 +222,9 @@ message Deactivated { by: entity; }
 ```
 
 ```text
-// objects/trigger.wgscript
+// scripts/objects/trigger.wgscript
 script Trigger [id("a91c7e24-0d35-4b8e-b6f2-5c8e1d7a3094")];
-import "common/signals.wgscript";
+import "scripts/common/signals.wgscript";
 
 on TriggerEntered(event) {
     if (event.other.is_player()) { emit(Activated { by = event.other }); }
@@ -232,9 +232,9 @@ on TriggerEntered(event) {
 ```
 
 ```text
-// objects/door.wgscript
+// scripts/objects/door.wgscript
 script Door [id("f4b26c13-9e70-4a5d-8c1b-7d3e0a962f58")];
-import "common/signals.wgscript";
+import "scripts/common/signals.wgscript";
 
 opened_by: array<entity, 4>;
 
@@ -248,11 +248,11 @@ The scene connects them:
 - id: 51
   name: hallway_trigger
   components:
-    wmoge.script_api.Script: { script: objects/trigger.wgscript }
+    wmoge.script_api.Script: { script: scripts/objects/trigger.wgscript }
 - id: 40
   name: ward_door
   components:
-    wmoge.script_api.Script: { script: objects/door.wgscript, fields: { opened_by: [51] } }
+    wmoge.script_api.Script: { script: scripts/objects/door.wgscript, fields: { opened_by: [51] } }
 ```
 
 Any object that emits `Activated` can open this door, such as a trigger, lever or code panel. One trigger can open many doors.
@@ -276,7 +276,7 @@ Any object that emits `Activated` can open this door, such as a trigger, lever o
 A `data` type is a struct with its own asset files. Games without C++ and user packages can define their own.
 
 ```text
-// common/weapons.wgscript
+// scripts/common/weapons.wgscript
 library Weapons [id("c2a4e1b3-3d1f-4b7c-8b0e-5e6f0d9a7c42")];
 
 data Weapon {
@@ -288,7 +288,7 @@ data Weapon {
 ```
 
 ```yaml
-# assets/weapons/pistol.wgdata
+# assets/scripts/weapons/pistol.wgdata
 type: wmoge.scripting.ScriptData
 id: 7c1d52f0-90f2-4b0e-9a55-3a1f6f1e8d10
 version: 1
@@ -312,7 +312,7 @@ A script is attached like any other component, to a node of a scene, region or p
   persistent: Fixed
   components:
     wmoge.script_api.Script:
-      script: encounters/ward_encounter.wgscript
+      script: scripts/encounters/ward_encounter.wgscript
       fields: { started_by: [51], nurse: 31, exit_door: 40, search_time: 20 }
 ```
 

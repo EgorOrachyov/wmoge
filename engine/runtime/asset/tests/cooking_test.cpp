@@ -34,7 +34,7 @@ namespace wmoge::asset_test {
                 write_item(1, "{ value: 1, children: [" + to_text(2) + "], note: " + to_text(3) + " }");
                 write_note(3, "{ text: hello }");
                 write_item(4, "{ value: 4 }");
-                write_roots("scenes: [ 1.wgitem ]\nassets: [ { name: ui/note, path: 3.wgnote } ]\n");
+                write_roots("assets: [ { name: '1', path: 1.wgitem }, { name: ui/note, path: 3.wgnote } ]\n");
             }
         };
 
@@ -88,7 +88,7 @@ namespace wmoge::asset_test {
 
         TEST_F(CookingTest, CooksDamagedEntriesAgain) {
             write_item(1, "{ value: 1 }");
-            write_roots("scenes: [ 1.wgitem ]\n");
+            write_roots("assets: [ { path: 1.wgitem } ]\n");
             ASSERT_EQ(cook(), "");
             const std::string path = m_result.assets.entries[0].path;
             Bytes             data;
@@ -117,7 +117,10 @@ namespace wmoge::asset_test {
             write_note(5, "{ item: " + to_text(4) + " }");
             write_item(6, "{ children: [" + to_text(7) + "] }");
             write_item(7, "{ children: [" + to_text(6) + "], later: " + to_text(7) + " }");
-            write_roots("scenes: [ 1.wgitem, 2.wgitem, 3.wgitem, 6.wgitem, missing.wgitem ]\n");
+            write_roots(
+                "assets: [ { path: 1.wgitem }, { path: 2.wgitem }, { path: 3.wgitem }, { path: 6.wgitem }, { path: "
+                "missing.wgitem } ]\n"
+            );
             const std::string text = cook();
             expect_contains(
                 text,
@@ -132,7 +135,7 @@ namespace wmoge::asset_test {
         TEST_F(CookingTest, AllowsCyclesLoadedOnDemand) {
             write_item(1, "{ children: [" + to_text(2) + "], later: " + to_text(1) + " }");
             write_item(2, "{ later: " + to_text(1) + " }");
-            write_roots("scenes: [ 1.wgitem ]\n");
+            write_roots("assets: [ { path: 1.wgitem } ]\n");
             EXPECT_EQ(cook(), "");
         }
 
@@ -140,7 +143,7 @@ namespace wmoge::asset_test {
             write_item(1, "{}");
             write_item(2, "{}");
             write_text("sources/secret.txt", "secret");
-            write_roots("scenes: [ 1.wgitem, 2.wgitem ]\n");
+            write_roots("assets: [ { path: 1.wgitem }, { path: 2.wgitem } ]\n");
             m_processor.on_cook = [](const cooking::AssetView& asset, cooking::CookContext& context, ItemSource&) {
                 Bytes              data;
                 std::vector<Bytes> pieces;
@@ -181,7 +184,7 @@ namespace wmoge::asset_test {
                 write_item(id, "{ value: " + std::to_string(id) + " }");
             }
 
-            write_roots("scenes: [ 20.wgitem ]\n");
+            write_roots("assets: [ { path: 20.wgitem } ]\n");
             m_processor.on_declare = [](const cooking::AssetView& asset, cooking::DeclareContext& context) {
                 const u8 id = asset.id.uuid().bytes[15];
                 for (u8 input = 1; input < id; ++input) {
@@ -209,7 +212,7 @@ namespace wmoge::asset_test {
         TEST_F(CookingTest, ReadsOtherAssetFiles) {
             write_item(1, "{}");
             write_item(2, "{ value: 20 }");
-            write_roots("scenes: [ 1.wgitem ]\n");
+            write_roots("assets: [ { path: 1.wgitem } ]\n");
             m_processor.on_declare = [](const cooking::AssetView& asset, cooking::DeclareContext& context) {
                 if (asset.id == make_id(1)) {
                     static_cast<void>(context.add_document(make_id(2)));
@@ -237,7 +240,7 @@ namespace wmoge::asset_test {
             write_item(1, "{}");
             write_item(2, "{}");
             write_item(3, "{}");
-            write_roots("scenes: [ 3.wgitem ]\n");
+            write_roots("assets: [ { path: 3.wgitem } ]\n");
             m_processor.on_declare = [](const cooking::AssetView& asset, cooking::DeclareContext& context) {
                 const u8 id = asset.id.uuid().bytes[15];
                 context.add_asset(make_id(id == 1 ? u8{2} : static_cast<u8>(id - 1)));
@@ -270,7 +273,7 @@ namespace wmoge::asset_test {
                 }
             };
             write_item(1, "{ value: 1 }");
-            write_roots("scenes: [ 1.wgitem ]\n");
+            write_roots("assets: [ { path: 1.wgitem } ]\n");
             EXPECT_EQ(cook(), "");
             expect_counts(3, 0);
             EXPECT_EQ(m_result.assets.entries.size(), 3u);
@@ -291,14 +294,14 @@ namespace wmoge::asset_test {
             // Other assets must not refer to them.
             const Uuid light = cooking::make_derived_id(make_id(1), "light", "b").uuid();
             write_item(2, "{ note: " + fmt::format("{}", light) + ", children: [" + to_text(1) + "] }");
-            write_roots("scenes: [ 2.wgitem ]\n");
+            write_roots("assets: [ { path: 2.wgitem } ]\n");
             EXPECT_NE(cook(), "");
         }
 
         TEST_F(CookingTest, GivesEqualPackagesWithAnyWorkerCount) {
             m_processor.part_count = 2;
             write_project();
-            write_roots("scenes: [ 1.wgitem, 4.wgitem ]\n");
+            write_roots("assets: [ { path: 1.wgitem }, { path: 4.wgitem } ]\n");
             std::vector<std::string> packages;
             for (const u32 worker_count : {0u, 1u, 4u}) {
                 m_workers = std::make_unique<jobs::JobSystem>();

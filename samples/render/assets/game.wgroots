@@ -1,9 +1,9 @@
 assets:
-  - { name: pillar, path: pillar/pillar.wgmesh }
-  - { name: bricks_color, path: pillar/bricks_color.wgtexture }
-  - { name: bricks, path: pillar/bricks.wgmatinst }
-  - { name: bricks_blue, path: pillar/bricks_blue.wgmatinst }
-  - { name: bricks_glowing, path: pillar/bricks_glowing.wgmatinst }
-  - { name: bricks_flat, path: pillar/bricks_flat.wgmatinst }
+  - { name: pillar, path: meshes/pillar.wgmesh }
+  - { name: bricks_color, path: textures/bricks_color.wgtexture }
+  - { name: bricks, path: materials/bricks.wgmatinst }
+  - { name: bricks_blue, path: materials/bricks_blue.wgmatinst }
+  - { name: bricks_glowing, path: materials/bricks_glowing.wgmatinst }
+  - { name: bricks_flat, path: materials/bricks_flat.wgmatinst }
   - { name: damage, path: "engine:/assets/effects/damage.wgscreenfx" }
   - { name: distortion, path: "engine:/assets/effects/distortion.wgscreenfx" }

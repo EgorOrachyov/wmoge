@@ -75,7 +75,7 @@ Each slot of a [mesh](render-geometry.md#mesh) has a default material. `MeshRend
 
 ```yaml
 wmoge.simulation.MeshRenderer:
-  mesh: props/door.wgmesh
+  mesh: meshes/props/door.wgmesh
   materials:
     - { slot: glass, material: materials/glass_broken.wgmatinst }
 ```

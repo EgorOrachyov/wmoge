@@ -14,6 +14,8 @@
 #include <wmoge/reflection/asset_refs.hpp>
 #include <wmoge/serialization_tools/block_file.hpp>
 
+#include <set>
+
 namespace wmoge::asset_tools {
 
     namespace {
@@ -76,6 +78,107 @@ namespace wmoge::asset_tools {
             }
 
             return true;
+        }
+
+        /** @brief Return a path without its last component. */
+        [[nodiscard]] StringView get_folder(StringView path) noexcept {
+            const usize slash = path.rfind('/');
+            return path.substr(0, slash == StringView::npos ? 0 : slash);
+        }
+
+        /**
+         * @brief Return a path such as `project:/assets/scenes/hospital/lobby.wgregion` without its content root,
+         * because another root can add parts to a scene.
+         */
+        [[nodiscard]] StringView remove_root(StringView path) noexcept {
+            return path.substr(path.find(":/") + 1);
+        }
+
+        using SceneFolders = std::set<std::string, std::less<>>;
+
+        /** @brief Return the folder of the scene that contains a path without root, or an empty string. */
+        [[nodiscard]] StringView find_scene_folder(const SceneFolders& folders, StringView path) {
+            for (StringView folder = get_folder(path); !folder.empty(); folder = get_folder(folder)) {
+                if (folders.contains(folder)) {
+                    return folder;
+                }
+            }
+
+            return {};
+        }
+
+        /** @brief Report files and references that break the `AssetPlacement` of their type. */
+        void check_placement(
+            const AssetTypeRegistry&        types,
+            const std::vector<std::string>& paths, ///< Also of files with problems.
+            const ContentIndex&             index,
+            ProblemList&                    out_problems
+        ) {
+            const auto report = [&](const std::string& path, std::string message) {
+                serialization_tools::Diagnostics diagnostics{.file = path, .items = {}};
+                diagnostics.add(0, {}, std::move(message));
+                out_problems.push_back(std::move(diagnostics));
+            };
+            const auto get_placement = [&](StringView path) {
+                return types.find_extension(io::get_extension(path))->placement;
+            };
+            const std::string scenes = fmt::format("{}/{}/", ASSETS_FOLDER, SCENES_FOLDER);
+            const std::string prefix = "/" + scenes;
+
+            SceneFolders folders;
+            for (const std::string& path : paths) {
+                if (get_placement(path) != AssetPlacement::Scene) {
+                    continue;
+                }
+
+                const StringView folder = get_folder(remove_root(path));
+                if (folder.starts_with(prefix) && io::get_file_name(path) == SCENE_FILE) {
+                    folders.emplace(folder);
+                } else {
+                    report(path, fmt::format("move the scene to '{}<name of the scene>/{}'", scenes, SCENE_FILE));
+                }
+            }
+
+            for (const std::string& path : paths) {
+                const StringView file = remove_root(path);
+                switch (get_placement(path)) {
+                    case AssetPlacement::Shared:
+                        if (file.starts_with(prefix)) {
+                            report(path, fmt::format("only scenes and their parts can be in '{}'", scenes));
+                        }
+
+                        break;
+                    case AssetPlacement::Scene:
+                        if (const StringView outer = find_scene_folder(folders, get_folder(file)); !outer.empty()) {
+                            report(
+                                path,
+                                fmt::format("a scene cannot be inside another one, here '{}'", outer.substr(1))
+                            );
+                        }
+
+                        break;
+                    case AssetPlacement::ScenePart:
+                        if (find_scene_folder(folders, file).empty()) {
+                            report(path, "the file is part of a scene: move it to the folder of its scene");
+                        }
+
+                        break;
+                }
+            }
+
+            for (const auto& [path, entry] : index.get_entries()) {
+                for (const asset::AssetId reference : entry.references) {
+                    const ContentEntry* const part = index.find(reference);
+                    if (!part || get_placement(part->path) != AssetPlacement::ScenePart) {
+                        continue;
+                    }
+
+                    const StringView folder = find_scene_folder(folders, remove_root(part->path));
+                    if (!folder.empty() && find_scene_folder(folders, remove_root(path)) != folder) {
+                        report(path, fmt::format("'{}' can only be used by its own scene", part->path));
+                    }
+                }
+            }
         }
 
     } // namespace
@@ -188,6 +291,7 @@ namespace wmoge::asset_tools {
             }
         }
 
+        check_placement(types, paths, *this, out_problems);
         return out_problems.size() == problem_count;
     }
 

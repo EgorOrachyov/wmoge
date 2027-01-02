@@ -54,11 +54,11 @@ Create, destroy and change worlds on the main thread between frames.
 **One region is one file**, one [entity group](ecs.md#storage) and one [asset group](asset.md#lifetime-and-memory). Authors divide a scene by hand, usually by room or floor. Several people can then work on different regions.
 
 ```yaml
-# hospital.wgscene
+# scenes/hospital/scene.wgscene
 light_groups: [ward_lamps, exit_signs]
 regions:
-  - { name: lobby,    file: hospital/lobby.wgregion, load: Start }
-  - { name: basement, file: hospital/basement.wgregion }
+  - { name: lobby,    file: scenes/hospital/lobby.wgregion, load: Start }
+  - { name: basement, file: scenes/hospital/basement.wgregion }
 nodes:
   - { id: 1, name: sun, components: { ... } }
 ```
@@ -72,6 +72,45 @@ Examples show only the data of an [asset file](asset.md#asset-files) and use pat
 - **An object needed by two regions belongs to the scene file.** This applies to a door between two rooms. If a scene always loads both rooms together, the door can also belong to one of them.
 - Two rooms that share a wall each own their side of it.
 
+### Scene folder
+
+**A scene is a folder below `assets/scenes/`.** It holds all files that make up this scene, and nothing else. The scene file is always called `scene.wgscene`, so the folder gives the scene its name. Shared assets, such as meshes, materials, textures and prefabs, have [their own folders](asset.md#folder-layout), even if only one scene uses them.
+
+```text
+assets/
+├── scenes/
+│   ├── hospital/                     One scene
+│   │   ├── scene.wgscene             Settings, list of regions, objects that are always loaded
+│   │   ├── lobby.wgregion
+│   │   ├── basement.wgregion
+│   │   └── basement_anna.wgregion    Scripted sequence in the basement
+│   └── ui/
+│       └── main_menu/                Scenes can be grouped. A small scene has a folder too
+│           └── scene.wgscene
+├── materials/                        Shared assets
+├── prefabs/
+└── game.wgroots
+```
+
+| Belongs to a scene | Location |
+| --- | --- |
+| Scene file and regions | Scene folder |
+| Later scene settings in own files, terrain and other data of open worlds | Scene folder |
+| Assets that the editor creates only for this scene | Scene folder, once the editor can create them |
+| Derived data, such as [baked light](render-gi.md#baking) and [HLOD](render-lod.md#hlod) | [Derived data cache](asset.md#derived-data-cache), never in the folder |
+
+**Tools enforce this.** Each [asset type](asset.md#extensions) states where its files are allowed. Every scan of the project reports files in the wrong place, and cooking and packaging fail.
+
+| `AssetPlacement` | Rule |
+| --- | --- |
+| `Shared` | Anywhere except below `assets/scenes/`. Default for all types |
+| `Scene` | As `scene.wgscene` in a folder below `assets/scenes/`, not inside another scene |
+| `ScenePart` | In a scene folder or its subfolders. Only files of the same scene can refer to it |
+
+- **New kinds of scene data**, such as terrain, register their type as `ScenePart`.
+- **Name:** roots files and code use the path below `assets/scenes/`, such as `hospital` or `ui/main_menu`. To rename a scene, rename the folder and update the [roots file](asset.md#packages) and code that uses the name.
+- **Delete** the folder and its entry in the roots file to remove a scene. No shared asset is lost.
+
 ### Nodes
 
 ```yaml
@@ -81,8 +120,8 @@ nodes:
     transform: { translation: [2, 0, 5] }
     static: true
     components:
-      wmoge.simulation.MeshRenderer: { mesh: props/desk.wgmesh }
-  - { id: 18, parent: 17, name: lamp, prefab: props/lamp.wgprefab }
+      wmoge.simulation.MeshRenderer: { mesh: meshes/props/desk.wgmesh }
+  - { id: 18, parent: 17, name: lamp, prefab: prefabs/props/lamp.wgprefab }
 ```
 
 | Field | Meaning |
@@ -151,14 +190,14 @@ world.release_region("basement"_sid, "door_12"_sid);
 A prefab uses the same node list and has **exactly one root**. Placing, attaching and destroying always refer to it.
 
 ```yaml
-# props/security_door.wgprefab
+# prefabs/props/security_door.wgprefab
 nodes:
   - id: 1
     name: door
     components:
       game.Door: { speed: 1.5, panel: 2, light: 3 }
   - { id: 2, parent: 1, name: panel, components: { ... } }
-  - { id: 3, parent: 1, name: light, prefab: props/lamp.wgprefab }
+  - { id: 3, parent: 1, name: light, prefab: prefabs/props/lamp.wgprefab }
 ```
 
 **The root knows its parts through `entity` fields**, here `panel` and `light`. There is no search for children by name.
@@ -168,7 +207,7 @@ nodes:
 ```yaml
 - id: 40
   name: basement_door
-  prefab: props/security_door.wgprefab
+  prefab: prefabs/props/security_door.wgprefab
   transform: { translation: [4, 0, 2] }
   overrides:
     - { node: [1], component: game.Door, set: { speed: 0.5 } }
@@ -234,8 +273,8 @@ There are no object pools, because ECS chunks are reused, and no limit per frame
 By default, an object keeps nothing. When its region loads again, it starts as in the file. **An object that should remember its state must be marked, and so must each field that survives.**
 
 ```yaml
-- { id: 40, name: basement_door,  prefab: props/security_door.wgprefab, persistent: Fixed }
-- { id: 71, name: basement_guard, prefab: enemies/guard.wgprefab,       persistent: Roaming }
+- { id: 40, name: basement_door,  prefab: prefabs/props/security_door.wgprefab, persistent: Fixed }
+- { id: 71, name: basement_guard, prefab: prefabs/enemies/guard.wgprefab,       persistent: Roaming }
 ```
 
 ```text
@@ -285,7 +324,7 @@ The compiler turns a roaming object into a spawn record with prefab, position an
 Each region can define its extent with one or more boxes:
 
 ```yaml
-# hospital/basement.wgregion
+# scenes/hospital/basement.wgregion
 bounds:
   - { min: [0, -4, 0], max: [30, 0, 20] }
 ```
@@ -312,10 +351,10 @@ The game must keep roaming objects out of regions that are not active, because t
 An **on-demand object** is listed in the scene file and known in the whole scene by its ID. It has no entities and loads no assets until the game places it. This suits main characters and quest items.
 
 ```yaml
-# hospital.wgscene
+# scenes/hospital/scene.wgscene
 on_demand:
-  - { id: 10, name: anna,         prefab: npc/anna.wgprefab }
-  - { id: 11, name: basement_key, prefab: items/key.wgprefab }
+  - { id: 10, name: anna,         prefab: prefabs/npc/anna.wgprefab }
+  - { id: 11, name: basement_key, prefab: prefabs/items/key.wgprefab }
 ```
 
 | Function | Effect |
@@ -401,6 +440,8 @@ Later: loading by distance, automatic division into regions, locked prefab field
 | Choice | Rationale and consequences | Alternatives |
 | --- | --- | --- |
 | One region is one file | Simple to understand and to edit together. Authors divide the scene themselves | Independent streaming cells suit open worlds but need a tool that splits scenes |
+| A scene is a folder below `assets/scenes/`, enforced by tools | Everything about a scene is in one place and can be moved or deleted together. New kinds of scene data have a clear location | Folders by file type mix the regions of all scenes. A rule without a check is soon broken |
+| Scene file is always `scene.wgscene` | The name exists only once, so it cannot disagree with the folder. Tools must show the folder name | A file with the name of the scene is easier to recognize in editor tabs but must be renamed too. A bare `.wgscene` is hidden on Linux and macOS and has no extension |
 | The game requests regions | Fits doors and corridors, and nothing loads behind walls. Needs triggers | Distance is automatic but loads rooms the player cannot reach |
 | Named requests | Doors, sequences and scripts cannot disturb each other. Each must release its own | One state per region is shorter but the last caller wins |
 | Only values can be overridden | A prefab change is always applied clearly. Different structure needs a variant | Structural overrides are flexible but conflict with later changes of the prefab |

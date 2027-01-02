@@ -46,12 +46,31 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 
 Source files keep their own format. [Plugins](#extensions) may add asset types with their own `wg` extension.
 
+### Folder layout
+
+**All projects use the same folders below `assets/`**, so everyone finds files without asking. The engine and plugins use those that they need.
+
+| Folder | Contents |
+| --- | --- |
+| `scenes/` | [One folder for each scene](world.md#scene-folder) with its regions and other parts |
+| `prefabs/` | Prefabs |
+| `meshes/`, `textures/`, `materials/` | Meshes, textures, materials and their instances |
+| `effects/` | VFX, screen effects, decals and lens flares |
+| `animations/`, `physics/`, `audio/` | All assets of these systems, including skeletons and voices |
+| `scripts/` | Scripts and script data |
+| `ui/`, `fonts/`, `locale/` | Game UI with its own textures, fonts, translations for each language |
+| `game.wgroots` | [Roots](#packages) of the packages |
+
+- **Required, checked by tools:** all scenes are below `scenes/`, and nothing else is there. Cooking fails otherwise.
+- **Recommended:** all other folders. Tools do not check them, because references use IDs and files can move at any time.
+- Group larger folders by theme, such as `meshes/props/` or `textures/walls/`. Use the same themes everywhere.
+
 ### Asset files
 
 **One file holds everything about an asset.** There are no separate metadata files.
 
 ```yaml
-# assets/walls/brick.wgtexture
+# assets/textures/walls/brick.wgtexture
 type: wmoge.render.Texture
 id: 0f6d2b0a-3f5e-4a0c-8a58-6f0f7a5f9d21
 version: 1
@@ -124,7 +143,7 @@ The [development parts of plugins](plugin.md#development-parts) add asset types,
 
 | Registry | Module | Contents |
 | --- | --- | --- |
-| `AssetRegistry` | `cooking` | Asset types with their extension, importers and processors |
+| `AssetRegistry` | `cooking` | Asset types with their extension and [placement](world.md#scene-folder), importers and processors |
 | `ComponentRegistry` | `scene_tools` | Editable form of components for [scenes](world.md) |
 
 They are separate, so a texture importer does not depend on scenes.
@@ -172,19 +191,19 @@ Use `[on_demand]` where loading everything at once is wrong, such as the [region
 
 ### Packages
 
-**Roots** determine what a game contains. A roots file lists scenes and other assets that nothing references.
+**Roots** determine what a game contains. A roots file lists the [folders of scenes](world.md#scene-folder) and other assets that nothing references.
 
 ```yaml
 # assets/game.wgroots
 scenes:
-  - ui/main_menu.wgscene
-  - ui/loading_screen.wgscene
-  - hospital.wgscene
+  - ui/main_menu
+  - ui/loading_screen
+  - hospital
 assets:
   - { name: ui/cursor, path: ui/cursor.wgtexture }
 ```
 
-Cook the roots and everything they reference. Unused assets stay out. An optional `name` lets code find an asset without a reference. The name of a scene is its path without the extension, such as `ui/main_menu`. Names are unique.
+Cook the roots and everything they reference. Unused assets stay out. An optional `name` lets code find an asset without a reference. Paths of scenes are relative to `assets/scenes/` and also their names, such as `ui/main_menu`. Names are unique.
 
 Cooking a package fails if an asset is missing, invalid or has unknown fields. Report all problems together.
 
@@ -397,6 +416,8 @@ Implement in this order as part of M06.
 | Two registries for extensions | Plugins depend only on what they extend, and one object serves everything about assets | One registry for all would tie every importer to scenes. Four separate ones make plugins ask for each |
 | Derived assets with synthetic IDs | Baked data uses normal loading and streaming and stays with its owner | Extra parts of the owner need their own loading path. Real asset files get outdated and clutter projects |
 | Roots decide the contents | Unused assets never ship. A forgotten root is noticed as a missing name | Packaging everything is simple but ships test content |
+| One layout for all projects | Files are easy to find, and examples, samples and tools agree. An object is spread over several folders | Folders by object keep a prop together, but shared textures and materials have no clear place |
+| Only `scenes/` is checked | Protects what belongs together and leaves room for special cases. Other folders can drift apart | Checking every type forces files to move for small experiments |
 | `wg` prefix for all files | Clear ownership, no clash with other programs | Short names such as `.mesh` and `.scene` are used by other engines |
 
 ## References

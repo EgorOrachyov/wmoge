@@ -207,7 +207,10 @@ namespace {
                       "materials: [5eafcbba-5ae9-41bd-a48b-4a3af5729258] } } }\n";
         }
 
-        return files.write_file("generated:/assets/rooms/warehouse.wgregion", std::as_bytes(Span<const char>(text)));
+        return files.write_file(
+            "generated:/assets/scenes/hospital/warehouse.wgregion",
+            std::as_bytes(Span<const char>(text))
+        );
     }
 
     [[nodiscard]] Status cook(io::FileSystem& files, cooking::ContentCookResult& out_result) {

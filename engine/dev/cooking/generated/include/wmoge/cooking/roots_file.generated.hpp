@@ -29,7 +29,7 @@ namespace wmoge::cooking {
 
     /// Contents of a `.wgroots` file. Determines what a game contains.
     struct RootsFile {
-        /// Paths relative to the asset folder. Code finds a scene by its path without the extension.
+        /// Folders of scenes, relative to `assets/scenes`. Code finds a scene by this path.
         ::wmoge::schema::CookedArray<::wmoge::schema::CookedString> scenes{};
         ::wmoge::schema::CookedArray<::wmoge::cooking::RootAsset>   assets{};
     };

@@ -50,9 +50,21 @@ namespace wmoge::cooking {
                     out_names.push_back({std::move(name), entry->id});
                 }
             };
-            if (!desc.roots.empty()) {
-                for (const std::string& root : desc.roots) {
-                    add({}, root, {});
+            const auto add_scene = [&](const std::string& field, const std::string& scene) {
+                const bool is_complete = scene.find(":/") != std::string::npos;
+                add(field,
+                    fmt::format(
+                        "{}{}{}/{}",
+                        is_complete ? "" : asset_tools::SCENES_FOLDER,
+                        is_complete ? "" : "/",
+                        scene,
+                        asset_tools::SCENE_FILE
+                    ),
+                    scene);
+            };
+            if (!desc.scenes.empty()) {
+                for (const std::string& scene : desc.scenes) {
+                    add_scene({}, scene);
                 }
 
                 return diagnostics.empty();
@@ -71,10 +83,7 @@ namespace wmoge::cooking {
             const std::string            text(reinterpret_cast<const char*>(data.data()), data.size());
             static_cast<void>(serialization_tools::read_plain_document(path, text, view, diagnostics));
             for (usize i = 0; i < roots.scenes.size(); ++i) {
-                const std::string& scene     = roots.scenes[i];
-                const usize        extension = io::get_extension(scene).size();
-                std::string        name      = scene.substr(0, scene.size() - extension - (extension ? 1 : 0));
-                add(fmt::format("scenes[{}]", i), scene, std::move(name));
+                add_scene(fmt::format("scenes[{}]", i), roots.scenes[i]);
             }
 
             for (usize i = 0; i < roots.assets.size(); ++i) {

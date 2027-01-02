@@ -27,7 +27,7 @@ namespace wmoge::cooking {
             "    --folder FOLDER               Folder below assets/ for new files\n"
             "    --importer NAME               Importer to use instead of the one for the extension\n"
             "  cook PROJECT ROOTS              Cook the contents of a roots file, such as game.wgroots\n"
-            "  bake PROJECT SCENE              Cook one scene with its baked light, such as levels/hospital.wgscene\n"
+            "  bake PROJECT SCENE              Cook one scene with its baked light, such as hospital\n"
             "  package PROJECT ROOTS OUTPUT    Cook and write packages to a folder\n"
             "    --name NAME                   Name of the package, game by default\n"
             "\n"
@@ -235,7 +235,7 @@ namespace wmoge::cooking {
                     .target        = m_line.get("target", std::string(get_host_platform())),
                     .check_blocks  = is_package,
                     .gpu           = m_types.gpu,
-                    .roots         = is_bake ? std::vector{m_line.values[2]} : std::vector<std::string>(),
+                    .scenes        = is_bake ? std::vector{m_line.values[2]} : std::vector<std::string>(),
                 };
                 ContentCookResult result;
                 const bool        is_cooked = cook_content(desc, result, m_problems);

@@ -202,11 +202,11 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Animation | `nurse.wgskeleton`, `nurse_walk.wganim`, `nurse.wganimgraph`, `locker_grab.wganimpair` |
 | Audio | `footstep.wgsound`, `hospital_ward.wgbank`, `anna.wgvoice`, `hospital.wgmusic` |
 | Physics | `wooden_chair.wgshape`, `wet_wood.wgsurface`, `nurse.wgphysskeleton` |
-| Scenes, regions and prefabs | `hospital.wgscene`, `service_hall.wgregion`, `security_door.wgprefab` |
+| Scenes, regions and prefabs | `scenes/hospital/scene.wgscene`, `service_hall.wgregion`, `security_door.wgprefab` |
 | Saves | `slot_1.wgsave`, `autosave_1.wgsave` |
 | Package roots | `game.wgroots` |
 
-Use lowercase `snake_case` stems and the listed extensions for native assets under `assets/`. Preserve original formats under `sources/`. The [asset design](design/asset.md#files) lists all extensions, including those of packages.
+Use lowercase `snake_case` stems and the listed extensions for native assets under `assets/`. Preserve original formats under `sources/`. The [asset design](design/asset.md#files) lists the [folders](design/asset.md#folder-layout) and all extensions, including those of packages.
 
 Use the project banner on first-party C++ files with the applicable copyright year. Preserve existing notices.
 

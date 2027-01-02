@@ -24,7 +24,7 @@ namespace wmoge::cooking {
 
     /// Contents of a `.wgroots` file. Determines what a game contains.
     struct RootsFileSource {
-        /// Paths relative to the asset folder. Code finds a scene by its path without the extension.
+        /// Folders of scenes, relative to `assets/scenes`. Code finds a scene by this path.
         std::vector<std::string>                       scenes{};
         std::vector<::wmoge::cooking::RootAssetSource> assets{};
     };
@@ -91,7 +91,7 @@ namespace wmoge::schema_tools {
             {
                 .name          = "scenes",
                 .type          = &value_array_string,
-                .documentation = " Paths relative to the asset folder. Code finds a scene by its path without the extension.\n",
+                .documentation = " Folders of scenes, relative to `assets/scenes`. Code finds a scene by this path.\n",
                 .offset        = offsetof(::wmoge::cooking::RootsFileSource, scenes),
                 .cooked_field  = 0,
             },

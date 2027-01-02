@@ -73,7 +73,7 @@ night_shift/
 ├── frame/                        World lists, optional frame and system groups
 ├── input/                        Actions and layouts of keys
 ├── sources/                      Original meshes, textures and audio
-├── assets/                       Scenes, prefabs, materials and script libraries
+├── assets/                       Scene folders, shared prefabs, materials and scripts
 ├── shaders/                      Game-specific shaders
 ├── CMakeLists.txt                Optional native build against installed WMOGE
 ├── plugins/gameplay/encounters/  Optional game-specific extension
@@ -245,7 +245,7 @@ The [world design](design/world.md) defines scenes, regions, prefabs and persist
 
 | Form | Contract |
 | --- | --- |
-| Source | `scene_tools` owns `SceneDocument`. YAML `.wgscene`, `.wgregion` and `.wgprefab` assets share a flat node list with parent links. A scene is a whole level and lists its regions. Each node has a stable `u64` ID, unique in its file, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
+| Source | `scene_tools` owns `SceneDocument`. YAML `.wgscene`, `.wgregion` and `.wgprefab` assets share a flat node list with parent links. A scene is a whole level, lists its regions and is stored in [its own folder](design/world.md#scene-folder). Each node has a stable `u64` ID, unique in its file, transform and metadata for static/dynamic mobility, GI baking and editor-only use. Qualify external references by asset UUID. |
 | Composition | Nodes hold components or reference prefab assets. Track nested prefab dependencies and reject cycles. Instances override [values only](design/world.md#instances-and-overrides), addressed by stable node paths, never the structure. One region is one file and loads as a unit. |
 | Compiled | One compiler serves offline cooking into compressed packages and on-demand editor conversion. Flatten placed prefabs and the hierarchy of static nodes, keeping parents of moving ones. Strip editor data and the IDs of nodes that are not [persistent](design/world.md#persistent-objects). Group directly loadable component arrays by archetype with a compact component ID table mapped from stable schema IDs. Use indices and fixups without pointers or an authoring tree. |
 | Live | `world` integrates compiled entities in batches. Each region is one entity group and one asset group, loaded [on request](design/world.md#loading-regions). Compile independently spawnable prefabs as assets. |

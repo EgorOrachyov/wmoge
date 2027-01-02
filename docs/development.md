@@ -98,14 +98,14 @@ For direct use, run `wmoge_shader_compiler` without arguments to see its command
 `wmoge_asset_tool` checks, imports, cooks and packages the [assets](design/asset.md) of a project. Its caches are in `.wmoge/cache/assets/` and can be deleted at any time.
 
 ```powershell
-build/windows-msvc-x64-development/bin/wmoge_asset_tool import games/hospital sources/walls/brick.png --folder walls
-build/windows-msvc-x64-development/bin/wmoge_asset_tool bake games/hospital hospital.wgscene
+build/windows-msvc-x64-development/bin/wmoge_asset_tool import games/hospital sources/walls/brick.png --folder textures/walls
+build/windows-msvc-x64-development/bin/wmoge_asset_tool bake games/hospital hospital
 build/windows-msvc-x64-development/bin/wmoge_asset_tool package games/hospital game.wgroots build/hospital
 ```
 
 [Engine assets](design/asset.md#engine-content) are always available. List new ones in `engine/assets/CMakeLists.txt`, which copies them beside the tool. The SDK contains the tool as `bin/<configuration>/wmoge_asset_tool`.
 
-`bake` calculates the [light](design/render-gi.md#baking) of one scene. Cooking and packaging do the same for all missing results. Both need a GPU and the target `wmoge_shaders`.
+`bake` calculates the [light](design/render-gi.md#baking) of one scene, given by its folder below `assets/scenes/`. Cooking and packaging do the same for all missing results. Both need a GPU and the target `wmoge_shaders`.
 
 Run it without arguments to see all commands. It knows scenes, regions and prefabs. New types and components are registered in [its main file](../tools/asset_tool/src/main.cpp) until it loads [plugins](design/asset.md#extensions). The commands themselves are the library function `cooking::run_asset_tool`.
 

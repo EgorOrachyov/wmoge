@@ -135,12 +135,12 @@ namespace wmoge::scene_test {
                             + id_text(21) + " } } }\n"
                     )
                 );
-                write("lobby.wgregion", make_file(SceneFileKind::Region, 10, R"(  nodes:
+                write("scenes/hospital/lobby.wgregion", make_file(SceneFileKind::Region, 10, R"(  nodes:
     - { id: 1, prefab: )" + id_text(2) + R"( }
     - { id: 2, components: { wmoge.scene_test.Mesh: { mesh: )" + id_text(20) + " } } }\n"));
                 write_basement(5);
                 write(
-                    "hospital.wgscene",
+                    "scenes/hospital/scene.wgscene",
                     make_file(
                         SceneFileKind::Scene,
                         12,
@@ -157,7 +157,7 @@ namespace wmoge::scene_test {
                             + " }\n"
                     )
                 );
-                write("game.wgroots", "scenes: [ hospital.wgscene ]\n");
+                write("game.wgroots", "scenes: [ hospital ]\n");
             }
 
             void write_lamp(const std::string& name, u32 intensity) {
@@ -174,7 +174,7 @@ namespace wmoge::scene_test {
 
             void write_basement(u32 index) {
                 write(
-                    "basement.wgregion",
+                    "scenes/hospital/basement.wgregion",
                     make_file(
                         SceneFileKind::Region,
                         11,
@@ -201,7 +201,7 @@ namespace wmoge::scene_test {
                 const std::string renderer =
                     "wmoge.simulation.MeshRenderer: { mesh: " + id_text(33) + ", materials: [ " + id_text(35) + " ] }";
                 write(
-                    "room.wgregion",
+                    "scenes/house/room.wgregion",
                     make_file(
                         SceneFileKind::Region,
                         31,
@@ -213,7 +213,7 @@ namespace wmoge::scene_test {
                     )
                 );
                 write(
-                    "house.wgscene",
+                    "scenes/house/scene.wgscene",
                     make_file(
                         SceneFileKind::Scene,
                         32,
@@ -222,7 +222,7 @@ namespace wmoge::scene_test {
                             + box_position + " }, components: { " + renderer + " } }\n"
                     )
                 );
-                write("game.wgroots", "scenes: [ house.wgscene ]\n");
+                write("game.wgroots", "scenes: [ house ]\n");
             }
 
             /** @brief Cook the project. Return all problems as text. */
@@ -329,12 +329,12 @@ namespace wmoge::scene_test {
 
         TEST_F(SceneCookingTest, ReportsProblemsWithTheirFile) {
             write_project();
-            write("lobby.wgregion", make_file(SceneFileKind::Region, 10, R"(  nodes:
+            write("scenes/hospital/lobby.wgregion", make_file(SceneFileKind::Region, 10, R"(  nodes:
     - { id: 1, prefab: )" + id_text(2) + R"(, overrides: [ { node: [7], component: wmoge.scene_test.Door, set: {} } ] }
 )"));
             std::string text = cook();
             EXPECT_NE(
-                text.find("lobby.wgregion:6: nodes[0].overrides[0]: the prefab has no node [7]"),
+                text.find("scenes/hospital/lobby.wgregion:6: nodes[0].overrides[0]: the prefab has no node [7]"),
                 std::string::npos
             ) << text;
             write("guard.wgprefab", make_file(SceneFileKind::Prefab, 3, "  nodes: [ { id: 1, size: 5 } ]\n"));
@@ -344,7 +344,7 @@ namespace wmoge::scene_test {
             // A file of another type cannot be used as a prefab.
             write_project();
             write(
-                "lobby.wgregion",
+                "scenes/hospital/lobby.wgregion",
                 make_file(SceneFileKind::Region, 10, "  nodes: [ { id: 1, prefab: " + id_text(20) + " } ]\n")
             );
             EXPECT_NE(cook().find("20.wgmodel is not a prefab"), std::string::npos);
@@ -355,7 +355,7 @@ namespace wmoge::scene_test {
             write("guard.wgprefab", make_file(SceneFileKind::Prefab, 3, R"(  nodes:
     - { id: 1, persistent: Roaming, components: { wmoge.scene_test.Door: {} } }
 )"));
-            write("basement.wgregion", make_file(SceneFileKind::Region, 11, R"(  nodes:
+            write("scenes/hospital/basement.wgregion", make_file(SceneFileKind::Region, 11, R"(  nodes:
     - { id: 1 }
     - { id: 2, prefab: )" + id_text(3) + R"(,
         overrides: [ { node: [1], component: wmoge.scene_test.Door, set: { panel: 1 } } ] }
@@ -373,7 +373,7 @@ namespace wmoge::scene_test {
         TEST_F(SceneCookingTest, UnknownLightGroupsFail) {
             write_lit_project("[5, 0, 0]", PROBES);
             write(
-                "house.wgscene",
+                "scenes/house/scene.wgscene",
                 make_file(
                     SceneFileKind::Scene,
                     32,
@@ -426,7 +426,7 @@ namespace wmoge::scene_test {
         TEST_F(SceneCookingTest, BakesVolumesOfTheSceneItself) {
             write_lit_project("[5, 0, 0]", PROBES);
             write(
-                "house.wgscene",
+                "scenes/house/scene.wgscene",
                 make_file(
                     SceneFileKind::Scene,
                     32,

@@ -166,14 +166,14 @@ namespace wmoge::world_test {
 )");
             write_scene_file(
                 SceneFileKind::Region,
-                "lobby.wgregion",
+                "scenes/hospital/lobby.wgregion",
                 10,
                 "  nodes:\n    - { id: 1, prefab: " + id_text(2) + ", transform: { translation: [7, 0, 0] } }\n"
             );
-            write_scene_file(SceneFileKind::Region, "basement.wgregion", 11, make_nodes(100, 21));
-            write_scene_file(SceneFileKind::Region, "attic.wgregion", 12, make_nodes(1'200, 22));
-            write_scene_file(SceneFileKind::Region, "hall.wgregion", 14, "  nodes: []\n");
-            write_scene_file(SceneFileKind::Scene, "hospital.wgscene", 13, R"(  light_groups: [ward, exits]
+            write_scene_file(SceneFileKind::Region, "scenes/hospital/basement.wgregion", 11, make_nodes(100, 21));
+            write_scene_file(SceneFileKind::Region, "scenes/hospital/attic.wgregion", 12, make_nodes(1'200, 22));
+            write_scene_file(SceneFileKind::Region, "scenes/hospital/hall.wgregion", 14, "  nodes: []\n");
+            write_scene_file(SceneFileKind::Scene, "scenes/hospital/scene.wgscene", 13, R"(  light_groups: [ward, exits]
   regions:
     - { name: hall, file: )" + id_text(14) + R"( }
     - { name: lobby, file: )" + id_text(10) + R"(, load: Start }
@@ -182,7 +182,7 @@ namespace wmoge::world_test {
   nodes:
     - { id: 1, components: { wmoge.world_test.Timer: { value: 1000 } } }
 )");
-            write("game.wgroots", "scenes: [ hospital.wgscene ]\nassets: [ { name: door, path: door.wgprefab } ]\n");
+            write("game.wgroots", "scenes: [ hospital ]\nassets: [ { name: door, path: door.wgprefab } ]\n");
         }
 
         /** @brief Cook the project and start all services. */

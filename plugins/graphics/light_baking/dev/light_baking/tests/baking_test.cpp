@@ -163,7 +163,9 @@ namespace wmoge::light_baking::test {
             }
 
             void write(const std::string& name, const std::string& text) const {
-                std::ofstream(m_folder / "assets" / name, std::ios::binary) << text;
+                const std::filesystem::path path = m_folder / "assets" / name;
+                std::filesystem::create_directories(path.parent_path());
+                std::ofstream(path, std::ios::binary) << text;
             }
 
             [[nodiscard]] static std::string make_header(const std::string& type, u32 id) {
@@ -262,7 +264,7 @@ namespace wmoge::light_baking::test {
             /** @brief Bake the scene and return all problems. */
             [[nodiscard]] std::string bake(cooking::GpuWorker* gpu) {
                 write(
-                    "house.wgscene",
+                    "scenes/house/scene.wgscene",
                     make_header("wmoge.world.Scene", 30) + "data:\n  light_groups: [g1, g2, g3]\n  nodes:\n" + m_nodes
                 );
                 asset_tools::ProblemList problems;
@@ -275,7 +277,7 @@ namespace wmoge::light_baking::test {
                      .content_roots = {"project"},
                      .target        = "test",
                      .gpu           = gpu,
-                     .roots         = {"house.wgscene"}},
+                     .scenes        = {"house"}},
                     m_result,
                     problems
                 );

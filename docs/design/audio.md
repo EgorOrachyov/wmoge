@@ -247,7 +247,7 @@ Inside a room, three rays from the listener to the source check walls and large 
 A spoken line and its text in [localization](localization.md) share one key.
 
 ```yaml
-# assets/voice/en-US/anna.wgvoice
+# assets/audio/voice/en-US/anna.wgvoice
 speaker: anna
 language: en-US
 lines:

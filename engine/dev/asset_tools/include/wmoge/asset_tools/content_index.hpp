@@ -47,7 +47,7 @@ namespace wmoge::asset_tools {
         /**
          * @brief Update the index from the asset folders of all content roots. Reads only new and changed files.
          * Files with problems are left out. Return false after adding a report for each of them and for each ID that
-         * several files share.
+         * several files share and for each file or reference that breaks an `AssetPlacement`.
          */
         [[nodiscard]] bool scan(
             io::FileSystem&                 files,

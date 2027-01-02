@@ -36,9 +36,10 @@ namespace wmoge::scene_tools {
         cooking::ProcessorRegistry&       processors,
         serialization_tools::Diagnostics& diagnostics
     ) const {
+        using asset_tools::AssetPlacement;
         using schema_tools::description_of;
-        return types.add<world::SceneSource>("wgscene", diagnostics, &m_impl->scene)
-               && types.add<world::RegionSource>("wgregion", diagnostics, &m_impl->region)
+        return types.add<world::SceneSource>("wgscene", diagnostics, &m_impl->scene, AssetPlacement::Scene)
+               && types.add<world::RegionSource>("wgregion", diagnostics, &m_impl->region, AssetPlacement::ScenePart)
                && types.add<world::PrefabSource>("wgprefab", diagnostics, &m_impl->prefab)
                && processors.add(description_of<world::SceneSource>(), m_impl->processor, diagnostics)
                && processors.add(description_of<world::RegionSource>(), m_impl->processor, diagnostics)

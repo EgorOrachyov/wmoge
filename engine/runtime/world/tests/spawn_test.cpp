@@ -148,7 +148,7 @@ namespace wmoge::world_test {
                 );
                 write_scene_file(
                     SceneFileKind::Region,
-                    "hall.wgregion",
+                    "scenes/hospital/hall.wgregion",
                     14,
                     "  nodes:\n    - { id: 1, components: { wmoge.world_test.Spawner: { prefab: " + id_text(3)
                         + ", area: { min: [-1, 0, -2], max: [1, 2, 3] } } } }\n"

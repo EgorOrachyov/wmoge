@@ -14,7 +14,8 @@ namespace wmoge::asset_tools {
         std::string                       extension,
         const schema_tools::Description&  description,
         serialization_tools::Diagnostics& diagnostics,
-        const AssetFormat*                format
+        const AssetFormat*                format,
+        AssetPlacement                    placement
     ) {
         const std::string name(description.name);
         if (find(name)) {
@@ -28,7 +29,7 @@ namespace wmoge::asset_tools {
             return false;
         }
 
-        m_types.push_back({std::move(extension), &description, format});
+        m_types.push_back({std::move(extension), &description, format, placement});
         return true;
     }
 
