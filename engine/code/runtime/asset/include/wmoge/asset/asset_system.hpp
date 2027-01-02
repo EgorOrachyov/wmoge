@@ -96,6 +96,12 @@ namespace wmoge::asset {
          */
         WG_ENGINE_API void set_wanted_level(AssetIndex asset, u32 level, Priority priority = Priority::Normal) noexcept;
 
+        /**
+         * @brief Unload the assets that no group needs, which otherwise stay until memory gets scarce.
+         * @return False if rendering may still use some of them. They can go after one of the next updates.
+         */
+        WG_ENGINE_API bool unload_unused() noexcept;
+
         /** @brief Return Invalid if the source has no such asset. */
         [[nodiscard]] WG_ENGINE_API AssetIndex find(AssetId id) const noexcept;
 
@@ -108,6 +114,9 @@ namespace wmoge::asset {
             return find(schema::AssetTraits<T>::TYPE, to_raw_handle(handle));
         }
 
+        /** @brief Assets of the source. Their indices begin at zero. */
+        [[nodiscard]] WG_ENGINE_API u32 get_asset_count() const noexcept;
+        [[nodiscard]] WG_ENGINE_API StringId get_type(AssetIndex asset) const noexcept;
         [[nodiscard]] WG_ENGINE_API AssetId get_id(AssetIndex asset) const noexcept;
         [[nodiscard]] WG_ENGINE_API AssetState get_state(AssetIndex asset) const noexcept;
 

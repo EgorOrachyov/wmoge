@@ -2,9 +2,11 @@ wmoge_add_module(
     NAME render DOMAIN runtime LAYER 3
     PUBLIC_HEADERS
         include/wmoge/render/debug_view.hpp
+        include/wmoge/render/driver_cache.hpp
         include/wmoge/render/frame_packet.hpp
         include/wmoge/render/frame_renderer.hpp
         include/wmoge/render/mesh_data.hpp
+        include/wmoge/render/pipeline_warmup.hpp
         include/wmoge/render/render_scene.hpp
         include/wmoge/render/render_services.hpp
         include/wmoge/render/render_system.hpp
@@ -45,6 +47,7 @@ wmoge_add_module(
         src/debug/render_debug_ui.cpp
         src/debug/scene_shapes.cpp
         src/debug/scene_shapes_internal.hpp
+        src/driver_cache.cpp
         src/frame_renderer.cpp
         src/log.cpp
         src/log_internal.hpp
@@ -102,6 +105,7 @@ wmoge_add_module(
         src/passes/view_history_internal.hpp
         src/passes/visibility_pass.cpp
         src/passes/visibility_pass_internal.hpp
+        src/pipeline_warmup.cpp
         src/pipelines.cpp
         src/pipelines_internal.hpp
         src/quality.cpp
@@ -138,7 +142,7 @@ wmoge_add_module(
         src/scene/slot_allocator_internal.hpp
         src/system_state_internal.hpp
     PUBLIC_DEPS asset core debug_draw debug_ui di math rdg rhi schema
-    PRIVATE_DEPS jobs shader
+    PRIVATE_DEPS io jobs shader
     SCHEMAS schemas/effects.wgschema schemas/light_probes.wgschema schemas/material.wgschema schemas/mesh.wgschema schemas/post_process.wgschema
         schemas/renderer_settings.wgschema schemas/screen_effect.wgschema schemas/shader_graph.wgschema
         schemas/texture.wgschema

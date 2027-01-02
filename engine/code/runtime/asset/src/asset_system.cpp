@@ -69,6 +69,18 @@ namespace wmoge::asset {
         return m_store->get_graph().find(name);
     }
 
+    bool AssetSystem::unload_unused() noexcept {
+        return m_store->unload_unused();
+    }
+
+    u32 AssetSystem::get_asset_count() const noexcept {
+        return m_store->get_graph().get_asset_count();
+    }
+
+    StringId AssetSystem::get_type(AssetIndex asset) const noexcept {
+        return m_store->get_graph().get_asset(detail::to_index(asset)).type;
+    }
+
     AssetId AssetSystem::get_id(AssetIndex asset) const noexcept {
         return m_store->get_graph().get_id(detail::to_index(asset));
     }

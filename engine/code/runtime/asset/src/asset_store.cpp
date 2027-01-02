@@ -967,6 +967,19 @@ namespace wmoge::asset::detail {
         return true;
     }
 
+    bool AssetStore::unload_unused() noexcept {
+        for (u32 asset = m_lists[to_list(ListId::Released)].first; asset != NO_ASSET;) {
+            const u32 next = m_records[asset].next;
+            if (can_unload(asset)) {
+                unload(asset);
+            }
+
+            asset = next;
+        }
+
+        return m_lists[to_list(ListId::Released)].count == 0;
+    }
+
     /** @brief Remove the levels of an asset that nobody wants. */
     void AssetStore::trim_excess(u32 asset) noexcept {
         AssetRecord& record = m_records[asset];

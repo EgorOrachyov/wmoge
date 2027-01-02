@@ -160,6 +160,9 @@ namespace wmoge::asset::detail {
         [[nodiscard]] AssetIndex find(const HandleKey& key) const noexcept;
         [[nodiscard]] const void* get_data(StringId type, RawHandle handle) const noexcept;
         [[nodiscard]] AssetStats get_stats() const noexcept;
+
+        /** @brief Return false if some released assets have to wait. */
+        bool unload_unused() noexcept;
         [[nodiscard]] BoundedPool<GroupEntry>& get_group_entries() noexcept { return m_group_entries; }
 
     private:

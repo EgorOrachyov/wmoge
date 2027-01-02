@@ -134,6 +134,20 @@ The driver compiles each pipeline when it is created for the first time. This ca
 
 A failure never stops the game. Missing, damaged or outdated cache files are ignored, and materials that cannot be loaded are reported in the log. In Development, the cache of the driver is saved as well, but the files of a project are not a complete list, so nothing is created in advance.
 
+```text
+DriverCache cache(allocator);
+cache.load(files, "cache:/driver.wgcache");        // Before the device exists
+DeviceDesc{ .pipeline_cache = cache.get_data() };
+
+Fingerprint game = get_pipeline_key(package_source, render_system_desc);
+if (!cache.is_complete(device, game)) {
+    PipelineWarmup warmup(assets);                 // Call update() in every frame until is_done()
+    cache.save(files, "cache:/driver.wgcache", device, &game);
+}
+```
+
+`DriverCache` checks the file, because some drivers crash on damaged data. `DeviceCaps::driver_key` identifies graphics card and driver without revealing the backend.
+
 ## Textures
 
 ```text

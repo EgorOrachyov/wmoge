@@ -207,6 +207,32 @@ namespace wmoge::asset_test {
             EXPECT_LE(m_system->get_stats().memory_size, 3'000u);
         }
 
+        TEST_F(AssetTest, UnloadsUnusedAssetsOnRequest) {
+            add_item(1, {3}, {make_bytes(100, 1)});
+            add_item(2, {3}, {make_bytes(100, 2)});
+            add_item(3, {}, {make_bytes(100, 3)});
+            open();
+            EXPECT_EQ(m_system->get_asset_count(), 3u);
+            EXPECT_EQ(m_system->get_type(find(2)), schema::AssetTraits<Item>::TYPE);
+            AssetGroup first(*m_system);
+            AssetGroup second(*m_system);
+            ASSERT_TRUE(first.add(make_id(1)));
+            ASSERT_TRUE(second.add(make_id(2)));
+            ASSERT_TRUE(first.request());
+            ASSERT_TRUE(second.request());
+            ASSERT_EQ(wait(first), AssetState::Ready);
+            ASSERT_EQ(wait(second), AssetState::Ready);
+            EXPECT_TRUE(m_system->unload_unused()) << "Everything is in use";
+
+            first.release();
+            EXPECT_FALSE(m_system->unload_unused()) << "Rendering can still use it";
+            EXPECT_TRUE(m_items->unloaded.empty());
+            ASSERT_TRUE(update_until([&] { return m_system->unload_unused(); }));
+            EXPECT_EQ(m_items->unloaded, std::vector<u32>{1});
+            EXPECT_EQ(get_state(3), AssetState::Ready);
+            EXPECT_EQ(m_system->get_stats().loaded_count, 2u);
+        }
+
         TEST_F(AssetTest, StreamsWithinTheMemoryBudget) {
             add_item(1, {}, {make_bytes(100, 1), make_bytes(4'000, 2)});
             add_item(2, {}, {make_bytes(100, 1), make_bytes(4'000, 2)});

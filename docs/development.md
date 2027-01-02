@@ -43,6 +43,8 @@ wmoge_asset_tool package samples/render game.wgroots package
 wmoge_sample_render --package package
 ```
 
+The first start with a package [creates all pipelines](design/render-materials.md#pipelines-at-the-start-of-the-game). The sample keeps the cache of the driver in the folder `wmoge_sample_render` of the user's cache folder. Delete it to repeat a cold start.
+
 `wmoge_render_image_tests` renders small images on the real GPU, checks their pixels and fails on any validation message. Without a suitable GPU or compiled engine shaders, it skips itself. It saves its images if the working directory contains a folder `test_images`.
 
 `wmoge_rhi_vulkan_tests` runs on the real GPU without a window and fails on any validation message. It skips itself on machines without a suitable GPU. Its shaders are compiled by hand with the command in the `.hlsl` file and committed as `.generated.hpp`.

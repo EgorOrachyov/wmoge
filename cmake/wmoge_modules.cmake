@@ -18,7 +18,7 @@ wmoge_allow_dependencies(save core di io jobs compression schema serialization c
 wmoge_allow_dependencies(asset core di platform debug_ui io jobs compression schema serialization)
 wmoge_allow_dependencies(ecs core di)
 wmoge_allow_dependencies(rdg core rhi)
-wmoge_allow_dependencies(render core di math debug_draw debug_ui jobs asset schema shader rhi rdg)
+wmoge_allow_dependencies(render core di math io debug_draw debug_ui jobs asset schema shader rhi rdg)
 wmoge_allow_dependencies(animation core di math debug_draw jobs asset)
 wmoge_allow_dependencies(physics core di math debug_draw asset)
 wmoge_allow_dependencies(audio core di math io jobs asset)

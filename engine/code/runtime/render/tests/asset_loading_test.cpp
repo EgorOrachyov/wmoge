@@ -28,6 +28,7 @@
 #include <wmoge/render/effects_source.generated.hpp>
 #include <wmoge/render/light_probes_source.generated.hpp>
 #include <wmoge/render/material_source.generated.hpp>
+#include <wmoge/render/pipeline_warmup.hpp>
 #include <wmoge/render/render_services.hpp>
 #include <wmoge/render/render_system.hpp>
 #include <wmoge/render/screen_effect_source.generated.hpp>
@@ -400,6 +401,52 @@ namespace wmoge::render::test {
             ASSERT_TRUE(run_until([&] { return get_level(TEXTURE) > 0; }));
             asset::AssetGroup broken(*m_assets);
             EXPECT_FALSE(load(broken, {OTHER})) << "Too many numbers";
+        }
+
+        TEST_F(AssetLoadingTest, CreatesAllPipelinesInAdvance) {
+            std::ifstream     file(WG_TEST_SHADERS, std::ios::binary);
+            const std::string library(std::istreambuf_iterator<char>(file), {});
+            if (library.empty()) {
+                GTEST_SKIP() << "No engine shaders";
+            }
+
+            // More effects than one batch, and a broken one among them.
+            constexpr u8                         FIRST   = 20;
+            constexpr u32                        COUNT   = 70;
+            const auto                           bytes   = std::as_bytes(Span<const char>(library));
+            const texture_tools::CompiledTexture texture = make_texture();
+            add(TEXTURE, TextureSource(texture.desc), texture.parts);
+            ScreenEffectSource effect;
+            effect.textures = {{.name = "dirt", .texture = schema::AssetRefSource<Texture>(make_id(TEXTURE).uuid())}};
+            for (u32 i = 0; i < COUNT; ++i) {
+                effect.parameters.assign(i == 40 ? 17 : 1, {"many", {1.0f, 2.0f, 3.0f, 4.0f}});
+                add(static_cast<u8>(FIRST + i), effect, {Bytes(bytes.begin(), bytes.end())});
+            }
+
+            open();
+            EXPECT_EQ(m_assets->get_asset_count(), COUNT + 1);
+            PipelineWarmup warmup(*m_assets);
+            EXPECT_EQ(warmup.get_total_count(), COUNT) << "Textures have no pipelines";
+            u32 finished = 0;
+            u32 loaded   = 0;
+            ASSERT_TRUE(run_until([&] {
+                warmup.update();
+                EXPECT_GE(warmup.get_finished_count(), finished);
+                finished = warmup.get_finished_count();
+                loaded   = std::max(loaded, m_assets->get_stats().loaded_count);
+                return warmup.is_done();
+            }));
+            EXPECT_EQ(finished, COUNT);
+            EXPECT_GT(loaded, 0u);
+            EXPECT_LT(loaded, COUNT) << "Earlier ones make room";
+            EXPECT_EQ(m_assets->get_stats().loaded_count, 0u);
+            EXPECT_TRUE(has_message("No pipelines in advance"));
+
+            const RenderSystemDesc desc;
+            const Fingerprint      key = get_pipeline_key(*m_source, desc);
+            EXPECT_EQ(get_pipeline_key(*m_source, desc), key);
+            EXPECT_NE(get_pipeline_key(*m_source, {.passes = MaterialPass::GBuffer}), key);
+            EXPECT_NE(get_pipeline_key(*m_source, {.shaders = bytes}), key);
         }
 
         TEST_F(AssetLoadingTest, ChangesLevelsOfTextures) {

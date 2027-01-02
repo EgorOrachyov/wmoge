@@ -184,6 +184,15 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **The reflection follows a change after five frames.** Camera cuts and another kind of sky update it in a single frame. Small changes are ignored: a tenth of a degree for the sun, 1 % for light, 10 m of altitude and clouds that moved by 2 % of their height.
 - Measured on an RTX 3060 at 128 × 128 in Development: nothing in steady frames. While the sun moves 0.05 ms per frame, a whole update in one frame 0.18 ms, with clouds up to 0.6 ms. No frame allocates memory. The time on the CPU was not measured.
 
+### Pipelines at the start of the game (#71)
+
+- **`render` now depends directly on `io`**, which it already used through `asset`. `DriverCache` reads and writes the file, so programs need only a few lines.
+- **Materials load as normal assets**, including the small base parts of their textures. This needs no second way to read packages, but each group of 32 takes a few frames.
+- **A cache file above 256 MB is ignored**, because drivers never remove old pipelines from it. This matters mostly in Development, where shaders change all the time.
+- **Programs that get the device from the plugin `rhi_vulkan` have no cache yet**, for the same reason as with the [render settings](#known-problems). `wmoge_sample_render` shows the whole procedure.
+- **Pipelines of the engine are created one after another** when the renderer starts, 0.5 s of a cold start. Background jobs could shorten this.
+- Measured with the packaged render sample in Development on an RTX 3060, without the driver's own cache on disk: a cold start needs 0.36 s for the device and the render system, 0.55 s for the renderer and 0.44 s to create the pipelines of three materials and effects, 1.35 s in total. With the saved cache of 0.6 MB it needs 0.28 s and 0.06 s and skips the last step, 0.34 s in total.
+
 ### FSR (#147)
 
 - **The plugin contains only the shaders of AMD**, version 3.1 from FidelityFX SDK 1.1.4, and runs them in our render graph. The library of AMD would bring its own Vulkan backend with its own memory. Updates need a look at the order of the passes.
@@ -198,6 +207,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 - **The plugin `rhi_vulkan` does not know the render settings.** Programs that register the device themselves pass `get_frame_data_size`. With the plugin, the frame memory stays at 16 MB, which is too little if all 131,072 objects move and 8 MB are uploaded in the same frame.
 - **The validation layer on the development machine is old** (1.3.224). It reports false errors about pipelines of different render passes and about textures in the bindless table, which the Vulkan device hides for old layers. Mesh shaders stay off with it. Updating the Vulkan SDK removes the need.
+- **The NVIDIA driver 551.76 can crash when tests create one device after another.** It happens in about 5 % of the runs of `wmoge_rhi_vulkan_tests` while all cores are busy, in a thread of the driver (`nvoglv64.dll`) during the start of a device. Games create only one. Repeat the test if it ends with an access violation.
 
 ## Not tested
 

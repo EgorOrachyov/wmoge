@@ -127,7 +127,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L2 | [`shader`](design/shaders.md) | Compiled shader libraries and variant selection | core, rhi |
 | L2 | [`ecs`](design/ecs.md) | Registry of components, messages and systems, world definitions, entity storage | core, di |
 | L3 Engine systems | [`rdg`](design/rdg.md) | Render passes and GPU resource dependencies | core, rhi |
-| L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, debug_draw, debug_ui, jobs, asset, schema, shader, rhi, rdg |
+| L3 | [`render`](design/render.md) | Renderers, render scene, textures, meshes, materials, lighting and VFX | core, di, math, io, debug_draw, debug_ui, jobs, asset, schema, shader, rhi, rdg |
 | L3 | [`animation`](design/animation.md) | Skeletons, clips, state graphs, poses and IK | core, di, math, debug_draw, debug_ui, jobs, asset, schema |
 | L3 | [`physics`](design/physics.md) | Bodies, characters, joints and queries. Jolt is in a plugin | core, di, math, debug_draw, debug_ui, jobs, asset, schema |
 | L3 | [`audio`](design/audio.md) | Controls, sounds, music and dialogue. Mixing is in a backend plugin | core, di, math, debug_draw, debug_ui, io, jobs, asset, schema |

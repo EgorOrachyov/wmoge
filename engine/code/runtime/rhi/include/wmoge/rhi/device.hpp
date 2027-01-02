@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <wmoge/core/checksum.hpp>
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/fixed_string.hpp>
 #include <wmoge/core/flags.hpp>
@@ -68,7 +69,8 @@ namespace wmoge::rhi {
         static constexpr usize MAX_ADAPTER_NAME_SIZE = 255;
 
         FixedString<MAX_ADAPTER_NAME_SIZE> adapter_name;
-        AdapterType                        adapter_type       = AdapterType::Null;
+        AdapterType                        adapter_type = AdapterType::Null;
+        Fingerprint                        driver_key{}; ///< Changes with the GPU and the driver. Zero without a GPU.
         bool                               has_compute_queue  = false; ///< Separate from Graphics.
         bool                               has_transfer_queue = false; ///< Separate from Graphics.
         bool has_mesh_shaders      = false; ///< Otherwise creating a mesh shader returns Unsupported.

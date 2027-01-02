@@ -32,6 +32,8 @@
 #include <wmoge/platform/system_paths.hpp>
 #include <wmoge/platform/window_system.hpp>
 #include <wmoge/rdg/render_graph.hpp>
+#include <wmoge/render/driver_cache.hpp>
+#include <wmoge/render/pipeline_warmup.hpp>
 #include <wmoge/render/render_services.hpp>
 #include <wmoge/render/render_system.hpp>
 #include <wmoge/rhi/device.hpp>
@@ -70,7 +72,8 @@ namespace {
         u32         max_frames = 0;
     };
 
-    constexpr u32 GRID_SIZE = 48; ///< Objects along one side of the field.
+    constexpr u32        GRID_SIZE         = 48; ///< Objects along one side of the field.
+    constexpr StringView DRIVER_CACHE_PATH = "cache:/driver.wgcache";
 
     /** @brief Read the shaders that the build target wmoge_shaders places beside the executable. */
     Result<Span<const byte>> read_shaders(StringView path, Array<u64>& storage) noexcept {
@@ -389,11 +392,46 @@ namespace {
                 .wind   = {.speed = 10.0f},
             });
             WG_TRY(m_field.initialize(m_system, m_allocator));
-            return m_assets != nullptr ? m_pillars.emplace(*m_assets).request() : Status();
+            return StatusCode::Ok;
+        }
+
+        /** @brief Create all pipelines of a packaged game before it starts. Return false if the user leaves. */
+        Result<bool> warm_up() noexcept {
+            [[maybe_unused]] const platform::TimePoint start = platform::Clock::now();
+            PipelineWarmup                             warmup(*m_assets);
+            for (u32 finished = 0; !warmup.is_done(); finished = warmup.get_finished_count()) {
+                for (const platform::Event& event : m_window_system.pump_events()) {
+                    if (event.type == platform::EventType::WindowCloseRequested) {
+                        return false;
+                    }
+
+                    m_is_outdated = m_is_outdated || event.type == platform::EventType::WindowFramebufferResized;
+                }
+
+                m_assets->update();
+                warmup.update();
+                m_scene->swap_packets();
+                WG_TRY(run_frame());
+                if (finished != warmup.get_finished_count()) {
+                    WG_LOG_INFO(
+                        LOG_SAMPLE,
+                        "Created the pipelines of {} of {} assets after {} ms",
+                        warmup.get_finished_count(),
+                        warmup.get_total_count(),
+                        platform::to_seconds(platform::Clock::now() - start) * 1000.0
+                    );
+                }
+            }
+
+            return true;
         }
 
         /** @brief Return the first failure, or Ok when the user leaves or after the number of frames. */
         Status run(u32 max_frames) noexcept {
+            if (m_assets != nullptr) {
+                WG_TRY(m_pillars.emplace(*m_assets).request());
+            }
+
             const platform::TimePoint start       = platform::Clock::now();
             platform::TimePoint       last_report = start;
             [[maybe_unused]] u32      last_frame  = 0;
@@ -636,6 +674,23 @@ namespace {
 #endif
     }
 
+    /** @brief Keep the cache of the driver between two starts. */
+    Status add_cache_folder(io::FileSystem& files) {
+        char       buffer[1024];
+        const auto folder = platform::get_known_path(platform::KnownFolder::UserCache, buffer);
+        WG_TRY(folder.status());
+        const std::string path = std::string(folder.value()) + "/wmoge_sample_render";
+        return files.add_root(
+            {.name = "cache", .folder = path, .access = io::RootAccess::ReadWrite, .create_if_missing = true}
+        );
+    }
+
+    void save_driver_cache(DriverCache& cache, io::FileSystem& files, rhi::Device& device, const Fingerprint* game) {
+        if (const Status status = cache.save(files, DRIVER_CACHE_PATH, device, game); !status) {
+            WG_LOG_WARNING(LOG_SAMPLE, "The next start compiles all pipelines again: {}", status);
+        }
+    }
+
     Status run_application(
         Allocator&     allocator,
         MemoryDomainId window_domain,
@@ -652,6 +707,9 @@ namespace {
         io::FileSystem                      files;
         std::unique_ptr<asset::AssetSource> source;
         WG_TRY(open_content(options, files, source));
+        WG_TRY(add_cache_folder(files));
+        DriverCache driver_cache(allocator);
+        driver_cache.load(files, DRIVER_CACHE_PATH);
         const schema::Type*  type_storage[128] = {};
         schema::TypeRegistry types(type_storage);
         WG_TRY(schema::register_render(types));
@@ -667,10 +725,12 @@ namespace {
             {
                 .memory_domain   = device_domain,
                 .frame_data_size = render::get_frame_data_size({}),
+                .pipeline_cache  = driver_cache.get_data(),
             }
         );
         rhi::register_uploader(registry, {});
-        render::register_services(registry, {.shaders = shaders.value()});
+        const RenderSystemDesc system_desc{.shaders = shaders.value()};
+        render::register_services(registry, system_desc);
         registry.require<platform::WindowSystem>();
         registry.require<rhi::Device>();
         registry.require<rhi::Uploader>();
@@ -697,8 +757,27 @@ namespace {
         asset::AssetSystem* const assets = source != nullptr ? &container.get<asset::AssetSystem>() : nullptr;
         RenderSample              sample(allocator, container, assets);
         Status                    status = sample.initialize();
-        if (status) {
+
+        // Only a package is a complete list of everything that the game can show.
+        auto& device     = container.get<rhi::Device>();
+        bool  is_running = true;
+        if (status && !options.package.empty()) {
+            const Fingerprint game = get_pipeline_key(*source, system_desc);
+            if (!driver_cache.is_complete(device, game)) {
+                const auto result = sample.warm_up();
+                status            = result.status();
+                is_running        = status && result.value();
+                if (is_running) {
+                    save_driver_cache(driver_cache, files, device, &game);
+                }
+            }
+        }
+
+        if (status && is_running) {
             status = sample.run(options.max_frames);
+            if (status && options.package.empty()) {
+                save_driver_cache(driver_cache, files, device, nullptr);
+            }
         }
 
         sample.shutdown();

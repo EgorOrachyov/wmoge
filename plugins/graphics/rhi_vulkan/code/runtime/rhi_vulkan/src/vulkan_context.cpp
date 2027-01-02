@@ -9,6 +9,7 @@
 #include "vulkan_log_internal.hpp"
 #include "vulkan_surface_internal.hpp"
 
+#include <wmoge/core/checksum.hpp>
 #include <wmoge/core/config.hpp>
 #include <wmoge/core/containers/array.hpp>
 #include <wmoge/core/containers/fixed_array.hpp>
@@ -16,6 +17,7 @@
 #include <wmoge/core/try.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <limits>
 #include <mutex>
 
@@ -531,6 +533,13 @@ namespace wmoge::rhi_vulkan {
         const VkPhysicalDeviceLimits& limits   = m_adapter.properties.limits;
         const u32                     graphics = m_adapter.families[0];
         m_caps.adapter_name.assign(StringView(m_adapter.properties.deviceName));
+        u32 driver[3 + VK_UUID_SIZE / sizeof(u32)] = {
+            m_adapter.properties.vendorID,
+            m_adapter.properties.deviceID,
+            m_adapter.properties.driverVersion,
+        };
+        std::memcpy(&driver[3], m_adapter.properties.pipelineCacheUUID, VK_UUID_SIZE);
+        m_caps.driver_key            = compute_fingerprint(std::as_bytes(Span<const u32>(driver)));
         m_caps.adapter_type          = to_adapter_type(m_adapter.properties.deviceType);
         m_caps.has_compute_queue     = get_family(rhi::QueueType::Compute) != graphics;
         m_caps.has_transfer_queue    = get_family(rhi::QueueType::Transfer) != graphics;
