@@ -20,8 +20,8 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | Added below | Approved | HLSL to SPIR-V compilation | University of Illinois/NCSA | Tools | Loaded dynamically | Own allocations |
 | [glslang](https://github.com/KhronosGroup/glslang) | `5e93d9e106b0` | Defer | Shader compilation, replaced by DXC | BSD-style + file notices | Tools | Review selected sources | Internal pools |
 | [imgui](https://github.com/ocornut/imgui) | `157a76828ac4` | Keep | Editor widgets | MIT + bundled notices | Editor | Yes with notices | SetAllocatorFunctions |
-| [lua](https://github.com/walterschell/Lua) | `9869d08e90d6` | Defer | Lua 5.4.4 VM | MIT | Scripting plugin | Yes | lua_Alloc |
-| [luabridge](https://github.com/vinniefalco/LuaBridge) | `2018b253875d` | Defer | Lua bindings | MIT | Scripting plugin | Yes | VM only, audit C++ allocations |
+| [lua](https://github.com/walterschell/Lua) | `9869d08e90d6` | Replace | Lua 5.4.4 VM, replaced by the own [script language](design/scripting.md) | MIT | Excluded | Yes | lua_Alloc |
+| [luabridge](https://github.com/vinniefalco/LuaBridge) | `2018b253875d` | Replace | Lua bindings | MIT | Excluded | Yes | VM only, audit C++ allocations |
 | [lz4](https://github.com/lz4/lz4) | `65cd0beb6a43` | Approved | Block codec 1.9.4 | BSD-2-Clause | Compression | Yes | Caller buffers or LZ4_USER_MEMORY_FUNCTIONS |
 | [magicenum](https://github.com/Neargye/magic_enum) | `cd16e21cb251` | Approved | Enum names | MIT | Core | Yes | Private view conversion, avoid allocating helpers |
 | [openalsoft](https://github.com/kcat/openal-soft) | `60552231b92e` | Replace | Spatial audio, replaced by [miniaudio](#audio) | LGPL v2 family | Audio plugin | Hold for relinking review | Internal allocations |

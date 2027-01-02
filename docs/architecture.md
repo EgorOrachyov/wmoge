@@ -16,11 +16,11 @@ These decisions define the overall architecture and pipelines for the rewrite. D
 
 **Only compiled code adds [schemas](design/schema.md).** A game that needs its own types adds a plugin or native game module. Players can extend a game with [user packages](#user-packages), which contain assets only.
 
-Expose declared plugin components, properties and functions to editors and scripts through explicit, preferably generated bindings. Keep intensive work in C++. Native games can omit scripting or select a placeholder backend.
+Expose declared plugin components, properties and functions to editors and scripts through explicit, preferably generated bindings. Keep intensive work in C++. Native games can omit scripting.
 
-The planned custom scripting backend compiles to bytecode offline. Share immutable libraries and constants. Isolate each script's execution state logically in bounded, automatically managed storage. Share VM infrastructure and pool instance state to avoid a heavyweight allocation per script. Support cooperative yield, simulation-time sleep, await, spawn and cancellation. Validate scripts, provide development debugging and prevent unsafe native access. Errors, invalid references and exhausted budgets stop the affected script safely.
+The own [script language](design/scripting.md) compiles to bytecode offline. Share code and constants between all instances of a script. Isolate each script's execution state logically in bounded, automatically managed storage. Share VM infrastructure and pool instance state to avoid a heavyweight allocation per script. Scripts consist of states and sequences that can wait for time, events and native actions. Validate scripts, provide development debugging and prevent unsafe native access. Errors and exhausted budgets stop only the affected script. Calls on objects that no longer exist do nothing.
 
-**Scripting owns script code and script data.** Both are files of the scripting system. Script data types are defined in the script language, not in schemas, so content-only games and user packages can add their own data without C++. Other systems see scripts and script data as ordinary assets whose content only `scripting` understands. Entities reference them through a built-in component, and a script manager holds live values. Scripts save [only marked variables](design/scripting.md#saved-variables). The [scripting notes](design/scripting.md) collect all decisions so far. The scripting design will define the language, data format, handling of changed data types and editor support.
+**Scripting owns script code and script data.** Both are files of the scripting system. Script data types are defined in the script language, not in schemas, so content-only games and user packages can add their own data without C++. Other systems see scripts and script data as ordinary assets whose content only `scripting` understands. Entities reference them through a built-in component, and a script manager holds live values. Scripts save [only marked fields and their state](design/scripting.md#saving-and-reloading). The [scripting design](design/scripting.md) defines the language, native functions, data and tools.
 
 ## Repository layout
 
@@ -135,14 +135,15 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L3 | [`localization`](design/localization.md) | Language selection, translation tables and message formatting | core, di, asset, config |
 | L3 | [`text`](design/text.md) | Font families, shaping, measurement and glyph layout | core, di, math, asset |
 | L3 | [`ui`](design/ui.md) | Retained game widgets, input routing and screen, projected and world placement | core, di, math, asset, input, localization, text |
-| L3 | [`scripting`](design/scripting.md) | Optional script execution contracts | core, di, schema, asset |
+| L3 | [`scripting`](design/scripting.md) | Script VM, messages and script data. Optional | core, di, math, debug_ui, schema, asset, save |
 | L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |
 | L4 | [`runtime`](design/runtime.md) | Frame coordination, time and generic world execution | core, di, platform, io, debug_draw, debug_ui, jobs, asset, schema, serialization, config, ecs, world |
-| L4 | [`simulation`](design/simulation.md) | Other built-in ECS components, systems, storage, transform hierarchy updates, extraction and script bindings | core, di, math, debug_draw, debug_ui, input, runtime, world, ecs and participating L3 systems as needed |
+| L4 | [`simulation`](design/simulation.md) | Other built-in ECS components, systems, storage, transform hierarchy updates and extraction | core, di, math, debug_draw, debug_ui, input, runtime, world, ecs and participating L3 systems as needed |
+| L4 | [`script_api`](design/scripting.md#native-functions) | Component and system for scripts, and the functions that scripts can call. Optional | scripting, simulation, world, ecs and the L3 systems it offers |
 | L4 | [`app`](design/app.md) | Startup, main loop, serious errors and shutdown for all programs | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 
-Keep all L3 systems independent of ECS. Connect animation and rendering through L4. Keep built-in integration in `simulation` and generic `runtime` independent of L3. Add further systems such as navigation when needed.
+Keep all L3 systems independent of ECS. Connect animation and rendering through L4. Keep built-in integration in `simulation`, functions for scripts in `script_api`, and generic `runtime` independent of L3. Add further systems such as navigation when needed.
 
 ## Development and editor
 
@@ -381,7 +382,7 @@ Specify byte order, widths, padding and alignment. Generate checks for size, fie
 ### Metadata, identity and evolution
 
 - Register generated metadata explicitly at module initialization without static constructors. Validate it and freeze the registry before execution. Identify types by their [full name](design/schema.md#identity-and-changes), stored as a `StringId`. Schemas list old names after a rename. The schema compiler can derive a UUID from the name where one is needed.
-- Keep only required type, layout, component and dependency metadata and the names of settings in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation and scripting reflection initially.
+- Keep only required type, layout, component and dependency metadata and the names of settings in Shipping. Generate field inspection, defaults, property editing, source locations and rich validation for development. Exclude general method invocation. Scripts call only [declared functions](design/schema.md#script-apis).
 - Keep authored identifiers stable across moves and renames. Use named fields with explicit rename support. Defer migration functions. Version authored schemas, cooked layouts, processors and packages independently of releases. Never migrate cooked data. Invalidate affected DDC entries and recook incompatible derived data. Reject unsupported packages with `VersionMismatch`. [Player saves](design/save.md#compatibility) store fields by name and stay compatible after release.
 - Generate asset dependency lists, compact cooked indices and entity remapping data. Never persist runtime handles. Group world data by component composition where useful, acquire region dependencies in batches, load chunks, resolve references and publish. Separate cooked layouts from live ECS storage where access patterns differ. Keep high-volume components simple, trivially destructible and batch-relocatable without implicit ownership.
 

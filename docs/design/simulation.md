@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation, audio and scripts. It is an L4 runtime module under `engine/code/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `debug_draw`, `runtime`, `world`, `ecs` and the L3 modules it connects.
+`simulation` contains **what** the engine provides in a world: built-in components and the systems that connect worlds with rendering, physics, animation and audio. It is an L4 runtime module under `engine/code/runtime/simulation/` with the namespace `wmoge::simulation`. It depends on `core`, `di`, `math`, `debug_draw`, `runtime`, `world`, `ecs` and the L3 modules it connects.
 
 | Concern | Owner |
 | --- | --- |
@@ -15,7 +15,7 @@
 | Physics, animation, audio, input and rendering themselves | Their L3 modules, which [know nothing about ECS](../architecture.md#runtime-layers) |
 | Enemies, doors, weapons, rules of the game | Game code and plugins |
 
-Scripting gets its own design. [Input](input.md), [physics](physics.md), [animation](animation.md) and [audio](audio.md) have one. This document fixes only their place in the frame and the contract with game code.
+[Input](input.md), [physics](physics.md), [animation](animation.md), [audio](audio.md) and [scripting](scripting.md) have their own designs. This document fixes only their place in the frame and the contract with game code.
 
 ## Order of a frame
 
@@ -25,7 +25,7 @@ world: game
 logic:
   - group: wmoge.begin_logic      # Lifetime
   - read_player_input             # Game systems have no prefix
-  - group: wmoge.scripts          # Continue waiting scripts
+  - group: wmoge.scripts          # Alone, from script_api
   - enemy_think
   - open_doors
   - group: wmoge.animation_logic  # States, time, wanted movement
@@ -59,16 +59,28 @@ frame:
 | `Lifetime` | Remaining seconds. The entity is destroyed at zero | M07 |
 | `DrawTransform` | [Previous and drawn position](#positions-for-drawing) | M07 |
 | `Camera` | Field of view and near distance. There is no far distance, because [depth is infinite](render.md) | M08 |
-| `MeshRenderer` | Mesh, up to 8 materials, visible, casts shadows, receives decals, name of the light group of its emission | M08 |
+| `MeshRenderer` | Mesh, [changed materials](#materials), visible, casts shadows, receives decals, name of the light group of its emission | M08 |
 | `Light` | Fields of [`LightDesc`](render-lighting.md#lights). [What is baked](render-gi.md#light-groups) and the name of its light group. Fog follows with its effect | M08 |
 | `PostProcessVolume` | [Settings for an area](#post-process-volumes) | M08 |
 | `Decal`, `FakeLight`, `Flare` | Fields of the matching [render](render-lighting.md#decals) descriptor. The scale of the entity is the size of a decal. Simulation stores the place of a decal on its `target` when either is first drawn or the decal itself is moved. From then on, it follows the target. A decal whose target does not exist is not drawn | M08 |
 | [`ProbeVolume`](render-gi.md#probe-volumes), [`ReflectionProbe`](render-lighting.md#reflections) | Box of a room. Cooking adds the baked light | M08 |
 | `FogVolume` | Fields of the matching render descriptor | M08, with the effect |
 
-- **An object has at most 8 materials.** An object whose materials do not match the slots of its mesh is not drawn, and the log names the problem. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.
 - Components for [physics](physics.md#components), [animation](animation.md#components) and [audio](audio.md#components) are in their designs. VFX effects follow with theirs.
+
+### Materials
+
+Each slot of a [mesh](render-geometry.md#mesh) has a default material. `MeshRenderer` lists only the slots that differ, by name, in a [read-only array](schema.md#read-only-arrays). It is empty for most objects:
+
+```yaml
+wmoge.simulation.MeshRenderer:
+  mesh: props/door.wgmesh
+  materials:
+    - { slot: glass, material: materials/glass_broken.wgmatinst }
+```
+
+Extraction combines both and passes one material per slot to `render`. There is no fixed limit. To change materials while the game runs, switch to [another array of the same entity](ecs.md#read-only-arrays).
 
 ### Cameras
 
@@ -236,7 +248,7 @@ A server would still need networking, sending of marked fields, correction of cl
 | Problem | Result |
 | --- | --- |
 | No valid active camera | The world is not drawn. One warning |
-| Mesh with more than 8 materials | Cooking fails |
+| Changed material for a slot that the mesh does not have | Cooking fails. At runtime it is ignored with a warning |
 | Render scene full | [As in `render`](render.md#failures). The object stays in the world but is not drawn |
 
 ## Delivery
@@ -245,7 +257,7 @@ A server would still need networking, sending of marked fields, correction of cl
 | --- | --- |
 | M07 | `Lifetime`, positions of children, `DrawTransform` with interpolation, their groups |
 | M08 | Cameras, meshes, lights, collecting for rendering, `WorldInput`. Post-process volumes, decals and other render components follow with [their effect](render.md#delivery) |
-| M10 | [Physics](physics.md#delivery), [animation](animation.md#delivery), hit shapes and [audio](audio.md#delivery). Scripts after their design |
+| M10 | [Physics](physics.md#delivery), [animation](animation.md#delivery), hit shapes and [audio](audio.md#delivery). [Scripts](scripting.md#delivery) come from `script_api` |
 
 ## Decisions
 
@@ -256,7 +268,7 @@ A server would still need networking, sending of marked fields, correction of cl
 | Separate hit shapes | Cheap to update and to hit. Must be set up per character | Rays against meshes or all bones are precise but slow |
 | Separate drawn position | Logic and saves see only exact values. Costs memory for moving objects | Changing `Transform` for drawing mixes both and needs restoring |
 | Collecting as systems | Parallel, checked and visible in the list | A separate frame job needs its own access to every world |
-| Fixed number of materials | Plain data without allocation | A list in shared storage has no limit but needs lifetime rules |
+| Objects store only changed materials | Most objects need none, and there is no limit. Each mesh needs default materials | Listing all materials in every object repeats them and breaks when the mesh gets a slot |
 | One active camera | Simple and enough for the game | A list of views needs a renderer, target and budget for each |
 | Post-process volumes | Rooms set their look in the scene, without code. Overlaps need a priority | Changing settings from scripts is flexible but hides them from the level designer |
 | Input as data | Easy to test and independent of its source | Reading devices in systems ties logic to one local player |

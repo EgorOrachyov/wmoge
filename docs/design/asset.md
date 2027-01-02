@@ -37,7 +37,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | [Physics](physics.md#shapes-and-surfaces) | `.wgshape`, `.wgsurface`, `.wgphysskeleton` |
 | [Animation](animation.md#assets) | `.wgskeleton`, `.wganim`, `.wganimgraph`, `.wganimpair` |
 | [Audio](audio.md#files) | `.wgsound`, `.wgbank`, `.wgvoice`, `.wgmusic` |
-| Scripts | `.wgscript`, and `.wgdata` reserved for script data |
+| [Scripts](scripting.md) | `.wgscript`, and `.wgdata` for script data |
 | Project | `.wgame`, `.wgroots`, `.wgplugin` |
 | Delivery | `.wgpak` for packages, `.wgmanifest` for the manifest |
 | Cache | `.wgcooked` for one cooked asset, also used for the [cooked project](app.md#project) |
@@ -71,6 +71,7 @@ import:
 - Imported assets such as textures usually have only `import`. The processor computes their description, for example size and format. Materials and scenes usually have only `data`.
 - Import settings are ordinary schema structs. The importer determines their type.
 - Paths are relative to the content root of the project, engine or plugin.
+- **Scripts are plain text instead of YAML.** Their first statement holds kind, name, ID and metadata, and the [script compiler](scripting.md#language) reads them.
 - The ID never changes, even when the file is moved or renamed. References use only the ID.
 
 ### Engine content
@@ -111,6 +112,7 @@ Each asset type has one processor in a development module. It reads the asset fi
 - Processing runs in background tasks and is deterministic. Results baked on the GPU may differ slightly between machines. Their key covers only the inputs.
 - Types without a processor use their fields as the description. This suits types without parts.
 - A type whose `data` is more than the fields of one object, such as a scene, registers an `AssetFormat`. It reads the section, lists references and adds all values to the key.
+- Single components of a scene can have their own [editable form](world.md#compiled-data).
 - A processor can also declare the editable contents of other assets as inputs. Scenes use this for prefabs.
 - Every read goes through the context, which rejects undeclared files and files that changed after their hash was taken.
 - Another asset is available as cooked data. It is cooked first, and assets that need each other's contents are an error.

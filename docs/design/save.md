@@ -24,7 +24,7 @@ Player options have [their own file](config.md#saving). Recovery copies of edito
 | --- | --- | --- |
 | Header | Game, build, date, play time, scene, title of the slot | `save` |
 | `wmoge.world` | Scene, clock, region requests, [state of persistent objects](world.md#world-state), IDs of destroyed ones | `world` |
-| `wmoge.scripting` | [Marked script variables](scripting.md#saved-variables) | `scripting` |
+| `wmoge.scripting` | [Marked fields and active states of scripts](scripting.md#saving-and-reloading) | `scripting` |
 | Others | Facts, quests, inventory, statistics | Game plugins |
 
 One world per save is enough. The game chooses it with `saved = true` in its description.

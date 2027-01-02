@@ -193,7 +193,7 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Generated C++ | `.generated.hpp`, `.generated.cpp` |
 | Scripts, CMake helpers | `generate_project.py`, `wmoge_module.cmake` |
 | Settings, other configuration | `game.cfg`, `frame_graph.yaml` |
-| Schemas, scripts | `mesh_desc.wgschema`, `door_logic.wgscript` |
+| Schemas, scripts, script data | `mesh_desc.wgschema`, `door_logic.wgscript`, `pistol.wgdata` |
 | Games, plugins | `night_shift.wgame`, `encounters.wgplugin` |
 | Texture, mesh and material assets | `brick_albedo.wgtexture`, `brick_wall.wgmesh`, `brick_wall.wgmaterial` |
 | VFX and screen effects | `door_sparks.wgvfx`, `night_vision.wgscreenfx` |

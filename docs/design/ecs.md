@@ -48,6 +48,20 @@ An entity with 128 bytes of components fits about 120 times. Removing an entity 
 - **Companions.** A component can name others that always accompany it, for example the render instance of a mesh. They are present from the start, so nothing moves after loading.
 - **Groups.** Every chunk belongs to one `EntityGroup`, usually a region. Chunks never mix groups. This makes unloading fast but leaves some chunks partly empty, so groups should not be small.
 
+### Read-only arrays
+
+Components can contain [arrays of any length](schema.md#read-only-arrays) that never change. Their elements lie outside the chunks, in one buffer per file.
+
+| Entity from | Buffer lives |
+| --- | --- |
+| Scene or region | Until the entities of the file are destroyed |
+| Spawned prefab | Until the world is destroyed. The world copies the buffer once, at the first spawn |
+
+- Systems read the elements as a `Span` and keep no pointer to them after they finish.
+- A system can assign another array of the **same entity** or an empty one. A door can thus contain the materials of its broken state and switch to them.
+- **Never copy such an array to another entity**, because it can live longer than the buffer. Debug and Development check that an array belongs to a buffer of its entity.
+- `Removed<T>` delivers these arrays empty, because their region may already be gone.
+
 ## Systems
 
 A system is a free function. **Its parameters declare everything that affects scheduling.**
@@ -235,6 +249,12 @@ void register_gameplay(ecs::Registry& registry) {
 
 `create_definition` resolves a list, checks the access rules and derives which systems can overlap. It reports all errors together, such as unknown systems or `WriteAny` in a parallel system.
 
+### Exclusive systems
+
+A system registered with `SystemOptions::exclusive` receives the whole `World`, as at `sync`. No other system of this world runs meanwhile. Structural changes are still recorded as commands.
+
+[Scripts](scripting.md#execution) need this, because their native functions can touch any part of the world. Use it only for work that cannot declare its access, and keep it short. Other worlds, rendering and background work continue.
+
 ## World
 
 ```cpp
@@ -250,7 +270,7 @@ world.destroy(enemy);
 
 - A world contains entities, chunks, world data and messages. It knows no threads.
 - `find` gives read access. `edit` returns a mutable component and marks it as changed.
-- **These functions are allowed only while no system runs**, for example while loading, at `sync` and in tests. Debug and Development check this.
+- **These functions are allowed only while no other system runs**, for example while loading, at `sync`, in [exclusive systems](#exclusive-systems) and in tests. Debug and Development check this.
 - **World data** is one object per type, such as gravity or an inventory manager. It is created and destroyed with the world.
 - Tools and scripts use the same operations with a component ID and raw memory. The schema describes the fields.
 - Destroying a world frees everything at once without visiting entities.
@@ -262,7 +282,7 @@ Large groups are prepared in the background and attached as whole chunks.
 | Step | Where | Work |
 | --- | --- | --- |
 | `begin_batch` | At `sync` | Reserve entities and empty chunks |
-| `fill` | Background tasks | Copy component arrays, fill in asset and entity references |
+| `fill` | Background tasks | Copy components, fill in asset and entity references, point read-only arrays to their buffer |
 | `commit` | At `sync` | Attach the chunks and update the entity table |
 
 ```cpp
@@ -327,6 +347,7 @@ Steps 1 and 2 need only `core` and `di`, so they can start before M07.
 | Version numbers for changes | Several readers and ticks without clearing. More memory than flags | Flags need one place that clears them |
 | Entity groups | Regions unload without searching. Some chunks stay partly empty | Lists of entities per region save chunks but destroy one by one |
 | Only weak references | Lifetime is always explicit | Strong references keep entities alive for reasons that are hard to find |
+| Exclusive systems | Scripts can call anything without declaring it. All cores but one wait within this world | Declared access for each native function allows overlap but complicates every function |
 | No callbacks | Work happens at known places and can run in parallel | Callbacks react at once but run at unexpected times |
 
 ## References

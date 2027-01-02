@@ -19,8 +19,13 @@ enum VertexFormat : u8 {
 asset Mesh {
     format: VertexFormat = Static;
     bounds: MeshBounds;
-    slots:  array<string_id>;                    // Material slot names
+    slots:  array<MeshSlot>;
     lods:   array<MeshLod>;                      // Fine to coarse
+}
+
+struct MeshSlot {
+    name:     string_id;
+    material: ref<MaterialInstance>;             // Used unless the object overrides it
 }
 
 struct MeshLod {
@@ -39,6 +44,7 @@ struct SubMesh {
 ```
 
 - A **submesh** is the part of a LOD that uses one material slot.
+- **Each slot names its default material.** An object changes only [single slots](simulation.md#components). Default materials load with the mesh, even where all objects override them.
 - **The vertex formats are a fixed list.** Skinned meshes have 4 or 8 bones per vertex and one or two UV sets. Foliage contains wind weights, and cloth has one format.
 - **The mesh does not store how it is deformed**, only which data it contains. A mesh with skin weights can be drawn as static without any bones.
 - Vertices and indices are [parts](asset.md#cooked-data) outside the schema. The coarsest LOD is the base part, and finer LODs are levels.
@@ -51,6 +57,7 @@ struct SubMesh {
 - The result uses [engine axes and units](math.md#conventions). `front` names the direction in which the source looks, by default +Z as in glTF. Transforms of the file are applied to the vertices.
 - `vertex_data: Auto` picks the smallest format that holds the colors and UV sets of the source. Cooking reports data that the format drops.
 - **Tangents come from the file.** If it has none, MikkTSpace calculates them, the method of Blender, Substance and most other programs. Baked normal maps then fit without seams.
+- The materials of the slots are set in the mesh file by slot name, `materials: { glass: … }`. Cooking fails if one is missing. Importing again keeps them.
 - **Files that refer to others are rejected**, such as `.gltf` with a separate `.bin`, because changes of such files would go unnoticed. Use `.glb`.
 
 ## Deformation

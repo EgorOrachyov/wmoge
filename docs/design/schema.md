@@ -24,7 +24,7 @@ A schema describes data that is saved, edited or cooked, such as materials, scen
 | Component storage and entities | [`ecs`](ecs.md), `world` |
 | GPU structs and shader bindings | [Shader declarations](shaders.md#generated-code) |
 
-Exclude inheritance, generic types, unions, maps, scripting and executable code. Script data types belong to the [scripting system](../architecture.md#product-structure), which stores them as bytes inside its own assets.
+Exclude inheritance, generic types, unions, maps and executable code. An [`api`](#script-apis) only declares functions. Script data types belong to the [scripting system](../architecture.md#product-structure), which stores them as bytes inside its own assets.
 
 **A new schema always needs generated and compiled C++.** Only the engine, plugins and native game modules contain schemas. Game projects without native code and [user packages](../architecture.md#user-packages) use the existing types.
 
@@ -62,6 +62,7 @@ This example shows the language. The [render design](render-materials.md) define
 | `struct` | Plain group of fields. [Settings](#settings) are structs with a section name |
 | `component` | Struct for [ECS storage](#components) |
 | `asset` | Stored description of an [asset](#assets), the root of its own file. Only assets can be the target of `ref` |
+| `api` | Functions, events and component fields for [scripts](#script-apis) |
 
 | Field type | Notes |
 | --- | --- |
@@ -334,13 +335,53 @@ Components are copied as raw memory in large groups. They have one struct for co
 | Allowed | Not allowed |
 | --- | --- |
 | Numbers, `bool`, math types, enums, flags, `string_id` | `string`, `string<N>` |
-| `ref`, `entity`, `object` and `uuid` | `array<T>` of growable length |
+| `ref`, `entity`, `object` and `uuid` | Arrays that grow at runtime |
+| `array<T>` as a [read-only array](#read-only-arrays) | `entity` fields and further arrays inside its elements |
 | Fixed arrays such as `array<f32, 4>`, and `optional` values | `editor_only` fields |
 | Structs that follow the same rules | |
 
-Variable-size data belongs to a **manager** in the [world data](ecs.md#world), and the component stores its ID. For example, an inventory manager owns the items, and the component holds an inventory ID. The manager's own data uses ordinary structs or assets.
+Variable-size data that changes at runtime belongs to a **manager** in the [world data](ecs.md#world), and the component stores its ID. For example, an inventory manager owns the items, and the component holds an inventory ID. The manager's own data uses ordinary structs or assets.
 
 IDs assigned at runtime must not be saved, because they mean nothing in the next session. Keep such fields in handwritten components. A manager whose data belongs in saves writes its own [save section](save.md#sections). When a scene has to define the content, let the component reference an asset, such as a starting inventory, from which the manager creates the live data.
+
+### Read-only arrays
+
+An `array<T>` in a component has any length and **never changes at runtime**. It holds what authors set per object, such as materials or the fields of a script.
+
+```text
+struct MaterialOverride { slot: string_id; material: ref<MaterialInstance>; }
+
+component MeshRenderer {
+    mesh:      ref<Mesh>;
+    materials: array<MaterialOverride>;    // Empty: the materials of the mesh
+}
+```
+
+- Cooking places the elements of all components of a file in [one buffer](world.md#compiled-data). The component holds a `schema::ArrayView<T>` of 16 bytes, which `view()` returns as a `Span<const T>`. An empty one points nowhere and costs nothing else.
+- The component stays plain data and is copied as raw memory. Copies share the elements.
+- **The component does not own the elements.** The [rules for their lifetime](ecs.md#read-only-arrays) are part of `ecs`.
+- Elements can contain `ref`. All copies of a prefab share one buffer, so elements cannot contain `entity`, which differs for each copy. Use a fixed array such as `array<entity, 16>` in the component itself.
+- `save` does not fit read-only arrays.
+- Only components have this form. In assets, `array<T>` remains a part of the [cooked block](#cooked-blocks).
+
+## Script APIs
+
+An `api` declares what [scripts](scripting.md#native-functions) can use:
+
+```text
+api audio {
+    func  is_playing(target: entity) -> bool [pure];
+    async speak(speaker: entity, line: string_id) -> bool [on_cancel(stop)];
+    event SoundFinished;
+    expose Light { intensity, color }
+}
+```
+
+- The generator writes the C++ declaration of each function, the conversion of its parameters and a registration table. The function itself is handwritten.
+- The attributes `pure`, `on_cancel(stop)` and `on_cancel(finish)` exist only here.
+- Several files can add to one `api`. Names must be unique within it.
+- **Only modules made for scripts contain an `api`**, such as `script_api`. Systems themselves stay free of scripting.
+- The script compiler reads the files directly, so their comments become help for authors.
 
 ## Schema compiler
 
@@ -365,7 +406,9 @@ IDs assigned at runtime must not be saved, because they mean nothing in the next
 | Tables instead of code per type | Little generated code, and a fix applies to every type. Slower, which only affects tools | Generated serializers are faster but much larger |
 | Cooked data never migrates | Loading stays simple and fast. Everything is cooked again after a layout change | Migration at runtime needs old layouts and code in Shipping |
 | References replaced in place | Reading a reference costs nothing extra. The block must be writable while loading | A separate handle table keeps blocks constant but adds a lookup to each access |
-| Components without dynamic data | Fast loading, compact storage and no ownership. Managers hold variable-size data | Growable fields need allocation and destruction for each entity |
+| Components without growing data | Fast loading, compact storage and no ownership. Managers hold data that grows | Growable fields need allocation and destruction for each entity |
+| Script functions in schemas | One parser and generator, and types are shared with scripts. Schemas are no longer only data | A separate file type needs a second parser and generator |
+| Read-only arrays in components | Overrides of any length without managers, and components stay plain data. The buffer must outlive them | Fixed arrays waste space and limit authors. Arrays that grow need an owner for each entity |
 | Text files store only changed values | Files are short and show the intent of the author. Changing a default affects existing content | Writing all fields protects old content but hides what was changed |
 
 ## References

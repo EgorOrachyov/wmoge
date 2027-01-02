@@ -24,7 +24,7 @@
 | Editable documents, compiler for scenes and prefabs | Development module `scene_tools` |
 | Save file, autosaves | [`save`](save.md) |
 | Quest progress and facts | Game plugin |
-| Script state | [`scripting`](scripting.md) |
+| Component `Script`, script state | [`script_api`, `scripting`](scripting.md) |
 
 `world` works without rendering, physics and scripts.
 
@@ -184,6 +184,7 @@ nodes:
 | Value not overridden | Follows the prefab |
 | Several overrides of one field | The outermost wins: region, outer prefab, inner prefab |
 | Array | Replaced as a whole |
+| Fields of a [script](scripting.md#script-component) | Each field on its own |
 | Target no longer exists | The editor shows it and keeps the data. Cooking fails |
 | Root transform, `static` | Set on the instance itself. The root node in the prefab file has neither |
 | `persistent` of the root | The instance wins, otherwise the prefab decides |
@@ -354,7 +355,12 @@ One compiler in `scene_tools` serves cooking and the editor.
 2. Calculate final transforms, remove the hierarchy of static nodes and add `Static` to them.
 3. Remove editor-only data and the IDs of nodes that are not persistent.
 4. Group components by archetype into blocks for the [ECS batch](ecs.md#loading-regions).
-5. Write lists of persistent objects and spawn records.
+5. Put the elements of all [read-only arrays](schema.md#read-only-arrays) into one buffer per file. Equal arrays are stored once.
+6. Write lists of persistent objects and spawn records.
+
+**The buffer.** Components store the offset and count of their elements. Loading checks these, fills in the asset references once and turns each offset into an address while the entities are prepared. The buffer of a scene or region is released after its entities are destroyed. Spawned prefabs use a [copy owned by the world](ecs.md#read-only-arrays).
+
+**Own editable form.** A component can look different in files than in memory. Its development module registers a `ComponentFormat`, which reads, compares and compiles it. The fields of a [script](scripting.md#script-component) need this.
 
 Every scene, region and spawnable prefab becomes one [cooked asset](asset.md#cooked-data). References between entities are indices, and assets are listed once. A scene references its regions [on demand](asset.md#dependency-graph). Changing a prefab cooks all regions again that contain it, and their scene, which checks the `object` fields and the names of light groups and holds the bounds of its regions. Changing a name cooks nothing.
 
