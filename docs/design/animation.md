@@ -148,7 +148,7 @@ events:
 | Time range | `is_active("hit_window"_sid)` of `AnimationState` |
 | End of an action | Message `ActionFinished` with the reason |
 
-- Events are found while time advances in `logic`. Audio receives them in the same frame, logic in the next one.
+- Events are found while time advances in `logic`. [Audio](audio.md#components) receives them in the same frame, logic in the next one.
 - **Each event is sent exactly once**, also if a frame skips its time or a clip repeats.
 - Of several blended clips, only the strongest one sends events. Otherwise, every step would sound twice.
 - A time range that a frame skips completely counts as active for that frame.

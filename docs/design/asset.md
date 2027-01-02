@@ -36,7 +36,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | [Game UI](ui.md) | `.wgui`, `.wguistyle`, `.wguishader` |
 | [Physics](physics.md#shapes-and-surfaces) | `.wgshape`, `.wgsurface`, `.wgphysskeleton` |
 | [Animation](animation.md#assets) | `.wgskeleton`, `.wganim`, `.wganimgraph`, `.wganimpair` |
-| Reserved assets | `.wgsound` |
+| [Audio](audio.md#files) | `.wgsound`, `.wgbank`, `.wgvoice`, `.wgmusic` |
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |
 | Project | `.wgame`, `.wgroots`, `.wgplugin` |
 | Delivery | `.wgpak` for packages, `.wgmanifest` for the manifest |
@@ -195,6 +195,7 @@ Cook [language packages](localization.md#language-packages) as separate roots pe
 | Description | [Cooked block](schema.md#cooked-blocks) of `TextureDesc` | While the asset is loaded |
 | Base part | Smallest mips, coarsest LOD | Until the loader has used it |
 | Levels | One large mip, one finer LOD | Until the loader has used them |
+| [Sequential part](#sequential-parts) | Rest of a long sound | Read in small pieces while playing |
 
 **Large assets are never loaded in one go**, neither in the game nor in the editor. Each part is a range of bytes that can be read on its own. The base part is small and makes the asset usable. Levels add detail and are [streamed](#streaming), ordered from coarse to fine. Processors choose the split. Small assets have only a base part, and materials and scenes need no parts at all.
 
@@ -205,10 +206,10 @@ The description is always the first piece, followed by the base part and the lev
 | Table | Contents |
 | --- | --- |
 | Packages | File name, size, build fingerprint and optional language tag |
-| Language variants | Logical table or font family and language tag mapped to asset ID |
+| Language variants | Logical table, font family or [voice table](audio.md#dialogue) and language tag mapped to asset ID |
 | Assets | ID, type, description, parts and dependencies, sorted by ID |
 | Dependencies | Asset index and whether it loads on demand |
-| Pieces | Package and block range of each description and part |
+| Pieces | Package and block range of each description and part, including sequential parts |
 | Blocks | Offset, stored and original size, codec and checksum |
 | Names | Hash of the public name and asset index |
 
@@ -285,6 +286,15 @@ An asset becomes ready with its description and base part. Finer levels follow o
 - If a level fails to load, log an error and keep the current ones. The asset stays ready.
 
 The game and the editor use the same path. Only operations that need full detail, such as a texture preview, ask for the finest level.
+
+### Sequential parts
+
+Long [sounds](audio.md#streaming) and later videos are read from start to end, and used data is dropped. Levels do not fit, because they stay and build on each other.
+
+- An asset can have one sequential part. The asset is ready with its base part, which contains the start.
+- The asset system never loads the sequential part itself. `find_sequential_part(asset)` returns its file and block ranges, on the main thread.
+- The owner reads blocks through [`io`](io.md#scheduling) from its own thread, in any order, and owns the buffers. It must keep the asset loaded meanwhile.
+- Data that is already compressed, such as Opus, is stored with the [codec](compression.md) `None`.
 
 ### Loaders
 

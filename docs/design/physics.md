@@ -289,7 +289,7 @@ Physics reports events as [messages](ecs.md#messages), which logic handles in th
 
 - A trigger stops nothing. It reacts to the layers that its own layer touches.
 - An object that falls asleep inside stays inside. One that is destroyed sends `TriggerLeft`.
-- `Impact` is sent above `min_impact_speed`, for sounds and damage.
+- `Impact` is sent above `min_impact_speed`, for [sounds](audio.md#components) and damage.
 - There is no message for lasting contact. Use an overlap query.
 
 ## Hit shapes and ragdolls

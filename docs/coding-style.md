@@ -200,6 +200,7 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Localization and fonts | `hud.wgloc`, `guide.wgfont` |
 | Game UI | `pickup.wgui`, `tutorial.wguistyle`, `prompt.wguishader` |
 | Animation | `nurse.wgskeleton`, `nurse_walk.wganim`, `nurse.wganimgraph`, `locker_grab.wganimpair` |
+| Audio | `footstep.wgsound`, `hospital_ward.wgbank`, `anna.wgvoice`, `hospital.wgmusic` |
 | Physics | `wooden_chair.wgshape`, `wet_wood.wgsurface`, `nurse.wgphysskeleton` |
 | Scenes, regions and prefabs | `hospital.wgscene`, `service_hall.wgregion`, `security_door.wgprefab` |
 | Saves | `slot_1.wgsave`, `autosave_1.wgsave` |

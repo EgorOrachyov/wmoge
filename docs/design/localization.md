@@ -63,7 +63,8 @@ flowchart LR
 
 - Keep shared assets in the base package. Group translations, fonts, atlas pages and other language-specific data in separate `.wgpak` files. A shared font can live in the base package. Resolve logical table and font-family names by language through the [manifest](asset.md#cooked-data). Avoid hard dependencies from common assets to every language.
 - Read the preferred language from player settings. With `de-DE` selected and `en-US` configured as fallback, mount `base.wgpak`, `de-DE.wgpak` and `en-US.wgpak`. Leave `ja-JP.wgpak` closed.
-- Mount only the base, selected language and ordered fallbacks. Reject cycles. Keep common tables resident. The content owner requests dialogue and region tables asynchronously. Lookup never starts IO.
+- [Voices](audio.md#dialogue) are in the package of their language. The player can choose another language for them, which is then mounted too. They have no fallback.
+- Mount only the base, the selected languages and ordered fallbacks. Reject cycles. Keep common tables resident. The content owner requests dialogue and region tables asynchronously. Lookup never starts IO.
 
 ## Failures
 

@@ -58,4 +58,5 @@ M08 includes GPU culling and indirect draws in its outcome, after the direct pat
 - [`input`](design/input.md#delivery) needs only modules up to M04, so it can start at any time. M08 uses it to move the camera, M09 for shortcuts.
 - [`physics`](design/physics.md#delivery) needs no renderer up to triggers and can start after M07. Ragdolls wait for poses and skinned meshes.
 - [`animation`](design/animation.md#delivery) can start with skinned meshes and clips. Graphs with root motion need the characters of `physics`.
+- [`audio`](design/audio.md#delivery) needs only modules up to M06 for playing, mixing and streaming. Rooms and occlusion need the queries of `physics`.
 - Editor infrastructure can start before M08. After M08, the editor and playable sample can progress independently.

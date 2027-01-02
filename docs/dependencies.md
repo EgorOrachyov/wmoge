@@ -9,7 +9,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | Folder / upstream | Tree | Decision | Purpose | License | Scope | Static | Allocation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [assimp](https://github.com/assimp/assimp) | `e2999d15a70d` | Approved | Mesh import, readers for glTF, FBX and OBJ only | BSD-3-Clause + bundled | Tools | Review bundled codecs | Partial, internal STL |
-| [audiofile](https://github.com/adamstark/AudioFile) | `85ea50bcc18a` | Defer | WAV import | MIT | Tools | Yes | STL storage |
+| [audiofile](https://github.com/adamstark/AudioFile) | `85ea50bcc18a` | Replace | WAV import, replaced by [miniaudio](#audio) | MIT | Tools | Yes | STL storage |
 | [base64](https://github.com/ReneNyffenegger/cpp-base64) | `68651a88665d` | Defer | Text encoding | zlib-style | Tools | Yes | STL strings |
 | [compressonator](https://github.com/GPUOpen-Tools/compressonator) | `2d6fe5cd22c1` | Approved | Texture cooking, `cmp_core` only | MIT SDK + mixed components | Tools | Review selected codecs | No common hook verified |
 | [cxxopts](https://github.com/jarro2783/cxxopts) | `eb8c1eebfe23` | Defer | CLI parsing | MIT | Tools | Yes | STL and exception policy review |
@@ -24,7 +24,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [luabridge](https://github.com/vinniefalco/LuaBridge) | `2018b253875d` | Defer | Lua bindings | MIT | Scripting plugin | Yes | VM only, audit C++ allocations |
 | [lz4](https://github.com/lz4/lz4) | `65cd0beb6a43` | Approved | Block codec 1.9.4 | BSD-2-Clause | Compression | Yes | Caller buffers or LZ4_USER_MEMORY_FUNCTIONS |
 | [magicenum](https://github.com/Neargye/magic_enum) | `cd16e21cb251` | Approved | Enum names | MIT | Core | Yes | Private view conversion, avoid allocating helpers |
-| [openalsoft](https://github.com/kcat/openal-soft) | `60552231b92e` | Defer | Spatial audio | LGPL v2 family | Audio plugin | Hold for relinking review | Internal allocations |
+| [openalsoft](https://github.com/kcat/openal-soft) | `60552231b92e` | Replace | Spatial audio, replaced by [miniaudio](#audio) | LGPL v2 family | Audio plugin | Hold for relinking review | Internal allocations |
 | [rapidyaml](https://github.com/biojppm/rapidyaml) | `a716a23203c9` | Approved | Descriptor parsing | MIT + c4core | Tools | Yes with notices | Callbacks |
 | [robinhood](https://github.com/martinus/robin-hood-hashing) | `a314c5fd4d73` | Replace | Hash tables | MIT | Excluded | Yes | Direct heap use, growth conflicts with reserve contract |
 | [sha256](https://github.com/System-Glitch/SHA256) | `93e089902591` | Defer | Content digests | MIT | Tools | Yes | Allocating result API |
@@ -53,6 +53,17 @@ The [physics design](design/physics.md) uses [Jolt Physics](https://github.com/j
 ## Animation
 
 The [animation design](design/animation.md) uses the [Animation Compression Library](https://github.com/nfrechette/acl) from v2.2.0 and the math library [RTM](https://github.com/nfrechette/rtm) that it needs. Both consist of headers under the MIT license and are approved. They are private to `animation` and `animation_tools`. Add the sources, their licenses and exact pins with the implementation.
+
+## Audio
+
+The [audio design](design/audio.md) uses two approved libraries. Add their sources, licenses and exact pins with the implementation, and remove `audiofile` and `openalsoft` from `deps/` then.
+
+| Library | License | Use |
+| --- | --- | --- |
+| [miniaudio](https://github.com/mackron/miniaudio), from 0.11.26 | Public domain or MIT-0 | Device, mixing graph and filters in `audio_miniaudio`. Reads WAV and FLAC in `audio_tools` |
+| [Opus](https://github.com/xiph/opus), from v1.5.2 | BSD-3-Clause | Decoding in `audio_miniaudio`, encoding in `audio_tools` |
+
+[Steam Audio](https://github.com/ValveSoftware/steam-audio) under Apache-2.0 is a candidate for HRTF and needs approval first.
 
 ## Core integrations
 
