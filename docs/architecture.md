@@ -138,7 +138,7 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |
 | L4 | [`runtime`](design/runtime.md) | Frame coordination, time and generic world execution | core, di, platform, io, debug_draw, debug_ui, jobs, asset, schema, serialization, config, ecs, world |
 | L4 | [`simulation`](design/simulation.md) | Other built-in ECS components, systems, storage, transform hierarchy updates and extraction | core, di, math, debug_draw, debug_ui, input, runtime, world, ecs and participating L3 systems as needed |
-| L4 | [`script_api`](design/scripting.md#native-functions) | Component and system for scripts, and the functions that scripts can call. Optional | scripting, simulation, world, ecs and the L3 systems it offers |
+| L4 | [`script_api`](design/scripting.md#native-functions) | Component and system for scripts, scripts of UI screens, and the functions that scripts can call. Optional | scripting, simulation, world, ecs and the L3 systems it offers |
 | L4 | [`app`](design/app.md) | Startup, main loop, serious errors and shutdown for all programs | core, di, platform, io, plugin, schema, serialization, config |
 | L5 Applications and gameplay | Selected targets | Launchers, applications, samples and gameplay extensions. No permanent engine module | Required lower modules and declared plugin APIs |
 

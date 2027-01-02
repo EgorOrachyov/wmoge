@@ -64,10 +64,10 @@ If each branch takes 10 ms, the frame takes about 10 ms instead of 20, provided 
 | `update_worlds` | Main thread | [`WorldManager::update`](world.md#worlds): add and remove regions |
 | `update_assets` | Main thread | [`AssetSystem::update`](asset.md#loading): publish and release assets |
 | `simulate_logic`, `simulate_ticks`, `simulate_frame` | Subgraph | Run the [lists](#system-lists) of all active worlds |
-| `update_ui` | Single | Apply queued events and model changes after simulation, advance animations and resolve layout |
+| `update_ui` | Single | [Update screens](ui.md#order) after simulation: commands, their scripts, changed values, animations and layout. Scripts of screens can use worlds here, because no system runs |
 | `extract_ui` | Single | Write each context’s back packet using the current frame’s copied anchors |
 | `update_saves` | Main thread | [Start waiting saves](save.md#saving) and collect results |
-| `capture_save` | Parallel | [Copy saved state](save.md#saving) after simulation. Skipped without a request |
+| `capture_save` | Parallel | [Copy saved state](save.md#saving) after simulation and `update_ui`, which can still change worlds. Skipped without a request |
 | `render_*` | | See [render](render.md#frame) |
 | `end_frame` | Main thread | Collect statistics |
 

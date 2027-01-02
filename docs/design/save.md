@@ -90,7 +90,7 @@ save::SaveBlock block = save_system.block();      // Held while a sequence plays
 - **An autosave waits for a frame in which no region adds entities**, so the two costs never meet. `world` calls `defer_autosave()` in such frames.
 - The game never waits for the disk.
 
-The frame file of a program with saves lists two jobs after the simulation: `update_saves` on the main thread collects results and starts waiting work, then `capture_save` captures all sections in parallel. Both are registered by `SaveSystem`.
+The frame file of a program with saves lists two jobs after the simulation and [`update_ui`](ui.md#order): `update_saves` on the main thread collects results and starts waiting work, then `capture_save` captures all sections in parallel. Both are registered by `SaveSystem`.
 
 | Situation | Behavior |
 | --- | --- |

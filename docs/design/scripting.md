@@ -1,6 +1,6 @@
 # Scripting
 
-[Architecture](../architecture.md#product-structure) · [Simulation](simulation.md#order-of-a-frame) · [ECS](ecs.md#messages) · [Schema](schema.md#script-apis) · [Asset](asset.md#files) · [Saves](save.md) · [Plugins](plugin.md)
+[Architecture](../architecture.md#product-structure) · [Simulation](simulation.md#order-of-a-frame) · [ECS](ecs.md#messages) · [Schema](schema.md#script-apis) · [Asset](asset.md#files) · [Saves](save.md) · [Game UI](ui.md#screens) · [Plugins](plugin.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -11,14 +11,14 @@ Scripts connect the parts of a game: an encounter, a puzzle, a door with a code.
 | Module | Layer | Depends on | Contents |
 | --- | --- | --- | --- |
 | `scripting` | L3 | `core`, `di`, `math`, `debug_ui`, `schema`, `asset`, `save` | VM, loading, messages, panel. Knows no ECS |
-| `script_api` | L4 | `scripting`, `simulation`, `world`, `ecs` and the L3 modules it offers | Component, system and [APIs](#native-functions) of the engine |
+| `script_api` | L4 | `scripting`, `simulation`, `world`, `ecs` and the L3 modules it offers | Component, system, [screens](#screens) and [APIs](#native-functions) of the engine |
 | `script_tools` | Development | `schema_tools`, `cooking` | Compiler, `wmoge_script_tool` |
 
 The code is under `engine/runtime/scripting/` with the namespace `wmoge::scripting`, and the other modules accordingly. A game without scripts leaves them out.
 
 | First version | Later |
 | --- | --- |
-| Scripts, libraries, script data | [Node graphs and behavior trees](#node-graphs) |
+| Scripts, libraries, script data, screens | [Node graphs and behavior trees](#node-graphs) |
 | Native functions with `await`, messages | Breakpoints |
 | Panel, trace, reloading | Auto-completion in VS Code |
 
@@ -96,7 +96,7 @@ func get_patience() -> f32 {
 | Math | `Vec2`, `Vec3`, `Vec4`, `Quat`, `Transform`, `Color` |
 | Engine | `entity`, `object`, `ref<Sound>`, `string_id` |
 | Text | `string` for constants, `string<64>` for variables |
-| Lists | `array<entity, 8>` with a fixed limit |
+| Lists | `array<entity, 8>` with a fixed length. `list<i32, 16>` with a fixed limit, `append`, `remove` and `length` |
 | Own | `struct`, `enum`, `message` and [`data`](#script-data) from libraries |
 
 `i32` becomes `f32` only with `as`. Structs are values and are copied.
@@ -145,6 +145,7 @@ sequence open_slowly(door: entity, setup: DoorSetup) { ... }
 | Always there | Language | `self`, `resumed`, `wait`, `next`, `send`, `emit`, `log`, `random`, `exists`, math |
 | `world` | Engine | Time, spawning, regions |
 | `audio`, `animation`, `physics` | Engine | `audio.set_music("chase")` |
+| `ui` | Engine | `ui.open(keypad)` |
 | `facts` | A future facts plugin | `facts.is_set("met_anna")` |
 | `game` | The game | `game.give_item(...)` |
 
@@ -178,6 +179,7 @@ api world {
 | `func` | Returns at once. `[pure]` allows it in a `func` of a script |
 | `async` | Can be awaited. `on_cancel` states whether the action stops or finishes |
 | `event` | Makes an [ECS message](ecs.md#messages) visible to scripts |
+| `[global]` | Attribute of a function that needs no world, for [screens](#screens) such as a loading screen |
 | `expose` | Makes fields of a component readable and writable. `[pure]` allows only reading |
 
 The [schema compiler](schema.md#script-apis) generates all conversions. Only the function itself is written by hand:
@@ -354,6 +356,72 @@ component Script {
 
 C++ attaches a script with `commands.add(entity, Script{...})`. It starts with its default values. Other values come from a prefab or from a message after the start. A running script cannot be exchanged.
 
+## Screens
+
+A [screen](ui.md#screens) can have its own script. Its layout names the script, so the world opens only the screen:
+
+```text
+// scripts/objects/code_door.wgscript
+script CodeDoor [id("8d3b7e62-15fa-4c09-b2d8-e0a6c94f5713")];
+import "scripts/common/locks.wgscript";
+
+keypad: ref<Screen> [required];
+code:   string<8> = "0451";
+
+on Used(event)        { ui.open(keypad); }
+on CodeEntered(event) { if (event.code == code) { self.open(); } }
+```
+
+```text
+// scripts/ui/keypad.wgscript
+screen Keypad [id("4c5fd0c8-3a5c-4f0e-9a3c-6b0d6a1c7e52"), world];
+import "scripts/common/locks.wgscript";
+
+digits: string<8>;                 // Shown by the layout
+
+command press(digit: i32) {
+    digits.append(digit);
+    if (digits.length() == 4) {
+        send(owner, CodeEntered { code = digits });
+        ui.close();
+    }
+}
+command cancel() { ui.close(); }
+```
+
+- `command` is called by a widget or an input action. Everything else works as in other scripts, including states and `await`.
+- **A screen script changes only its fields**, which the layout shows. `ui.play("shake")` starts an animation of the layout.
+- `owner` is the object that opened the screen. There is no `self`.
+- `await ui.open(keypad)` waits until the screen closes. It also closes when the opening script leaves its state or is canceled.
+- A second argument passes start values as a message, such as `ui.open(keypad, KeypadSetup { length = 6 })`.
+- A screen reads [models](ui.md#models) by name, such as `hud.ammo`, and never writes them.
+
+| Header | Can use |
+| --- | --- |
+| `screen Loading [id]` | Only functions marked `[global]`, such as those for sounds and settings. Has no `owner` and no `send` |
+| `screen Keypad [id, world]` | Also the world that opened it |
+
+Using the world without `world` in the header is a compile error. Opening a `world` screen without a world fails.
+
+| Screen | Header | Reason |
+| --- | --- | --- |
+| Main menu | `world` | It lies over its own small 3D scene, whose camera and objects it can control |
+| Pause menu, inventory, keypad | `world` | They belong to the running level |
+| Loading screen, error message | Without | They stay open while worlds are replaced |
+| Settings | Without | The same screen opens from the main menu and the pause menu |
+
+A screen closes with the world that opened it. C++ can open a `world` screen without an object. `owner` is then empty, and messages to it do nothing.
+
+**Screens run in [`update_ui`](ui.md#order) on real time**, one after another. No system of a world runs then, so they can use it like scripts of the world:
+
+| From a screen | Takes effect |
+| --- | --- |
+| Native function, such as `inventory.use` | At once, also while the game is paused |
+| New or removed entities | At the next `sync` |
+| Message to a script of the world | In the next `logic`. While paused, after the game continues |
+
+If a screen script fails, its screen closes and `await ui.open` returns `false`. **A broken screen never leaves the game paused.**
+
 ## Execution
 
 `wmoge.scripts` in [`logic`](simulation.md#order-of-a-frame) runs all scripts of a world one after another. Waiting ones cost almost nothing. Inside a script, sequences switch only at `await`, so scripts need no locks.
@@ -463,6 +531,7 @@ Buttons restart a script or change its state. In the world, each script can show
 ```text
 struct ScriptSettings [settings("scripting")] {
     max_scripts:      u32 = 1024;     // Per world
+    max_screens:      u32 = 16;       // Open screens with a script
     max_sequences:    u32 = 8;        // Running at the same time per script
     max_instructions: u32 = 10000;    // Per script and frame
 }
@@ -503,6 +572,7 @@ The editor can use the shared [`graph`](../architecture.md#development-and-edito
 - Saving and loading in every state, and with changed scripts
 - Every `await` ends, also if its object disappears
 - Links work in copies of a prefab, across regions and after loading again
+- Screens close with their owner, continue during pause and end it after a failure
 - No heap allocation in a steady frame
 
 ## Delivery
@@ -511,6 +581,7 @@ The editor can use the shared [`graph`](../architecture.md#development-and-edito
 | --- | --- |
 | M10 | Language, compiler and VM. Then `api` in schemas with generated calls |
 | M10 | `script_api` with component, links, events and world functions. Script data |
+| M10, after [game UI](ui.md#delivery) | Screens |
 | M10 | Panel, reloading, VS Code extension |
 | M10, after persistent objects | Saves and regions |
 | Later | Node graphs, breakpoints |
@@ -529,6 +600,8 @@ Language, compiler and VM need nothing else from M10. APIs for audio, animation 
 | Slots as registers | Fewer instructions, and the debugger finds each variable | A pure stack needs a simpler compiler but more instructions |
 | 64-bit slots | Every handle fits. Small numbers waste space | 32-bit slots split all handles |
 | APIs in schema files and own modules | Systems stay free of scripts, and the compiler needs no DLLs | Registration in C++ needs the running program to compile |
+| Screens have their own scripts | Screens work during pause and while worlds are replaced, and level scripts stay small. Scripts run in two places | Logic in level scripts needs a world and stands still during pause |
+| Screens can use their world | An inventory reacts during pause. Saves must wait for the UI | Only messages keep both apart but arrive after the pause |
 | Scripts run alone | Native functions can be simple. Other systems of the world wait | Declared access allows overlap but complicates each function |
 | Links set in the scene, `emit` and `from` | Scripts are reusable, and neither side knows the other. Links are visible only in the scene, so the editor must show them | Names in code are quick to write but tie a script to one place. Sending to a list of targets makes each trigger know its receivers |
 | Changed fields in the buffer of the region | No limit and no extra assets. Needs an own editable form | One asset per object needs no new rule but creates many tiny assets |

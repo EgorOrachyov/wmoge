@@ -62,6 +62,7 @@ This example shows the language. The [render design](render-materials.md) define
 | `struct` | Plain group of fields. [Settings](#settings) are structs with a section name |
 | `component` | Struct for [ECS storage](#components) |
 | `asset` | Stored description of an [asset](#assets), the root of its own file. Only assets can be the target of `ref` |
+| `model` | Values that C++ shows in the [game UI](#ui-models) |
 | `api` | Functions, events and component fields for [scripts](#script-apis) |
 
 | Field type | Notes |
@@ -69,7 +70,7 @@ This example shows the language. The [render design](render-materials.md) define
 | `bool`, `i8` to `i64`, `u8` to `u64`, `f32`, `f64` | Fixed width |
 | Math types such as `Vec3`, `Quat`, `Transform`, `Color` | Mapped to [Math](math.md) |
 | `string`, `string_id` | UTF-8 text, or a name of which cooking keeps only the hash |
-| `string<64>` | Text with a fixed maximum size in bytes, stored in a `FixedString`. Only in [settings](#settings) for now |
+| `string<64>` | Text with a fixed maximum size in bytes, stored in a `FixedString`. Only in [settings](#settings) and [models](#ui-models) for now |
 | `array<T>`, `array<T, 4>` | Growable or fixed length. A file can leave out the last elements of a fixed one, which then have their default |
 | `optional<T>` | Value that may be absent |
 | `ref<Asset>`, `entity` | Reference to an asset, or to an entity in the same scene, region or prefab file, written as its node ID |
@@ -378,10 +379,27 @@ api audio {
 ```
 
 - The generator writes the C++ declaration of each function, the conversion of its parameters and a registration table. The function itself is handwritten.
-- The attributes `pure`, `on_cancel(stop)` and `on_cancel(finish)` exist only here.
+- The attributes `pure`, `global`, `on_cancel(stop)` and `on_cancel(finish)` exist only here.
 - Several files can add to one `api`. Names must be unique within it.
 - **Only modules made for scripts contain an `api`**, such as `script_api`. Systems themselves stay free of scripting.
 - The script compiler reads the files directly, so their comments become help for authors.
+
+## UI models
+
+A `model` declares values that C++ systems show in the [game UI](ui.md#models):
+
+```text
+model Hud {
+    health: f32;
+    weapon: string_id;
+    items:  array<ItemSlot> [capacity(64)];
+}
+```
+
+- The generator writes the class `HudModel` with a function for each field that compares and marks changes, and a table of the fields for bindings.
+- Fields can be numbers, `bool`, enums, flags, math types, `string_id`, `string<N>`, `ref` and structs of these.
+- An `array<T>` needs `capacity`, which exists only here. Its memory is reserved once.
+- Models are never saved or cooked. Game modules and plugins can add their own.
 
 ## Schema compiler
 

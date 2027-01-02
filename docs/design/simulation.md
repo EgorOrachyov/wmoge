@@ -117,7 +117,7 @@ The [environment](render-atmosphere.md#environment) is world data. Game code cha
 
 ## Game UI
 
-Game systems select interactable items and expose values, visibility and stable anchor IDs. During extraction, supply each [UI context](ui.md#packet-ownership) with copied transforms and local offsets for world and projected widgets. Identify the corresponding scene, view and frame. The camera stays in the scene packet. Remove anchors when an entity or region unloads. Pass commands back to game systems at a safe update point. Neither UI nor rendering borrows live ECS data.
+Game systems select interactable items, write values into [models](ui.md#models) and expose visibility and stable anchor IDs. During extraction, supply each [UI context](ui.md#packet-ownership) with copied transforms and local offsets for world and projected widgets. Identify the corresponding scene, view and frame. The camera stays in the scene packet. Remove anchors when an entity or region unloads. Commands run in [`update_ui`](ui.md#order), when no system of the world runs. Neither UI nor rendering borrows live ECS data.
 
 ## Input
 
