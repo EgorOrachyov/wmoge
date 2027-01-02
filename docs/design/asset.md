@@ -34,6 +34,7 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | [World](world.md#scope-and-dependencies) | `.wgscene`, `.wgregion`, `.wgprefab` |
 | [Localization](localization.md) and [fonts](text.md) | `.wgloc`, `.wgfont` |
 | [Game UI](ui.md) | `.wgui`, `.wguistyle`, `.wguishader` |
+| [Physics](physics.md#shapes-and-surfaces) | `.wgshape`, `.wgsurface`, `.wgphysskeleton` |
 | Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound` |
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |
 | Project | `.wgame`, `.wgroots`, `.wgplugin` |

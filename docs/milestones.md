@@ -56,4 +56,5 @@ M08 includes GPU culling and indirect draws in its outcome, after the direct pat
 - ECS foundations can begin after M02. M07 demonstrates their integration with streaming.
 - M06 introduces `render` with one light and a simple forward pass. Its sample submits objects directly from C++.
 - [`input`](design/input.md#delivery) needs only modules up to M04, so it can start at any time. M08 uses it to move the camera, M09 for shortcuts.
+- [`physics`](design/physics.md#delivery) needs no renderer up to triggers and can start after M07. Ragdolls wait for the animation design and skinned meshes.
 - Editor infrastructure can start before M08. After M08, the editor and playable sample can progress independently.

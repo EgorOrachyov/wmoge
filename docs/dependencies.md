@@ -42,6 +42,10 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 
 The [text design](design/text.md) uses vendored FreeType 2 offline. Plan for [HarfBuzz](https://github.com/harfbuzz/harfbuzz) behind a private runtime shaping adapter. Verify allocation behavior against the runtime budget. Evaluate [msdfgen](https://github.com/Chlumsky/msdfgen) for offline distance-field generation. Evaluate ICU for compiling locale rules offline only. HarfBuzz, msdfgen and ICU each require review and approval before integration.
 
+## Physics
+
+The [physics design](design/physics.md) uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics) under the MIT license, private to the plugin `physics_jolt` and its development part. The dependency is approved, starting from v5.7.0. Add the sources, their license and the exact pin with the implementation. Verify that all allocations go through its replaceable functions.
+
 ## Core integrations
 
 The [Core design](design/core.md) separates dependency evaluation from the runtime wrappers. Configure these targets from local sources. Exclude upstream install rules. Only consuming targets pull in compiled libraries. WMOGE packages the client and headers for profiling-enabled configurations. Preserve the license in each vendor directory and bundled notices when distributing code.

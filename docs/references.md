@@ -9,6 +9,7 @@ These talks, articles, guides and books informed WMOGE’s [technical direction]
 - [ECS Scripting of Alan Wake 2](https://gdcvault.com/play/1034295/ECS-in-Practice-The-Case)
 - [Master Class: How to assign Game Inputs through Actionmapping in CRYENGINE](https://www.youtube.com/watch?v=uTmHUIypR-4)
 - [Unity Input System](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.11/manual/index.html)
+- [Architecting Jolt Physics for Horizon Forbidden West](https://gdcvault.com/play/1027560/Architecting-Jolt-Physics-for-Horizon)
 - [A Context-Aware Character Dialog System in The Last of Us](https://www.gdcvault.com/play/1020386/A-Context-Aware-Character-Dialog)
 - [Master Class: Comprehensive Guide to Working with Audio in CRYENGINE](https://www.youtube.com/watch?v=oG1trk1PLMM)
 

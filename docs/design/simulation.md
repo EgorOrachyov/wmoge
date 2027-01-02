@@ -1,6 +1,6 @@
 # Simulation
 
-[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Input](input.md) · [Scripting](scripting.md)
+[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Input](input.md) · [Physics](physics.md) · [Scripting](scripting.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -15,7 +15,7 @@
 | Physics, animation, audio, input and rendering themselves | Their L3 modules, which [know nothing about ECS](../architecture.md#runtime-layers) |
 | Enemies, doors, weapons, rules of the game | Game code and plugins |
 
-Physics, animation, audio and scripting get their own designs, and [input](input.md) has one. This document fixes only their place in the frame and the contract with game code.
+Animation, audio and scripting get their own designs. [Input](input.md) and [physics](physics.md) have one. This document fixes only their place in the frame and the contract with game code.
 
 ## Order of a frame
 
@@ -31,21 +31,24 @@ logic:
   - group: wmoge.animation_logic  # States, time, wanted movement
   - sync
   - group: wmoge.transforms       # Positions of children
+  - group: wmoge.physics_sync     # Apply commands
 tick:
   - group: wmoge.begin_tick       # Remember previous positions
   - group: wmoge.physics
 frame:
-  - update_camera
+  - group: wmoge.physics_sync     # While paused or loading, otherwise nothing is left to do
   - group: wmoge.interpolation
+  - update_camera
   - group: wmoge.poses            # Blend trees and IK
   - group: wmoge.hit_shapes
+  - group: wmoge.physics_queries  # Answer asynchronous queries
   - group: wmoge.audio
   - group: wmoge.render_collect
 ```
 
 - Game systems belong before `wmoge.animation_logic`, so animation and physics react in the same frame.
 - Groups of modules that a game does not use are left out.
-- The edit world runs `wmoge.transforms` and `wmoge.begin_tick` in its `frame` list, because it has no logic and no ticks. Objects are then drawn where they are.
+- The edit world runs `wmoge.transforms` and `wmoge.begin_tick` in its `frame` list, because it has no logic and no ticks. Objects are then drawn where they are. Instead of `wmoge.physics`, it runs `wmoge.physics_edit`, which moves bodies to the `Transform` changed by the editor.
 - The engine supplies the kinds `game`, `headless`, `edit` and `preview` in `runtime/worlds/`. `simulation::register_types` adds the components and systems.
 
 ## Components
@@ -64,7 +67,7 @@ frame:
 
 - **An object has at most 8 materials.** An object whose materials do not match the slots of its mesh is not drawn, and the log names the problem. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.
-- VFX effects, physics, animation and sound follow with their designs.
+- [Components for physics](physics.md#components) are in its design. VFX effects, animation and sound follow with theirs.
 
 ### Cameras
 
@@ -134,18 +137,19 @@ component PlayerInput {
 
 ## Physics
 
-**Logic never moves a physics body directly.** It states what it wants, and the ticks carry it out.
+**Logic never moves a physics body directly.** It states what it wants, and the ticks carry it out. [Physics](physics.md) describes bodies, characters and queries.
 
 | Logic wants | Contract | With 0 or 2 ticks in a frame |
 | --- | --- | --- |
 | Walk | Wanted velocity. Stays until it changes | Every tick uses it |
-| Jump, push | [Message](ecs.md#messages) | Exactly one tick handles it. It waits if there is none |
-| Move a door or lift | Target position | Physics moves the body there, so it pushes objects correctly |
-| Teleport | Explicit function | Works at once and skips interpolation |
+| Push | Impulse, a [command](physics.md#commands) | Changes the velocity once, when the command is applied |
+| Move a lift | Target position | Physics moves the body there, so it pushes objects correctly. Several ticks share the way, and without one the body waits |
+| Open a door | Motor of its [joint](physics.md#joints) | Every tick uses it |
+| Teleport | Command | Visible in the same frame, without interpolation |
 
 - Physics sends messages in the other direction, such as "entered trigger". Logic handles them **in the next frame**.
-- Logic can cast rays at any time, because physics does not run then.
-- Every `Transform` has one owner. Physics writes those of its bodies and characters, and logic writes all others.
+- Logic can cast rays at any time, because physics does not run then. [Asynchronous queries](physics.md#asynchronous-queries) return their result in the next frame.
+- Every `Transform` has one owner. Physics writes those of its moving bodies, including doors and lifts, and of its characters. Logic writes all others. In the edit world, the editor writes all of them.
 
 ## Animation and hit shapes
 
@@ -156,7 +160,7 @@ component PlayerInput {
 | 3 | `frame` | Calculate blend trees and IK **once**, at the final position |
 | 4 | `frame` | Copy about 15 bones into hit shapes, such as a sphere for the head and capsules for the limbs |
 
-- **Logic and ray casts use only the hit shapes**, never bones or meshes. The shapes are one frame old, much like the image at which the player aims.
+- **Logic and ray casts use only the hit shapes**, never bones or meshes. The shapes are one frame old, much like the image at which the player aims. [Ragdolls](physics.md#hit-shapes-and-ragdolls) use the same shapes.
 - Poses and hit shapes work without a renderer, so a headless world has them too.
 
 ## Positions for drawing
@@ -173,8 +177,9 @@ component DrawTransform {
 
 - **`Transform` always holds the exact position.** Interpolation never changes the game.
 - Only bodies moved by physics and children with a `Parent` have a `DrawTransform`. A child takes its drawn position from its parent.
-- Doors and other objects moved by logic change every frame and need no interpolation.
-- New and teleported objects start with both positions equal, so they do not slide across the room. Use `simulation::teleport` to move such an object at once.
+- Doors and lifts are bodies and are interpolated too. A character on a lift therefore does not shake against it.
+- Objects without a body that logic moves change every frame and need no interpolation.
+- New and teleported objects start with both positions equal, so they do not slide across the room. Use `simulation::teleport` to move an object without a body at once, and the [command](physics.md#bodies) for one with a body.
 - The drawn position of a child is always right. Its `Transform` follows a parent that moved in a tick with the next `wmoge.transforms`.
 - Interpolation shows objects up to one tick late.
 
@@ -236,7 +241,7 @@ A server would still need networking, sending of marked fields, correction of cl
 | --- | --- |
 | M07 | `Lifetime`, positions of children, `DrawTransform` with interpolation, their groups |
 | M08 | Cameras, meshes, lights, collecting for rendering, `WorldInput`. Post-process volumes, decals and other render components follow with [their effect](render.md#delivery) |
-| M10 | Physics, animation, hit shapes, audio, scripts, each after its design |
+| M10 | [Physics](physics.md#delivery). Animation, hit shapes, audio and scripts, each after its design |
 
 ## Decisions
 
