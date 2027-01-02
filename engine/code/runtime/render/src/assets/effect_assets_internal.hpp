@@ -26,10 +26,6 @@ namespace wmoge::render::detail {
         FixedArray<FlareElement, MAX_ELEMENTS> elements; ///< None until the asset is loaded.
     };
 
-    [[nodiscard]] inline Color get_tint(const schema::Optional<Color>& tint) noexcept {
-        return tint.present != 0 ? tint.value : Color{1.0f, 1.0f, 1.0f, 1.0f};
-    }
-
     /** @brief Assets of effects that consist only of values. */
     class EffectAssets {
     public:

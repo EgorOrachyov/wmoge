@@ -577,6 +577,23 @@ namespace wmoge::schema {
             EXPECT_EQ(warnings.str(), "warning: removed data.Old.removed without was\n");
         }
 
+        TEST_F(SchemaCompiler, WritesListDefaults) {
+            const auto path = m_directory / "lists.wgschema";
+            std::ofstream(path) << "namespace fixture;\n"
+                                   "component A { a: Vec2 = [1, -2.5]; b: Vec4 = [0, 1e3, 2, 3]; "
+                                   "c: Color = [1, 1, 0.5] [range(0, 1)]; d: Color = [0, 0, 0, 0]; }";
+            ASSERT_EQ(schema_tools::compile({"fixture", m_directory, {path}, false}), "");
+            std::ifstream     file(m_directory / "include/wmoge/fixture/lists.generated.hpp");
+            const std::string text{std::istreambuf_iterator<char>(file), {}};
+            for (const char* const line :
+                 {"a = {1.0f, -2.5f};",
+                  "b = {0.0f, 1e3f, 2.0f, 3.0f};",
+                  "c = {1.0f, 1.0f, 0.5f};",
+                  "d = {0.0f, 0.0f, 0.0f, 0.0f};"}) {
+                EXPECT_NE(text.find(line), std::string::npos) << line << "\n" << text;
+            }
+        }
+
         TEST_F(SchemaCompiler, InvalidInputsHaveLocations) {
             const auto path = m_directory / "invalid.wgschema";
             for (auto invalid :
@@ -621,7 +638,22 @@ namespace wmoge::schema {
                   "enum A : u8 { X, X }",
                   "struct A { x: u32 }",
                   "struct A { x: array<i8, 0>; }",
-                  "struct A { x: i32 [range(3, 1)]; }"}) {
+                  "struct A { x: i32 [range(3, 1)]; }",
+                  "struct A { x: Vec3 = [1, 1]; }",
+                  "struct A { x: Vec3 = [1, 1, 1, 1]; }",
+                  "struct A { x: Color = [1, 1]; }",
+                  "struct A { x: Vec3 = 1; }",
+                  "struct A { x: Vec2 = [1, a]; }",
+                  "struct A { x: Vec2 = [01, 1]; }",
+                  "struct A { x: Vec2 = [1, 1; }",
+                  "struct A { x: Vec2 = []; }",
+                  "struct A { x: Vec2 = [1, 3] [range(0, 2)]; }",
+                  "struct A { x: Color = [1, 1, 1] [max(0.5)]; }",
+                  "struct A { x: Vec2 [range(2, 1)]; }",
+                  "struct A { x: f32 = [1]; }",
+                  "struct A { x: Quat = [0, 0, 0, 1]; }",
+                  "struct A { x: Vec2i = [1, 1]; }",
+                  "enum A : u8 { X = [1] }"}) {
                 std::ofstream(path) << "namespace fixture;\n" << invalid;
                 auto error = schema_tools::compile({"fixture", m_directory, {path}, true});
                 EXPECT_NE(error.find("invalid.wgschema:2:"), std::string::npos) << invalid << " " << error;

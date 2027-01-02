@@ -467,7 +467,10 @@ namespace wmoge::scene_test {
             write_lit_project("[5, 0, 0]", "components: { wmoge.simulation.ProbeVolume: { size: [4, 2, 4] } }");
             std::string text = cook();
             EXPECT_NE(text.find("baked light needs a static node"), std::string::npos) << text;
-            write_lit_project("[5, 0, 0]", "static: true, components: { wmoge.simulation.ProbeVolume: {} }");
+            write_lit_project(
+                "[5, 0, 0]",
+                "static: true, components: { wmoge.simulation.ProbeVolume: { size: [1, 0, 1] } }"
+            );
             text = cook();
             EXPECT_NE(text.find("the volume needs a size"), std::string::npos) << text;
             write_lit_project(

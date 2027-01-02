@@ -59,7 +59,7 @@ asset Decal {
     color:    ref<Texture>;                    // With opacity
     normal:   ref<Texture>;
     mask:     ref<Texture>;                    // Roughness, metallic
-    tint:     optional<Color>;                 // White if absent
+    tint:     Color = [1, 1, 1];
     emission: f32 = 0 [unit("nt"), min(0)];
 }
 ```

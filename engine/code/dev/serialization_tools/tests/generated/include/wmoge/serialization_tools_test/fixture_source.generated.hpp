@@ -20,8 +20,10 @@ namespace fixture {
     };
 
     struct OptionsSource {
-        std::string label   = "a \\ \"b\"";
-        bool        enabled = true;
+        std::string    label   = "a \\ \"b\"";
+        bool           enabled = true;
+        ::wmoge::Vec3  scale   = {1.0f, 0.5f, -2.0f};
+        ::wmoge::Color shade   = {1.0f, 0.25f, 0.0f};
     };
 
     struct SlotSource {
@@ -188,6 +190,28 @@ namespace wmoge::schema_tools {
             .size = sizeof(bool),
         };
 
+        inline constexpr ValueDescription value_f32{
+            .kind = ValueKind::Float,
+            .name = "f32",
+            .size = sizeof(::wmoge::f32),
+        };
+
+        inline constexpr ValueDescription value_Vec3{
+            .kind    = ValueKind::Math,
+            .name    = "Vec3",
+            .size    = sizeof(::wmoge::Vec3),
+            .count   = 3,
+            .element = &value_f32,
+        };
+
+        inline constexpr ValueDescription value_Color{
+            .kind    = ValueKind::Math,
+            .name    = "Color",
+            .size    = sizeof(::wmoge::Color),
+            .count   = 4,
+            .element = &value_f32,
+        };
+
         inline constexpr MemberDescription members_Options[] = {
             {
                 .name         = "label",
@@ -201,7 +225,22 @@ namespace wmoge::schema_tools {
                 .type         = &value_bool,
                 .initial      = "true",
                 .offset       = offsetof(::fixture::OptionsSource, enabled),
+                .cooked_field = 3,
+            },
+            {
+                .name         = "scale",
+                .type         = &value_Vec3,
+                .initial      = "[1,0.5,-2]",
+                .attributes   = "range(-10, 10)",
+                .offset       = offsetof(::fixture::OptionsSource, scale),
                 .cooked_field = 1,
+            },
+            {
+                .name         = "shade",
+                .type         = &value_Color,
+                .initial      = "[1,0.25,0]",
+                .offset       = offsetof(::fixture::OptionsSource, shade),
+                .cooked_field = 2,
             },
         };
 
@@ -209,12 +248,6 @@ namespace wmoge::schema_tools {
             .kind = ValueKind::StringId,
             .name = "string_id",
             .size = sizeof(std::string),
-        };
-
-        inline constexpr ValueDescription value_f32{
-            .kind = ValueKind::Float,
-            .name = "f32",
-            .size = sizeof(::wmoge::f32),
         };
 
         inline constexpr MemberDescription members_Slot[] = {
@@ -320,28 +353,12 @@ namespace wmoge::schema_tools {
             .size = sizeof(::wmoge::f64),
         };
 
-        inline constexpr ValueDescription value_Vec3{
-            .kind    = ValueKind::Math,
-            .name    = "Vec3",
-            .size    = sizeof(::wmoge::Vec3),
-            .count   = 3,
-            .element = &value_f32,
-        };
-
         inline constexpr ValueDescription value_Vec2d{
             .kind    = ValueKind::Math,
             .name    = "Vec2d",
             .size    = sizeof(::wmoge::Vec2d),
             .count   = 2,
             .element = &value_f64,
-        };
-
-        inline constexpr ValueDescription value_Color{
-            .kind    = ValueKind::Math,
-            .name    = "Color",
-            .size    = sizeof(::wmoge::Color),
-            .count   = 4,
-            .element = &value_f32,
         };
 
         inline constexpr ValueDescription value_u8{

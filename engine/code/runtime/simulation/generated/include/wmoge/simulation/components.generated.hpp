@@ -101,8 +101,7 @@ namespace wmoge::simulation {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.FakeLight";
 
-        /// Black without a value, so always state it.
-        ::wmoge::Color color{};
+        ::wmoge::Color color = {1.0f, 1.0f, 1.0f};
         /// Lumens.
         ::wmoge::f32 intensity = 200.0f;
         ::wmoge::f32 range     = 3.0f;
@@ -130,8 +129,7 @@ namespace wmoge::simulation {
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Flare";
 
         ::wmoge::schema::AssetRef<::wmoge::render::LensFlare> flare{};
-        /// Black without a value, so always state it.
-        ::wmoge::Color color{};
+        ::wmoge::Color                                        color = {1.0f, 1.0f, 1.0f};
         /// Multiplies the elements of the flare. It does not depend on the exposure.
         ::wmoge::f32 intensity = 1.0f;
         /// Viewers farther from the axis see no flare. The default shines in all directions.
@@ -171,13 +169,13 @@ namespace wmoge::simulation {
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.FogVolume";
 
         /// Box around the entity, whose scale enlarges it. A sphere fills it.
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Part of the light that is lost per meter. At 0.1, 37 % remain after 10 m.
         ::wmoge::f32 density = 0.1f;
         /// Width of the soft border inside the volume.
         ::wmoge::f32 edge_falloff = 0.5f;
-        /// Color of the scattered light. Black without a value, which looks like dark smoke.
-        ::wmoge::Color albedo{};
+        /// Color of the scattered light. Black looks like dark smoke.
+        ::wmoge::Color albedo = {1.0f, 1.0f, 1.0f};
         /// Light of the fog itself in nits per meter.
         ::wmoge::Color emission{};
         /// Zero scatters light evenly, higher values mostly forward.
@@ -249,8 +247,7 @@ namespace wmoge::simulation {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Light";
 
-        /// Black without a value, so always state it.
-        ::wmoge::Color color{};
+        ::wmoge::Color color = {1.0f, 1.0f, 1.0f};
         /// Lux for directional lights, lumens for others.
         ::wmoge::f32 intensity = 1000.0f;
         ::wmoge::f32 range     = 10.0f;
@@ -338,7 +335,7 @@ namespace wmoge::simulation {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.PostProcessVolume";
 
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Higher ones cover others.
         ::wmoge::i32 priority{};
         /// Distance from the border at which the volume has its full effect.
@@ -366,7 +363,7 @@ namespace wmoge::simulation {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.ProbeVolume";
 
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Distance between probes.
         ::wmoge::f32 spacing = 1.0f;
         /// Higher ones cover others.
@@ -392,7 +389,7 @@ namespace wmoge::simulation {
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.ReflectionProbe";
 
         /// The box is centered on the entity.
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Width of the soft border inside the box.
         ::wmoge::f32 blend_distance = 0.5f;
         /// Filled in by cooking.

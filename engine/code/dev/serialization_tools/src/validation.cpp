@@ -131,9 +131,17 @@ namespace wmoge::serialization_tools {
             /** @brief Compare in the declared type, because f64 cannot represent all 64-bit integers. */
             void check_limits(ValueView value, StringView minimum, StringView maximum) {
                 const ValueDescription& type = value.type();
-                std::string             text;
-                bool                    below = false;
-                bool                    above = false;
+                if (type.kind == ValueKind::Math) {
+                    for (usize i = 0; i < value.size(); ++i) {
+                        check_limits(value.element(i), minimum, maximum);
+                    }
+
+                    return;
+                }
+
+                std::string text;
+                bool        below = false;
+                bool        above = false;
                 if (type.kind == ValueKind::Float) {
                     const f64 number = value.get_float();
                     f64       limit  = 0;

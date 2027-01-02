@@ -23,8 +23,8 @@ namespace wmoge::render {
         ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> normal{};
         /// Roughness in green and metallic in blue, as in glTF. Without a texture, the surface keeps its own.
         ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> mask{};
-        /// Multiplies the color. Alpha multiplies the opacity. White if absent.
-        ::wmoge::schema::Optional<::wmoge::Color> tint{};
+        /// Multiplies the color. Alpha multiplies the opacity.
+        ::wmoge::Color tint = {1.0f, 1.0f, 1.0f};
         /// Strength of the color as a source of light.
         ::wmoge::f32 emission = 0.0f;
     };
@@ -36,9 +36,8 @@ namespace wmoge::render {
         /// Zero at the bright point, one at the center of the screen, two on the opposite side.
         ::wmoge::f32 position = 0.0f;
         /// Part of the image height.
-        ::wmoge::f32 size = 0.1f;
-        /// White if absent.
-        ::wmoge::schema::Optional<::wmoge::Color> tint{};
+        ::wmoge::f32   size = 0.1f;
+        ::wmoge::Color tint = {1.0f, 1.0f, 1.0f};
     };
 
     /// Reflections inside a lens around one bright point.
@@ -83,14 +82,6 @@ namespace wmoge::schema_tools {
             .element = &value_f32,
         };
 
-        inline constexpr ValueDescription value_optional_Color{
-            .kind     = ValueKind::Optional,
-            .name     = "optional<Color>",
-            .size     = sizeof(::wmoge::schema::Optional<::wmoge::Color>),
-            .element  = &value_Color,
-            .optional = &optional_ops<::wmoge::schema::Optional<::wmoge::Color>>,
-        };
-
         inline constexpr MemberDescription members_Decal[] = {
             {
                 .name                = "color",
@@ -118,8 +109,9 @@ namespace wmoge::schema_tools {
             },
             {
                 .name          = "tint",
-                .type          = &value_optional_Color,
-                .documentation = " Multiplies the color. Alpha multiplies the opacity. White if absent.\n",
+                .type          = &value_Color,
+                .initial       = "[1,1,1]",
+                .documentation = " Multiplies the color. Alpha multiplies the opacity.\n",
                 .offset        = offsetof(::wmoge::render::DecalSource, tint),
                 .cooked_field  = 3,
             },
@@ -162,11 +154,11 @@ namespace wmoge::schema_tools {
                 .cooked_field  = 2,
             },
             {
-                .name          = "tint",
-                .type          = &value_optional_Color,
-                .documentation = " White if absent.\n",
-                .offset        = offsetof(::wmoge::render::FlareElementSource, tint),
-                .cooked_field  = 3,
+                .name         = "tint",
+                .type         = &value_Color,
+                .initial      = "[1,1,1]",
+                .offset       = offsetof(::wmoge::render::FlareElementSource, tint),
+                .cooked_field = 3,
             },
         };
 

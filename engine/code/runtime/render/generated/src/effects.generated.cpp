@@ -5,10 +5,6 @@ namespace wmoge::schema {
 
     namespace generated::render::effects {
 
-        constexpr Field element_Decal_tint[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 4},
-        };
-
         extern constexpr Field fields_Decal[] = {
             // color: ref<wmoge.render.Texture>
             {
@@ -34,14 +30,10 @@ namespace wmoge::schema {
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Texture"),
             },
-            // tint: optional<Color>
-            {.kind = Kind::Optional, .offset = 24, .size = 20, .alignment = 4, .children = element_Decal_tint},
+            // tint: Color
+            {.kind = Kind::Value, .offset = 24, .size = 16, .alignment = 4},
             // emission: f32
-            {.kind = Kind::Value, .offset = 44, .size = 4, .alignment = 4},
-        };
-
-        constexpr Field element_FlareElement_tint[] = {
-            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 4},
+            {.kind = Kind::Value, .offset = 40, .size = 4, .alignment = 4},
         };
 
         extern constexpr Field fields_FlareElement[] = {
@@ -57,15 +49,15 @@ namespace wmoge::schema {
             {.kind = Kind::Value, .offset = 8, .size = 4, .alignment = 4},
             // size: f32
             {.kind = Kind::Value, .offset = 12, .size = 4, .alignment = 4},
-            // tint: optional<Color>
-            {.kind = Kind::Optional, .offset = 16, .size = 20, .alignment = 4, .children = element_FlareElement_tint},
+            // tint: Color
+            {.kind = Kind::Value, .offset = 16, .size = 16, .alignment = 4},
         };
 
         constexpr Field element_LensFlare_elements[] = {
             {
                 .kind      = Kind::Record,
                 .offset    = 0,
-                .size      = 36,
+                .size      = 32,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.FlareElement"),
                 .children  = fields_FlareElement,
@@ -80,21 +72,21 @@ namespace wmoge::schema {
         extern constexpr Type types[] = {
             {
                 .id        = StringId::from_string("wmoge.render.Decal"),
-                .layout    = 0x96abe868f056786c,
-                .size      = 48,
+                .layout    = 0x716d4484b2ed0d90,
+                .size      = 44,
                 .alignment = 4,
                 .fields    = fields_Decal,
             },
             {
                 .id        = StringId::from_string("wmoge.render.FlareElement"),
-                .layout    = 0x84c163062509495e,
-                .size      = 36,
+                .layout    = 0x147f3f29bba47402,
+                .size      = 32,
                 .alignment = 4,
                 .fields    = fields_FlareElement,
             },
             {
                 .id        = StringId::from_string("wmoge.render.LensFlare"),
-                .layout    = 0xe310a0ab9706b840,
+                .layout    = 0x7a0e166e3a22d733,
                 .size      = 8,
                 .alignment = 4,
                 .fields    = fields_LensFlare,

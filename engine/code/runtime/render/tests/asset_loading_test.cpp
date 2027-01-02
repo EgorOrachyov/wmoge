@@ -312,7 +312,7 @@ namespace wmoge::render::test {
             add(TEXTURE, TextureSource(texture.desc), texture.parts);
             DecalSource decal;
             decal.color = schema::AssetRefSource<Texture>(make_id(TEXTURE).uuid());
-            decal.tint  = schema::Optional<Color>{.value = {0.5f, 0.25f, 0.125f, 1.0f}, .present = 1};
+            decal.tint  = {0.5f, 0.25f, 0.125f, 1.0f};
             add(DECAL, decal, {});
             LensFlareSource flare;
             flare.elements.resize(3);

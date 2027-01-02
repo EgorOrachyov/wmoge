@@ -331,7 +331,7 @@ namespace wmoge::render::test {
         }
 
         TEST_F(FogTest, FogDimsFlares) {
-            const FlareElement elements[] = {{.texture = {}, .position = 0.0f, .size = 0.3f, .tint = {}}};
+            const FlareElement elements[] = {{.texture = {}, .position = 0.0f, .size = 0.3f}};
             const auto         lens       = m_system->create_lens_flare(elements).value();
             add_wall(10.0f, m_black);
             ASSERT_TRUE(

@@ -25,20 +25,20 @@ namespace wmoge::render {
         ::wmoge::schema::AssetRef<::wmoge::render::Texture> normal{};
         /// Roughness in green and metallic in blue, as in glTF. Without a texture, the surface keeps its own.
         ::wmoge::schema::AssetRef<::wmoge::render::Texture> mask{};
-        /// Multiplies the color. Alpha multiplies the opacity. White if absent.
-        ::wmoge::schema::Optional<::wmoge::Color> tint{};
+        /// Multiplies the color. Alpha multiplies the opacity.
+        ::wmoge::Color tint = {1.0f, 1.0f, 1.0f};
         /// Strength of the color as a source of light.
         ::wmoge::f32 emission = 0.0f;
     };
 
-    static_assert(sizeof(DecalDesc) == 48);
+    static_assert(sizeof(DecalDesc) == 44);
     static_assert(alignof(DecalDesc) == 4);
     static_assert(std::is_trivially_copyable_v<DecalDesc>);
     static_assert(offsetof(DecalDesc, color) == 0);
     static_assert(offsetof(DecalDesc, normal) == 8);
     static_assert(offsetof(DecalDesc, mask) == 16);
     static_assert(offsetof(DecalDesc, tint) == 24);
-    static_assert(offsetof(DecalDesc, emission) == 44);
+    static_assert(offsetof(DecalDesc, emission) == 40);
 
     /// One image on the line from a bright point through the center of the screen.
     struct FlareElement {
@@ -47,12 +47,11 @@ namespace wmoge::render {
         /// Zero at the bright point, one at the center of the screen, two on the opposite side.
         ::wmoge::f32 position = 0.0f;
         /// Part of the image height.
-        ::wmoge::f32 size = 0.1f;
-        /// White if absent.
-        ::wmoge::schema::Optional<::wmoge::Color> tint{};
+        ::wmoge::f32   size = 0.1f;
+        ::wmoge::Color tint = {1.0f, 1.0f, 1.0f};
     };
 
-    static_assert(sizeof(FlareElement) == 36);
+    static_assert(sizeof(FlareElement) == 32);
     static_assert(alignof(FlareElement) == 4);
     static_assert(std::is_trivially_copyable_v<FlareElement>);
     static_assert(offsetof(FlareElement, texture) == 0);

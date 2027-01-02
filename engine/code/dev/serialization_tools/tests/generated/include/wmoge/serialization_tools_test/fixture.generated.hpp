@@ -50,15 +50,19 @@ namespace fixture {
 
     struct Options {
         ::wmoge::schema::CookedString label{};
+        ::wmoge::Vec3                 scale   = {1.0f, 0.5f, -2.0f};
+        ::wmoge::Color                shade   = {1.0f, 0.25f, 0.0f};
         bool                          enabled = true;
         ::wmoge::byte                 _padding[3]{};
     };
 
-    static_assert(sizeof(Options) == 12);
+    static_assert(sizeof(Options) == 40);
     static_assert(alignof(Options) == 4);
     static_assert(std::is_trivially_copyable_v<Options>);
     static_assert(offsetof(Options, label) == 0);
-    static_assert(offsetof(Options, enabled) == 8);
+    static_assert(offsetof(Options, scale) == 8);
+    static_assert(offsetof(Options, shade) == 20);
+    static_assert(offsetof(Options, enabled) == 36);
 
     struct Slot {
         ::wmoge::StringId                             name = ::wmoge::StringId::from_string("slot");
@@ -117,10 +121,10 @@ namespace fixture {
         ::wmoge::ColorSrgb8                                                   key_color{};
         ::wmoge::schema::ObjectId                                             quest{};
         ::wmoge::Uuid                                                         session{};
-        ::wmoge::byte                                                         _padding[1]{};
+        ::wmoge::byte                                                         _padding[5]{};
     };
 
-    static_assert(sizeof(DocumentDesc) == 336);
+    static_assert(sizeof(DocumentDesc) == 368);
     static_assert(alignof(DocumentDesc) == 8);
     static_assert(std::is_trivially_copyable_v<DocumentDesc>);
     static_assert(offsetof(DocumentDesc, name) == 0);
@@ -136,24 +140,24 @@ namespace fixture {
     static_assert(offsetof(DocumentDesc, tint) == 112);
     static_assert(offsetof(DocumentDesc, placement) == 128);
     static_assert(offsetof(DocumentDesc, options) == 168);
-    static_assert(offsetof(DocumentDesc, groups) == 180);
-    static_assert(offsetof(DocumentDesc, flags) == 188);
-    static_assert(offsetof(DocumentDesc, usages) == 196);
-    static_assert(offsetof(DocumentDesc, names) == 204);
-    static_assert(offsetof(DocumentDesc, texts) == 212);
-    static_assert(offsetof(DocumentDesc, corners) == 220);
-    static_assert(offsetof(DocumentDesc, pair) == 228);
-    static_assert(offsetof(DocumentDesc, maybe_number) == 244);
-    static_assert(offsetof(DocumentDesc, maybe_numbers) == 252);
-    static_assert(offsetof(DocumentDesc, maybe_mesh) == 260);
-    static_assert(offsetof(DocumentDesc, owner) == 272);
-    static_assert(offsetof(DocumentDesc, neighbor) == 280);
-    static_assert(offsetof(DocumentDesc, devices) == 288);
-    static_assert(offsetof(DocumentDesc, usage) == 296);
-    static_assert(offsetof(DocumentDesc, quality) == 298);
-    static_assert(offsetof(DocumentDesc, key_color) == 299);
-    static_assert(offsetof(DocumentDesc, quest) == 303);
-    static_assert(offsetof(DocumentDesc, session) == 319);
+    static_assert(offsetof(DocumentDesc, groups) == 208);
+    static_assert(offsetof(DocumentDesc, flags) == 216);
+    static_assert(offsetof(DocumentDesc, usages) == 224);
+    static_assert(offsetof(DocumentDesc, names) == 232);
+    static_assert(offsetof(DocumentDesc, texts) == 240);
+    static_assert(offsetof(DocumentDesc, corners) == 248);
+    static_assert(offsetof(DocumentDesc, pair) == 256);
+    static_assert(offsetof(DocumentDesc, maybe_number) == 272);
+    static_assert(offsetof(DocumentDesc, maybe_numbers) == 280);
+    static_assert(offsetof(DocumentDesc, maybe_mesh) == 288);
+    static_assert(offsetof(DocumentDesc, owner) == 300);
+    static_assert(offsetof(DocumentDesc, neighbor) == 308);
+    static_assert(offsetof(DocumentDesc, devices) == 316);
+    static_assert(offsetof(DocumentDesc, usage) == 324);
+    static_assert(offsetof(DocumentDesc, quality) == 326);
+    static_assert(offsetof(DocumentDesc, key_color) == 327);
+    static_assert(offsetof(DocumentDesc, quest) == 331);
+    static_assert(offsetof(DocumentDesc, session) == 347);
 
     struct MeshDesc {
         ::wmoge::Vec3 bounds{};
@@ -208,7 +212,7 @@ namespace wmoge::schema {
     namespace generated::serialization_tools_test::fixture {
 
         extern const Field fields_Clash[2];
-        extern const Field fields_Options[2];
+        extern const Field fields_Options[4];
         extern const Field fields_Slot[3];
         extern const Field fields_Group[2];
         extern const Field fields_Document[31];

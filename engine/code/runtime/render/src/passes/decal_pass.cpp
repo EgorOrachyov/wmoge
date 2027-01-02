@@ -53,7 +53,7 @@ namespace wmoge::render::detail {
                 return textures.get_shader_index(texture.handle(), use)
                        | (textures.get_sampler_index(TextureFilter::Linear, TextureWrap::Clamp) << 16);
             };
-            const Color tint  = get_tint(asset.tint);
+            const Color tint  = asset.tint;
             u32         flags = math::determinant(desc.transform) < 0.0f ? DECAL_IS_MIRRORED : 0;
             flags |= asset.normal.handle() ? DECAL_HAS_NORMAL : 0;
             flags |= asset.mask.handle() ? DECAL_HAS_MASK : 0;

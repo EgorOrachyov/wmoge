@@ -65,11 +65,7 @@ namespace wmoge::render::test {
 
             [[nodiscard]] PacketWriter& get_writer() { return m_scene->get_write_packet().get_writer(); }
 
-            [[nodiscard]] static schema::Optional<Color> make_tint(f32 r, f32 g, f32 b, f32 a = 1.0f) {
-                return {.value = {r, g, b, a}, .present = 1};
-            }
-
-            [[nodiscard]] Handle<Decal> create_decal(const schema::Optional<Color>& tint) {
+            [[nodiscard]] Handle<Decal> create_decal(const Color& tint) {
                 DecalDesc desc;
                 desc.tint = tint;
                 return m_system->create_decal(desc).value();
@@ -116,8 +112,8 @@ namespace wmoge::render::test {
 
         TEST_F(EffectsTest, DecalsCoverEachOtherByPriority) {
             const Image         plain = render_several();
-            const Handle<Decal> red   = create_decal(make_tint(0.8f, 0.0f, 0.0f));
-            const Handle<Decal> blue  = create_decal(make_tint(0.0f, 0.0f, 0.8f));
+            const Handle<Decal> red   = create_decal({0.8f, 0.0f, 0.0f});
+            const Handle<Decal> blue  = create_decal({0.0f, 0.0f, 0.8f});
             const DecalHandle   first = add_decal(
                 {.decal = red, .transform = make_box({-0.3f, 0.0f, 0.0f}, {1.2f, 1.2f, 0.4f}), .priority = 1}
             );
@@ -188,7 +184,7 @@ namespace wmoge::render::test {
             add_box({0.0f, -2.0f, 2.0f}, {8.0f, 0.5f, 2.0f}, RECEIVER);
             const InstanceHandle character =
                 add_box({0.0f, -1.2f, 1.0f}, {0.3f, 0.3f, 0.3f}, InstanceFlag::Visible | InstanceFlag::CastShadow);
-            const Handle<Decal> red = create_decal(make_tint(0.9f, 0.0f, 0.0f));
+            const Handle<Decal> red = create_decal({0.9f, 0.0f, 0.0f});
 
             // Points up, and its box also contains the character and a part of the wall.
             const Affine3 down = math::to_affine({
@@ -212,7 +208,7 @@ namespace wmoge::render::test {
         TEST_F(EffectsTest, DecalsFollowTheirTarget) {
             const InstanceHandle door =
                 add_box({-0.5f, 0.0f, 0.2f}, {0.5f, 0.8f, 0.05f}, InstanceFlag::Visible | InstanceFlag::CastShadow);
-            const Handle<Decal> red       = create_decal(make_tint(0.9f, 0.0f, 0.0f));
+            const Handle<Decal> red       = create_decal({0.9f, 0.0f, 0.0f});
             const auto          make_hole = [&](f32 x) {
                 return DecalInstanceDesc{
                     .decal     = red,
@@ -245,8 +241,8 @@ namespace wmoge::render::test {
             const auto    get_y   = [](u32 i) { return (static_cast<f32>(i / COLUMNS) - 12.0f) * 0.2f; };
             static_cast<void>(render_several());
             const u64           draws = m_device->get_stats().commands.draws;
-            const Handle<Decal> red   = create_decal(make_tint(0.9f, 0.0f, 0.0f));
-            const Handle<Decal> blue  = create_decal(make_tint(0.0f, 0.0f, 0.9f));
+            const Handle<Decal> red   = create_decal({0.9f, 0.0f, 0.0f});
+            const Handle<Decal> blue  = create_decal({0.0f, 0.0f, 0.9f});
             for (u32 i = 0; i < COLUMNS * ROWS; ++i) {
                 add_decal({
                     .decal     = red,
@@ -390,8 +386,8 @@ namespace wmoge::render::test {
         TEST_F(EffectsTest, PlacedFlaresFadeBehindWalls) {
             m_scene->get_write_packet().set_environment({.ambient_intensity = 0.0f});
             const FlareElement elements[] = {
-                {.texture = {}, .position = 0.0f, .size = 0.2f, .tint = make_tint(1.0f, 0.6f, 0.3f)},
-                {.texture = {}, .position = 2.0f, .size = 0.15f, .tint = make_tint(0.2f, 0.4f, 1.0f)},
+                {.texture = {}, .position = 0.0f, .size = 0.2f, .tint = {1.0f, 0.6f, 0.3f}},
+                {.texture = {}, .position = 2.0f, .size = 0.15f, .tint = {0.2f, 0.4f, 1.0f}},
             };
             const Handle<LensFlare> lens = m_system->create_lens_flare(elements).value();
             FlareDesc               desc{
@@ -428,7 +424,7 @@ namespace wmoge::render::test {
 
 #if WG_ENABLE_NON_RETAIL
         TEST_F(EffectsTest, ObjectsBeyondTheLimitsAreRefused) {
-            const Handle<Decal> red = create_decal(make_tint(0.9f, 0.0f, 0.0f));
+            const Handle<Decal> red = create_decal({0.9f, 0.0f, 0.0f});
             DecalHandle         last;
             for (u32 i = 0; i < 1024; ++i) {
                 last = add_decal({.decal = red, .transform = make_box({100.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f})});

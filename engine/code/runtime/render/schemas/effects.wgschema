@@ -16,8 +16,8 @@ asset Decal {
     normal:   ref<Texture>;
     /// Roughness in green and metallic in blue, as in glTF. Without a texture, the surface keeps its own.
     mask:     ref<Texture>;
-    /// Multiplies the color. Alpha multiplies the opacity. White if absent.
-    tint:     optional<Color>;
+    /// Multiplies the color. Alpha multiplies the opacity.
+    tint:     Color = [1, 1, 1];
     /// Strength of the color as a source of light.
     emission: f32 = 0 [unit("nt"), min(0)];
 }
@@ -30,8 +30,7 @@ struct FlareElement {
     position: f32 = 0 [range(-2, 4)];
     /// Part of the image height.
     size:     f32 = 0.1 [range(0, 4)];
-    /// White if absent.
-    tint:     optional<Color>;
+    tint:     Color = [1, 1, 1];
 }
 
 /// Reflections inside a lens around one bright point.

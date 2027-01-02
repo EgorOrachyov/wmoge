@@ -133,7 +133,7 @@ namespace wmoge::render::detail {
             };
             write(source_memory, i, source);
             for (const FlareElement& element : asset.elements) {
-                const Color                         tint = get_tint(element.tint);
+                const Color                         tint = element.tint;
                 const flare_shader::GpuFlareElement gpu{
                     .tint     = Vec3(tint.r, tint.g, tint.b) * tint.a,
                     .position = element.position,

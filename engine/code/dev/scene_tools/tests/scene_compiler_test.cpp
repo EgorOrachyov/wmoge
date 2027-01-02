@@ -398,8 +398,7 @@ namespace wmoge::scene_test {
         TEST_F(SceneCompilerTest, OnlyFixedLightsAreFullyBaked) {
             Diagnostics diagnostics;
             ASSERT_TRUE(m_components.add_engine_components(diagnostics)) << diagnostics.to_string();
-            const std::string light =
-                ", components: { wmoge.simulation.Light: { color: [1, 1, 1, 1], bake: Full } } }\n";
+            const std::string light = ", components: { wmoge.simulation.Light: { bake: Full } } }\n";
             ASSERT_EQ(add_region(1, "  nodes:\n    - { id: 1, static: true" + light + "    - { id: 2" + light), "");
             ASSERT_EQ(add_prefab(2, "  nodes:\n    - { id: 1" + light), "");
             world::RegionSource region;
@@ -407,6 +406,8 @@ namespace wmoge::scene_test {
             const EntityReader reader(region.entities);
             usize              full_count = 0;
             for (const u32 entity : reader.find_all(simulation::Light::NAME)) {
+                EXPECT_EQ(reader.get<simulation::Light>(entity).color, (Color{1.0f, 1.0f, 1.0f, 1.0f}))
+                    << "The default";
                 full_count += reader.get<simulation::Light>(entity).bake == simulation::LightBake::Full ? 1 : 0;
             }
 

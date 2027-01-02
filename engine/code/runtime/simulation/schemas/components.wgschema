@@ -55,8 +55,7 @@ enum LightBake : u8 {
 /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
 component Light {
     type:          LightType = Point;
-    /// Black without a value, so always state it.
-    color:         Color;
+    color:         Color = [1, 1, 1];
     /// Lux for directional lights, lumens for others.
     intensity:     f32 = 1000 [min(0)];
     range:         f32 = 10 [unit("m"), min(0.01)];
@@ -79,7 +78,7 @@ component Light {
 
 /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
 component ProbeVolume {
-    size:           Vec3;
+    size:           Vec3 = [1, 1, 1] [unit("m"), min(0)];
     /// Distance between probes.
     spacing:        f32 = 1 [unit("m"), range(0.1, 20)];
     /// Higher ones cover others.
@@ -93,7 +92,7 @@ component ProbeVolume {
 /// Box of a room with a baked reflection, seen from the position of the entity. It must be static.
 component ReflectionProbe {
     /// The box is centered on the entity.
-    size:           Vec3;
+    size:           Vec3 = [1, 1, 1] [unit("m"), min(0)];
     /// Width of the soft border inside the box.
     blend_distance: f32 = 0.5 [unit("m"), min(0)];
     /// Higher ones cover others.
@@ -113,15 +112,15 @@ enum FogBlend : u8 {
 /// Part of the air with its own fog. Smaller volumes apply after larger ones.
 component FogVolume {
     /// Box around the entity, whose scale enlarges it. A sphere fills it.
-    size:           Vec3 [unit("m")];
+    size:           Vec3 = [1, 1, 1] [unit("m"), min(0)];
     shape:          FogShape;
     blend:          FogBlend;
     /// Part of the light that is lost per meter. At 0.1, 37 % remain after 10 m.
     density:        f32 = 0.1 [min(0)];
     /// Width of the soft border inside the volume.
     edge_falloff:   f32 = 0.5 [unit("m"), min(0)];
-    /// Color of the scattered light. Black without a value, which looks like dark smoke.
-    albedo:         Color;
+    /// Color of the scattered light. Black looks like dark smoke.
+    albedo:         Color = [1, 1, 1];
     /// Light of the fog itself in nits per meter.
     emission:       Color;
     /// Zero scatters light evenly, higher values mostly forward.
@@ -151,8 +150,7 @@ enum FakeLightType : u8 { Point, Spot }
 /// Cheap light without highlights and shadows. It shines along the negative z axis of the entity and through walls.
 component FakeLight {
     type:        FakeLightType = Point;
-    /// Black without a value, so always state it.
-    color:       Color;
+    color:       Color = [1, 1, 1];
     /// Lumens.
     intensity:   f32 = 200 [min(0)];
     range:       f32 = 3 [unit("m"), min(0.01)];
@@ -165,8 +163,7 @@ component FakeLight {
 /// Reflections in the lens around a bright point. It shines along the negative z axis of the entity.
 component Flare {
     flare:      ref<wmoge.render.LensFlare>;
-    /// Black without a value, so always state it.
-    color:      Color;
+    color:      Color = [1, 1, 1];
     /// Multiplies the elements of the flare. It does not depend on the exposure.
     intensity:  f32 = 1 [min(0)];
     /// Viewers farther from the axis see no flare. The default shines in all directions.
@@ -189,7 +186,7 @@ flags PostProcessFlags : u32 {
 
 /// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
 component PostProcessVolume {
-    size:           Vec3 [unit("m")];
+    size:           Vec3 = [1, 1, 1] [unit("m"), min(0)];
     /// Applies everywhere, without a box.
     is_global:      bool;
     /// Higher ones cover others.

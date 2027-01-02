@@ -108,6 +108,11 @@ namespace wmoge::schema_tools::detail {
         return number;
     }
 
+    /** @brief Format a number as a C++ literal of `f32`. */
+    inline Text to_f32_literal(const Text& number) {
+        return number + (number.find_first_of(".eE") == Text::npos ? ".0f" : "f");
+    }
+
     /** @brief Format the default of a field as a C++ initializer. */
     inline Text literal(const Member& m, bool source) {
         auto v = m.value;
@@ -124,13 +129,18 @@ namespace wmoge::schema_tools::detail {
             return "{" + v + "}";
         } else if (s.name == "string" && !source) {
             return "{}";
-        } else if (s.name == "f32" || s.name == "f64") {
-            if (v.find_first_of(".eE") == Text::npos) {
-                v += ".0";
+        } else if (get_list_size(s.name)) {
+            Text numbers;
+            for (const Text& number : split_list(v)) {
+                numbers += (numbers.empty() ? "" : ", ") + to_f32_literal(number);
             }
 
-            if (s.name == "f32") {
-                v += "f";
+            v = "{" + numbers + "}";
+        } else if (s.name == "f32") {
+            v = to_f32_literal(v);
+        } else if (s.name == "f64") {
+            if (v.find_first_of(".eE") == Text::npos) {
+                v += ".0";
             }
         } else if (s.name == "u64") {
             v += "ULL";

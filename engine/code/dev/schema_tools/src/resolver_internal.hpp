@@ -137,6 +137,46 @@ namespace wmoge::schema_tools::detail {
         return (value.empty() || parse(value, initial)) && initial >= low && initial <= high;
     }
 
+    /** @brief Return the most numbers in the default of a math type, or zero if the type cannot have one. */
+    inline u32 get_list_size(const Text& type) {
+        return type == "Vec2" ? 2 : type == "Vec3" ? 3 : type == "Vec4" || type == "Color" ? 4 : 0;
+    }
+
+    /** @brief Split the default of a math type into its numbers. */
+    inline std::vector<Text> split_list(const Text& value) {
+        std::vector<Text> numbers;
+        for (usize begin = 1; begin < value.size();) {
+            const usize end = std::min(value.find(',', begin), value.size() - 1);
+            numbers.push_back(value.substr(begin, end - begin));
+            begin = end + 1;
+        }
+
+        return numbers;
+    }
+
+    /** @brief Check for a number without superfluous zeros, which also rules out octal literals. */
+    inline bool is_float_literal(const Text& value) {
+        const usize first = value.starts_with('-') ? 1 : 0;
+        return value.size() <= first + 1 || value[first] != '0'
+               || !std::isdigit(static_cast<unsigned char>(value[first + 1]));
+    }
+
+    /** @brief Check the limits of a math type and each number of its default. */
+    inline bool has_valid_list(const Attributes& attrs, const Text& type, const Text& value) {
+        // Without a default, the limits must be valid, but zero does not have to fit.
+        if (value.empty()) {
+            const char* const limit = attrs.contains("range") ? "range" : attrs.contains("min") ? "min" : "max";
+            return has_valid_limits<f32>(attrs, "f32", attrs.contains(limit) ? attrs.at(limit)[0] : "0");
+        }
+
+        const auto numbers = split_list(value);
+        const u32  size    = get_list_size(type);
+        return value.front() == '[' && (numbers.size() == size || (type == "Color" && numbers.size() + 1 == size))
+               && std::all_of(numbers.begin(), numbers.end(), [&](const Text& number) {
+                      return !number.empty() && is_float_literal(number) && has_valid_limits<f32>(attrs, "f32", number);
+                  });
+    }
+
     /** @brief Return the bytes of a string token without quotes and escapes. */
     inline usize get_string_size(const Text& value) {
         usize bytes = 0;
@@ -169,7 +209,7 @@ namespace wmoge::schema_tools::detail {
                     return false;
                 }
             } else if (key == "min" || key == "max" || key == "step" || key == "range") {
-                if (!numeric || args.size() != (key == "range" ? 2u : 1u)) {
+                if ((!numeric && !get_list_size(type)) || args.size() != (key == "range" ? 2u : 1u)) {
                     return false;
                 }
             } else if (key == "max_length") {
@@ -193,6 +233,10 @@ namespace wmoge::schema_tools::detail {
                        )) {
                 return false;
             }
+        }
+
+        if (get_list_size(type)) {
+            return has_valid_list(attrs, type, value);
         }
 
         if (!numeric) {
@@ -261,12 +305,8 @@ namespace wmoge::schema_tools::detail {
             s.cooked      = n == "bool" ? n : "::wmoge::" + n;
             if (get_integer_size(n) || n == "bool" || n == "f32" || n == "f64") {
                 s.size = s.alignment = get_integer_size(n) ? get_integer_size(n) : n == "bool" ? 1 : n == "f32" ? 4 : 8;
-                if ((n == "f32" || n == "f64") && !value.empty()) {
-                    const usize first = value.starts_with('-') ? 1 : 0;
-                    if (value.size() > first + 1 && value[first] == '0'
-                        && std::isdigit(static_cast<unsigned char>(value[first + 1]))) {
-                        return false;
-                    }
+                if ((n == "f32" || n == "f64") && !is_float_literal(value)) {
+                    return false;
                 }
 
                 if (n == "bool" && !value.empty() && value != "true" && value != "false") {
@@ -282,7 +322,7 @@ namespace wmoge::schema_tools::detail {
             } else if (s_math_sizes.contains(n)) {
                 s.size      = s_math_sizes.at(n);
                 s.alignment = n == "ColorSrgb8" ? 1 : 4;
-                if (!value.empty()) {
+                if (!value.empty() && !get_list_size(n)) {
                     return false;
                 }
             } else if (n == "string_id" || n == "string") {

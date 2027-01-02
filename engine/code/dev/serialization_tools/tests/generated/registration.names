@@ -43,6 +43,8 @@ fixture.Mesh.bounds
 fixture.Options
 fixture.Options.enabled
 fixture.Options.label
+fixture.Options.scale
+fixture.Options.shade
 fixture.Quality
 fixture.Quality.High
 fixture.Quality.Low

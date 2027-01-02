@@ -515,6 +515,20 @@ test.yaml:4: error: mode: a value is required
             EXPECT_TRUE(schema::open_block<fixture::Settings>(plain));
         }
 
+        TEST(CookingTest, ListDefaultsFillLeftOutFields) {
+            fixture::DocumentSource object;
+            EXPECT_TRUE(read("  options: { enabled: false }\n", object).items.empty());
+            EXPECT_EQ(object.options.scale, Vec3(1.0f, 0.5f, -2.0f));
+            EXPECT_EQ(object.options.shade, (Color{1.0f, 0.25f, 0.0f, 1.0f}));
+
+            // The limits apply to each number.
+            object.options.scale.y = 11.0f;
+            std::vector<byte> block;
+            Diagnostics       diagnostics;
+            EXPECT_FALSE(cook_object(ObjectView(object), {}, block, diagnostics));
+            EXPECT_EQ(diagnostics.to_string(), "object: error: options.scale: 11 is greater than 10\n");
+        }
+
         TEST(CookingTest, FailsForProblemsOfFileAndObject) {
             fixture::DocumentSource object;
             Diagnostics             unknown = read("  old: 1\n", object);

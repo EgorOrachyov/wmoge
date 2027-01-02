@@ -25,6 +25,8 @@ struct Group [was("Layer")] {
 struct Options {
     label: string = "a \\ \"b\"";
     enabled: bool = true;
+    scale: Vec3 = [1, 0.5, -2] [range(-10, 10)];
+    shade: Color = [1, 0.25, 0];
 }
 
 asset Document [was("Paper")] {

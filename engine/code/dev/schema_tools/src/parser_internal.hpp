@@ -52,7 +52,7 @@ namespace wmoge::schema_tools::detail {
         Text       name;
         Text       location; ///< File, line and column for diagnostics.
         Text       docs;
-        Text       value; ///< Default or enum value as written. Empty if none.
+        Text       value; ///< Default or enum value as written, a list as `[1,2,3]`. Empty if none.
         Attributes attributes;
         Shape      shape;
         u32        offset = 0; ///< Position in the cooked struct.
@@ -269,6 +269,20 @@ namespace wmoge::schema_tools::detail {
             return s;
         }
 
+        /** @brief Read a default or enum value. The elements of a list are joined without spaces. */
+        Text value() {
+            if (!accept("[")) {
+                return take();
+            }
+
+            Text list = "[";
+            do {
+                list += (list.size() > 1 ? "," : "") + take();
+            } while (accept(","));
+            expect("]");
+            return list + "]";
+        }
+
         /** @brief Read an optional attribute list in brackets. */
         Attributes attrs() {
             Attributes result;
@@ -410,7 +424,7 @@ namespace wmoge::schema_tools::detail {
                     }
 
                     if (accept("=")) {
-                        m.value = take();
+                        m.value = value();
                     }
 
                     if (!d.is_enumeration()) {

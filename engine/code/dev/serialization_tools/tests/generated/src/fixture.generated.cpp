@@ -33,8 +33,12 @@ namespace wmoge::schema {
         extern constexpr Field fields_Options[] = {
             // label: string
             {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_Options_label},
+            // scale: Vec3
+            {.kind = Kind::Value, .offset = 8, .size = 12, .alignment = 4},
+            // shade: Color
+            {.kind = Kind::Value, .offset = 20, .size = 16, .alignment = 4},
             // enabled: bool
-            {.kind = Kind::Value, .offset = 8, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 36, .size = 1, .alignment = 1},
         };
 
         extern constexpr Field fields_Slot[] = {
@@ -207,27 +211,27 @@ namespace wmoge::schema {
             {
                 .kind      = Kind::Record,
                 .offset    = 168,
-                .size      = 12,
+                .size      = 40,
                 .alignment = 4,
                 .target    = StringId::from_string("fixture.Options"),
                 .children  = fields_Options,
             },
             // groups: array<fixture.Group>
-            {.kind = Kind::Array, .offset = 180, .size = 8, .alignment = 4, .children = element_Document_groups},
+            {.kind = Kind::Array, .offset = 208, .size = 8, .alignment = 4, .children = element_Document_groups},
             // flags: array<bool>
-            {.kind = Kind::Array, .offset = 188, .size = 8, .alignment = 4, .children = element_Document_flags},
+            {.kind = Kind::Array, .offset = 216, .size = 8, .alignment = 4, .children = element_Document_flags},
             // usages: array<fixture.Usage>
-            {.kind = Kind::Array, .offset = 196, .size = 8, .alignment = 4, .children = element_Document_usages},
+            {.kind = Kind::Array, .offset = 224, .size = 8, .alignment = 4, .children = element_Document_usages},
             // names: array<string_id>
-            {.kind = Kind::Array, .offset = 204, .size = 8, .alignment = 4, .children = element_Document_names},
+            {.kind = Kind::Array, .offset = 232, .size = 8, .alignment = 4, .children = element_Document_names},
             // texts: array<string>
-            {.kind = Kind::Array, .offset = 212, .size = 8, .alignment = 4, .children = element_Document_texts},
+            {.kind = Kind::Array, .offset = 240, .size = 8, .alignment = 4, .children = element_Document_texts},
             // corners: array<Vec3>
-            {.kind = Kind::Array, .offset = 220, .size = 8, .alignment = 4, .children = element_Document_corners},
+            {.kind = Kind::Array, .offset = 248, .size = 8, .alignment = 4, .children = element_Document_corners},
             // pair: array<ref<fixture.Texture>, 2>
             {
                 .kind      = Kind::Fixed,
-                .offset    = 228,
+                .offset    = 256,
                 .size      = 16,
                 .alignment = 4,
                 .count     = 2,
@@ -236,31 +240,31 @@ namespace wmoge::schema {
             // maybe_number: optional<i32>
             {
                 .kind      = Kind::Optional,
-                .offset    = 244,
+                .offset    = 272,
                 .size      = 8,
                 .alignment = 4,
                 .children  = element_Document_maybe_number,
             },
             // maybe_numbers: array<optional<i32>>
-            {.kind = Kind::Array, .offset = 252, .size = 8, .alignment = 4, .children = element_Document_maybe_numbers},
+            {.kind = Kind::Array, .offset = 280, .size = 8, .alignment = 4, .children = element_Document_maybe_numbers},
             // maybe_mesh: optional<ref<fixture.Mesh>>
             {
                 .kind      = Kind::Optional,
-                .offset    = 260,
+                .offset    = 288,
                 .size      = 12,
                 .alignment = 4,
                 .children  = element_Document_maybe_mesh,
             },
             // owner: entity
-            {.kind = Kind::Entity, .offset = 272, .size = 8, .alignment = 4},
+            {.kind = Kind::Entity, .offset = 300, .size = 8, .alignment = 4},
             // neighbor: entity
-            {.kind = Kind::Entity, .offset = 280, .size = 8, .alignment = 4},
+            {.kind = Kind::Entity, .offset = 308, .size = 8, .alignment = 4},
             // devices: array<uuid>
-            {.kind = Kind::Array, .offset = 288, .size = 8, .alignment = 4, .children = element_Document_devices},
+            {.kind = Kind::Array, .offset = 316, .size = 8, .alignment = 4, .children = element_Document_devices},
             // usage: fixture.Usage
             {
                 .kind      = Kind::Value,
-                .offset    = 296,
+                .offset    = 324,
                 .size      = 2,
                 .alignment = 2,
                 .target    = StringId::from_string("fixture.Usage"),
@@ -268,17 +272,17 @@ namespace wmoge::schema {
             // quality: fixture.Quality
             {
                 .kind      = Kind::Value,
-                .offset    = 298,
+                .offset    = 326,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("fixture.Quality"),
             },
             // key_color: ColorSrgb8
-            {.kind = Kind::Value, .offset = 299, .size = 4, .alignment = 1},
+            {.kind = Kind::Value, .offset = 327, .size = 4, .alignment = 1},
             // quest: object
-            {.kind = Kind::Value, .offset = 303, .size = 16, .alignment = 1},
+            {.kind = Kind::Value, .offset = 331, .size = 16, .alignment = 1},
             // session: uuid
-            {.kind = Kind::Value, .offset = 319, .size = 16, .alignment = 1},
+            {.kind = Kind::Value, .offset = 347, .size = 16, .alignment = 1},
         };
 
         extern constexpr Field fields_Mesh[] = {
@@ -380,8 +384,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("fixture.Options"),
-                .layout    = 0x64a59965498a47f2,
-                .size      = 12,
+                .layout    = 0xa53378284a0efab7,
+                .size      = 40,
                 .alignment = 4,
                 .fields    = fields_Options,
             },
@@ -401,8 +405,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("fixture.Document"),
-                .layout    = 0xd7021faeb007721f,
-                .size      = 336,
+                .layout    = 0xd622d38815ba6898,
+                .size      = 368,
                 .alignment = 8,
                 .fields    = fields_Document,
             },

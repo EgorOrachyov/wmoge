@@ -30,9 +30,8 @@ namespace wmoge::simulation {
 
     /// Cheap light without highlights and shadows. It shines along the negative z axis of the entity and through walls.
     struct FakeLightSource {
-        ::wmoge::simulation::FakeLightType type = ::wmoge::simulation::FakeLightType::Point;
-        /// Black without a value, so always state it.
-        ::wmoge::Color color{};
+        ::wmoge::simulation::FakeLightType type  = ::wmoge::simulation::FakeLightType::Point;
+        ::wmoge::Color                     color = {1.0f, 1.0f, 1.0f};
         /// Lumens.
         ::wmoge::f32 intensity = 200.0f;
         ::wmoge::f32 range     = 3.0f;
@@ -45,8 +44,7 @@ namespace wmoge::simulation {
     /// Reflections in the lens around a bright point. It shines along the negative z axis of the entity.
     struct FlareSource {
         ::wmoge::schema::AssetRefSource<::wmoge::render::LensFlare> flare{};
-        /// Black without a value, so always state it.
-        ::wmoge::Color color{};
+        ::wmoge::Color                                              color = {1.0f, 1.0f, 1.0f};
         /// Multiplies the elements of the flare. It does not depend on the exposure.
         ::wmoge::f32 intensity = 1.0f;
         /// Viewers farther from the axis see no flare. The default shines in all directions.
@@ -55,9 +53,8 @@ namespace wmoge::simulation {
 
     /// Shines along the negative z axis of the entity. A world has one directional light, the sun or the moon.
     struct LightSource {
-        ::wmoge::simulation::LightType type = ::wmoge::simulation::LightType::Point;
-        /// Black without a value, so always state it.
-        ::wmoge::Color color{};
+        ::wmoge::simulation::LightType type  = ::wmoge::simulation::LightType::Point;
+        ::wmoge::Color                 color = {1.0f, 1.0f, 1.0f};
         /// Lux for directional lights, lumens for others.
         ::wmoge::f32 intensity = 1000.0f;
         ::wmoge::f32 range     = 10.0f;
@@ -92,7 +89,7 @@ namespace wmoge::simulation {
 
     /// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
     struct PostProcessVolumeSource {
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Applies everywhere, without a box.
         bool is_global{};
         /// Higher ones cover others.
@@ -106,7 +103,7 @@ namespace wmoge::simulation {
 
     /// Box with baked light, usually one for each room. It must be static and can only be rotated around the vertical axis.
     struct ProbeVolumeSource {
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Distance between probes.
         ::wmoge::f32 spacing = 1.0f;
         /// Higher ones cover others.
@@ -120,7 +117,7 @@ namespace wmoge::simulation {
     /// Box of a room with a baked reflection, seen from the position of the entity. It must be static.
     struct ReflectionProbeSource {
         /// The box is centered on the entity.
-        ::wmoge::Vec3 size{};
+        ::wmoge::Vec3 size = {1.0f, 1.0f, 1.0f};
         /// Width of the soft border inside the box.
         ::wmoge::f32 blend_distance = 0.5f;
         /// Higher ones cover others.
@@ -354,11 +351,11 @@ namespace wmoge::schema_tools {
                 .cooked_field = 5,
             },
             {
-                .name          = "color",
-                .type          = &value_Color,
-                .documentation = " Black without a value, so always state it.\n",
-                .offset        = offsetof(::wmoge::simulation::FakeLightSource, color),
-                .cooked_field  = 0,
+                .name         = "color",
+                .type         = &value_Color,
+                .initial      = "[1,1,1]",
+                .offset       = offsetof(::wmoge::simulation::FakeLightSource, color),
+                .cooked_field = 0,
             },
             {
                 .name          = "intensity",
@@ -412,11 +409,11 @@ namespace wmoge::schema_tools {
                 .contains_asset_refs = true,
             },
             {
-                .name          = "color",
-                .type          = &value_Color,
-                .documentation = " Black without a value, so always state it.\n",
-                .offset        = offsetof(::wmoge::simulation::FlareSource, color),
-                .cooked_field  = 1,
+                .name         = "color",
+                .type         = &value_Color,
+                .initial      = "[1,1,1]",
+                .offset       = offsetof(::wmoge::simulation::FlareSource, color),
+                .cooked_field = 1,
             },
             {
                 .name          = "intensity",
@@ -483,7 +480,8 @@ namespace wmoge::schema_tools {
             {
                 .name          = "size",
                 .type          = &value_Vec3,
-                .attributes    = "unit(\"m\")",
+                .initial       = "[1,1,1]",
+                .attributes    = "min(0), unit(\"m\")",
                 .documentation = " Box around the entity, whose scale enlarges it. A sphere fills it.\n",
                 .offset        = offsetof(::wmoge::simulation::FogVolume, size),
                 .cooked_field  = 0,
@@ -521,7 +519,8 @@ namespace wmoge::schema_tools {
             {
                 .name          = "albedo",
                 .type          = &value_Color,
-                .documentation = " Color of the scattered light. Black without a value, which looks like dark smoke.\n",
+                .initial       = "[1,1,1]",
+                .documentation = " Color of the scattered light. Black looks like dark smoke.\n",
                 .offset        = offsetof(::wmoge::simulation::FogVolume, albedo),
                 .cooked_field  = 3,
             },
@@ -627,11 +626,11 @@ namespace wmoge::schema_tools {
                 .cooked_field = 8,
             },
             {
-                .name          = "color",
-                .type          = &value_Color,
-                .documentation = " Black without a value, so always state it.\n",
-                .offset        = offsetof(::wmoge::simulation::LightSource, color),
-                .cooked_field  = 0,
+                .name         = "color",
+                .type         = &value_Color,
+                .initial      = "[1,1,1]",
+                .offset       = offsetof(::wmoge::simulation::LightSource, color),
+                .cooked_field = 0,
             },
             {
                 .name          = "intensity",
@@ -872,7 +871,8 @@ namespace wmoge::schema_tools {
             {
                 .name         = "size",
                 .type         = &value_Vec3,
-                .attributes   = "unit(\"m\")",
+                .initial      = "[1,1,1]",
+                .attributes   = "min(0), unit(\"m\")",
                 .offset       = offsetof(::wmoge::simulation::PostProcessVolumeSource, size),
                 .cooked_field = 0,
             },
@@ -926,6 +926,8 @@ namespace wmoge::schema_tools {
             {
                 .name         = "size",
                 .type         = &value_Vec3,
+                .initial      = "[1,1,1]",
+                .attributes   = "min(0), unit(\"m\")",
                 .offset       = offsetof(::wmoge::simulation::ProbeVolumeSource, size),
                 .cooked_field = 0,
             },
@@ -968,6 +970,8 @@ namespace wmoge::schema_tools {
             {
                 .name          = "size",
                 .type          = &value_Vec3,
+                .initial       = "[1,1,1]",
+                .attributes    = "min(0), unit(\"m\")",
                 .documentation = " The box is centered on the entity.\n",
                 .offset        = offsetof(::wmoge::simulation::ReflectionProbeSource, size),
                 .cooked_field  = 0,
