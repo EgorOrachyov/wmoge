@@ -230,7 +230,8 @@ namespace wmoge::light_baking::test {
                     "translation: [" + std::to_string(x) + place.substr(comma) + "], rotation: [" + rotation
                         + "], scale: [" + std::to_string(size) + ", " + std::to_string(size) + ", 1]",
                     "wmoge.simulation.MeshRenderer: { mesh: " + make_id_text(10) + ", materials: [ "
-                        + make_id_text(material) + " ], light_group: " + std::to_string(group) + " }"
+                        + make_id_text(material) + " ], light_group: " + (group ? "g" + std::to_string(group) : "\"\"")
+                        + " }"
                 );
             }
 
@@ -260,7 +261,10 @@ namespace wmoge::light_baking::test {
 
             /** @brief Bake the scene and return all problems. */
             [[nodiscard]] std::string bake(cooking::GpuWorker* gpu) {
-                write("house.wgscene", make_header("wmoge.world.Scene", 30) + "data:\n  nodes:\n" + m_nodes);
+                write(
+                    "house.wgscene",
+                    make_header("wmoge.world.Scene", 30) + "data:\n  light_groups: [g1, g2, g3]\n  nodes:\n" + m_nodes
+                );
                 asset_tools::ProblemList problems;
                 const bool               is_ok = cooking::cook_content(
                     {.files         = m_files,
@@ -357,7 +361,7 @@ namespace wmoge::light_baking::test {
         };
 
         constexpr const char* LAMP = "wmoge.simulation.Light: { color: [1, 1, 1, 1], intensity: 1000, range: 1000, "
-                                     "light_group: 1";
+                                     "light_group: g1";
 
         TEST_F(BakingTest, MatchesTheLightOfAClosedRoom) {
             add_room(0);
@@ -447,7 +451,7 @@ namespace wmoge::light_baking::test {
             add_node(
                 "translation: [0, 2, 0], rotation: [-0.70710678, 0, 0, 0.70710678]",
                 "wmoge.simulation.Light: { type: Spot, color: [1, 1, 1, 1], intensity: 1000, range: 1000, "
-                "inner_angle: 0.5, outer_angle: 0.6, light_group: 2, bake: Full }"
+                "inner_angle: 0.5, outer_angle: 0.6, light_group: g2, bake: Full }"
             );
             const asset::AssetId id       = add_volume(0, 2, 1);
             const std::string    problems = bake(m_gpu.get());

@@ -94,6 +94,8 @@ asset Scene {
     regions:    array<SceneRegion>;
     /// Objects without entities until the game places them.
     on_demand:  array<SpawnRecord>;
+    /// Names of the groups of lamps that the game can dim together. Group 0 holds all others.
+    light_groups: array<string>;
 }
 
 /// Part of a scene that loads on its own.

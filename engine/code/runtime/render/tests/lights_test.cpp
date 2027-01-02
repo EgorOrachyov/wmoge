@@ -131,6 +131,54 @@ namespace wmoge::render::test {
             EXPECT_EQ(get_brightness(render_several().get(CENTER, CENTER)), 0);
         }
 
+        TEST_F(LightsTest, GroupsDimLampsAndGlowingMeshes) {
+            // One lamp and one glowing box on each side. Those on the right belong to the group 3.
+            const Handle<MaterialInstance> glow =
+                create_material({}, {.base_color = {}, .emission = {0.5f, 0.5f, 0.5f}});
+            const Handle<MaterialInstance> clear =
+                create_material({.blend = BlendMode::Transparent}, {.base_color = {}, .emission = {0.5f, 0.5f, 0.5f}});
+            for (const f32 side : {-1.0f, 1.0f}) {
+                const u8 group = side > 0.0f ? 3 : 0;
+                add_light({
+                    .position    = {side, -1.0f, 0.5f},
+                    .intensity   = 20.0f,
+                    .range       = 1.0f,
+                    .light_group = group,
+                    .flags       = LightFlag::CastShadow,
+                });
+                for (const auto& [material, y] : {std::pair(glow, 0.2f), std::pair(clear, 1.2f)}) {
+                    static_cast<void>(get_writer().add_instance({
+                        .mesh        = m_cube,
+                        .materials   = {&material, 1},
+                        .transform   = make_box({side, y, 0.1f}, {0.2f, 0.2f, 0.1f}),
+                        .light_group = group,
+                    }));
+                }
+            }
+
+            const Image bright = render_several(4);
+            bright.save("light_groups_on");
+            LightGroups groups;
+            groups.colors[3] = {0.0f, 0.0f, 0.0f};
+            m_scene->get_write_packet().set_light_groups(groups);
+            const Image dark = render(m_renderer);
+            dark.save("light_groups_off");
+            EXPECT_EQ(m_system->get_light_counters().updated_lights, 0u) << "Shadows stay as they are";
+            for (const f32 y : {-1.0f, 0.2f, 1.2f}) {
+                EXPECT_GT(get_at(bright, 1.0f, y).r, 50) << y;
+                EXPECT_EQ(get_at(dark, 1.0f, y).r, 0) << y;
+                EXPECT_EQ(get_at(dark, -1.0f, y).r, get_at(bright, -1.0f, y).r) << y;
+            }
+
+            groups.colors[3] = {1.0f, 0.0f, 0.0f};
+            m_scene->get_write_packet().set_light_groups(groups);
+            const Image red = render(m_renderer);
+            for (const f32 y : {-1.0f, 0.2f, 1.2f}) {
+                const Image::Pixel pixel = get_at(red, 1.0f, y);
+                EXPECT_GT(pixel.r, 3 * pixel.g) << "The tone curve mixes the colors a little. Height " << y;
+            }
+        }
+
         TEST_F(LightsTest, ManyLightsAreAllVisible) {
             constexpr u32 COLUMNS = 20;
             constexpr u32 ROWS    = 10;

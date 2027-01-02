@@ -90,6 +90,8 @@ namespace wmoge::world {
         std::vector<::wmoge::world::SceneRegionSource> regions{};
         /// Objects without entities until the game places them.
         std::vector<::wmoge::world::SpawnRecordSource> on_demand{};
+        /// Names of the groups of lamps that the game can dim together. Group 0 holds all others.
+        std::vector<std::string> light_groups{};
     };
 
 } // namespace wmoge::world
@@ -633,6 +635,20 @@ namespace wmoge::schema_tools {
             .array   = &array_ops<::wmoge::world::SceneRegionSource>,
         };
 
+        inline constexpr ValueDescription value_string{
+            .kind = ValueKind::String,
+            .name = "string",
+            .size = sizeof(std::string),
+        };
+
+        inline constexpr ValueDescription value_array_string{
+            .kind    = ValueKind::Array,
+            .name    = "array<string>",
+            .size    = sizeof(std::vector<std::string>),
+            .element = &value_string,
+            .array   = &array_ops<std::string>,
+        };
+
         inline constexpr MemberDescription members_Scene[] = {
             {
                 .name         = "entities",
@@ -660,6 +676,13 @@ namespace wmoge::schema_tools {
                 .offset              = offsetof(::wmoge::world::SceneSource, on_demand),
                 .cooked_field        = 3,
                 .contains_asset_refs = true,
+            },
+            {
+                .name          = "light_groups",
+                .type          = &value_array_string,
+                .documentation = " Names of the groups of lamps that the game can dim together. Group 0 holds all others.\n",
+                .offset        = offsetof(::wmoge::world::SceneSource, light_groups),
+                .cooked_field  = 4,
             },
         };
 

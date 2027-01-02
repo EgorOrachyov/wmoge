@@ -127,50 +127,50 @@ namespace wmoge::schema {
         };
 
         extern constexpr Field fields_Light[] = {
+            // light_group: string_id
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
             // color: Color
-            {.kind = Kind::Value, .offset = 0, .size = 16, .alignment = 4},
+            {.kind = Kind::Value, .offset = 8, .size = 16, .alignment = 4},
             // intensity: f32
-            {.kind = Kind::Value, .offset = 16, .size = 4, .alignment = 4},
-            // range: f32
-            {.kind = Kind::Value, .offset = 20, .size = 4, .alignment = 4},
-            // inner_angle: f32
             {.kind = Kind::Value, .offset = 24, .size = 4, .alignment = 4},
-            // outer_angle: f32
+            // range: f32
             {.kind = Kind::Value, .offset = 28, .size = 4, .alignment = 4},
-            // source_radius: f32
+            // inner_angle: f32
             {.kind = Kind::Value, .offset = 32, .size = 4, .alignment = 4},
+            // outer_angle: f32
+            {.kind = Kind::Value, .offset = 36, .size = 4, .alignment = 4},
+            // source_radius: f32
+            {.kind = Kind::Value, .offset = 40, .size = 4, .alignment = 4},
             // pattern: ref<wmoge.render.Texture>
             {
                 .kind      = Kind::Asset,
-                .offset    = 36,
+                .offset    = 44,
                 .size      = 8,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Texture"),
             },
             // fog_intensity: f32
-            {.kind = Kind::Value, .offset = 44, .size = 4, .alignment = 4},
+            {.kind = Kind::Value, .offset = 52, .size = 4, .alignment = 4},
             // type: wmoge.simulation.LightType
             {
                 .kind      = Kind::Value,
-                .offset    = 48,
+                .offset    = 56,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.simulation.LightType"),
             },
             // cast_shadows: bool
-            {.kind = Kind::Value, .offset = 49, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 57, .size = 1, .alignment = 1},
             // bake: wmoge.simulation.LightBake
             {
                 .kind      = Kind::Value,
-                .offset    = 50,
+                .offset    = 58,
                 .size      = 1,
                 .alignment = 1,
                 .target    = StringId::from_string("wmoge.simulation.LightBake"),
             },
-            // light_group: u8
-            {.kind = Kind::Value, .offset = 51, .size = 1, .alignment = 1},
             // fast_in_fog: bool
-            {.kind = Kind::Value, .offset = 52, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 59, .size = 1, .alignment = 1},
         };
 
         constexpr Field element_MeshRenderer_materials[] = {
@@ -184,10 +184,12 @@ namespace wmoge::schema {
         };
 
         extern constexpr Field fields_MeshRenderer[] = {
+            // light_group: string_id
+            {.kind = Kind::Value, .offset = 0, .size = 8, .alignment = 8},
             // mesh: ref<wmoge.render.Mesh>
             {
                 .kind      = Kind::Asset,
-                .offset    = 0,
+                .offset    = 8,
                 .size      = 8,
                 .alignment = 4,
                 .target    = StringId::from_string("wmoge.render.Mesh"),
@@ -195,20 +197,18 @@ namespace wmoge::schema {
             // materials: array<ref<wmoge.render.MaterialInstance>, 8>
             {
                 .kind      = Kind::Fixed,
-                .offset    = 8,
+                .offset    = 16,
                 .size      = 64,
                 .alignment = 4,
                 .count     = 8,
                 .children  = element_MeshRenderer_materials,
             },
             // visible: bool
-            {.kind = Kind::Value, .offset = 72, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 80, .size = 1, .alignment = 1},
             // cast_shadows: bool
-            {.kind = Kind::Value, .offset = 73, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 81, .size = 1, .alignment = 1},
             // receive_decals: bool
-            {.kind = Kind::Value, .offset = 74, .size = 1, .alignment = 1},
-            // light_group: u8
-            {.kind = Kind::Value, .offset = 75, .size = 1, .alignment = 1},
+            {.kind = Kind::Value, .offset = 82, .size = 1, .alignment = 1},
         };
 
         // Copy of a table of another module, which must match its type.
@@ -617,16 +617,16 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.Light"),
-                .layout    = 0x34b20e2cb9d52901,
-                .size      = 56,
-                .alignment = 4,
+                .layout    = 0x9393863479abf61d,
+                .size      = 64,
+                .alignment = 8,
                 .fields    = fields_Light,
             },
             {
                 .id        = StringId::from_string("wmoge.simulation.MeshRenderer"),
-                .layout    = 0x541c77d4a53dcdda,
-                .size      = 76,
-                .alignment = 4,
+                .layout    = 0x14d2f0e7b5e95e71,
+                .size      = 88,
+                .alignment = 8,
                 .fields    = fields_MeshRenderer,
             },
             {

@@ -6,6 +6,8 @@
 
 #include "world_test_utils.hpp"
 
+#include <wmoge/world/light_group_names.hpp>
+
 #include <wmoge/world/world_clock.hpp>
 
 namespace wmoge::world_test {
@@ -46,6 +48,11 @@ namespace wmoge::world_test {
             EXPECT_EQ(ecs::Entity::from_hash(entities.find<Door>(doors[0])->panel.handle().hash()), meshes[0]);
             EXPECT_EQ(entities.find<world::Transform>(meshes[0])->value.translation, (Vec3{7.0f, 1.0f, 0.0f}));
             EXPECT_EQ(m_assets->get_data(entities.find<Mesh>(meshes[0])->mesh.handle()).value, 20u);
+
+            const auto& lights = entities.get_data<LightGroupNames>();
+            EXPECT_EQ(lights.groups.size(), 2u);
+            EXPECT_EQ(lights.find("exits"_sid), 2u);
+            EXPECT_EQ(lights.find("kitchen"_sid), 0u);
 
             // Only the region is a group of its own.
             EXPECT_FALSE(entities.get_group(doors[0]).is_default());

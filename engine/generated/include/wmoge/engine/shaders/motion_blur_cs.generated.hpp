@@ -67,7 +67,7 @@ namespace wmoge::shaders::motion_blur_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x10c1c9ba4b60b0ea;
+    inline constexpr u64 INTERFACE_HASH = 0xda9d0cb03fce887c;
 
     inline constexpr shader::PassId MEASURE_PASS{
         .shader         = "motion_blur_cs",

@@ -100,9 +100,25 @@ namespace wmoge::schema {
             },
         };
 
+        constexpr Field element_SceneFields_light_groups_element[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_SceneFields_light_groups[] = {
+            {
+                .kind      = Kind::Array,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_SceneFields_light_groups_element,
+            },
+        };
+
         extern constexpr Field fields_SceneFields[] = {
             // regions: array<wmoge.scene_tools.RegionEntry>
             {.kind = Kind::Array, .offset = 0, .size = 8, .alignment = 4, .children = element_SceneFields_regions},
+            // light_groups: array<string>
+            {.kind = Kind::Array, .offset = 8, .size = 8, .alignment = 4, .children = element_SceneFields_light_groups},
         };
 
         extern constexpr Type types[] = {
@@ -155,8 +171,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.scene_tools.SceneFields"),
-                .layout    = 0x329844ab6fd4afb6,
-                .size      = 8,
+                .layout    = 0x52dbb6b828e80ef9,
+                .size      = 16,
                 .alignment = 4,
                 .fields    = fields_SceneFields,
             },

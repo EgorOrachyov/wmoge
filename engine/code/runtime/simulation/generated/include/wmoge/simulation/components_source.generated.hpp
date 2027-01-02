@@ -67,8 +67,8 @@ namespace wmoge::simulation {
         ::wmoge::schema::AssetRefSource<::wmoge::render::Texture> pattern{};
         bool                                                      cast_shadows = false;
         ::wmoge::simulation::LightBake                            bake         = ::wmoge::simulation::LightBake::Indirect;
-        /// Lights of one group change their baked light together. Group 7 is the sky.
-        ::wmoge::u8 light_group{};
+        /// Name of a light group of the scene that dims the light together with its baked light. Empty for none.
+        std::string light_group{};
         /// Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.
         ::wmoge::f32 fog_intensity = 1.0f;
         /// Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.
@@ -83,8 +83,8 @@ namespace wmoge::simulation {
         bool                                                                              visible        = true;
         bool                                                                              cast_shadows   = true;
         bool                                                                              receive_decals = true;
-        /// Group of the light that its materials emit, for baked light.
-        ::wmoge::u8 light_group{};
+        /// Name of a light group of the scene that dims its glowing materials. Empty for none.
+        std::string light_group{};
     };
 
     /// Look of the image while the active camera is inside. It is a box around the entity, whose scale enlarges it.
@@ -617,20 +617,26 @@ namespace wmoge::schema_tools {
             .target = &description_of<::wmoge::simulation::LightBake>,
         };
 
+        inline constexpr ValueDescription value_string_id{
+            .kind = ValueKind::StringId,
+            .name = "string_id",
+            .size = sizeof(std::string),
+        };
+
         inline constexpr MemberDescription members_Light[] = {
             {
                 .name         = "type",
                 .type         = &value_wmoge_simulation_LightType,
                 .initial      = "Point",
                 .offset       = offsetof(::wmoge::simulation::LightSource, type),
-                .cooked_field = 8,
+                .cooked_field = 9,
             },
             {
                 .name         = "color",
                 .type         = &value_Color,
                 .initial      = "[1,1,1]",
                 .offset       = offsetof(::wmoge::simulation::LightSource, color),
-                .cooked_field = 0,
+                .cooked_field = 1,
             },
             {
                 .name          = "intensity",
@@ -639,7 +645,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "min(0)",
                 .documentation = " Lux for directional lights, lumens for others.\n",
                 .offset        = offsetof(::wmoge::simulation::LightSource, intensity),
-                .cooked_field  = 1,
+                .cooked_field  = 2,
             },
             {
                 .name         = "range",
@@ -647,7 +653,7 @@ namespace wmoge::schema_tools {
                 .initial      = "10",
                 .attributes   = "min(0.01), unit(\"m\")",
                 .offset       = offsetof(::wmoge::simulation::LightSource, range),
-                .cooked_field = 2,
+                .cooked_field = 3,
             },
             {
                 .name          = "inner_angle",
@@ -656,7 +662,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "range(0, 1.5), unit(\"rad\")",
                 .documentation = " Angles between the axis and the borders of a spot light. Full strength inside, nothing outside.\n",
                 .offset        = offsetof(::wmoge::simulation::LightSource, inner_angle),
-                .cooked_field  = 3,
+                .cooked_field  = 4,
             },
             {
                 .name         = "outer_angle",
@@ -664,7 +670,7 @@ namespace wmoge::schema_tools {
                 .initial      = "0.6",
                 .attributes   = "range(0.01, 1.5), unit(\"rad\")",
                 .offset       = offsetof(::wmoge::simulation::LightSource, outer_angle),
-                .cooked_field = 4,
+                .cooked_field = 5,
             },
             {
                 .name          = "source_radius",
@@ -673,14 +679,14 @@ namespace wmoge::schema_tools {
                 .attributes    = "min(0), unit(\"m\")",
                 .documentation = " Larger sources have larger highlights.\n",
                 .offset        = offsetof(::wmoge::simulation::LightSource, source_radius),
-                .cooked_field  = 5,
+                .cooked_field  = 6,
             },
             {
                 .name                = "pattern",
                 .type                = &value_ref_wmoge_render_Texture,
                 .documentation       = " Image that shapes the beam of a spot light. Its top is toward the y axis of the entity.\n",
                 .offset              = offsetof(::wmoge::simulation::LightSource, pattern),
-                .cooked_field        = 6,
+                .cooked_field        = 7,
                 .contains_asset_refs = true,
             },
             {
@@ -688,22 +694,21 @@ namespace wmoge::schema_tools {
                 .type         = &value_bool,
                 .initial      = "false",
                 .offset       = offsetof(::wmoge::simulation::LightSource, cast_shadows),
-                .cooked_field = 9,
+                .cooked_field = 10,
             },
             {
                 .name         = "bake",
                 .type         = &value_wmoge_simulation_LightBake,
                 .initial      = "Indirect",
                 .offset       = offsetof(::wmoge::simulation::LightSource, bake),
-                .cooked_field = 10,
+                .cooked_field = 11,
             },
             {
                 .name          = "light_group",
-                .type          = &value_u8,
-                .attributes    = "range(0, 6)",
-                .documentation = " Lights of one group change their baked light together. Group 7 is the sky.\n",
+                .type          = &value_string_id,
+                .documentation = " Name of a light group of the scene that dims the light together with its baked light. Empty for none.\n",
                 .offset        = offsetof(::wmoge::simulation::LightSource, light_group),
-                .cooked_field  = 11,
+                .cooked_field  = 0,
             },
             {
                 .name          = "fog_intensity",
@@ -712,7 +717,7 @@ namespace wmoge::schema_tools {
                 .attributes    = "min(0)",
                 .documentation = " Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.\n",
                 .offset        = offsetof(::wmoge::simulation::LightSource, fog_intensity),
-                .cooked_field  = 7,
+                .cooked_field  = 8,
             },
             {
                 .name          = "fast_in_fog",
@@ -750,7 +755,7 @@ namespace wmoge::schema_tools {
                 .name                = "mesh",
                 .type                = &value_ref_wmoge_render_Mesh,
                 .offset              = offsetof(::wmoge::simulation::MeshRendererSource, mesh),
-                .cooked_field        = 0,
+                .cooked_field        = 1,
                 .contains_asset_refs = true,
             },
             {
@@ -758,7 +763,7 @@ namespace wmoge::schema_tools {
                 .type                = &value_array_ref_wmoge_render_MaterialInstance_8,
                 .documentation       = " One per slot of the mesh.\n",
                 .offset              = offsetof(::wmoge::simulation::MeshRendererSource, materials),
-                .cooked_field        = 1,
+                .cooked_field        = 2,
                 .contains_asset_refs = true,
             },
             {
@@ -766,29 +771,28 @@ namespace wmoge::schema_tools {
                 .type         = &value_bool,
                 .initial      = "true",
                 .offset       = offsetof(::wmoge::simulation::MeshRendererSource, visible),
-                .cooked_field = 2,
+                .cooked_field = 3,
             },
             {
                 .name         = "cast_shadows",
                 .type         = &value_bool,
                 .initial      = "true",
                 .offset       = offsetof(::wmoge::simulation::MeshRendererSource, cast_shadows),
-                .cooked_field = 3,
+                .cooked_field = 4,
             },
             {
                 .name         = "receive_decals",
                 .type         = &value_bool,
                 .initial      = "true",
                 .offset       = offsetof(::wmoge::simulation::MeshRendererSource, receive_decals),
-                .cooked_field = 4,
+                .cooked_field = 5,
             },
             {
                 .name          = "light_group",
-                .type          = &value_u8,
-                .attributes    = "range(0, 6)",
-                .documentation = " Group of the light that its materials emit, for baked light.\n",
+                .type          = &value_string_id,
+                .documentation = " Name of a light group of the scene that dims its glowing materials. Empty for none.\n",
                 .offset        = offsetof(::wmoge::simulation::MeshRendererSource, light_group),
-                .cooked_field  = 5,
+                .cooked_field  = 0,
             },
         };
 

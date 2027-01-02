@@ -66,7 +66,7 @@ namespace wmoge::shaders::exposure_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xb5f13ce8de474e12;
+    inline constexpr u64 INTERFACE_HASH = 0xd4c2bac48c0dd316;
 
     inline constexpr shader::PassId COUNT_PASS{
         .shader         = "exposure_cs",

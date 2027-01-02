@@ -30,7 +30,9 @@ struct RegionBox {
 
 /// Fields of a scene file besides its nodes.
 struct SceneFields {
-    regions: array<RegionEntry>;
+    regions:      array<RegionEntry>;
+    /// Names of up to 6 groups of lamps that the game can dim together.
+    light_groups: array<string>;
 }
 
 /// Fields of a region file besides its nodes.

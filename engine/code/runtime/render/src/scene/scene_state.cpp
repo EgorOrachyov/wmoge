@@ -22,6 +22,7 @@ namespace wmoge::render::detail {
         constexpr u32 DEFORMATION_SHIFT   = 8;
         constexpr u32 VERTEX_FORMAT_SHIFT = 12;
         constexpr u32 MIRRORED_BIT        = 1 << 16; ///< Also in scene.hlsl.
+        constexpr u32 LIGHT_GROUP_SHIFT   = 17;
         constexpr u32 FLAGS_MASK          = 0xFF;
         constexpr u32 STATIC_BIT          = static_cast<u32>(InstanceFlag::Static);
         constexpr u32 SHADOW_BITS =
@@ -241,7 +242,8 @@ namespace wmoge::render::detail {
             .draw_set                  = set.value(),
             .first_slot                = first_slot,
             .flags         = u32{add.flags.bits()} | (static_cast<u32>(add.deformation) << DEFORMATION_SHIFT)
-                             | (static_cast<u32>(mesh.format) << VERTEX_FORMAT_SHIFT) | (has_mirror ? MIRRORED_BIT : 0),
+                             | (static_cast<u32>(mesh.format) << VERTEX_FORMAT_SHIFT) | (has_mirror ? MIRRORED_BIT : 0)
+                             | (u32{add.light_group} << LIGHT_GROUP_SHIFT),
             .sort_priority = add.sort_priority,
         };
         update_sphere(index);

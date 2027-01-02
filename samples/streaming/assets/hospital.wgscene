@@ -2,6 +2,7 @@ type: wmoge.world.Scene
 id: 4030aaf0-4972-4624-a7e3-3dd5655000b5
 version: 1
 data:
+  light_groups: [lamps]
   regions:
     - { name: lobby, file: 6c1e5cd0-1e0b-49b8-a975-80ab2341f5ee, load: Start }
     - { name: storage, file: da2ca317-fe13-4d06-a231-e4e005e43b34 }
@@ -13,7 +14,7 @@ data:
       parent: 1
       name: lamp
       transform: { translation: [1, 2, 0], scale: [0.2, 0.3, 0.2] }
-      components: { wmoge.streaming.Lamp: {}, wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [a83959de-9b92-4bae-b4bc-c0685dd7796d] } }
+      components: { wmoge.streaming.Lamp: {}, wmoge.simulation.MeshRenderer: { mesh: 03c1ad88-103a-4204-8ff4-9673a9b4bb9b, materials: [a83959de-9b92-4bae-b4bc-c0685dd7796d], light_group: lamps } }
     - id: 5
       parent: 1
       name: body

@@ -18,9 +18,10 @@ float4 forward_ps(MaterialVaryings varyings, bool is_front : SV_IsFrontFace) : S
     const Surface surface = get_surface(make_surface_input(varyings, is_front));
 
 #if SHADING == SHADING_UNLIT
-    const float3 luminance = surface.base_color + surface.emission;
+    const float3 luminance = (surface.base_color + surface.emission) * get_light_group_color(varyings.instance);
 #else
-    const float3 luminance = light_surface(surface, varyings.world_position, varyings.position.xy) + surface.emission;
+    const float3 luminance = light_surface(surface, varyings.world_position, varyings.position.xy)
+        + surface.emission * get_light_group_color(varyings.instance);
 #endif
 
     return float4(luminance * get_view().exposure, 1.0);

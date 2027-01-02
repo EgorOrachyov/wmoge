@@ -36,9 +36,9 @@ GBufferOutput gbuffer_ps(Varyings varyings, bool is_front : SV_IsFrontFace) {
     const View    view    = get_view();
     const Surface surface = get_surface(make_surface_input(material, is_front));
 #if SHADING == SHADING_UNLIT
-    const float3 luminance = surface.base_color + surface.emission;
+    const float3 luminance = (surface.base_color + surface.emission) * get_light_group_color(material.instance);
 #else
-    const float3 luminance = surface.emission;
+    const float3 luminance = surface.emission * get_light_group_color(material.instance);
 #endif
     const bool receives_decals = (instances[material.instance].flags & INSTANCE_RECEIVE_DECALS) != 0;
     const bool sparkles        = materials[material.material].parameters[SPARKLES_PARAMETER] > 0.0;

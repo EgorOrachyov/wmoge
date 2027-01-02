@@ -86,7 +86,7 @@ namespace wmoge::shaders::clouds_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xed3271ba8527252a;
+    inline constexpr u64 INTERFACE_HASH = 0x9d49583acb85ebba;
 
     inline constexpr shader::PassId MARCH_PASS{
         .shader         = "clouds_cs",

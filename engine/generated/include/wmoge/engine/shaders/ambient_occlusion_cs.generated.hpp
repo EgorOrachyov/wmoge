@@ -65,7 +65,7 @@ namespace wmoge::shaders::ambient_occlusion_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x390d1b92885b79c0;
+    inline constexpr u64 INTERFACE_HASH = 0xad9b9b92262e0498;
 
     inline constexpr shader::PassId TRACE_PASS{
         .shader         = "ambient_occlusion_cs",

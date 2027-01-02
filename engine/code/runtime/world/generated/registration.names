@@ -37,6 +37,7 @@ wmoge.world.Region.persistent
 wmoge.world.Region.roaming
 wmoge.world.Scene
 wmoge.world.Scene.entities
+wmoge.world.Scene.light_groups
 wmoge.world.Scene.on_demand
 wmoge.world.Scene.persistent
 wmoge.world.Scene.regions

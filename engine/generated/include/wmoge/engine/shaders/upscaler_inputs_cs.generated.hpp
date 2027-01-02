@@ -44,7 +44,7 @@ namespace wmoge::shaders::upscaler_inputs_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x82370522189a8807;
+    inline constexpr u64 INTERFACE_HASH = 0x9b5f744baa2958ba;
 
     inline constexpr shader::PassId PREPARE_PASS{
         .shader         = "upscaler_inputs_cs",

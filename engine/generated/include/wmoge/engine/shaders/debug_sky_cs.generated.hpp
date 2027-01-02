@@ -47,7 +47,7 @@ namespace wmoge::shaders::debug_sky_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xc968efb266129632;
+    inline constexpr u64 INTERFACE_HASH = 0x1d823377ff5cabe1;
 
     inline constexpr shader::PassId VIEW_PASS{
         .shader         = "debug_sky_cs",

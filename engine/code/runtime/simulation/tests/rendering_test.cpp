@@ -35,12 +35,14 @@
 #include <wmoge/simulation/rendering.hpp>
 #include <wmoge/simulation/simulation_systems.hpp>
 #include <wmoge/world/entity_reference.hpp>
+#include <wmoge/world/light_group_names.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
 #include <wmoge/world/world_clock.hpp>
 #include <wmoge/world/world_systems.hpp>
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -465,6 +467,52 @@ namespace wmoge::simulation {
             EXPECT_EQ(m_sink.text, "");
         }
 
+        TEST_F(RenderingTest, LightGroupsAreFoundByName) {
+            auto& names = m_world->get_data<world::LightGroupNames>();
+            names.add("ward");
+            names.add("exits");
+            const auto add_light = [&](StringId group) {
+                const Entity entity = m_world->create();
+                m_world->add(entity, world::Transform{});
+                m_world->add(entity, Light{.light_group = group});
+                return entity;
+            };
+            const Entity none    = add_light({});
+            const Entity exit    = add_light("exits"_sid);
+            const Entity unknown = add_light("kitchen"_sid);
+            const auto   get     = [&](Entity entity) { return m_world->find<RenderLight>(entity)->desc.light_group; };
+            run_frame();
+            EXPECT_EQ(get(none), 0u);
+            EXPECT_EQ(get(exit), 2u);
+            EXPECT_EQ(get(unknown), 0u);
+            log::flush();
+            EXPECT_EQ(m_sink.text.empty(), WARNING_COUNT == 0);
+            m_sink.text.clear();
+
+            // Changing a group sends neither lamps nor meshes, and every warning appears once.
+            auto& look = m_world->get_data<WorldLook>();
+            look.set_light_group("exits"_sid, {1.0f, 0.5f, 0.0f}, 0.5f);
+            look.set_light_group("exits"_sid, 0.0f);
+            EXPECT_EQ(look.light_groups.size(), 1u);
+            EXPECT_EQ(look.get_light_group("exits"_sid).brightness, 0.0f);
+            EXPECT_EQ(look.get_light_group("ward"_sid).brightness, 1.0f);
+            run_frame();
+            EXPECT_EQ(get_collected_size(), 0u);
+            log::flush();
+            EXPECT_EQ(m_sink.text, "");
+
+            look.set_light_group("kitchen"_sid, 0.0f);
+            run_frame();
+            run_frame();
+            log::flush();
+            EXPECT_EQ(static_cast<usize>(std::ranges::count(m_sink.text, '\n')), WARNING_COUNT);
+            m_sink.text.clear();
+            m_world->edit<Light>(unknown)->light_group = "ward"_sid;
+            run_frame();
+            EXPECT_EQ(get(unknown), 1u);
+            EXPECT_EQ(m_sink.text, "");
+        }
+
         TEST_F(RenderingTest, ProbesAreSentWithTheSizeOfTheirComponent) {
             const std::vector<std::byte> values(8 * 3 * 8);
             const u8                     groups[] = {0};
@@ -488,7 +536,8 @@ namespace wmoge::simulation {
             EXPECT_EQ(sent.desc.priority, 2);
             EXPECT_EQ(sent.desc.transform[1], Vec4(0.0f, 3.0f, 0.0f, 2.0f)) << "The scale of the entity has no effect";
             EXPECT_FALSE(m_world->find<RenderReflectionProbe>(unbaked)->handle);
-            m_world->get_data<WorldLook>().light_groups.colors[0] = {0.0f, 0.0f, 0.0f};
+            m_world->get_data<world::LightGroupNames>().add("ward");
+            m_world->get_data<WorldLook>().set_light_group("ward"_sid, 0.5f);
             run_frame();
             EXPECT_EQ(m_scene->get_stats().probe_volume_count, 1u);
             EXPECT_EQ(m_scene->get_stats().reflection_probe_count, 0u);

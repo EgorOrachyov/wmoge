@@ -12,6 +12,7 @@
 #include <wmoge/ecs/query.hpp>
 #include <wmoge/ecs/registry.hpp>
 #include <wmoge/world/entity_reference.hpp>
+#include <wmoge/world/light_group_names.hpp>
 #include <wmoge/world/region.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
 #include <wmoge/world/world_clock.hpp>
@@ -61,6 +62,7 @@ namespace wmoge::world {
         registry.add_message<RegionRequest>();
         registry.add_world_data<detail::RegionRequests>();
         registry.add_world_data<WorldTime>();
+        registry.add_world_data<LightGroupNames>();
         registry.add("destroy_orphans"_sid, &destroy_orphans);
         registry.add("apply_region_requests"_sid, &apply_region_requests, {.parallel = ecs::Parallel::Single});
     }

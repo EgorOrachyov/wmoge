@@ -22,6 +22,7 @@ structs:
     previous_exposure: float      # `exposure` of the previous image
     cloud_height: float           # Meters
     cloud_shadow_scale: float     # Repetitions of the shadow texture per meter. Zero without clouds
+    light_groups: float4[7]       # Factors for the emission of meshes
 
   Instance:
     world_from_local: float3x4
@@ -30,7 +31,7 @@ structs:
     mesh: uint
     draw_set: uint
     first_slot: uint              # In material_slots
-    flags: uint                   # InstanceFlag, Deformation from bit 8, VertexFormat from bit 12, INSTANCE_MIRRORED
+    flags: uint                   # InstanceFlag, Deformation from bit 8, VertexFormat from bit 12, INSTANCE_MIRRORED, group from bit 17
     moved_frame: uint             # Frame of the last move. The previous transform is valid only in this frame
     sort_priority: int
     lod_group: uint

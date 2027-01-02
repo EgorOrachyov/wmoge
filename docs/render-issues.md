@@ -127,7 +127,11 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 - **Please look at a baked scene.** Tests compare rooms with calculated values, color bleeding and separation, but no reference image of another renderer exists.
 - **Results belong to the file with the probe**, a region or the scene. They then load with it. The design said the scene.
 - **A region with probes must name its scene** in the new field `scene`. Otherwise cooking the region could not find the other files.
-- **`bake` and `light_group` are fields of the components** and not of `LightDesc`, because the renderer does not need them. `Full` lights are not sent to it.
+- **`bake` is a field of the component** and not of `LightDesc`, because the renderer does not need it. `Full` lights are not sent to it.
+- **Names of light groups** (#162) are checked with the scene and not with its regions, because only the scene lists them. The renderer knows only numbers. Lamps are dimmed on the CPU while their list is written, glowing meshes in their shaders.
+- **Unlit materials of a group are dimmed as a whole**, not only their emission.
+- **Lights that should be baked but can move** give a warning while cooking. It repeats only when their file is cooked again.
+- Measured on an RTX 3060 at 128 × 128 in Development, 212 lights in 6 groups, 12 of them with shadows: a frame takes 0.22 ms on the GPU, no matter if the groups change. No shadow is drawn again and no memory is allocated. CPU times were not measured.
 - **Reflections assume a sky of 100 nits** to weigh it against the lamps, because their cubemap has no groups. In a room with a large window and lamps, one of both is wrong when the other changes.
 - **Cubemaps are divided by the average light at their position** for each color, so that the probe light can be multiplied again. Their colors change with the lamps, their shape does not.
 - **The tracer knows only diffuse reflection.** A mirror or polished metal spreads light like paint. Transparent materials block no light and add none.

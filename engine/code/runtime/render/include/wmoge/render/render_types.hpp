@@ -160,6 +160,7 @@ namespace wmoge::render {
         f32             source_radius = 0.0f;  ///< Meters. Larger sources have larger highlights.
         Handle<Texture> pattern;               ///< Optional shape of the beam, spot lights only.
         f32             fog_intensity = 1.0f;  ///< Multiplies the light that fog scatters. Zero costs nothing.
+        u8              light_group   = 0;     ///< Entry of `LightGroups` that multiplies the light.
         LightFlags      flags;
 
         friend bool operator==(const LightDesc&, const LightDesc&) noexcept = default;
@@ -232,7 +233,11 @@ namespace wmoge::render {
         friend bool operator==(const ReflectionProbeDesc&, const ReflectionProbeDesc&) noexcept = default;
     };
 
-    /** @brief Factors for the baked light of each group. Black switches a group off. Real lights do not follow. */
+    /**
+     * @brief Factors for the lamps, glowing meshes and baked light of each group. Black switches a group off.
+     *
+     * The first group holds everything without a group. Keep it white.
+     */
     struct LightGroups {
         static constexpr u32 COUNT      = 8; ///< With the sky, which is the last one and follows the environment.
         static constexpr u32 LAMP_COUNT = COUNT - 1;
@@ -353,6 +358,7 @@ namespace wmoge::render {
         Deformation                          deformation   = Deformation::Static;
         Vec4                                 custom        = {}; ///< Free value for materials.
         i8                                   sort_priority = 0;  ///< Transparent objects only. Higher is in front.
+        u8                                   light_group = 0; ///< Entry of `LightGroups` that multiplies the emission.
         InstanceFlags flags = InstanceFlag::Visible | InstanceFlag::CastShadow | InstanceFlag::ReceiveDecals;
     };
 

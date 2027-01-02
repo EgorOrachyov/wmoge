@@ -8,11 +8,13 @@
 
 #include <wmoge/core/containers/fixed_array.hpp>
 #include <wmoge/core/export.hpp>
+#include <wmoge/core/string_id.hpp>
 #include <wmoge/core/string_view.hpp>
 #include <wmoge/core/types.hpp>
 #include <wmoge/ecs/entity.hpp>
 #include <wmoge/render/post_process.generated.hpp>
 #include <wmoge/render/render_types.hpp>
+#include <wmoge/world/light_group_names.hpp>
 
 namespace wmoge::simulation {
 
@@ -35,13 +37,35 @@ namespace wmoge::simulation {
         bool        is_cut = false; ///< Set it after the camera jumped. Changing the entity has the same effect.
     };
 
+    /** @brief Current light of the lamps of one group. */
+    struct LightGroupLook {
+        StringId group;
+        Color    color      = {1.0f, 1.0f, 1.0f}; ///< Multiplies the color of each lamp.
+        f32      brightness = 1.0f;               ///< Zero switches the group off.
+    };
+
     /** @brief World data with light and look where nothing else is set. */
     struct WorldLook {
         static constexpr StringView NAME = "wmoge.simulation.WorldLook";
 
         render::Environment         environment;
-        render::LightGroups         light_groups; ///< Brightness of baked light. Dim the lamps themselves too.
         render::PostProcessSettings post_process; ///< Volumes change it.
+
+        /** @brief Groups that have been changed. Use the functions below. */
+        FixedArray<LightGroupLook, world::LightGroupNames::MAX_COUNT> light_groups;
+
+        /**
+         * @brief Dim the lamps of a group, their glowing meshes and their baked light. The scene file lists the names.
+         * It costs nothing for the single lamps, so it can change in every frame.
+         */
+        WG_ENGINE_API void set_light_group(StringId group, const Color& color, f32 brightness) noexcept;
+
+        void set_light_group(StringId group, f32 brightness) noexcept {
+            set_light_group(group, {1.0f, 1.0f, 1.0f}, brightness);
+        }
+
+        /** @brief Return the last values, or white with full brightness. */
+        [[nodiscard]] WG_ENGINE_API LightGroupLook get_light_group(StringId group) const noexcept;
     };
 
     /**
@@ -79,6 +103,8 @@ namespace wmoge::simulation {
         render::InstanceHandle handle;     ///< Null if nothing is drawn.
         u64                    assets = 0; ///< Hash of the mesh and the materials in use.
 
+        StringId unknown_light_group; ///< Name for which the warning is in the log.
+
         // Changes that did not fit into the last packet and must be sent again.
         bool has_lost_renderer  = false;
         bool has_lost_transform = false;
@@ -90,6 +116,8 @@ namespace wmoge::simulation {
 
         render::LightHandle handle; ///< Null for directional lights.
         render::LightDesc   desc;   ///< Last values that were sent.
+
+        StringId unknown_light_group; ///< Name for which the warning is in the log.
     };
 
     /** @brief Decal in the render scene, a companion of Decal. */

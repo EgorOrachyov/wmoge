@@ -13,6 +13,7 @@
 #include <wmoge/core/assert.hpp>
 #include <wmoge/core/profile.hpp>
 #include <wmoge/ecs/world.hpp>
+#include <wmoge/world/light_group_names.hpp>
 
 #include <algorithm>
 
@@ -124,6 +125,13 @@ namespace wmoge::world::detail {
         const auto& scene = *static_cast<const SceneDesc*>(m_scene->find_file()->description);
         if (scene.regions.count) {
             m_regions.reserve(scene.regions.count, WG_ALLOC_META("world regions"));
+        }
+
+        auto& names = m_entities.get_data<LightGroupNames>();
+        names.groups.clear();
+        for (const schema::CookedString& name : scene.light_groups) {
+            const Span<const char> text = name.view();
+            names.add(StringView(text.data(), text.size()));
         }
 
         for (const SceneRegion& entry : scene.regions) {

@@ -47,7 +47,7 @@ namespace wmoge::shaders::fog_sum_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x6636a213d1530fc5;
+    inline constexpr u64 INTERFACE_HASH = 0xee6b06a51d384321;
 
     inline constexpr shader::PassId SUM_PASS{
         .shader         = "fog_sum_cs",

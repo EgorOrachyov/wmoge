@@ -140,6 +140,7 @@ namespace wmoge::render {
             Vec4                            custom;
             Deformation                     deformation   = Deformation::Static;
             i8                              sort_priority = 0;
+            u8                              light_group   = 0;
             InstanceFlags                   flags;
         };
 

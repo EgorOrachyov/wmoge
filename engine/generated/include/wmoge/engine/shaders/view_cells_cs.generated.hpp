@@ -44,7 +44,7 @@ namespace wmoge::shaders::view_cells_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x5df08a7c3193a9fe;
+    inline constexpr u64 INTERFACE_HASH = 0x8f94fd3b7816c7e9;
 
     inline constexpr shader::PassId FILL_PASS{
         .shader         = "view_cells_cs",

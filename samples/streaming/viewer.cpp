@@ -23,6 +23,7 @@
 #include <wmoge/rhi/uploader.hpp>
 #include <wmoge/rhi_vulkan/rhi_vulkan_services.hpp>
 #include <wmoge/runtime/runtime_services.hpp>
+#include <wmoge/simulation/simulation_debug_ui.hpp>
 
 namespace wmoge::streaming {
 
@@ -78,6 +79,7 @@ namespace wmoge::streaming {
             runtime::register_debug_ui(services);
             asset::register_debug_ui(services);
             render::register_debug_ui(services);
+            simulation::register_debug_ui(services);
             services.require<debug_ui::DebugMenu>();
         }
 #endif

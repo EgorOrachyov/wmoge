@@ -9,6 +9,7 @@
 #include <wmoge/math/quat.hpp>
 #include <wmoge/reflection/object_view.hpp>
 #include <wmoge/serialization_tools/node_id.hpp>
+#include <wmoge/world/light_group_names.hpp>
 #include <wmoge/yaml/yaml.hpp>
 
 #include <cmath>
@@ -64,6 +65,7 @@ namespace wmoge::scene_tools {
 
                 check_nodes(data.line);
                 check_regions(data.line);
+                check_light_groups(data.line);
             }
 
         private:
@@ -324,6 +326,20 @@ namespace wmoge::scene_tools {
                     }
 
                     finished.insert(chain.begin(), chain.end());
+                }
+            }
+
+            void check_light_groups(u32 line) {
+                const std::vector<std::string>& groups = m_document.scene.light_groups;
+                if (groups.size() > world::LightGroupNames::MAX_COUNT) {
+                    m_diagnostics.add(line, "light_groups", "a scene has at most 6 light groups");
+                }
+
+                std::set<std::string> names;
+                for (usize i = 0; i < groups.size(); ++i) {
+                    if (groups[i].empty() || !names.insert(groups[i]).second) {
+                        m_diagnostics.add(line, get_path("light_groups", i), "a light group needs a name of its own");
+                    }
                 }
             }
 

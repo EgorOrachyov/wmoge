@@ -16,6 +16,7 @@
 #include <wmoge/simulation/components.generated.hpp>
 #include <wmoge/simulation/rendering.hpp>
 #include <wmoge/world/entity_reference.hpp>
+#include <wmoge/world/light_group_names.hpp>
 #include <wmoge/world/scene_data.generated.hpp>
 #include <wmoge/world/world_clock.hpp>
 
@@ -37,6 +38,7 @@ namespace wmoge::simulation {
 
             ecs::Entity entity;
             bool        is_missing = false; ///< Warn once until a camera is found.
+            StringId    unknown_light_group;
         };
 
         /** @brief Changes that did not fit into the packets of earlier frames. */
@@ -89,13 +91,29 @@ namespace wmoge::simulation {
             bool                             has_gaps = false;
         };
 
-        [[nodiscard]] u64 hash_assets(Handle<render::Mesh> mesh, const Materials& materials) noexcept {
+        /** @brief Return the number of a light group, or zero with one warning for each unknown name of an object. */
+        [[nodiscard]] u8
+        find_light_group(const world::LightGroupNames& names, StringId name, StringId& unknown_name) noexcept {
+            const u8 group = name ? names.find(name) : u8{0};
+            if (!group && name != unknown_name) {
+                unknown_name = name;
+                if (name) {
+                    WG_LOG_WARNING(LOG_RENDERING, "The scene has no light group {}", name);
+                }
+            }
+
+            return group;
+        }
+
+        /** @brief Return a number for everything that only a new instance can change. */
+        [[nodiscard]] u64 hash_assets(Handle<render::Mesh> mesh, const Materials& materials, u8 light_group) noexcept {
             u64        hash = 0xCBF2'9CE4'8422'2325ull;
             const auto add  = [&](u64 value) {
                 hash = (hash ^ value) * 0x9E37'79B9'7F4A'7C15ull;
                 hash ^= hash >> 32;
             };
             add(mesh.hash());
+            add(light_group);
             for (const Handle<render::MaterialInstance> handle : materials.handles) {
                 add(handle.hash());
             }
@@ -144,15 +162,17 @@ namespace wmoge::simulation {
 
         /** @brief Bring an object up to date, or mark it if the packet is full. */
         void send_instance(
-            render::PacketWriter&   writer,
-            const MeshRenderer&     renderer,
-            const wmoge::Transform& placement,
-            bool                    is_static,
-            RenderInstance&         instance
+            render::PacketWriter&         writer,
+            const world::LightGroupNames& groups,
+            const MeshRenderer&           renderer,
+            const wmoge::Transform&       placement,
+            bool                          is_static,
+            RenderInstance&               instance
         ) noexcept {
             const Handle<render::Mesh> mesh = renderer.mesh.handle();
             const Materials            materials(renderer);
-            const u64                  assets = hash_assets(mesh, materials);
+            const u8  group  = find_light_group(groups, renderer.light_group, instance.unknown_light_group);
+            const u64 assets = hash_assets(mesh, materials, group);
             if (instance.handle && instance.assets == assets) {
                 instance.has_lost_renderer = !writer.set_flags(instance.handle, get_flags(renderer, is_static));
                 return;
@@ -163,7 +183,7 @@ namespace wmoge::simulation {
                 return;
             }
 
-            instance = {};
+            instance = {.unknown_light_group = instance.unknown_light_group};
             if (!mesh) {
                 return;
             }
@@ -174,10 +194,11 @@ namespace wmoge::simulation {
             }
 
             const auto added = writer.add_instance({
-                .mesh      = mesh,
-                .materials = {materials.handles, materials.count},
-                .transform = math::to_affine(placement),
-                .flags     = get_flags(renderer, is_static),
+                .mesh        = mesh,
+                .materials   = {materials.handles, materials.count},
+                .transform   = math::to_affine(placement),
+                .light_group = group,
+                .flags       = get_flags(renderer, is_static),
             });
             if (added) {
                 instance.handle = added.value();
@@ -196,6 +217,7 @@ namespace wmoge::simulation {
                 ecs::Optional<ecs::Read<DrawTransform>>,
                 ecs::Optional<ecs::Read<world::Static>>,
                 ecs::Write<RenderInstance>,
+                ecs::ReadWorld<world::LightGroupNames>,
                 ecs::ReadWorld<WorldScene>> query
         ) {
             render::RenderScene* const scene = query.read_data<WorldScene>().scene;
@@ -203,13 +225,15 @@ namespace wmoge::simulation {
                 return;
             }
 
+            const auto&           groups = query.read_data<world::LightGroupNames>();
             render::PacketWriter& writer = scene->get_write_packet().get_writer(context.get_worker_index());
             query.each([&](const MeshRenderer&     renderer,
                            const world::Transform& transform,
                            const DrawTransform*    drawn,
                            const world::Static*    fixed,
                            RenderInstance&         instance) {
-                send_instance(writer, renderer, drawn ? drawn->value : transform.value, fixed != nullptr, instance);
+                const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
+                send_instance(writer, groups, renderer, placement, fixed != nullptr, instance);
             });
         }
 
@@ -222,6 +246,7 @@ namespace wmoge::simulation {
                 ecs::Optional<ecs::Read<DrawTransform>>,
                 ecs::Optional<ecs::Read<world::Static>>,
                 ecs::Write<RenderInstance>,
+                ecs::ReadWorld<world::LightGroupNames>,
                 ecs::ReadWorld<WorldScene>,
                 ecs::WriteWorld<LostChanges>> query
         ) {
@@ -238,6 +263,7 @@ namespace wmoge::simulation {
                 return;
             }
 
+            const auto&           groups   = query.read_data<world::LightGroupNames>();
             bool                  has_more = false;
             render::PacketWriter& writer   = scene->get_write_packet().get_writer(context.get_worker_index());
             query.each([&](const MeshRenderer&     renderer,
@@ -247,7 +273,7 @@ namespace wmoge::simulation {
                            RenderInstance&         instance) {
                 const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
                 if (instance.has_lost_renderer) {
-                    send_instance(writer, renderer, placement, fixed != nullptr, instance);
+                    send_instance(writer, groups, renderer, placement, fixed != nullptr, instance);
                 }
 
                 if (instance.has_lost_transform) {
@@ -371,7 +397,8 @@ namespace wmoge::simulation {
             collect(ecs::Removed<RenderFogVolume>(), &render::PacketWriter::remove_fog_volume);
         }
 
-        [[nodiscard]] render::LightDesc to_light(const Light& light, const wmoge::Transform& placement) noexcept {
+        [[nodiscard]] render::LightDesc
+        to_light(const Light& light, const wmoge::Transform& placement, u8 light_group) noexcept {
             render::LightFlags flags;
             flags |= light.cast_shadows ? render::LightFlags(render::LightFlag::CastShadow) : render::LightFlags();
             flags |= light.fast_in_fog ? render::LightFlags(render::LightFlag::FastInFog) : render::LightFlags();
@@ -388,8 +415,38 @@ namespace wmoge::simulation {
                 .source_radius = light.source_radius,
                 .pattern       = light.pattern.handle(),
                 .fog_intensity = light.fog_intensity,
+                .light_group   = light_group,
                 .flags         = flags,
             };
+        }
+
+        /** @brief Multiply a color by the light of a group. */
+        [[nodiscard]] Color get_factor(const LightGroupLook& look, const Color& color = {1.0f, 1.0f, 1.0f}) noexcept {
+            return {
+                color.r * look.color.r * look.brightness,
+                color.g * look.color.g * look.brightness,
+                color.b * look.color.b * look.brightness,
+            };
+        }
+
+        /** @brief Return the factors of all groups by number. Warn once about a name that the scene does not list. */
+        [[nodiscard]] render::LightGroups
+        to_light_groups(const WorldLook& look, const world::LightGroupNames& names, StringId& unknown_name) noexcept {
+            render::LightGroups result;
+            if (names.groups.empty()) {
+                return result; // Not loaded yet, or without any groups.
+            }
+
+            for (const LightGroupLook& group : look.light_groups) {
+                if (const u8 number = names.find(group.group)) {
+                    result.colors[number] = get_factor(group);
+                } else if (!unknown_name) {
+                    unknown_name = group.group;
+                    WG_LOG_WARNING(LOG_RENDERING, "The scene has no light group {} to change", group.group);
+                }
+            }
+
+            return result;
         }
 
         void collect_lights(
@@ -399,6 +456,8 @@ namespace wmoge::simulation {
                 ecs::Read<world::Transform>,
                 ecs::Optional<ecs::Read<DrawTransform>>,
                 ecs::Write<RenderLight>,
+                ecs::ReadWorld<world::LightGroupNames>,
+                ecs::ReadWorld<WorldLook>,
                 ecs::ReadWorld<WorldScene>> query
         ) {
             render::RenderScene* const scene = query.read_data<WorldScene>().scene;
@@ -406,7 +465,9 @@ namespace wmoge::simulation {
                 return;
             }
 
+            const auto&              groups = query.read_data<world::LightGroupNames>();
             render::DirectionalLight sun;
+            StringId                 sun_group;
             render::PacketWriter&    writer = scene->get_write_packet().get_writer(context.get_worker_index());
             query.each([&](const Light&            light,
                            const world::Transform& transform,
@@ -419,6 +480,7 @@ namespace wmoge::simulation {
                 }
 
                 const wmoge::Transform& placement = drawn ? drawn->value : transform.value;
+                const u8                group = find_light_group(groups, light.light_group, sent.unknown_light_group);
                 if (light.type == LightType::Directional) {
                     remove_object(writer, LIGHT_CALLS, sent);
                     if (light.intensity > sun.intensity) {
@@ -428,13 +490,18 @@ namespace wmoge::simulation {
                             .intensity    = light.intensity,
                             .casts_shadow = light.cast_shadows,
                         };
+                        sun_group = group ? light.light_group : StringId();
                     }
 
                     return;
                 }
 
-                send_object(writer, LIGHT_CALLS, sent, to_light(light, placement));
+                send_object(writer, LIGHT_CALLS, sent, to_light(light, placement, group));
             });
+            if (sun_group) {
+                sun.color = get_factor(query.read_data<WorldLook>().get_light_group(sun_group), sun.color);
+            }
+
             scene->get_write_packet().set_sun(sun);
         }
 
@@ -713,6 +780,7 @@ namespace wmoge::simulation {
                 ecs::ReadAny<DrawTransform>,
                 ecs::ReadWorld<WorldScene>,
                 ecs::ReadWorld<WorldLook>,
+                ecs::ReadWorld<world::LightGroupNames>,
                 ecs::ReadWorld<CameraLook>,
                 ecs::ReadWorld<ScreenEffects>,
                 ecs::ReadWorld<world::WorldTime>,
@@ -726,10 +794,15 @@ namespace wmoge::simulation {
 
             render::FramePacket& packet = scene->get_write_packet();
             packet.set_environment(query.read_data<WorldLook>().environment);
-            packet.set_light_groups(query.read_data<WorldLook>().light_groups);
 
-            auto&             active    = query.write_data<ActiveCamera>();
-            auto&             history   = query.write_data<CameraHistory>();
+            auto& active  = query.write_data<ActiveCamera>();
+            auto& history = query.write_data<CameraHistory>();
+            packet.set_light_groups(to_light_groups(
+                query.read_data<WorldLook>(),
+                query.read_data<world::LightGroupNames>(),
+                history.unknown_light_group
+            ));
+
             const f64         time      = query.read_data<world::WorldTime>().time;
             const auto* const camera    = query.find<Camera>(active.entity);
             const auto* const transform = query.find<world::Transform>(active.entity);
@@ -760,8 +833,9 @@ namespace wmoge::simulation {
                 .color_table_blend = look.color_table_blend,
                 .camera_cut        = active.is_cut || history.entity != active.entity,
             });
-            active.is_cut = false;
-            history       = {.entity = active.entity};
+            active.is_cut      = false;
+            history.entity     = active.entity;
+            history.is_missing = false;
             send_screen_effects(packet, query.read_data<ScreenEffects>());
         }
 
@@ -780,6 +854,34 @@ namespace wmoge::simulation {
         }
 
     } // namespace
+
+    void WorldLook::set_light_group(StringId group, const Color& color, f32 brightness) noexcept {
+        WG_VERIFY(group && brightness >= 0.0f, "A light group needs a name and no negative brightness");
+        const LightGroupLook look{.group = group, .color = color, .brightness = brightness};
+        for (LightGroupLook& other : light_groups) {
+            if (other.group == group) {
+                other = look;
+                return;
+            }
+        }
+
+        if (light_groups.size() == light_groups.capacity()) {
+            WG_LOG_ERROR(LOG_RENDERING, "The light group {} is ignored, because a scene has at most 6", group);
+            return;
+        }
+
+        light_groups.push_back(look);
+    }
+
+    LightGroupLook WorldLook::get_light_group(StringId group) const noexcept {
+        for (const LightGroupLook& look : light_groups) {
+            if (look.group == group) {
+                return look;
+            }
+        }
+
+        return {.group = group};
+    }
 
     void detail::register_rendering(ecs::Registry& registry) noexcept {
         registry.add_component<Camera>();

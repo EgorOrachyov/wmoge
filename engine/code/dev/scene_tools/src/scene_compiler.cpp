@@ -268,6 +268,17 @@ namespace wmoge::scene_tools {
             return record;
         }
 
+        /** @brief Report names of light groups that the scene file does not list. */
+        void check_light_groups(std::vector<ExpandedNode>& nodes, const SceneFile& scene, Diagnostics& diagnostics) {
+            find_unknown_light_groups(
+                nodes,
+                scene.document->scene.light_groups,
+                [&](const ExpandedNode& node, const std::string& name) {
+                    diagnostics.add(node.line, node.location, "the scene has no light group '" + name + "'");
+                }
+            );
+        }
+
         /** @brief Write all nodes that belong to the file permanently, with the list of persistent ones. */
         void write_entities(
             const SceneFile&                      file,
@@ -277,6 +288,7 @@ namespace wmoge::scene_tools {
             std::vector<world::PersistentEntity>& out_persistent,
             Diagnostics&                          diagnostics
         ) {
+            warn_about_moving_lights(file, nodes);
             set_light_bakes(file.id, nodes);
             for (const u32 node : selection) {
                 add_world_components(nodes[node], nodes, &file.id);
@@ -412,6 +424,8 @@ namespace wmoge::scene_tools {
         std::vector<ExpandedNode>&      nodes = expander.get_nodes();
         std::map<schema::ObjectId, u32> objects;
         add_objects(file, nodes, objects, diagnostics);
+        check_light_groups(nodes, file, diagnostics);
+        out_scene.light_groups = file.document->scene.light_groups;
 
         // Regions are cooked on their own. Here only the objects matter that connect them. Report all problems found on
         // the way, because regions of a scene that fails are not cooked.
@@ -451,6 +465,7 @@ namespace wmoge::scene_tools {
             const std::string prefix = "in " + std::string(region->path) + ':';
             if (contents->expand_file()) {
                 add_objects(*region, contents->get_nodes(), objects, problems);
+                check_light_groups(contents->get_nodes(), file, problems);
             }
 
             for (const serialization_tools::Diagnostic& problem : problems.items) {

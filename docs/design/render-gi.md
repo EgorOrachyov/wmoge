@@ -2,7 +2,7 @@
 
 [Render](render.md) · [Lighting](render-lighting.md) · [LOD](render-lod.md) · [Assets](asset.md#derived-assets)
 
-**Status** — Approved design. Implemented except for the names of light groups and their effect on lamps. See [decisions](#decisions).
+**Status** — Approved design. Implemented. See [decisions](#decisions).
 
 **Direct light is calculated in real time. Only bounced light is baked**, into light probes. There are no lightmaps.
 

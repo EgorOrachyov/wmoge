@@ -208,7 +208,7 @@ namespace wmoge::scene_test {
                         "  scene: " + id_text(32) + "\n  nodes:\n    - { id: 1, static: true, components: { " + renderer
                             + " } }\n    - { id: 2, components: { " + renderer
                             + " } }\n    - { id: 3, static: true, components: { wmoge.simulation.Light: "
-                              "{ color: [1, 1, 1, 1], bake: Full, light_group: 2 } } }\n    - { id: 4, "
+                              "{ color: [1, 1, 1, 1], bake: Full, light_group: exits } } }\n    - { id: 4, "
                             + probes + " }\n"
                     )
                 );
@@ -217,7 +217,7 @@ namespace wmoge::scene_test {
                     make_file(
                         SceneFileKind::Scene,
                         32,
-                        "  regions:\n    - { name: room, file: " + id_text(31)
+                        "  light_groups: [ward, exits]\n  regions:\n    - { name: room, file: " + id_text(31)
                             + " }\n  nodes:\n    - { id: 1, name: box, static: true, transform: { translation: "
                             + box_position + " }, components: { " + renderer + " } }\n"
                     )
@@ -370,6 +370,21 @@ namespace wmoge::scene_test {
             "components: { wmoge.simulation.ProbeVolume: { size: [4, 2.5, 0.5], spacing: 0.5 }, "
             "wmoge.simulation.ReflectionProbe: { size: [4, 3, 4] } }";
 
+        TEST_F(SceneCookingTest, UnknownLightGroupsFail) {
+            write_lit_project("[5, 0, 0]", PROBES);
+            write(
+                "house.wgscene",
+                make_file(
+                    SceneFileKind::Scene,
+                    32,
+                    "  light_groups: [ward]\n  regions:\n    - { name: room, file: " + id_text(31) + " }\n"
+                )
+            );
+            const std::string text = cook();
+            EXPECT_NE(text.find("the scene has no light group 'exits'"), std::string::npos) << text;
+            EXPECT_TRUE(m_baker.m_grids.empty());
+        }
+
         TEST_F(SceneCookingTest, BakesTheStaticPartsOfTheWholeScene) {
             write_lit_project("[5, 0, 0]", PROBES);
             ASSERT_EQ(cook(), "");
@@ -415,8 +430,8 @@ namespace wmoge::scene_test {
                 make_file(
                     SceneFileKind::Scene,
                     32,
-                    "  regions:\n    - { name: room, file: " + id_text(31) + " }\n  nodes:\n    - { id: 9, "
-                        + std::string(PROBES) + " }\n"
+                    "  light_groups: [exits]\n  regions:\n    - { name: room, file: " + id_text(31)
+                        + " }\n  nodes:\n    - { id: 9, " + std::string(PROBES) + " }\n"
                 )
             );
             ASSERT_EQ(cook(), "");

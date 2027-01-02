@@ -54,3 +54,8 @@ bool is_mirrored(Instance instance) {
 uint get_vertex_format(Instance instance) {
     return (instance.flags >> 12) & 0xF;
 }
+
+// Current color and brightness of the lamps to which an object belongs.
+float3 get_light_group_color(uint instance) {
+    return views[0].light_groups[(instances[instance].flags >> 17) & 7].rgb;
+}

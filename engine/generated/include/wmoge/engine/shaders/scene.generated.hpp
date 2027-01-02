@@ -37,9 +37,10 @@ namespace wmoge::shaders::scene {
         f32 previous_exposure = 0;
         f32 cloud_height = 0;
         f32 cloud_shadow_scale = 0;
+        ::wmoge::Vec4 light_groups[7] = {};
     };
 
-    static_assert(sizeof(View) == 344);
+    static_assert(sizeof(View) == 456);
     static_assert(offsetof(View, clip_from_world) == 0);
     static_assert(offsetof(View, world_from_clip) == 64);
     static_assert(offsetof(View, previous_clip_from_world) == 128);
@@ -59,6 +60,7 @@ namespace wmoge::shaders::scene {
     static_assert(offsetof(View, previous_exposure) == 332);
     static_assert(offsetof(View, cloud_height) == 336);
     static_assert(offsetof(View, cloud_shadow_scale) == 340);
+    static_assert(offsetof(View, light_groups) == 344);
 
     struct Instance {
         ::wmoge::Affine3 world_from_local;

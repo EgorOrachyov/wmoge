@@ -58,7 +58,7 @@ namespace wmoge::shaders::haze_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x62c8b42a9e288cce;
+    inline constexpr u64 INTERFACE_HASH = 0xe4e12a3fc92c2c81;
 
     inline constexpr shader::PassId HAZE_PASS{
         .shader         = "haze_cs",

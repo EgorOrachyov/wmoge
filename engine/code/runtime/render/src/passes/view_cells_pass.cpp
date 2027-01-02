@@ -422,6 +422,8 @@ namespace wmoge::render::detail {
             const u32          index  = shining[i].light;
             const LightRecord& record = scene.get_lights()[index];
             GpuLight           light  = to_gpu_light(record.desc, m_system.textures);
+            const Color&       group  = frame.scene.get_light_groups().colors[record.desc.light_group];
+            light.intensity           = light.intensity * Vec3(group.r, group.g, group.b);
             if (get_state(index) == ShadowState::Ready) {
                 light.flags |= LIGHT_HAS_SHADOW;
                 light.first_tile                  = tile;

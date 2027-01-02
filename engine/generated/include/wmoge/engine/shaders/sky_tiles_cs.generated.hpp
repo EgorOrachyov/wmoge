@@ -47,7 +47,7 @@ namespace wmoge::shaders::sky_tiles_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x7310cba38c622335;
+    inline constexpr u64 INTERFACE_HASH = 0x950f7475bb5231cd;
 
     inline constexpr shader::PassId CLEAR_PASS{
         .shader         = "sky_tiles_cs",

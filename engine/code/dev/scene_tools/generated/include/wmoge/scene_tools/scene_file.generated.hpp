@@ -114,12 +114,15 @@ namespace wmoge::scene_tools {
     /// Fields of a scene file besides its nodes.
     struct SceneFields {
         ::wmoge::schema::CookedArray<::wmoge::scene_tools::RegionEntry> regions{};
+        /// Names of up to 6 groups of lamps that the game can dim together.
+        ::wmoge::schema::CookedArray<::wmoge::schema::CookedString> light_groups{};
     };
 
-    static_assert(sizeof(SceneFields) == 8);
+    static_assert(sizeof(SceneFields) == 16);
     static_assert(alignof(SceneFields) == 4);
     static_assert(std::is_trivially_copyable_v<SceneFields>);
     static_assert(offsetof(SceneFields, regions) == 0);
+    static_assert(offsetof(SceneFields, light_groups) == 8);
 
 } // namespace wmoge::scene_tools
 
@@ -132,7 +135,7 @@ namespace wmoge::schema {
         extern const Field fields_RegionBox[2];
         extern const Field fields_RegionEntry[3];
         extern const Field fields_RegionFields[2];
-        extern const Field fields_SceneFields[1];
+        extern const Field fields_SceneFields[2];
         extern const Type  types[8];
 
     } // namespace generated::scene_tools::scene_file

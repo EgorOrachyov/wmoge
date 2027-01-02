@@ -3,6 +3,7 @@ wmoge_add_module(
     PUBLIC_HEADERS
         include/wmoge/simulation/input.hpp
         include/wmoge/simulation/rendering.hpp
+        include/wmoge/simulation/simulation_debug_ui.hpp
         include/wmoge/simulation/simulation_systems.hpp
         include/wmoge/simulation/transforms.hpp
     PRIVATE_SOURCES
@@ -12,10 +13,11 @@ wmoge_add_module(
         src/post_process.cpp
         src/rendering.cpp
         src/systems_internal.hpp
+        src/simulation_debug_ui.cpp
         src/simulation_systems.cpp
         src/transforms.cpp
     PUBLIC_DEPS core ecs input math render schema world
-    PRIVATE_DEPS debug_draw
+    PRIVATE_DEPS debug_draw debug_ui di
     SCHEMAS schemas/components.wgschema
 )
 

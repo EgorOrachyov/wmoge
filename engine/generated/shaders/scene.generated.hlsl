@@ -21,6 +21,7 @@ struct View {
     float previous_exposure;
     float cloud_height;
     float cloud_shadow_scale;
+    float4 light_groups[7];
 };
 
 struct Instance {

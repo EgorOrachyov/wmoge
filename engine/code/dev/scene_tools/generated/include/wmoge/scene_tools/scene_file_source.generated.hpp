@@ -49,6 +49,8 @@ namespace wmoge::scene_tools {
     /// Fields of a scene file besides its nodes.
     struct SceneFieldsSource {
         std::vector<::wmoge::scene_tools::RegionEntrySource> regions{};
+        /// Names of up to 6 groups of lamps that the game can dim together.
+        std::vector<std::string> light_groups{};
     };
 
 } // namespace wmoge::scene_tools
@@ -313,12 +315,27 @@ namespace wmoge::schema_tools {
             .array   = &array_ops<::wmoge::scene_tools::RegionEntrySource>,
         };
 
+        inline constexpr ValueDescription value_array_string{
+            .kind    = ValueKind::Array,
+            .name    = "array<string>",
+            .size    = sizeof(std::vector<std::string>),
+            .element = &value_string,
+            .array   = &array_ops<std::string>,
+        };
+
         inline constexpr MemberDescription members_SceneFields[] = {
             {
                 .name         = "regions",
                 .type         = &value_array_wmoge_scene_tools_RegionEntry,
                 .offset       = offsetof(::wmoge::scene_tools::SceneFieldsSource, regions),
                 .cooked_field = 0,
+            },
+            {
+                .name          = "light_groups",
+                .type          = &value_array_string,
+                .documentation = " Names of up to 6 groups of lamps that the game can dim together.\n",
+                .offset        = offsetof(::wmoge::scene_tools::SceneFieldsSource, light_groups),
+                .cooked_field  = 1,
             },
         };
 

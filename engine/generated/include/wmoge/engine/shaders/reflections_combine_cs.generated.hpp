@@ -80,7 +80,7 @@ namespace wmoge::shaders::reflections_combine_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0xb140ebc100728c2a;
+    inline constexpr u64 INTERFACE_HASH = 0x364191b2e7a7a5b8;
 
     inline constexpr shader::PassId COMBINE_PASS{
         .shader         = "reflections_combine_cs",

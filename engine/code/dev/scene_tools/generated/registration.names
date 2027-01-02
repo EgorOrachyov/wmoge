@@ -57,4 +57,5 @@ wmoge.scene_tools.RegionLoad
 wmoge.scene_tools.RegionLoad.Request
 wmoge.scene_tools.RegionLoad.Start
 wmoge.scene_tools.SceneFields
+wmoge.scene_tools.SceneFields.light_groups
 wmoge.scene_tools.SceneFields.regions

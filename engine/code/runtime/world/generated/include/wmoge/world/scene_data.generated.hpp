@@ -209,15 +209,18 @@ namespace wmoge::world {
         ::wmoge::schema::CookedArray<::wmoge::world::SceneRegion>      regions{};
         /// Objects without entities until the game places them.
         ::wmoge::schema::CookedArray<::wmoge::world::SpawnRecord> on_demand{};
+        /// Names of the groups of lamps that the game can dim together. Group 0 holds all others.
+        ::wmoge::schema::CookedArray<::wmoge::schema::CookedString> light_groups{};
     };
 
-    static_assert(sizeof(SceneDesc) == 40);
+    static_assert(sizeof(SceneDesc) == 48);
     static_assert(alignof(SceneDesc) == 4);
     static_assert(std::is_trivially_copyable_v<SceneDesc>);
     static_assert(offsetof(SceneDesc, entities) == 0);
     static_assert(offsetof(SceneDesc, persistent) == 16);
     static_assert(offsetof(SceneDesc, regions) == 24);
     static_assert(offsetof(SceneDesc, on_demand) == 32);
+    static_assert(offsetof(SceneDesc, light_groups) == 40);
 
     /// Marks an object that never moves. Only the scene compiler adds it.
     struct Static {
@@ -262,7 +265,7 @@ namespace wmoge::schema {
         extern const Field fields_SpawnRecord[3];
         extern const Field fields_Region[3];
         extern const Field fields_SceneRegion[4];
-        extern const Field fields_Scene[4];
+        extern const Field fields_Scene[5];
         extern const Field fields_Transform[1];
         extern const Type  types[16];
 

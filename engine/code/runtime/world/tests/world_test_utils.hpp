@@ -173,7 +173,8 @@ namespace wmoge::world_test {
             write_scene_file(SceneFileKind::Region, "basement.wgregion", 11, make_nodes(100, 21));
             write_scene_file(SceneFileKind::Region, "attic.wgregion", 12, make_nodes(1'200, 22));
             write_scene_file(SceneFileKind::Region, "hall.wgregion", 14, "  nodes: []\n");
-            write_scene_file(SceneFileKind::Scene, "hospital.wgscene", 13, R"(  regions:
+            write_scene_file(SceneFileKind::Scene, "hospital.wgscene", 13, R"(  light_groups: [ward, exits]
+  regions:
     - { name: hall, file: )" + id_text(14) + R"( }
     - { name: lobby, file: )" + id_text(10) + R"(, load: Start }
     - { name: basement, file: )" + id_text(11) + R"( }

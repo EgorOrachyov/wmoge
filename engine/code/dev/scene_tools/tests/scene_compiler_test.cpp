@@ -420,6 +420,47 @@ namespace wmoge::scene_test {
             EXPECT_EQ(EntityReader(prefab.entities).get<simulation::Light>(0).bake, simulation::LightBake::Indirect);
         }
 
+        TEST_F(SceneCompilerTest, ScenesCheckLightGroups) {
+            Diagnostics diagnostics;
+            ASSERT_TRUE(m_components.add_engine_components(diagnostics)) << diagnostics.to_string();
+            constexpr const char* LAMP = "wmoge.simulation.Light: { light_group: ";
+            ASSERT_EQ(
+                add_prefab(1, std::string("  nodes:\n    - { id: 1, components: { ") + LAMP + "ward } } }\n"),
+                ""
+            );
+            ASSERT_EQ(
+                add_region(
+                    2,
+                    "  nodes:\n    - { id: 1, prefab: " + id_text(1) + " }\n    - { id: 2, components: { " + LAMP
+                        + "exits } } }\n"
+                ),
+                ""
+            );
+            const auto make_scene = [&](const std::string& groups) {
+                return "  light_groups: [" + groups + "]\n  regions:\n    - { name: a, file: " + id_text(2)
+                       + " }\n  nodes:\n    - { id: 1, components: { " + LAMP
+                       + "\"\" }, wmoge.simulation.MeshRenderer: { light_group: ward } } }\n";
+            };
+            world::SceneSource scene;
+            ASSERT_EQ(add(SceneFileKind::Scene, 3, make_scene("ward, exits")), "");
+            EXPECT_EQ(compile(3, scene), "");
+            EXPECT_EQ(scene.light_groups, (std::vector<std::string>{"ward", "exits"}));
+
+            ASSERT_EQ(add(SceneFileKind::Scene, 4, make_scene("exit")), "");
+            expect_contains(
+                compile(4, scene),
+                {"nodes[0]: the scene has no light group 'ward'",
+                 "nodes[0]: the scene has no light group 'ward'",
+                 "nodes[1]: the scene has no light group 'exits'"}
+            );
+            expect_contains(
+                add(SceneFileKind::Scene, 5, make_scene("a, b, c, d, e, e, \"\"")),
+                {"at most 6 light groups",
+                 "light_groups[5]: a light group needs",
+                 "light_groups[6]: a light group needs"}
+            );
+        }
+
         TEST_F(SceneCompilerTest, OnlyPersistentObjectsKeepTheirId) {
             ASSERT_EQ(
                 add_prefab(1, R"(  nodes:

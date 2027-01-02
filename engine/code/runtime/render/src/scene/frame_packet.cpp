@@ -91,6 +91,7 @@ namespace wmoge::render {
     Result<InstanceHandle> PacketWriter::add_instance(const MeshInstanceDesc& desc) noexcept {
         WG_VERIFY(desc.mesh && !desc.materials.empty(), "An instance needs a mesh and materials");
         WG_VERIFY(desc.deformation == Deformation::Static, "Only static instances are implemented");
+        WG_VERIFY(desc.light_group < LightGroups::LAMP_COUNT, "Unknown light group");
 
         const usize bytes     = desc.materials.size_bytes();
         void* const materials = m_memory->try_allocate(bytes, alignof(Handle<MaterialInstance>));
@@ -116,6 +117,7 @@ namespace wmoge::render {
                 .custom         = desc.custom,
                 .deformation    = desc.deformation,
                 .sort_priority  = desc.sort_priority,
+                .light_group    = desc.light_group,
                 .flags          = desc.flags,
             }
         );
@@ -194,6 +196,7 @@ namespace wmoge::render {
 
     Status PacketWriter::set_light(LightHandle light, const LightDesc& desc) noexcept {
         WG_ASSERT(desc.range > 0.0f && desc.intensity >= 0.0f, "A light needs a range and no negative intensity");
+        WG_VERIFY(desc.light_group < LightGroups::LAMP_COUNT, "Unknown light group");
         WG_ASSERT(
             desc.type != LightType::Spot || (desc.outer_angle > 0.0f && desc.outer_angle < MAX_SPOT_ANGLE),
             "The angle of a spot light must be less than 90 degrees"

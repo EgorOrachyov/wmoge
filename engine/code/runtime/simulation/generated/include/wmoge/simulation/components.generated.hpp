@@ -247,7 +247,9 @@ namespace wmoge::simulation {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.Light";
 
-        ::wmoge::Color color = {1.0f, 1.0f, 1.0f};
+        /// Name of a light group of the scene that dims the light together with its baked light. Empty for none.
+        ::wmoge::StringId light_group{};
+        ::wmoge::Color    color = {1.0f, 1.0f, 1.0f};
         /// Lux for directional lights, lumens for others.
         ::wmoge::f32 intensity = 1000.0f;
         ::wmoge::f32 range     = 10.0f;
@@ -263,54 +265,53 @@ namespace wmoge::simulation {
         ::wmoge::simulation::LightType type          = ::wmoge::simulation::LightType::Point;
         bool                           cast_shadows  = false;
         ::wmoge::simulation::LightBake bake          = ::wmoge::simulation::LightBake::Indirect;
-        /// Lights of one group change their baked light together. Group 7 is the sky.
-        ::wmoge::u8 light_group{};
         /// Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.
         bool          fast_in_fog{};
-        ::wmoge::byte _padding[3]{};
+        ::wmoge::byte _padding[4]{};
     };
 
-    static_assert(sizeof(Light) == 56);
-    static_assert(alignof(Light) == 4);
+    static_assert(sizeof(Light) == 64);
+    static_assert(alignof(Light) == 8);
     static_assert(std::is_trivially_copyable_v<Light>);
-    static_assert(offsetof(Light, color) == 0);
-    static_assert(offsetof(Light, intensity) == 16);
-    static_assert(offsetof(Light, range) == 20);
-    static_assert(offsetof(Light, inner_angle) == 24);
-    static_assert(offsetof(Light, outer_angle) == 28);
-    static_assert(offsetof(Light, source_radius) == 32);
-    static_assert(offsetof(Light, pattern) == 36);
-    static_assert(offsetof(Light, fog_intensity) == 44);
-    static_assert(offsetof(Light, type) == 48);
-    static_assert(offsetof(Light, cast_shadows) == 49);
-    static_assert(offsetof(Light, bake) == 50);
-    static_assert(offsetof(Light, light_group) == 51);
-    static_assert(offsetof(Light, fast_in_fog) == 52);
+    static_assert(offsetof(Light, light_group) == 0);
+    static_assert(offsetof(Light, color) == 8);
+    static_assert(offsetof(Light, intensity) == 24);
+    static_assert(offsetof(Light, range) == 28);
+    static_assert(offsetof(Light, inner_angle) == 32);
+    static_assert(offsetof(Light, outer_angle) == 36);
+    static_assert(offsetof(Light, source_radius) == 40);
+    static_assert(offsetof(Light, pattern) == 44);
+    static_assert(offsetof(Light, fog_intensity) == 52);
+    static_assert(offsetof(Light, type) == 56);
+    static_assert(offsetof(Light, cast_shadows) == 57);
+    static_assert(offsetof(Light, bake) == 58);
+    static_assert(offsetof(Light, fast_in_fog) == 59);
 
     /// Object made of a mesh.
     struct MeshRenderer {
         /// Full schema name, which identifies the component.
         static constexpr ::wmoge::StringView NAME = "wmoge.simulation.MeshRenderer";
 
+        /// Name of a light group of the scene that dims its glowing materials. Empty for none.
+        ::wmoge::StringId                                light_group{};
         ::wmoge::schema::AssetRef<::wmoge::render::Mesh> mesh{};
         /// One per slot of the mesh.
         std::array<::wmoge::schema::AssetRef<::wmoge::render::MaterialInstance>, 8> materials{};
         bool                                                                        visible        = true;
         bool                                                                        cast_shadows   = true;
         bool                                                                        receive_decals = true;
-        /// Group of the light that its materials emit, for baked light.
-        ::wmoge::u8 light_group{};
+        ::wmoge::byte                                                               _padding[5]{};
     };
 
-    static_assert(sizeof(MeshRenderer) == 76);
-    static_assert(alignof(MeshRenderer) == 4);
+    static_assert(sizeof(MeshRenderer) == 88);
+    static_assert(alignof(MeshRenderer) == 8);
     static_assert(std::is_trivially_copyable_v<MeshRenderer>);
-    static_assert(offsetof(MeshRenderer, mesh) == 0);
-    static_assert(offsetof(MeshRenderer, materials) == 8);
-    static_assert(offsetof(MeshRenderer, visible) == 72);
-    static_assert(offsetof(MeshRenderer, cast_shadows) == 73);
-    static_assert(offsetof(MeshRenderer, receive_decals) == 74);
-    static_assert(offsetof(MeshRenderer, light_group) == 75);
+    static_assert(offsetof(MeshRenderer, light_group) == 0);
+    static_assert(offsetof(MeshRenderer, mesh) == 8);
+    static_assert(offsetof(MeshRenderer, materials) == 16);
+    static_assert(offsetof(MeshRenderer, visible) == 80);
+    static_assert(offsetof(MeshRenderer, cast_shadows) == 81);
+    static_assert(offsetof(MeshRenderer, receive_decals) == 82);
 
     /// Groups of image settings.
     enum class PostProcessFlags : ::wmoge::u32 {

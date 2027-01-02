@@ -274,6 +274,20 @@ namespace wmoge::schema {
             },
         };
 
+        constexpr Field element_Scene_light_groups_element[] = {
+            {.kind = Kind::Value, .offset = 0, .size = 1, .alignment = 1},
+        };
+
+        constexpr Field element_Scene_light_groups[] = {
+            {
+                .kind      = Kind::Array,
+                .offset    = 0,
+                .size      = 8,
+                .alignment = 4,
+                .children  = element_Scene_light_groups_element,
+            },
+        };
+
         extern constexpr Field fields_Scene[] = {
             // entities: wmoge.world.EntityData
             {
@@ -290,6 +304,8 @@ namespace wmoge::schema {
             {.kind = Kind::Array, .offset = 24, .size = 8, .alignment = 4, .children = element_Scene_regions},
             // on_demand: array<wmoge.world.SpawnRecord>
             {.kind = Kind::Array, .offset = 32, .size = 8, .alignment = 4, .children = element_Scene_on_demand},
+            // light_groups: array<string>
+            {.kind = Kind::Array, .offset = 40, .size = 8, .alignment = 4, .children = element_Scene_light_groups},
         };
 
         extern constexpr Field fields_Transform[] = {
@@ -391,8 +407,8 @@ namespace wmoge::schema {
             },
             {
                 .id        = StringId::from_string("wmoge.world.Scene"),
-                .layout    = 0xae80910789b6b7dc,
-                .size      = 40,
+                .layout    = 0xaf5ca8525dce2a16,
+                .size      = 48,
                 .alignment = 4,
                 .fields    = fields_Scene,
             },

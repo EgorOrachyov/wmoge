@@ -13,6 +13,7 @@
 #include <wmoge/scene_tools/scene_compiler.hpp>
 
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace wmoge::scene_tools::detail {
@@ -22,6 +23,16 @@ namespace wmoge::scene_tools::detail {
      * Lights that can move are not baked, so they never lose their direct light.
      */
     void set_light_bakes(asset::AssetId file, std::vector<ExpandedNode>& nodes);
+
+    /** @brief Call the function with the name of every light group in use that the scene does not list. */
+    void find_unknown_light_groups(
+        std::vector<ExpandedNode>&                                          nodes,
+        const std::vector<std::string>&                                     groups,
+        const std::function<void(const ExpandedNode&, const std::string&)>& report
+    );
+
+    /** @brief Log lights that should be baked but belong to nodes that can move. */
+    void warn_about_moving_lights(const SceneFile& file, std::vector<ExpandedNode>& nodes);
 
     /**
      * @brief Declare the baked light of all probes in a scene or region. Return false after reporting problems.

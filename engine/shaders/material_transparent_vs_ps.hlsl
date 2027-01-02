@@ -25,9 +25,10 @@ TransparentOutput transparent_ps(MaterialVaryings varyings, bool is_front : SV_I
     const Surface surface = get_surface(make_surface_input(varyings, is_front));
 
 #if SHADING == SHADING_UNLIT
-    const float3 luminance = surface.base_color + surface.emission;
+    const float3 luminance = (surface.base_color + surface.emission) * get_light_group_color(varyings.instance);
 #else
-    const float3 luminance = light_surface(surface, varyings.world_position, varyings.position.xy) + surface.emission;
+    const float3 luminance = light_surface(surface, varyings.world_position, varyings.position.xy)
+        + surface.emission * get_light_group_color(varyings.instance);
 #endif
 
     const float2 uv    = varyings.position.xy * get_view().pixel_size;

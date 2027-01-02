@@ -37,8 +37,8 @@ component MeshRenderer {
     visible:        bool = true;
     cast_shadows:   bool = true;
     receive_decals: bool = true;
-    /// Group of the light that its materials emit, for baked light.
-    light_group:    u8 [range(0, 6)];
+    /// Name of a light group of the scene that dims its glowing materials. Empty for none.
+    light_group:    string_id;
 }
 
 enum LightType : u8 { Directional, Point, Spot }
@@ -68,8 +68,8 @@ component Light {
     pattern:       ref<wmoge.render.Texture>;
     cast_shadows:  bool = false;
     bake:          LightBake = Indirect;
-    /// Lights of one group change their baked light together. Group 7 is the sky.
-    light_group:   u8 [range(0, 6)];
+    /// Name of a light group of the scene that dims the light together with its baked light. Empty for none.
+    light_group:   string_id;
     /// Multiplies the light that fog scatters. Reduce it for lamps without shadows, which shine through walls.
     fog_intensity: f32 = 1 [min(0)];
     /// Leaves no trail in fog while it moves. Costs more, so use it only for lights such as a flashlight.

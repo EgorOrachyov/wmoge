@@ -111,6 +111,7 @@ namespace wmoge::render::detail {
         [[nodiscard]] DrawGroups& get_groups() noexcept { return m_groups; }
         [[nodiscard]] const DirectionalLight& get_sun() const noexcept { return m_sun; }
         [[nodiscard]] const Environment& get_environment() const noexcept { return m_environment; }
+        [[nodiscard]] const LightGroups& get_light_groups() const noexcept { return m_light_groups; }
         [[nodiscard]] const SkyLight& get_sky_light() const noexcept { return m_sky.get_light(); }
 
         /** @brief Return how many meters the wind has moved the clouds until now. */

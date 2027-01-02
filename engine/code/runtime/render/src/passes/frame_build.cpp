@@ -251,6 +251,12 @@ namespace wmoge::render::detail {
             .cloud_height             = environment.clouds.base_height,
             .cloud_shadow_scale       = setup.has_cloud_shadow ? 1.0f / CLOUD_SHADOW_WIDTH : 0.0f,
         };
+        static_assert(std::size(shaders::scene::View{}.light_groups) == LightGroups::LAMP_COUNT);
+        for (u32 i = 0; i < LightGroups::LAMP_COUNT; ++i) {
+            const Color& group           = scene.get_light_groups().colors[i];
+            out_view.gpu.light_groups[i] = {group.r, group.g, group.b, 0.0f};
+        }
+
         out_view.frustum    = math::extract_frustum(clip_from_world);
         out_view.position   = out_view.gpu.camera_position;
         out_view.time       = context.time.seconds;

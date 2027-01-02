@@ -49,7 +49,7 @@ namespace wmoge::shaders::cloud_shadow_cs {
     // Passes
 
     /** @brief Changes with the declarations that this header relies on. */
-    inline constexpr u64 INTERFACE_HASH = 0x2bda2287153de38d;
+    inline constexpr u64 INTERFACE_HASH = 0x30409c1c8acb7c54;
 
     inline constexpr shader::PassId SHADOW_PASS{
         .shader         = "cloud_shadow_cs",
