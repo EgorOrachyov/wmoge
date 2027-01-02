@@ -64,7 +64,10 @@ The engine provides a fixed list. Materials never move vertices.
 | `Cloth` | Cloth data | Compute, separate vertices for each instance |
 | `Foliage` | Wind weights | Vertex shader with the engine's wind, because separate vertices for thousands of plants need too much memory |
 
-**Skins.** `create_skin(bone_count)` reserves bone matrices in the scene. Several instances, such as body, clothes and head, can share one skin. Animation supplies final matrices, already combined with the bind pose, so `render` knows no skeletons.
+**Skins.** `create_skin(bone_count)` reserves bone matrices in the scene. Several instances, such as body, clothes and head, can share one skin. [Animation](animation.md#skinned-meshes) supplies final matrices, already combined with the bind pose of the skeleton, so `render` knows no skeletons.
+
+- Import puts the bones of the weights in the order of the skeleton. Meshes that share a skin therefore use the same skeleton. At most 256 bones keep an index in one byte.
+- Objects [attached to a bone](animation.md#attachments), such as a weapon, are ordinary instances and need no skin.
 
 Bones, transforms and **bounds of skins** all arrive in the [frame packet](render.md#scene-and-frame-packet), because animation can move vertices out of the bounds of the mesh.
 

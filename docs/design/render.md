@@ -26,7 +26,7 @@ This document defines the contract of `render` and how a frame works. The other 
 | --- | --- |
 | Collecting changes from ECS, blending post-process settings | [`simulation`](simulation.md#collecting-for-rendering) |
 | Loading and unloading scenes and regions | `world` |
-| Poses and final bone matrices | `animation` |
+| Poses and final bone matrices | [`animation`](animation.md) |
 | Files, loading, memory budget of assets | [`asset`](asset.md) |
 | Passes, barriers, temporary resources | [`rdg`](rdg.md) |
 | Import and cooking of textures, meshes, materials and effects | Separate development modules `texture_tools`, `mesh_tools`, `material_tools` and `vfx_tools` |
@@ -325,7 +325,8 @@ All limits come from [configuration](config.md) and never grow while running. Wo
 | --- | --- |
 | M06 | `RenderSystem`, `RenderScene`, packets, `RendererPreview`, textures, meshes, materials, one directional light, basic streaming. The sample submits objects from C++ |
 | M08 | Extraction from ECS, [debug draw](#debug-draw), [debug UI](#debug-ui) and `RendererDeferred` in the order below |
-| With their consumers | Skinning, cloth, foliage, VFX, HLOD and impostors |
+| M10 | Skinning, the first step of [animation](animation.md#delivery) |
+| With their consumers | Cloth, foliage, VFX, HLOD and impostors |
 
 `RendererDeferred` grows in these steps:
 

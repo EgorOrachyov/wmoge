@@ -50,6 +50,10 @@ The [text design](design/text.md) uses vendored FreeType 2 offline. Plan for [Ha
 
 The [physics design](design/physics.md) uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics) under the MIT license, private to the plugin `physics_jolt` and its development part. The dependency is approved, starting from v5.7.0. Add the sources, their license and the exact pin with the implementation. Verify that all allocations go through its replaceable functions.
 
+## Animation
+
+The [animation design](design/animation.md) uses the [Animation Compression Library](https://github.com/nfrechette/acl) from v2.2.0 and the math library [RTM](https://github.com/nfrechette/rtm) that it needs. Both consist of headers under the MIT license and are approved. They are private to `animation` and `animation_tools`. Add the sources, their licenses and exact pins with the implementation.
+
 ## Core integrations
 
 The [Core design](design/core.md) separates dependency evaluation from the runtime wrappers. Configure these targets from local sources. Exclude upstream install rules. Only consuming targets pull in compiled libraries. WMOGE packages the client and headers for profiling-enabled configurations. Preserve the license in each vendor directory and bundled notices when distributing code.

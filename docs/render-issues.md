@@ -15,7 +15,7 @@ Decisions and problems found while implementing the [renderer](design/render.md)
 
 ### Meshes and textures (#122)
 
-- **Skin weights are dropped with a warning** until [skinned meshes](design/render-geometry.md#deformation) are implemented. Cube maps and texture arrays cannot be imported yet. The loader supports them.
+- **Skin weights are dropped with a warning** until [skinned meshes](design/animation.md#skinned-meshes) are implemented in M10. Cube maps and texture arrays cannot be imported yet. The loader supports them.
 - **Submeshes have no bounds of their own**, unlike in the first design. Culling works per instance, so nothing would use them.
 - **One part has at most 32 MB**, because it must fit into the upload memory. A compressed texture of 8192 pixels is 64 MB, so cooking limits textures to 4096 pixels by default. Uncompressed ones reach the limit at 2896 pixels.
 - **Default quality of BC7**: two kinds of blocks instead of eight. A texture of 2048 pixels takes about 6 s on one core. `quality: 0.5` uses all kinds, takes about 57 s and gains about 1 dB in PSNR.

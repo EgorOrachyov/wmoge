@@ -88,7 +88,7 @@ Background tasks never access a scene.
 | [`PhysicsJoint`](#joints) | Connection to another entity | Scene |
 | [`CharacterController`](#characters) | Size and limits of a character | Scene, crouching by logic |
 | [`HitShapes`](#hit-shapes-and-ragdolls) | `PhysicsSkeleton` of a character | Scene |
-| `CharacterMovement` | Wanted velocity and mode | Logic |
+| `CharacterMovement` | Wanted velocity and mode | Logic, or animation during [root motion](animation.md#root-motion) |
 | `JointMotor` | Target of a motor, such as an open door | Logic |
 | `BodyState` | Velocity and whether the body sleeps | Physics |
 | `CharacterState` | Ground and real velocity | Physics |
@@ -248,7 +248,7 @@ component CharacterController {
 | --- | --- |
 | `Walk` | As above |
 | `Traverse` | Follows a path given by logic, without gravity and sliding |
-| `Disabled` | Does nothing, for example after death |
+| `Disabled` | Does nothing, for example after death or while knocked down |
 
 ### Vaulting and climbing
 
@@ -299,12 +299,12 @@ A `PhysicsSkeleton` has about 15 shapes attached to bones, with masses and joint
 | State | Behavior |
 | --- | --- |
 | Alive | The shapes follow the [pose](simulation.md#animation-and-hit-shapes). Only queries see them, and a hit names the part, such as the head |
-| Dead | The shapes become a ragdoll that starts with the speed of the animation |
+| Dead or knocked down | The shapes become a ragdoll that starts with the speed of the animation. Motors in its joints follow the animation [at first](animation.md#hits-and-falling) |
 | At rest | The ragdoll sleeps |
 
 - Ragdolls never block characters.
-- If more than `max_active_ragdolls` move, the oldest one freezes in its pose.
-- Reactions to hits and getting up follow with the animation design.
+- If more than `max_active_ragdolls` move, the oldest dead one freezes in its pose. If all are alive, no further character can be knocked down.
+- [Animation](animation.md#hits-and-falling) describes reactions to hits and getting up.
 
 ## Loading and saving
 
@@ -384,7 +384,7 @@ Tests run without a window and with the real plugin.
 | Milestone | Contents |
 | --- | --- |
 | M10 | Plugin, handles, commands, shapes, queries, components, triggers, characters, joints, debug views |
-| M10, after the animation design and skinned meshes | Hit shapes and ragdolls |
+| M10, after [poses and skinned meshes](animation.md#delivery) | Hit shapes and ragdolls |
 | M10 | Plugin for vaulting and climbing |
 
 Everything up to triggers needs no renderer and can start earlier.
@@ -405,7 +405,7 @@ Everything up to triggers needs no renderer and can start earlier.
 | Physical doors | Fit slow and tense play. Need tuning | Animated doors are easier but pass through objects or stop |
 | Separate shape asset | Invisible collision can be simpler than the mesh, and `physics` does not depend on `render` | A shape inside `Mesh` is shorter to set up but ties both modules together |
 | No dynamic children | Avoids two owners of one position | Detaching at runtime surprises the level designer |
-| Ragdolls only after death | Small first version | Blending with animation needs its design first |
+| Ragdolls for the dead and knocked down | Characters can fall and get up. Needs room checks | Physical reactions of single limbs need blending for each bone and come later |
 
 ## References
 

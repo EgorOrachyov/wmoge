@@ -1,6 +1,6 @@
 # Simulation
 
-[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Input](input.md) · [Physics](physics.md) · [Scripting](scripting.md)
+[Architecture](../architecture.md#runtime-pipeline) · [Runtime](runtime.md) · [ECS](ecs.md) · [World](world.md) · [Render](render.md#scene-and-frame-packet) · [Input](input.md) · [Physics](physics.md) · [Animation](animation.md) · [Scripting](scripting.md)
 
 **Status** — Approved design. See [decisions](#decisions).
 
@@ -15,7 +15,7 @@
 | Physics, animation, audio, input and rendering themselves | Their L3 modules, which [know nothing about ECS](../architecture.md#runtime-layers) |
 | Enemies, doors, weapons, rules of the game | Game code and plugins |
 
-Animation, audio and scripting get their own designs. [Input](input.md) and [physics](physics.md) have one. This document fixes only their place in the frame and the contract with game code.
+Audio and scripting get their own designs. [Input](input.md), [physics](physics.md) and [animation](animation.md) have one. This document fixes only their place in the frame and the contract with game code.
 
 ## Order of a frame
 
@@ -40,6 +40,7 @@ frame:
   - group: wmoge.interpolation
   - update_camera
   - group: wmoge.poses            # Blend trees and IK
+  - group: wmoge.attachments      # Objects in hands, then all children
   - group: wmoge.hit_shapes
   - group: wmoge.physics_queries  # Answer asynchronous queries
   - group: wmoge.audio
@@ -67,7 +68,7 @@ frame:
 
 - **An object has at most 8 materials.** An object whose materials do not match the slots of its mesh is not drawn, and the log names the problem. The fixed number keeps the component plain data.
 - Handles of the renderer or physics are in separate [companion components](ecs.md#storage). Scenes and saves never contain them.
-- [Components for physics](physics.md#components) are in its design. VFX effects, animation and sound follow with theirs.
+- Components for [physics](physics.md#components) and [animation](animation.md#components) are in their designs. VFX effects and sound follow with theirs.
 
 ### Cameras
 
@@ -162,6 +163,7 @@ component PlayerInput {
 
 - **Logic and ray casts use only the hit shapes**, never bones or meshes. The shapes are one frame old, much like the image at which the player aims. [Ragdolls](physics.md#hit-shapes-and-ragdolls) use the same shapes.
 - Poses and hit shapes work without a renderer, so a headless world has them too.
+- [Animation](animation.md) describes graphs, root motion and events.
 
 ## Positions for drawing
 
@@ -176,7 +178,7 @@ component DrawTransform {
 ```
 
 - **`Transform` always holds the exact position.** Interpolation never changes the game.
-- Only bodies moved by physics and children with a `Parent` have a `DrawTransform`. A child takes its drawn position from its parent.
+- Only bodies moved by physics and children with a `Parent` have a `DrawTransform`. A child takes its drawn position from its parent. `wmoge.attachments` does this after the poses, so objects [attached to bones](animation.md#attachments) are placed exactly.
 - Doors and lifts are bodies and are interpolated too. A character on a lift therefore does not shake against it.
 - Objects without a body that logic moves change every frame and need no interpolation.
 - New and teleported objects start with both positions equal, so they do not slide across the room. Use `simulation::teleport` to move an object without a body at once, and the [command](physics.md#bodies) for one with a body.
@@ -243,7 +245,7 @@ A server would still need networking, sending of marked fields, correction of cl
 | --- | --- |
 | M07 | `Lifetime`, positions of children, `DrawTransform` with interpolation, their groups |
 | M08 | Cameras, meshes, lights, collecting for rendering, `WorldInput`. Post-process volumes, decals and other render components follow with [their effect](render.md#delivery) |
-| M10 | [Physics](physics.md#delivery). Animation, hit shapes, audio and scripts, each after its design |
+| M10 | [Physics](physics.md#delivery), [animation](animation.md#delivery) and hit shapes. Audio and scripts, each after its design |
 
 ## Decisions
 
