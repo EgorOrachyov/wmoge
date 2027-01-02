@@ -359,12 +359,13 @@ namespace wmoge::ecs {
         WG_VERIFY(index < size(list));
         const NodeRecord& node = m_nodes[get_first_node(list) + index];
         return {
-            .name         = node.id,
-            .is_sync      = !node.system,
-            .parallel     = node.parallel,
-            .grain        = node.grain,
-            .has_messages = node.has_receive,
-            .dependencies = m_dependencies.as_span().subspan(node.first_dependency, node.dependency_count),
+            .name          = node.id,
+            .is_sync       = !node.system,
+            .parallel      = node.parallel,
+            .grain         = node.grain,
+            .has_messages  = node.has_receive,
+            .runs_inactive = node.system && node.system->options.runs_inactive,
+            .dependencies  = m_dependencies.as_span().subspan(node.first_dependency, node.dependency_count),
         };
     }
 

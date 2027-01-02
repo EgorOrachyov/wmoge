@@ -22,6 +22,7 @@ namespace wmoge::ecs {
         f32                         delta_time = 0.0f;    ///< Seconds.
         u64                         tick       = 0;       ///< Number of the simulation step, or of the next one.
         const di::ServiceContainer* services   = nullptr; ///< Outlives the run. Null offers no services.
+        bool                        is_active  = true;    ///< Otherwise, only systems with `runs_inactive` run.
     };
 
     /** @brief State of a running system. Valid only during its call. */

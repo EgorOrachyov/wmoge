@@ -39,8 +39,9 @@ namespace wmoge::ecs {
     };
 
     struct SystemOptions {
-        Parallel parallel = Parallel::Chunks; ///< A list can override it.
-        u32      grain    = 0;                ///< Entities per job. Zero uses a default. A list can override it.
+        Parallel parallel      = Parallel::Chunks; ///< A list can override it.
+        u32      grain         = 0;                ///< Entities per job. Zero uses a default. A list can override it.
+        bool     runs_inactive = false;            ///< Also run in an inactive world, for example to free objects.
     };
 
     /** @brief Registered component, for tools and scripts that work with raw memory. */

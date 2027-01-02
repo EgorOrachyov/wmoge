@@ -330,6 +330,10 @@ namespace wmoge::ecs {
         const detail::NodeRecord& record     = state.definition.get_nodes()[index];
         detail::NodeState&        node_state = *state.nodes[index];
         WG_VERIFY(record.system, "Call sync for a synchronization point");
+        if (!m_step.is_active && !record.system->options.runs_inactive) {
+            return 0; // It continues from its last run later.
+        }
+
         WG_ASSERT(node_state.remaining_batches.load() == 0, "A system was prepared before its last run completed");
 
         state.active_systems.fetch_add(1, std::memory_order_relaxed);

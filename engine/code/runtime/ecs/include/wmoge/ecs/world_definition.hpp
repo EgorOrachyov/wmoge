@@ -80,11 +80,12 @@ namespace wmoge::ecs {
     /** @brief One entry of a list, as needed to schedule it. */
     struct SystemNode {
         StringId        name;
-        bool            is_sync      = false;
-        Parallel        parallel     = Parallel::Single;
-        u32             grain        = 0;
-        bool            has_messages = false; ///< Preparing it groups messages, which can take longer.
-        Span<const u32> dependencies;         ///< Earlier entries it waits for, without indirect ones.
+        bool            is_sync       = false;
+        Parallel        parallel      = Parallel::Single;
+        u32             grain         = 0;
+        bool            has_messages  = false; ///< Preparing it groups messages, which can take longer.
+        bool            runs_inactive = false;
+        Span<const u32> dependencies; ///< Earlier entries it waits for, without indirect ones.
     };
 
     /**

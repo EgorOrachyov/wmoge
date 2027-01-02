@@ -126,7 +126,10 @@ namespace wmoge::runtime {
         /** @brief Destroy a world created by `create_world`. */
         WG_ENGINE_API void destroy_world(world::WorldHandle world) noexcept;
 
-        /** @brief Stop or continue all systems and the time of a world. Regions still load. */
+        /**
+         * @brief Stop or continue a world and its time. Regions still load and unload. Only systems of `frame` that were
+         * registered with `runs_inactive` still run.
+         */
         WG_ENGINE_API void set_active(world::WorldHandle world, bool is_active) noexcept;
 
         /** @brief Run one frame on all workers and return when it is complete. */
@@ -154,6 +157,7 @@ namespace wmoge::runtime {
         void release() noexcept;
         void begin_frame() noexcept;
         void begin_world(RunningWorld& running) noexcept;
+        void begin_inactive_world(RunningWorld& running) noexcept;
         [[nodiscard]] RunningWorld& get(world::WorldHandle world) const noexcept;
 
         [[nodiscard]] Array<jobs::SubgraphRun>& get_runs(ecs::ListKind list) noexcept {

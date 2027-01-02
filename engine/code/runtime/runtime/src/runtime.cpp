@@ -53,15 +53,23 @@ namespace wmoge::runtime {
         StringId             name;
         ecs::WorldDefinition definition;
         WorldGraph           graph;
+        bool                 runs_inactive = false; ///< Some systems of `frame` run in inactive worlds.
     };
 
     struct Runtime::RunningWorld {
-        RunningWorld(world::WorldHandle world_handle, world::World& owner, Allocator& allocator) noexcept
+        RunningWorld(
+            world::WorldHandle world_handle,
+            const Kind&        world_kind,
+            world::World&      owner,
+            Allocator&         allocator
+        ) noexcept
             : handle(world_handle),
+              kind(world_kind),
               world(owner),
               systems(allocator) {}
 
         world::WorldHandle handle;
+        const Kind&        kind;
         world::World&      world;
         WorldGraphInstance systems;
         bool               is_active = true;
@@ -223,6 +231,9 @@ namespace wmoge::runtime {
             );
             Kind& kind = *m_kinds.back();
             WG_TRY(kind.graph.initialize(kind.definition));
+            for (u32 i = 0; i < kind.definition.size(ecs::ListKind::Frame); ++i) {
+                kind.runs_inactive |= kind.definition.get_node(ecs::ListKind::Frame, i).runs_inactive;
+            }
         }
 
         return is_valid ? StatusCode::Ok : StatusCode::InvalidArgument;
@@ -260,10 +271,11 @@ namespace wmoge::runtime {
                 {.definition = candidate->definition, .scene = desc.scene, .max_entities = desc.max_entities}
             );
             WG_TRY(handle.status());
-            world::World& world   = m_worlds.get(handle.value());
-            auto* const   running = create<RunningWorld>(m_allocator, meta, handle.value(), world, m_allocator);
-            auto&         draw    = world.get_entities().get_data<debug_draw::DebugDraw>();
-            Status        status  = running->systems.initialize(candidate->graph, world.get_entities(), &draw);
+            world::World& world = m_worlds.get(handle.value());
+            auto* const   running =
+                create<RunningWorld>(m_allocator, meta, handle.value(), *candidate, world, m_allocator);
+            auto&  draw   = world.get_entities().get_data<debug_draw::DebugDraw>();
+            Status status = running->systems.initialize(candidate->graph, world.get_entities(), &draw);
 #if WG_ENABLE_NON_RETAIL
             if (status && desc.has_debug_draw) {
                 status = draw.reserve();
@@ -353,8 +365,23 @@ namespace wmoge::runtime {
         for (RunningWorld* const running : m_running) {
             if (running->is_active) {
                 begin_world(*running);
+            } else {
+                begin_inactive_world(*running);
             }
         }
+    }
+
+    void Runtime::begin_inactive_world(RunningWorld& running) noexcept {
+        if (!running.kind.runs_inactive) {
+            return;
+        }
+
+        // Its time stands still. Some systems still report removed objects, so that regions can unload.
+        jobs::JobGraphInstance* const instance = running.systems.prepare(
+            ecs::ListKind::Frame,
+            {.tick = running.world.get_clock().get_tick_count(), .services = m_services, .is_active = false}
+        );
+        get_runs(ecs::ListKind::Frame).push_back({.instance = instance, .repeat_count = 1});
     }
 
     void Runtime::begin_world(RunningWorld& running) noexcept {

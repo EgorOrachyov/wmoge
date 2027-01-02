@@ -71,6 +71,7 @@ namespace wmoge::runtime {
             u32              logic_count   = 0;
             u32              tick_count    = 0;
             u32              frame_count   = 0;
+            u32              cleanup_count = 0;
             u32              sent          = 0;
             u64              next_tick     = 0;
             f64              logic_time    = 0.0;
@@ -118,6 +119,10 @@ namespace wmoge::runtime {
             journal.frame_time    = context.delta_time;
             journal.real_time     = time.real_delta_time;
             journal.tick_fraction = time.tick_fraction;
+        }
+
+        void clean_up(Context&, Query<WriteWorld<Journal>> query) {
+            ++query.write_data<Journal>().cleanup_count;
         }
 
         void idle(Context&, Query<ReadWorld<Journal>>) {}
@@ -214,7 +219,7 @@ namespace wmoge::runtime {
 
             std::vector<jobs::JobNodeDesc> frame = make_frame();
             std::vector<Kind>              kinds = {
-                {"game", {{"run_logic"}, {"sync"}}, {{"run_tick"}, {"receive"}}, {{"run_frame"}}},
+                {"game", {{"run_logic"}, {"sync"}}, {{"run_tick"}, {"receive"}}, {{"run_frame"}, {"clean_up"}}},
                 {"menu", {}, {}, {{"run_frame"}}},
                 {"idle", {{"idle"}}, {{"idle_tick"}}, {{"idle_frame"}}},
                 {"empty", {}, {}, {}},
@@ -303,6 +308,7 @@ namespace wmoge::runtime {
                 systems.add("run_tick"_sid, &run_tick, {.parallel = Parallel::Single});
                 systems.add("receive"_sid, &receive, {.parallel = Parallel::Single});
                 systems.add("run_frame"_sid, &run_frame, {.parallel = Parallel::Single});
+                systems.add("clean_up"_sid, &clean_up, {.parallel = Parallel::Single, .runs_inactive = true});
                 for (const StringId name : {"idle"_sid, "idle_tick"_sid, "idle_frame"_sid}) {
                     systems.add(name, &idle, {.parallel = Parallel::Single});
                 }
@@ -409,6 +415,7 @@ namespace wmoge::runtime {
             EXPECT_EQ(get_journal(slow).logic_count, 30u);
             EXPECT_NEAR(get_journal(slow).tick_count, 18, 1);
             EXPECT_EQ(get_journal(inactive).frame_count, 0u);
+            EXPECT_EQ(get_journal(inactive).cleanup_count, 30u);
             EXPECT_EQ(get_world(inactive).get_clock().get_time(), 0.0);
             EXPECT_EQ(get_journal(menu).logic_count, 0u);
             EXPECT_EQ(get_journal(menu).frame_count, 30u);
