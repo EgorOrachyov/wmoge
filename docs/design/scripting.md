@@ -27,7 +27,7 @@ The code is under `engine/runtime/scripting/` with the namespace `wmoge::scripti
 One file is one script, with at most one block around the code:
 
 ```text
-// ward_encounter.wgscript
+// scripts/encounters/ward_encounter.wgscript
 script WardEncounter [id("0f6d2b0a-3f5e-4a0c-8a58-6f0f7a5f9d21"), save_state];
 
 import "scripts/common/signals.wgscript";
@@ -130,7 +130,9 @@ sequence open_slowly(door: entity, setup: DoorSetup) { ... }
 ```
 
 - A library contains structs, enums, messages, data types, constants, functions and sequences. It has no fields and no states.
-- **Only libraries can be imported**, by path, without cycles. Imports are not passed on.
+- **Only libraries can be imported**, without cycles. Imports are not passed on.
+- **Import paths start at the `assets/` folder** of the project, engine or plugin that contains the script, such as `"scripts/common/signals.wgscript"`. They are never relative to the importing file. A library of the engine or a plugin needs its complete path, such as `"engine:/assets/scripts/common/math.wgscript"`.
+- Imports are the only references between assets by path instead of ID. After moving a library, change its imports. A missing file is a compile error that names the import.
 - If two names clash, write `Doors.Alarm`. Names of libraries are unique in a project.
 - Library code is compiled into each script that uses it. A change cooks these scripts again.
 
@@ -530,6 +532,7 @@ Language, compiler and VM need nothing else from M10. APIs for audio, animation 
 | Scripts run alone | Native functions can be simple. Other systems of the world wait | Declared access allows overlap but complicates each function |
 | Links set in the scene, `emit` and `from` | Scripts are reusable, and neither side knows the other. Links are visible only in the scene, so the editor must show them | Names in code are quick to write but tie a script to one place. Sending to a list of targets makes each trigger know its receivers |
 | Changed fields in the buffer of the region | No limit and no extra assets. Needs an own editable form | One asset per object needs no new rule but creates many tiny assets |
+| Import paths start at `assets/` | Same form in every script and in [roots files](asset.md#packages). Moving a script changes nothing, moving a library changes its imports | Paths relative to the file are shorter but break when either file moves. IDs survive moving but cannot be read or typed |
 | Libraries compiled into scripts | No wrong versions at runtime. Some code exists several times | Shared code saves memory but must be loaded and matched |
 | Saving the state, not the position | Saves survive changes of the code. States must handle `resumed` | Saving the whole VM continues exactly but breaks with each change |
 | No replaceable backend | One language to support. Another one would need its own module | A general contract limits the language to what all backends share |
