@@ -13,8 +13,9 @@
 | `Material`, `MaterialInstance` | Pixel | Look of geometry, including particles |
 | [`VfxEffect`](render-vfx.md) | Compute | Spawns, updates and kills particles |
 | [`ScreenEffect`](render-post.md#screen-effects) | Compute | Color in, color out |
+| [`UiShader`](ui.md#custom-shaders) | Pixel | Appearance of a widget, including world UI |
 
-Users author all three as [graphs](shaders.md#graph-shaders). The engine owns the shaders around them.
+Users author these assets as [graphs](shaders.md#graph-shaders). The engine owns the shaders around them.
 
 ## Material
 

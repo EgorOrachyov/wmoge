@@ -51,7 +51,7 @@ WG_TRY(m_runtime.execute_frame(time.elapsed));
 ```mermaid
 flowchart LR
     Begin[begin_frame] --> Swap[render_begin] --> Worlds[update_worlds] --> Assets[update_assets]
-    Assets --> Logic[simulate_logic] --> Ticks[simulate_ticks] --> Frame[simulate_frame] --> End[end_frame]
+    Assets --> Logic[simulate_logic] --> Ticks[simulate_ticks] --> Frame[simulate_frame] --> UI[update_ui] --> Extract[extract_ui] --> End[end_frame]
     Assets --> Apply[render_apply] --> Prepare[render_prepare] --> Build[render_build] --> Record[render_record] --> Submit[render_submit] --> End
 ```
 
@@ -64,10 +64,14 @@ If each branch takes 10 ms, the frame takes about 10 ms instead of 20, provided 
 | `update_worlds` | Main thread | [`WorldManager::update`](world.md#worlds): add and remove regions |
 | `update_assets` | Main thread | [`AssetSystem::update`](asset.md#loading): publish and release assets |
 | `simulate_logic`, `simulate_ticks`, `simulate_frame` | Subgraph | Run the [lists](#system-lists) of all active worlds |
+| `update_ui` | Single | Apply queued events and model changes after simulation, advance animations and resolve layout |
+| `extract_ui` | Single | Write each context’s back packet using the current frame’s copied anchors |
 | `update_saves` | Main thread | [Start waiting saves](save.md#saving) and collect results |
 | `capture_save` | Parallel | [Copy saved state](save.md#saving) after simulation. Skipped without a request |
 | `render_*` | | See [render](render.md#frame) |
 | `end_frame` | Main thread | Collect statistics |
+
+UI-enabled profiles run both UI jobs even when the world lists are empty. Headless profiles omit them. Input routing and consumption happen [before the graph](input.md#frame). Rendering reads only the previous packets.
 
 Engine modules add their jobs to the service [`jobs::JobRegistry`](jobs.md#registration-and-profiles) while they are initialized.
 
@@ -81,8 +85,9 @@ The branches run at the same time and must not share data that changes.
 
 | Data | Rule |
 | --- | --- |
-| Frame packet | Two per render scene. Simulation fills one while rendering reads the other. `render_begin` swaps them |
-| Memory of a packet | Two frame scratch arenas take turns, so data lives until the end of the next frame |
+| Scene packet | Two per render scene. Simulation writes one while rendering reads the other. `render_begin` swaps them |
+| [UI packet](ui.md#packet-ownership) | Two per UI context. Publish at `render_begin` even when no world is active. The UI producer and rendering workers use opposite packets |
+| Packet memory | Each owner alternates its own arenas. Keep data alive through the last reader and upload copy |
 | Components and world data | Rendering never reads them. Everything it needs, including cameras and [debug draw](debug-draw.md#into-the-frame-packet), is in the packet |
 | [Live settings and tweakables](debug-ui.md#values-that-can-change) | Change only in `begin_frame` or between frames. Background tasks use copies |
 | Assets | Change only in `update_assets` |
@@ -90,7 +95,7 @@ The branches run at the same time and must not share data that changes.
 | Render handles | Simulation reserves and releases them. A handle is reused only after its removal was applied |
 | Results of rendering, such as VFX events | Published by `begin_frame`, so systems see them in a later frame |
 
-A world is destroyed between frames. Its render scene goes with it, and the waiting packet is discarded.
+A world is destroyed between frames. Discard its pending scene packet and detach its UI bindings. Surviving UI contexts continue to publish screen content during the transition.
 
 ### Window
 
@@ -148,14 +153,20 @@ These are only different lists. The code has no special cases. Playing in the ed
 graph: frame
 jobs:
   - name: begin_frame
-  - { name: update_worlds,  after: [begin_frame] }
+  - { name: render_begin,   after: [begin_frame] }
+  - { name: update_worlds,  after: [render_begin] }
   - { name: update_assets,  after: [update_worlds] }
   - { name: simulate_logic, after: [update_assets] }
   - { name: simulate_ticks, after: [simulate_logic] }
   - { name: simulate_frame, after: [simulate_ticks] }
+  - { name: update_ui,      after: [simulate_frame] }
+  - { name: extract_ui,     after: [update_ui] }
   - { name: render_apply,   after: [update_assets] }
-  # render_prepare, render_build, render_record, render_submit
-  - { name: end_frame,      after: [simulate_frame, render_submit] }
+  - { name: render_prepare, after: [render_apply] }
+  - { name: render_build,   after: [render_prepare] }
+  - { name: render_record,  after: [render_build] }
+  - { name: render_submit,  after: [render_record] }
+  - { name: end_frame,      after: [extract_ui, render_submit] }
 ```
 
 - The engine supplies all standard files. **A project file with the same path replaces the engine file completely.** Files are never merged.

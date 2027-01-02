@@ -15,7 +15,7 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [cxxopts](https://github.com/jarro2783/cxxopts) | `eb8c1eebfe23` | Defer | CLI parsing | MIT | Tools | Yes | STL and exception policy review |
 | [dynalo](https://github.com/maddouri/dynalo) | `3eac39f99eea` | Replace | Plugin loading | MIT | Excluded | Yes | Throwing wrapper, prefer platform API |
 | [filewatch](https://github.com/ThomasMonkman/filewatch) | `6280a46b8025` | Defer | Asset watches | MIT | Editor | Yes | STL and worker thread |
-| [freetype](https://github.com/freetype/freetype) | `bf6b17828df8` | Keep | Font rasterization | FTL or GPL-2.0 | UI | FTL with credit | FT_Memory |
+| [freetype](https://github.com/freetype/freetype) | `bf6b17828df8` | Keep | TTF outlines and bitmap glyphs | FTL or GPL-2.0 | Font cooking only | FTL with credit | FT_Memory |
 | [glfw](https://github.com/glfw/glfw) | `df7cc7475107` | Approved | Windows and input | Zlib | Platform | Yes | glfwInitAllocator |
 | [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | Added below | Approved | HLSL to SPIR-V compilation | University of Illinois/NCSA | Tools | Loaded dynamically | Own allocations |
 | [glslang](https://github.com/KhronosGroup/glslang) | `5e93d9e106b0` | Defer | Shader compilation, replaced by DXC | BSD-style + file notices | Tools | Review selected sources | Internal pools |
@@ -37,6 +37,10 @@ Tools and Editor exclude retail use. Other scopes identify potential runtime own
 | [whereami](https://github.com/gpakosz/whereami) | `ce60d24d7aed` | Defer | Executable location | MIT or WTFPL-2.0 | Platform | Yes | Caller buffer, audit scratch |
 | [yamc](https://github.com/yohhoy/yamc) | `096efeac28ea` | Defer | Synchronization | MIT | Platform | Yes | Audit primitive and OS storage |
 | [zlib](https://github.com/madler/zlib) | `36f91f2d2121` | Defer | Deflate streams | Zlib | Tools | Yes | zalloc and zfree |
+
+## Font processing
+
+The [text design](design/text.md) uses vendored FreeType 2 offline. Plan for [HarfBuzz](https://github.com/harfbuzz/harfbuzz) behind a private runtime shaping adapter. Verify allocation behavior against the runtime budget. Evaluate [msdfgen](https://github.com/Chlumsky/msdfgen) for offline distance-field generation. Evaluate ICU for compiling locale rules offline only. HarfBuzz, msdfgen and ICU each require review and approval before integration.
 
 ## Core integrations
 

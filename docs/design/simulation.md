@@ -99,6 +99,10 @@ component PostProcessVolume {
 
 The [environment](render-atmosphere.md#environment) is world data. Game code changes it, for example for the weather.
 
+## Game UI
+
+Game systems select interactable items and expose values, visibility and stable anchor IDs. During extraction, supply each [UI context](ui.md#packet-ownership) with copied transforms and local offsets for world and projected widgets. Identify the corresponding scene, view and frame. The camera stays in the scene packet. Remove anchors when an entity or region unloads. Pass commands back to game systems at a safe update point. Neither UI nor rendering borrows live ECS data.
+
 ## Input
 
 Input reaches a world once per frame, before `logic`. Each press of a button is therefore seen exactly once, regardless of the number of ticks.

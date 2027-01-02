@@ -32,7 +32,9 @@ Assets are the content of a game, such as textures, meshes, materials and scenes
 | Graphics | `.wgtexture`, `.wgmesh`, `.wgmaterial`, `.wgmatinst` |
 | Effects | `.wgvfx`, `.wgscreenfx`, `.wgdecal`, `.wgflare` |
 | [World](world.md#scope-and-dependencies) | `.wgscene`, `.wgregion`, `.wgprefab` |
-| Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound`, `.wgfont`, `.wgui` |
+| [Localization](localization.md) and [fonts](text.md) | `.wgloc`, `.wgfont` |
+| [Game UI](ui.md) | `.wgui`, `.wguistyle`, `.wguishader` |
+| Reserved assets | `.wgskeleton`, `.wganim`, `.wgsound` |
 | Scripts | `.wgscript`, and `.wgdata` reserved for script data |
 | Project | `.wgame`, `.wgroots`, `.wgplugin` |
 | Delivery | `.wgpak` for packages, `.wgmanifest` for the manifest |
@@ -174,6 +176,8 @@ Cook the roots and everything they reference. Unused assets stay out. An optiona
 
 Cooking a package fails if an asset is missing, invalid or has unknown fields. Report all problems together.
 
+Cook [language packages](localization.md#language-packages) as separate roots per locale. Shared data goes in the base package. A locale-specific reference must not force a different language pack to load. Resolve language variants through manifest entries rather than eager dependencies from every widget.
+
 ## Cooked data
 
 | Piece | Example | Lifetime |
@@ -190,7 +194,8 @@ The description is always the first piece, followed by the base part and the lev
 
 | Table | Contents |
 | --- | --- |
-| Packages | File name, size and build fingerprint |
+| Packages | File name, size, build fingerprint and optional language tag |
+| Language variants | Logical table or font family and language tag mapped to asset ID |
 | Assets | ID, type, description, parts and dependencies, sorted by ID |
 | Dependencies | Asset index and whether it loads on demand |
 | Pieces | Package and block range of each description and part |
@@ -327,7 +332,7 @@ If an asset fails, every asset that needs it fails too. The group reports `Faile
 | Packages | Shipping, packaged Development builds | Manifest and `.wgpak` |
 | DDC | Editor, launcher in Development | `.wgcooked`, cooked first if needed |
 
-A source returns its manifest and either an open file or a path for each package. Packages stay open. Files with a path are opened for each load, because the cache can hold more files than a process can open.
+A source returns its manifest and either an open file or a path for each mounted package. Keep mounted packages open. Leave unselected language packs closed until needed for selection or fallback. Retire a previous pack after outstanding loads and users finish. Open DDC paths per load because the cache may exceed the process file limit.
 
 A `.wgcooked` file starts with a checked table of its pieces, blocks and dependencies, followed by the same compressed blocks as in a package. The DDC source therefore also reads single levels, and packaging copies the blocks. The DDC source belongs to the development modules. When the launcher starts a project, it cooks the roots and their dependencies before the game begins. The editor cooks what it opens and what changes.
 

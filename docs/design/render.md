@@ -31,6 +31,7 @@ This document defines the contract of `render` and how a frame works. The other 
 | Passes, barriers, temporary resources | [`rdg`](rdg.md) |
 | Import and cooking of textures, meshes, materials and effects | Separate development modules `texture_tools`, `mesh_tools`, `material_tools` and `vfx_tools` |
 | Light, HLOD and impostor baking | Development plugins |
+| Game widgets, placement and text layout | [`ui`](ui.md) and [`text`](text.md) |
 | Contents, layout and input of the debug UI | [`debug_ui`](debug-ui.md) |
 
 ## Objects
@@ -90,7 +91,7 @@ public:
 - `render` adds passes to the shared graph of the frame. It submits nothing itself.
 - Scene, meshes, textures and materials on the GPU are shared by all renderers. A renderer only decides which passes run.
 - `RendererBaking` is part of `render`, because it uses internal passes. Shipping does not contain it.
-- Plugins can register another implementation with `RenderSystem::add_renderer_type`. `RendererDesc` selects it by name. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX and screen effects.
+- Plugins can register another implementation with `RenderSystem::add_renderer_type`. `RendererDesc` selects it by name. **Effects such as TAA, FSR or ambient occlusion are built in and controlled by settings.** Content customizes the image only through materials, VFX, screen effects and UI shaders.
 
 ## Scene and frame packet
 
@@ -143,7 +144,7 @@ WG_TRY(preview_renderer.render(preview_context));
 | `render_begin` | Main thread | Swap the packets and request the [streaming levels](render-lod.md#streaming) chosen in the previous frame |
 | `render_apply` | Single | Update scene tables and draw groups, prepare uploads |
 | `render_prepare` | Single | Choose [streaming levels](render-lod.md#streaming). Culling and sorting [transparent objects](render-geometry.md#transparent-objects), lights, decals and [shadow tiles](render-lighting.md#shadows) move here once `render_build` takes too long |
-| `render_build` | Single | Call the renderers, add the [debug UI](#debug-ui), compile the graph |
+| `render_build` | Single | Call active scene renderers, compose [game overlays](#game-ui), add the [debug UI](#debug-ui), compile the graph |
 | `render_record` | Parallel | [Record batches](rdg.md#recording), at most `FrameRendererDesc::max_batch_count` |
 | `render_submit` | Single | Submit and present |
 
@@ -153,10 +154,24 @@ The [frame file](runtime.md#files) orders these jobs. They draw the packet of th
 
 ```text
 Scene → Visibility → G-buffer, decals → Lighting → Sky, fog → Transparent
-→ TAA or FSR → Lens, tone mapping, screen effects → Debug draw → UI
+→ TAA or FSR → Lens, tone mapping, screen effects → Debug draw → Game UI → Debug UI
 ```
 
 `RendererPreview` uses depth, forward opaque, transparent, tone mapping and debug draw.
+
+## Game UI
+
+Each view consumes immutable [context-owned UI packets](ui.md#packet-ownership) independently of the scene `FramePacket`. Match world planes and projected anchors to the scene, view and frame before using the camera. Skip unmatched world-dependent draws. A screen-only menu needs only an output target and viewport. Previews opt in explicitly.
+
+Keep `RenderContext` scene-specific. During `render_build`, the host adds a separate RDG overlay pass using the target, viewport and ordered UI packet views. When no scene is active, clear the target and run this pass without a `Renderer`, camera or dummy scene. With a scene, project matched prompts before overlay composition. World planes stay in the scene renderer.
+
+Rendering workers never access live widgets, models, layout caches or temporary text buffers. Pass UI packets directly to rendering without copying their contents into scene packets.
+
+Reuse packet memory only after all CPU readers finish and uploads have copied the data. Retain referenced textures, font pages, shaders and GPU upload storage until the last submission using them retires.
+
+- Draw world planes as transparent geometry with scene depth testing and no depth writes by default. Apply perspective and the requested facing mode per view.
+- Project world-anchored 2D prompts with the matching unjittered camera. Draw them with the HUD at output resolution after debug draw and before debug UI. Keep overlays out of temporal history.
+- Bind cooked font atlases, icons and [UI shaders](shaders.md#graph-shaders) through RDG. Respect clip regions, draw order and frame retirement. Keep the embedded debug font independent of these assets.
 
 ## Debug draw
 

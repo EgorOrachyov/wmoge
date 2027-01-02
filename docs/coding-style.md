@@ -197,6 +197,8 @@ Follow the [module layout](engineering.md#projects-and-modules). Use English sna
 | Games, plugins | `night_shift.wgame`, `encounters.wgplugin` |
 | Texture, mesh and material assets | `brick_albedo.wgtexture`, `brick_wall.wgmesh`, `brick_wall.wgmaterial` |
 | VFX and screen effects | `door_sparks.wgvfx`, `night_vision.wgscreenfx` |
+| Localization and fonts | `hud.wgloc`, `guide.wgfont` |
+| Game UI | `pickup.wgui`, `tutorial.wguistyle`, `prompt.wguishader` |
 | Scenes, regions and prefabs | `hospital.wgscene`, `service_hall.wgregion`, `security_door.wgprefab` |
 | Saves | `slot_1.wgsave`, `autosave_1.wgsave` |
 | Package roots | `game.wgroots` |

@@ -227,7 +227,7 @@ WG_TRY(m_runtime.execute_frame(time.elapsed));
 - **The UI sees events before `input`.** A click on "Resume" does not fire a shot, and typing a name does not move the player.
 - A consumed event starts no action. **Releases always count**, so no key stays stuck.
 - In Debug and Development, the [debug UI](debug-ui.md#input) comes before the UI. `has_taken_control()` is true only for the event that gives it control. `release_all()` then releases all actions and sets all axes to zero, as when the window loses focus.
-- The UI receives clicks and text as events. Moving through menus uses actions such as `menu.accept`.
+- [Game UI](ui.md#contexts-and-updates) receives clicks and text as events. Route pointer events by capture or hit test and navigation to the focused context. When a modal opens, release held gameplay actions for that viewport and suppress new gameplay actions until it closes. Continue processing releases. Moving through menus uses actions such as `menu.accept`. Resolve action icons with `get_active_device()` and `get_binding(action)`. Refresh both text labels and icons after rebinding or device changes.
 - The [simulation design](simulation.md#input) describes how actions reach the systems of a world.
 
 ### Editor

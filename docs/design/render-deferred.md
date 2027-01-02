@@ -65,9 +65,9 @@ rdg::TextureRef       color     = m_lighting.add(frame, gbuffer, cells, shadows,
 | **Visibility** | Occluder depth → depth pyramid → culling |
 | **Surfaces** | G-buffer → decals → fake lights → depth pyramid |
 | **Light** | View cells → shadows → cloud shadow → ambient occlusion → lighting → reflections |
-| **Air** | Sky and clouds → fog grid → apply fog and haze → transparent |
+| **Air** | Sky and clouds → fog grid → apply fog and haze → transparent, including [world UI planes](render.md#game-ui) |
 | **Image** | TAA or FSR → depth of field → motion blur → flares → exposure → bloom → screen effects → tone mapping → screen effects → copy |
-| **Overlay** | [Debug draw](render.md#debug-draw) → game UI → [debug UI](render.md#debug-ui) |
+| **Overlay** | [Debug draw](render.md#debug-draw) → [screen UI and projected prompts](render.md#game-ui) → [debug UI](render.md#debug-ui) |
 
 - Stages up to transparent run at render resolution. TAA keeps it, FSR changes it, and all later passes use the [output resolution](render-post.md#order).
 - **Lighting writes a new HDR texture**, because a pass cannot read and write the same one in this way.

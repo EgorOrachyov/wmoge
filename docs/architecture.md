@@ -132,7 +132,9 @@ Allow `di` only in the [service declaration and registration files](design/di.md
 | L3 | `physics` | Physics contracts | core, di, math, debug_draw, asset |
 | L3 | `audio` | Audio processing and backend contracts | core, di, math, io, jobs, asset |
 | L3 | [`input`](design/input.md) | Input actions, layouts and key bindings | core, di, math, platform, io, schema, serialization, config |
-| L3 | `ui` | In-game UI | core, di, math, asset, input |
+| L3 | [`localization`](design/localization.md) | Language selection, translation tables and message formatting | core, di, asset, config |
+| L3 | [`text`](design/text.md) | Font families, shaping, measurement and glyph layout | core, di, math, asset |
+| L3 | [`ui`](design/ui.md) | Retained game widgets, input routing and screen, projected and world placement | core, di, math, asset, input, localization, text |
 | L3 | [`scripting`](design/scripting.md) | Optional script execution contracts | core, di, schema, asset |
 | L4 Runtime | [`world`](design/world.md) | Live worlds, scenes, regions, prefabs, persistent objects, `Transform` and `Parent` | core, di, math, ecs, jobs, asset, schema, serialization, save |
 | L4 | [`runtime`](design/runtime.md) | Frame coordination, time and generic world execution | core, di, platform, io, debug_draw, debug_ui, jobs, asset, schema, serialization, config, ecs, world |
@@ -315,10 +317,12 @@ flowchart LR
 
 The [render design](design/render.md) and its companion documents define the details.
 
+Each [game UI context](design/ui.md#packet-ownership) owns two draw packets independently of scene packets. After platform input routing, the [frame graph](design/runtime.md#frame) runs simulation, then `update_ui` and `extract_ui`. The next `render_begin` publishes the completed packets. Menus can render without a world and persist through world transitions. [Rendering](design/render.md#game-ui) matches world planes and projected prompts to the corresponding camera snapshot. World planes use scene depth. Projected prompts and screen widgets use the output-resolution overlay.
+
 - Extraction systems in `simulation` collect changes in a [frame packet](design/render.md#scene-and-frame-packet). The next frame applies it to a persistent render scene per world. Its data stays on the GPU and only changes are uploaded. Each camera, window or preview has its own renderer.
-- `Renderer` is a polymorphic interface with implementations for the game, previews and baking. Effects are built in and controlled by settings. Content customizes the image through materials, VFX and screen effects. [RDG](design/rdg.md) tracks dependencies between passes and manages barriers and temporary resources.
+- `Renderer` is a polymorphic interface with implementations for the game, previews and baking. Effects are built in and controlled by settings. Content customizes the image through materials, VFX, screen effects and UI shaders. [RDG](design/rdg.md) tracks dependencies between passes and manages barriers and temporary resources.
 - Drive rendering from the GPU with bindless textures, large shared buffers, compute shaders, GPU culling and indirect draws. Bind buffers and shader writes through [descriptor sets](design/rhi.md#binding). Upload textures through the [`Uploader`](design/rhi.md#uploads). Parallelize view preparation and command recording. Retire resources explicitly across multiple GPU frames in flight.
-- Write engine shaders in HLSL and [compile them offline](design/shaders.md). Generate C++ bindings from their declarations. Users author materials, VFX and screen effects as graphs, from which tools generate HLSL. The runtime never compiles shaders. The game uses [physically based, deferred rendering](design/render-deferred.md), previews a simple forward path.
+- Write engine shaders in HLSL and [compile them offline](design/shaders.md). Generate C++ bindings from their declarations. Users author materials, VFX, screen effects and UI shaders as graphs, from which tools generate HLSL. The runtime never compiles shaders. The game uses [physically based, deferred rendering](design/render-deferred.md), previews a simple forward path.
 - Use the low-level RHI with Vulkan first. Accommodate DirectX 12 and Metal as needed. Support quality profiles and hardware capability tiers. Defer optional ray tracing.
 
 Design the RHI for explicit synchronization, capability discovery, descriptor indexing, indirect draws, multithreaded recording, asynchronous transfers and profiling. Support optional mesh shaders. Evaluate variable rate shading and work graphs separately. Isolate platform assumptions and make resource limits configurable. The [RHI design](design/rhi.md) defines the hardware requirements and API. After a [device loss](design/rhi.md#device-loss), let systems save critical data, then shut down normally.

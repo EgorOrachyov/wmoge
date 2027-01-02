@@ -6,7 +6,7 @@
 
 ## Scope and dependencies
 
-Engine shaders are written in HLSL. Users never write HLSL. They author materials, VFX and screen effects as node graphs, from which tools generate HLSL. All shaders are compiled offline. **The runtime never compiles shaders.**
+Engine shaders are written in HLSL. Users author materials, VFX, screen effects and UI shaders as node graphs, from which tools generate HLSL. All shaders are compiled offline. **The runtime never compiles shaders.**
 
 | Part | Location | Depends on | Responsibility |
 | --- | --- | --- | --- |
@@ -151,6 +151,9 @@ A **domain** defines what a graph may do.
 | [Material](render-materials.md) | Pixel | Surface properties. Never moves vertices |
 | [VFX](render-vfx.md) | Compute | Spawn and update of one particle |
 | [Screen effect](render-post.md#screen-effects) | Compute | New color of one pixel |
+| [UiShader](ui.md#custom-shaders) | Pixel | Widget color and alpha from UV, texture, tint, dimensions, time and parameters |
+
+Cook each `.wguishader` graph into a shader library. The template owns glyph coverage, transforms, clipping, blending and depth state. Widget parameters can vary without recompiling.
 
 | A domain defines | Example for Material |
 | --- | --- |
